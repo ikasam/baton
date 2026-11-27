@@ -22,6 +22,7 @@
     "I9": 1,
     "_bounds_act": 1,
     "_bounds_assignee": 1,
+    "_bounds_op": 1,
     "_bounds_status": 1,
     "_bounds_wake_to": 1
   },
@@ -31,6 +32,7 @@
     "_bounds_assignee",
     "_bounds_wake_to",
     "_bounds_act",
+    "_bounds_op",
     "I1",
     "I2",
     "I3",
@@ -66,6 +68,7 @@
     "E2_defer_entry",
     "E3_started_origin",
     "E4_new_holder_fresh",
+    "U1_undefer_restores",
     "E5_takeback_changes_holder",
     "E6_new_worker_holder_active"
   ],
@@ -99,6 +102,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -116,6 +120,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OHandoff",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -131,7 +136,7 @@
               "to": "AgentA"
             },
             "loc": {
-              "line": 50,
+              "line": 54,
               "column": 3
             }
           },
@@ -143,6 +148,10 @@
             "assignee": {
               "from": "NoOne",
               "to": "AgentA"
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OHandoff"
             },
             "status": {
               "from": "Open",
@@ -158,6 +167,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ODefer",
             "open_blocker": false,
             "rc": false,
             "snoozed": true,
@@ -172,7 +182,7 @@
               "actor": "AgentA"
             },
             "loc": {
-              "line": 188,
+              "line": 201,
               "column": 3
             }
           },
@@ -184,6 +194,10 @@
             "assignee": {
               "from": "AgentA",
               "to": "NoOne"
+            },
+            "op": {
+              "from": "OHandoff",
+              "to": "ODefer"
             },
             "snoozed": {
               "from": false,
@@ -212,6 +226,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -229,6 +244,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OMarkUserFeedback",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -241,11 +257,15 @@
             "name": "mark_user_feedback",
             "params": {},
             "loc": {
-              "line": 281,
+              "line": 300,
               "column": 3
             }
           },
           "changes": {
+            "op": {
+              "from": "ONone",
+              "to": "OMarkUserFeedback"
+            },
             "user_feedback": {
               "from": false,
               "to": true
@@ -260,6 +280,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OStart",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -274,7 +295,7 @@
               "actor": "Orch"
             },
             "loc": {
-              "line": 82,
+              "line": 88,
               "column": 3
             }
           },
@@ -286,6 +307,10 @@
             "assignee": {
               "from": "NoOne",
               "to": "Orch"
+            },
+            "op": {
+              "from": "OMarkUserFeedback",
+              "to": "OStart"
             },
             "started": {
               "from": false,
@@ -305,6 +330,7 @@
             "confirm_asked": true,
             "gone": false,
             "needs_reply": false,
+            "op": "OAskUser",
             "open_blocker": false,
             "rc": true,
             "snoozed": false,
@@ -320,7 +346,7 @@
               "recheck": true
             },
             "loc": {
-              "line": 101,
+              "line": 108,
               "column": 3
             }
           },
@@ -328,6 +354,10 @@
             "confirm_asked": {
               "from": false,
               "to": true
+            },
+            "op": {
+              "from": "OStart",
+              "to": "OAskUser"
             },
             "rc": {
               "from": false,
@@ -352,6 +382,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -369,6 +400,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OMarkUserFeedback",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -381,11 +413,15 @@
             "name": "mark_user_feedback",
             "params": {},
             "loc": {
-              "line": 281,
+              "line": 300,
               "column": 3
             }
           },
           "changes": {
+            "op": {
+              "from": "ONone",
+              "to": "OMarkUserFeedback"
+            },
             "user_feedback": {
               "from": false,
               "to": true
@@ -395,11 +431,12 @@
         {
           "step": 2,
           "state": {
-            "act": "Orch",
+            "act": "User",
             "assignee": "NoOne",
             "confirm_asked": false,
             "gone": true,
             "needs_reply": false,
+            "op": "OClose",
             "open_blocker": false,
             "rc": true,
             "snoozed": false,
@@ -411,23 +448,27 @@
           "action": {
             "name": "close",
             "params": {
-              "actor": "Orch",
+              "actor": "User",
               "holder_gone": true,
               "recheck": true
             },
             "loc": {
-              "line": 232,
+              "line": 248,
               "column": 3
             }
           },
           "changes": {
             "act": {
               "from": "NoOne",
-              "to": "Orch"
+              "to": "User"
             },
             "gone": {
               "from": false,
               "to": true
+            },
+            "op": {
+              "from": "OMarkUserFeedback",
+              "to": "OClose"
             },
             "rc": {
               "from": false,
@@ -452,6 +493,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -467,8 +509,9 @@
             "act": "Orch",
             "assignee": "NoOne",
             "confirm_asked": false,
-            "gone": true,
+            "gone": false,
             "needs_reply": false,
+            "op": "OClose",
             "open_blocker": false,
             "rc": true,
             "snoozed": false,
@@ -481,11 +524,11 @@
             "name": "close",
             "params": {
               "actor": "Orch",
-              "holder_gone": true,
+              "holder_gone": false,
               "recheck": true
             },
             "loc": {
-              "line": 232,
+              "line": 248,
               "column": 3
             }
           },
@@ -494,9 +537,9 @@
               "from": "NoOne",
               "to": "Orch"
             },
-            "gone": {
-              "from": false,
-              "to": true
+            "op": {
+              "from": "ONone",
+              "to": "OClose"
             },
             "rc": {
               "from": false,
@@ -521,6 +564,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -538,6 +582,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OGiveUser",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -552,7 +597,7 @@
               "reply": false
             },
             "loc": {
-              "line": 68,
+              "line": 73,
               "column": 3
             }
           },
@@ -560,6 +605,10 @@
             "assignee": {
               "from": "NoOne",
               "to": "User"
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OGiveUser"
             }
           }
         },
@@ -569,10 +618,11 @@
             "act": "Orch",
             "assignee": "User",
             "confirm_asked": false,
-            "gone": false,
+            "gone": true,
             "needs_reply": false,
+            "op": "OClose",
             "open_blocker": false,
-            "rc": false,
+            "rc": true,
             "snoozed": false,
             "started": false,
             "status": "Closed",
@@ -583,11 +633,11 @@
             "name": "close",
             "params": {
               "actor": "Orch",
-              "holder_gone": false,
-              "recheck": false
+              "holder_gone": true,
+              "recheck": true
             },
             "loc": {
-              "line": 232,
+              "line": 248,
               "column": 3
             }
           },
@@ -595,6 +645,18 @@
             "act": {
               "from": "NoOne",
               "to": "Orch"
+            },
+            "gone": {
+              "from": false,
+              "to": true
+            },
+            "op": {
+              "from": "OGiveUser",
+              "to": "OClose"
+            },
+            "rc": {
+              "from": false,
+              "to": true
             },
             "status": {
               "from": "Open",
@@ -615,115 +677,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
-            "open_blocker": false,
-            "rc": false,
-            "snoozed": false,
-            "started": false,
-            "status": "Open",
-            "user_feedback": false,
-            "wake_to": "NoOne"
-          }
-        },
-        {
-          "step": 1,
-          "state": {
-            "act": "Orch",
-            "assignee": "AgentB",
-            "confirm_asked": false,
-            "gone": false,
-            "needs_reply": false,
-            "open_blocker": false,
-            "rc": false,
-            "snoozed": false,
-            "started": false,
-            "status": "Hooked",
-            "user_feedback": false,
-            "wake_to": "NoOne"
-          },
-          "action": {
-            "name": "handoff",
-            "params": {
-              "actor": "Orch",
-              "to": "AgentB"
-            },
-            "loc": {
-              "line": 50,
-              "column": 3
-            }
-          },
-          "changes": {
-            "act": {
-              "from": "NoOne",
-              "to": "Orch"
-            },
-            "assignee": {
-              "from": "NoOne",
-              "to": "AgentB"
-            },
-            "status": {
-              "from": "Open",
-              "to": "Hooked"
-            }
-          }
-        },
-        {
-          "step": 2,
-          "state": {
-            "act": "Orch",
-            "assignee": "NoOne",
-            "confirm_asked": false,
-            "gone": false,
-            "needs_reply": false,
-            "open_blocker": false,
-            "rc": false,
-            "snoozed": true,
-            "started": false,
-            "status": "Deferred",
-            "user_feedback": false,
-            "wake_to": "AgentB"
-          },
-          "action": {
-            "name": "defer",
-            "params": {
-              "actor": "Orch"
-            },
-            "loc": {
-              "line": 188,
-              "column": 3
-            }
-          },
-          "changes": {
-            "assignee": {
-              "from": "AgentB",
-              "to": "NoOne"
-            },
-            "snoozed": {
-              "from": false,
-              "to": true
-            },
-            "status": {
-              "from": "Hooked",
-              "to": "Deferred"
-            },
-            "wake_to": {
-              "from": "NoOne",
-              "to": "AgentB"
-            }
-          }
-        }
-      ]
-    },
-    "R_takeback_gone": {
-      "witnessed_at_step": 2,
-      "witness": [
-        {
-          "step": 0,
-          "state": {
-            "act": "NoOne",
-            "assignee": "NoOne",
-            "confirm_asked": false,
-            "gone": false,
-            "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -741,6 +695,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OHandoff",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -756,7 +711,7 @@
               "to": "AgentA"
             },
             "loc": {
-              "line": 50,
+              "line": 54,
               "column": 3
             }
           },
@@ -769,6 +724,10 @@
               "from": "NoOne",
               "to": "AgentA"
             },
+            "op": {
+              "from": "ONone",
+              "to": "OHandoff"
+            },
             "status": {
               "from": "Open",
               "to": "Hooked"
@@ -779,10 +738,134 @@
           "step": 2,
           "state": {
             "act": "Orch",
-            "assignee": "AgentB",
+            "assignee": "NoOne",
+            "confirm_asked": false,
+            "gone": false,
+            "needs_reply": false,
+            "op": "ODefer",
+            "open_blocker": false,
+            "rc": false,
+            "snoozed": true,
+            "started": false,
+            "status": "Deferred",
+            "user_feedback": false,
+            "wake_to": "AgentA"
+          },
+          "action": {
+            "name": "defer",
+            "params": {
+              "actor": "Orch"
+            },
+            "loc": {
+              "line": 201,
+              "column": 3
+            }
+          },
+          "changes": {
+            "assignee": {
+              "from": "AgentA",
+              "to": "NoOne"
+            },
+            "op": {
+              "from": "OHandoff",
+              "to": "ODefer"
+            },
+            "snoozed": {
+              "from": false,
+              "to": true
+            },
+            "status": {
+              "from": "Hooked",
+              "to": "Deferred"
+            },
+            "wake_to": {
+              "from": "NoOne",
+              "to": "AgentA"
+            }
+          }
+        }
+      ]
+    },
+    "R_takeback_gone": {
+      "witnessed_at_step": 2,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "act": "NoOne",
+            "assignee": "NoOne",
+            "confirm_asked": false,
+            "gone": false,
+            "needs_reply": false,
+            "op": "ONone",
+            "open_blocker": false,
+            "rc": false,
+            "snoozed": false,
+            "started": false,
+            "status": "Open",
+            "user_feedback": false,
+            "wake_to": "NoOne"
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "act": "Orch",
+            "assignee": "Orch",
+            "confirm_asked": false,
+            "gone": false,
+            "needs_reply": false,
+            "op": "OStart",
+            "open_blocker": false,
+            "rc": false,
+            "snoozed": false,
+            "started": true,
+            "status": "InProgress",
+            "user_feedback": false,
+            "wake_to": "NoOne"
+          },
+          "action": {
+            "name": "start",
+            "params": {
+              "actor": "Orch"
+            },
+            "loc": {
+              "line": 88,
+              "column": 3
+            }
+          },
+          "changes": {
+            "act": {
+              "from": "NoOne",
+              "to": "Orch"
+            },
+            "assignee": {
+              "from": "NoOne",
+              "to": "Orch"
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OStart"
+            },
+            "started": {
+              "from": false,
+              "to": true
+            },
+            "status": {
+              "from": "Open",
+              "to": "InProgress"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "act": "Orch",
+            "assignee": "AgentA",
             "confirm_asked": false,
             "gone": true,
             "needs_reply": false,
+            "op": "OTakeback",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -796,21 +879,33 @@
             "params": {
               "actor": "Orch",
               "holder_gone": true,
-              "to": "AgentB"
+              "to": "AgentA"
             },
             "loc": {
-              "line": 167,
+              "line": 179,
               "column": 3
             }
           },
           "changes": {
             "assignee": {
-              "from": "AgentA",
-              "to": "AgentB"
+              "from": "Orch",
+              "to": "AgentA"
             },
             "gone": {
               "from": false,
               "to": true
+            },
+            "op": {
+              "from": "OStart",
+              "to": "OTakeback"
+            },
+            "started": {
+              "from": true,
+              "to": false
+            },
+            "status": {
+              "from": "InProgress",
+              "to": "Hooked"
             }
           }
         }
@@ -827,6 +922,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -844,6 +940,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OBlock",
             "open_blocker": true,
             "rc": false,
             "snoozed": false,
@@ -858,7 +955,7 @@
               "actor": "Orch"
             },
             "loc": {
-              "line": 116,
+              "line": 124,
               "column": 3
             }
           },
@@ -866,6 +963,10 @@
             "act": {
               "from": "NoOne",
               "to": "Orch"
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OBlock"
             },
             "open_blocker": {
               "from": false,
@@ -885,6 +986,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OBlockersClose",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -897,7 +999,7 @@
             "name": "blockers_close",
             "params": {},
             "loc": {
-              "line": 128,
+              "line": 137,
               "column": 3
             }
           },
@@ -905,6 +1007,10 @@
             "act": {
               "from": "Orch",
               "to": "NoOne"
+            },
+            "op": {
+              "from": "OBlock",
+              "to": "OBlockersClose"
             },
             "open_blocker": {
               "from": true,
@@ -925,6 +1031,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -942,6 +1049,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": true,
+            "op": "OGiveUser",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -956,7 +1064,7 @@
               "reply": true
             },
             "loc": {
-              "line": 68,
+              "line": 73,
               "column": 3
             }
           },
@@ -968,6 +1076,10 @@
             "needs_reply": {
               "from": false,
               "to": true
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OGiveUser"
             }
           }
         },
@@ -979,6 +1091,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": true,
+            "op": "OBlock",
             "open_blocker": true,
             "rc": false,
             "snoozed": false,
@@ -993,7 +1106,7 @@
               "actor": "Orch"
             },
             "loc": {
-              "line": 116,
+              "line": 124,
               "column": 3
             }
           },
@@ -1001,6 +1114,10 @@
             "act": {
               "from": "NoOne",
               "to": "Orch"
+            },
+            "op": {
+              "from": "OGiveUser",
+              "to": "OBlock"
             },
             "open_blocker": {
               "from": false,
@@ -1025,6 +1142,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1040,8 +1158,9 @@
             "act": "User",
             "assignee": "NoOne",
             "confirm_asked": false,
-            "gone": true,
+            "gone": false,
             "needs_reply": false,
+            "op": "OClose",
             "open_blocker": false,
             "rc": true,
             "snoozed": false,
@@ -1054,11 +1173,11 @@
             "name": "close",
             "params": {
               "actor": "User",
-              "holder_gone": true,
+              "holder_gone": false,
               "recheck": true
             },
             "loc": {
-              "line": 232,
+              "line": 248,
               "column": 3
             }
           },
@@ -1067,9 +1186,9 @@
               "from": "NoOne",
               "to": "User"
             },
-            "gone": {
-              "from": false,
-              "to": true
+            "op": {
+              "from": "ONone",
+              "to": "OClose"
             },
             "rc": {
               "from": false,
@@ -1094,6 +1213,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1111,8 +1231,9 @@
             "confirm_asked": false,
             "gone": true,
             "needs_reply": false,
+            "op": "OClose",
             "open_blocker": false,
-            "rc": true,
+            "rc": false,
             "snoozed": false,
             "started": false,
             "status": "Closed",
@@ -1124,10 +1245,10 @@
             "params": {
               "actor": "User",
               "holder_gone": true,
-              "recheck": true
+              "recheck": false
             },
             "loc": {
-              "line": 232,
+              "line": 248,
               "column": 3
             }
           },
@@ -1140,9 +1261,9 @@
               "from": false,
               "to": true
             },
-            "rc": {
-              "from": false,
-              "to": true
+            "op": {
+              "from": "ONone",
+              "to": "OClose"
             },
             "status": {
               "from": "Open",
@@ -1158,6 +1279,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OReopen",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1172,7 +1294,7 @@
               "actor": "User"
             },
             "loc": {
-              "line": 266,
+              "line": 284,
               "column": 3
             }
           },
@@ -1181,9 +1303,9 @@
               "from": true,
               "to": false
             },
-            "rc": {
-              "from": true,
-              "to": false
+            "op": {
+              "from": "OClose",
+              "to": "OReopen"
             },
             "status": {
               "from": "Closed",
@@ -1204,6 +1326,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1221,6 +1344,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": true,
+            "op": "OGiveUser",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1235,7 +1359,7 @@
               "reply": true
             },
             "loc": {
-              "line": 68,
+              "line": 73,
               "column": 3
             }
           },
@@ -1247,6 +1371,10 @@
             "needs_reply": {
               "from": false,
               "to": true
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OGiveUser"
             }
           }
         },
@@ -1258,6 +1386,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": true,
+            "op": "ODefer",
             "open_blocker": false,
             "rc": false,
             "snoozed": true,
@@ -1272,7 +1401,7 @@
               "actor": "Orch"
             },
             "loc": {
-              "line": 188,
+              "line": 201,
               "column": 3
             }
           },
@@ -1280,6 +1409,10 @@
             "act": {
               "from": "NoOne",
               "to": "Orch"
+            },
+            "op": {
+              "from": "OGiveUser",
+              "to": "ODefer"
             },
             "snoozed": {
               "from": false,
@@ -1304,6 +1437,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1320,7 +1454,8 @@
             "assignee": "User",
             "confirm_asked": false,
             "gone": false,
-            "needs_reply": false,
+            "needs_reply": true,
+            "op": "OGiveUser",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1332,10 +1467,10 @@
           "action": {
             "name": "give_user",
             "params": {
-              "reply": false
+              "reply": true
             },
             "loc": {
-              "line": 68,
+              "line": 73,
               "column": 3
             }
           },
@@ -1343,6 +1478,14 @@
             "assignee": {
               "from": "NoOne",
               "to": "User"
+            },
+            "needs_reply": {
+              "from": false,
+              "to": true
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OGiveUser"
             }
           }
         },
@@ -1353,7 +1496,8 @@
             "assignee": "User",
             "confirm_asked": false,
             "gone": false,
-            "needs_reply": false,
+            "needs_reply": true,
+            "op": "OBlock",
             "open_blocker": true,
             "rc": false,
             "snoozed": false,
@@ -1368,7 +1512,7 @@
               "actor": "Orch"
             },
             "loc": {
-              "line": 116,
+              "line": 124,
               "column": 3
             }
           },
@@ -1376,6 +1520,10 @@
             "act": {
               "from": "NoOne",
               "to": "Orch"
+            },
+            "op": {
+              "from": "OGiveUser",
+              "to": "OBlock"
             },
             "open_blocker": {
               "from": false,
@@ -1394,7 +1542,8 @@
             "assignee": "User",
             "confirm_asked": false,
             "gone": false,
-            "needs_reply": false,
+            "needs_reply": true,
+            "op": "OBlockersClose",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1407,7 +1556,7 @@
             "name": "blockers_close",
             "params": {},
             "loc": {
-              "line": 128,
+              "line": 137,
               "column": 3
             }
           },
@@ -1415,6 +1564,10 @@
             "act": {
               "from": "Orch",
               "to": "NoOne"
+            },
+            "op": {
+              "from": "OBlock",
+              "to": "OBlockersClose"
             },
             "open_blocker": {
               "from": true,
@@ -1435,6 +1588,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1452,6 +1606,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OHandoff",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1467,7 +1622,7 @@
               "to": "AgentA"
             },
             "loc": {
-              "line": 50,
+              "line": 54,
               "column": 3
             }
           },
@@ -1480,6 +1635,10 @@
               "from": "NoOne",
               "to": "AgentA"
             },
+            "op": {
+              "from": "ONone",
+              "to": "OHandoff"
+            },
             "status": {
               "from": "Open",
               "to": "Hooked"
@@ -1491,11 +1650,12 @@
           "state": {
             "act": "AgentA",
             "assignee": "AgentA",
-            "confirm_asked": true,
+            "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ODrop",
             "open_blocker": false,
-            "rc": false,
+            "rc": true,
             "snoozed": false,
             "started": false,
             "status": "Closed",
@@ -1503,13 +1663,13 @@
             "wake_to": "NoOne"
           },
           "action": {
-            "name": "ask_user",
+            "name": "drop",
             "params": {
               "actor": "AgentA",
-              "recheck": false
+              "recheck": true
             },
             "loc": {
-              "line": 101,
+              "line": 267,
               "column": 3
             }
           },
@@ -1518,7 +1678,11 @@
               "from": "Orch",
               "to": "AgentA"
             },
-            "confirm_asked": {
+            "op": {
+              "from": "OHandoff",
+              "to": "ODrop"
+            },
+            "rc": {
               "from": false,
               "to": true
             },
@@ -1541,6 +1705,7 @@
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ONone",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1554,10 +1719,11 @@
           "step": 1,
           "state": {
             "act": "Orch",
-            "assignee": "AgentB",
+            "assignee": "AgentA",
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OHandoff",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1570,10 +1736,10 @@
             "name": "handoff",
             "params": {
               "actor": "Orch",
-              "to": "AgentB"
+              "to": "AgentA"
             },
             "loc": {
-              "line": 50,
+              "line": 54,
               "column": 3
             }
           },
@@ -1584,7 +1750,11 @@
             },
             "assignee": {
               "from": "NoOne",
-              "to": "AgentB"
+              "to": "AgentA"
+            },
+            "op": {
+              "from": "ONone",
+              "to": "OHandoff"
             },
             "status": {
               "from": "Open",
@@ -1595,33 +1765,42 @@
         {
           "step": 2,
           "state": {
-            "act": "Orch",
+            "act": "AgentA",
             "assignee": "NoOne",
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "ODefer",
             "open_blocker": false,
             "rc": false,
             "snoozed": true,
             "started": false,
             "status": "Deferred",
             "user_feedback": false,
-            "wake_to": "AgentB"
+            "wake_to": "AgentA"
           },
           "action": {
             "name": "defer",
             "params": {
-              "actor": "Orch"
+              "actor": "AgentA"
             },
             "loc": {
-              "line": 188,
+              "line": 201,
               "column": 3
             }
           },
           "changes": {
+            "act": {
+              "from": "Orch",
+              "to": "AgentA"
+            },
             "assignee": {
-              "from": "AgentB",
+              "from": "AgentA",
               "to": "NoOne"
+            },
+            "op": {
+              "from": "OHandoff",
+              "to": "ODefer"
             },
             "snoozed": {
               "from": false,
@@ -1633,18 +1812,19 @@
             },
             "wake_to": {
               "from": "NoOne",
-              "to": "AgentB"
+              "to": "AgentA"
             }
           }
         },
         {
           "step": 3,
           "state": {
-            "act": "AgentB",
-            "assignee": "AgentB",
+            "act": "AgentA",
+            "assignee": "AgentA",
             "confirm_asked": false,
             "gone": false,
             "needs_reply": false,
+            "op": "OUndefer",
             "open_blocker": false,
             "rc": false,
             "snoozed": false,
@@ -1656,21 +1836,21 @@
           "action": {
             "name": "undefer",
             "params": {
-              "actor": "AgentB"
+              "actor": "AgentA"
             },
             "loc": {
-              "line": 214,
+              "line": 229,
               "column": 3
             }
           },
           "changes": {
-            "act": {
-              "from": "Orch",
-              "to": "AgentB"
-            },
             "assignee": {
               "from": "NoOne",
-              "to": "AgentB"
+              "to": "AgentA"
+            },
+            "op": {
+              "from": "ODefer",
+              "to": "OUndefer"
             },
             "snoozed": {
               "from": true,
@@ -1681,7 +1861,7 @@
               "to": "Hooked"
             },
             "wake_to": {
-              "from": "AgentB",
+              "from": "AgentA",
               "to": "NoOne"
             }
           }
@@ -1707,51 +1887,51 @@
   },
   "note": "invariants and ranked leadsTo proved for all depths; unranked leadsTo checked to depth 10 only",
   "cost": {
-    "elapsed_s": 1.498367167,
+    "elapsed_s": 1.622954,
     "solver": {
-      "checks": 2539,
-      "check_elapsed_s": 1.0905732349999995,
-      "conflicts": 10002,
-      "decisions": 42886,
-      "propagations": 3280217,
-      "memory_mb": 34.87
+      "checks": 2572,
+      "check_elapsed_s": 1.1756351149999962,
+      "conflicts": 10671,
+      "decisions": 58956,
+      "propagations": 3560839,
+      "memory_mb": 34.86
     },
     "properties": [
       {
         "kind": "action_coverage",
         "name": "ask_user",
         "checks": 15,
-        "elapsed_s": 0.000154168
+        "elapsed_s": 0.000125416
       },
       {
         "kind": "action_coverage",
         "name": "block",
         "checks": 5,
-        "elapsed_s": 5.749999999999999e-6
+        "elapsed_s": 5.667e-6
       },
       {
         "kind": "action_coverage",
         "name": "blockers_close",
         "checks": 2,
-        "elapsed_s": 0.000100126
+        "elapsed_s": 0.0000985
       },
       {
         "kind": "action_coverage",
         "name": "close",
         "checks": 5,
-        "elapsed_s": 5.374e-6
+        "elapsed_s": 5.126e-6
       },
       {
         "kind": "action_coverage",
         "name": "defer",
         "checks": 5,
-        "elapsed_s": 5.5e-6
+        "elapsed_s": 5.75e-6
       },
       {
         "kind": "action_coverage",
         "name": "drop",
         "checks": 9,
-        "elapsed_s": 7.292e-6
+        "elapsed_s": 7.292000000000001e-6
       },
       {
         "kind": "action_coverage",
@@ -1763,877 +1943,895 @@
         "kind": "action_coverage",
         "name": "handoff",
         "checks": 23,
-        "elapsed_s": 0.000025543000000000003
+        "elapsed_s": 0.000026666
       },
       {
         "kind": "action_coverage",
         "name": "mark_user_feedback",
         "checks": 1,
-        "elapsed_s": 0.000010583
+        "elapsed_s": 8.375e-6
       },
       {
         "kind": "action_coverage",
         "name": "release",
         "checks": 15,
-        "elapsed_s": 0.0001165
+        "elapsed_s": 0.000190457
       },
       {
         "kind": "action_coverage",
         "name": "reopen",
         "checks": 7,
-        "elapsed_s": 0.00016233399999999998
+        "elapsed_s": 0.000287124
       },
       {
         "kind": "action_coverage",
         "name": "start",
         "checks": 3,
-        "elapsed_s": 5.083999999999999e-6
+        "elapsed_s": 5.251e-6
       },
       {
         "kind": "action_coverage",
         "name": "takeback",
         "checks": 95,
-        "elapsed_s": 0.000149211
+        "elapsed_s": 0.00016491299999999998
       },
       {
         "kind": "action_coverage",
         "name": "unblock",
         "checks": 13,
-        "elapsed_s": 0.00319129
+        "elapsed_s": 0.0028468720000000003
       },
       {
         "kind": "action_coverage",
         "name": "undefer",
         "checks": 10,
-        "elapsed_s": 0.000356958
+        "elapsed_s": 0.000400249
       },
       {
         "kind": "action_coverage",
         "name": "wake",
         "checks": 2,
-        "elapsed_s": 0.000091542
+        "elapsed_s": 0.0000965
       },
       {
         "kind": "deadlock",
         "name": "deadlock",
         "checks": 11,
-        "elapsed_s": 0.000018459
+        "elapsed_s": 0.000011082999999999999
       },
       {
         "kind": "init",
         "name": "initial_state",
         "checks": 1,
-        "elapsed_s": 0.000646625
+        "elapsed_s": 0.000630792
       },
       {
         "kind": "invariant",
         "name": "AUX_wake_to_agent",
         "checks": 12,
-        "elapsed_s": 0.003711999
+        "elapsed_s": 0.003364957
       },
       {
         "kind": "invariant",
         "name": "E7_started_matches",
         "checks": 12,
-        "elapsed_s": 0.030941876
+        "elapsed_s": 0.029612875000000004
       },
       {
         "kind": "invariant",
         "name": "E8_deferred_dated",
         "checks": 12,
-        "elapsed_s": 0.021189542
+        "elapsed_s": 0.020831543
       },
       {
         "kind": "invariant",
         "name": "I1",
         "checks": 12,
-        "elapsed_s": 0.029839749
+        "elapsed_s": 0.029970959999999998
       },
       {
         "kind": "invariant",
         "name": "I10",
         "checks": 12,
-        "elapsed_s": 0.015006915000000003
+        "elapsed_s": 0.012950123999999999
       },
       {
         "kind": "invariant",
         "name": "I2",
         "checks": 12,
-        "elapsed_s": 0.0051104589999999995
+        "elapsed_s": 0.004668709
       },
       {
         "kind": "invariant",
         "name": "I3",
         "checks": 12,
-        "elapsed_s": 0.011664624
+        "elapsed_s": 0.012170044
       },
       {
         "kind": "invariant",
         "name": "I4",
         "checks": 12,
-        "elapsed_s": 0.009502458
+        "elapsed_s": 0.009580456999999999
       },
       {
         "kind": "invariant",
         "name": "I6",
         "checks": 12,
-        "elapsed_s": 0.013092083
+        "elapsed_s": 0.013567958
       },
       {
         "kind": "invariant",
         "name": "I7",
         "checks": 12,
-        "elapsed_s": 0.005401415
+        "elapsed_s": 0.0058312089999999995
       },
       {
         "kind": "invariant",
         "name": "I8",
         "checks": 12,
-        "elapsed_s": 0.015379708999999998
+        "elapsed_s": 0.016183538999999997
       },
       {
         "kind": "invariant",
         "name": "I9",
         "checks": 12,
-        "elapsed_s": 0.0047986669999999995
+        "elapsed_s": 0.005777834
       },
       {
         "kind": "leadsTo",
         "name": "L_snooze_returns",
         "checks": 66,
-        "elapsed_s": 0.000050792
+        "elapsed_s": 0.00004687200000000001
       },
       {
         "kind": "leadsTo",
         "name": "L_unblock_window",
         "checks": 451,
-        "elapsed_s": 0.47654835300000015
+        "elapsed_s": 0.46781736700000015
       },
       {
         "kind": "leadsTo_rank",
         "name": "L_snooze_returns",
         "checks": 324,
-        "elapsed_s": 0.0011762430000000015
+        "elapsed_s": 0.001223116
       },
       {
         "kind": "partial_op",
         "name": "A10_external_events",
         "checks": 10,
-        "elapsed_s": 7.998e-6
+        "elapsed_s": 7.831999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "A11_needs_reply_origin",
         "checks": 10,
-        "elapsed_s": 0.000010959
+        "elapsed_s": 0.000010374000000000001
       },
       {
         "kind": "partial_op",
         "name": "A12_ask_user_closes",
         "checks": 10,
-        "elapsed_s": 0.000010876000000000002
+        "elapsed_s": 7.708e-6
       },
       {
         "kind": "partial_op",
         "name": "A13_started_task_kept",
         "checks": 10,
-        "elapsed_s": 9.208e-6
+        "elapsed_s": 7.373999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "A1_dispatch_by_orch",
         "checks": 10,
-        "elapsed_s": 7e-6
+        "elapsed_s": 6.5000000000000004e-6
       },
       {
         "kind": "partial_op",
         "name": "A2_start_by_holder",
         "checks": 10,
-        "elapsed_s": 9.751e-6
+        "elapsed_s": 0.000012831999999999998
       },
       {
         "kind": "partial_op",
         "name": "A3_no_steal",
         "checks": 10,
-        "elapsed_s": 0.000012127
+        "elapsed_s": 0.000010374
       },
       {
         "kind": "partial_op",
         "name": "A3b_worker_scope",
         "checks": 10,
-        "elapsed_s": 0.000010291
+        "elapsed_s": 8.208e-6
       },
       {
         "kind": "partial_op",
         "name": "A3c_handback_by_holder",
         "checks": 10,
-        "elapsed_s": 0.000010416
+        "elapsed_s": 8.542e-6
       },
       {
         "kind": "partial_op",
         "name": "A3c_worker_undefer_own",
         "checks": 10,
-        "elapsed_s": 0.000014039999999999998
+        "elapsed_s": 7.917e-6
       },
       {
         "kind": "partial_op",
         "name": "A4_user_task_kept",
         "checks": 10,
-        "elapsed_s": 0.000010539999999999999
+        "elapsed_s": 7.790999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "A5_close_authority",
         "checks": 10,
-        "elapsed_s": 8.791e-6
+        "elapsed_s": 7.293000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "A5_close_live_worker",
         "checks": 10,
-        "elapsed_s": 0.000011667999999999999
+        "elapsed_s": 7.583999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "A6_feedback_recheck",
         "checks": 10,
-        "elapsed_s": 0.000010875000000000002
+        "elapsed_s": 8.79e-6
       },
       {
         "kind": "partial_op",
         "name": "A7_user_acts",
         "checks": 10,
-        "elapsed_s": 0.00001075
+        "elapsed_s": 8.582999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "A8_block_authority",
         "checks": 10,
-        "elapsed_s": 9.750000000000002e-6
+        "elapsed_s": 8.251000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "A9_defer_authority",
         "checks": 10,
-        "elapsed_s": 8.374999999999999e-6
+        "elapsed_s": 7.875e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_wake_to_agent",
         "checks": 11,
-        "elapsed_s": 0.000011957000000000001
+        "elapsed_s": 9.794e-6
       },
       {
         "kind": "partial_op",
         "name": "E1_reopen_fresh",
         "checks": 10,
-        "elapsed_s": 9.999e-6
+        "elapsed_s": 8.748e-6
       },
       {
         "kind": "partial_op",
         "name": "E2_defer_entry",
         "checks": 10,
-        "elapsed_s": 0.000010500999999999998
+        "elapsed_s": 7.501000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "E3_started_origin",
         "checks": 10,
-        "elapsed_s": 9.666999999999997e-6
+        "elapsed_s": 7.543e-6
       },
       {
         "kind": "partial_op",
         "name": "E4_new_holder_fresh",
         "checks": 10,
-        "elapsed_s": 9.917000000000002e-6
+        "elapsed_s": 7.417e-6
       },
       {
         "kind": "partial_op",
         "name": "E5_takeback_changes_holder",
         "checks": 10,
-        "elapsed_s": 0.000012000999999999999
+        "elapsed_s": 0.00001154
       },
       {
         "kind": "partial_op",
         "name": "E6_new_worker_holder_active",
         "checks": 10,
-        "elapsed_s": 8.959e-6
+        "elapsed_s": 8.290999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "E7_started_matches",
         "checks": 11,
-        "elapsed_s": 0.000015626
+        "elapsed_s": 0.000011706
       },
       {
         "kind": "partial_op",
         "name": "E8_deferred_dated",
         "checks": 11,
-        "elapsed_s": 9.625000000000002e-6
+        "elapsed_s": 9.628e-6
       },
       {
         "kind": "partial_op",
         "name": "I1",
         "checks": 11,
-        "elapsed_s": 9.917e-6
+        "elapsed_s": 0.000011082
       },
       {
         "kind": "partial_op",
         "name": "I10",
         "checks": 11,
-        "elapsed_s": 0.000010708000000000001
+        "elapsed_s": 0.000010083
       },
       {
         "kind": "partial_op",
         "name": "I2",
         "checks": 11,
-        "elapsed_s": 0.000014373999999999998
+        "elapsed_s": 0.000010709
       },
       {
         "kind": "partial_op",
         "name": "I3",
         "checks": 11,
-        "elapsed_s": 9.459e-6
+        "elapsed_s": 8.832e-6
       },
       {
         "kind": "partial_op",
         "name": "I4",
         "checks": 11,
-        "elapsed_s": 0.000010459
+        "elapsed_s": 9.708000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "I6",
         "checks": 11,
-        "elapsed_s": 0.000015292000000000002
+        "elapsed_s": 9.417000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "I7",
         "checks": 11,
-        "elapsed_s": 0.000013293000000000001
+        "elapsed_s": 9e-6
       },
       {
         "kind": "partial_op",
         "name": "I8",
         "checks": 11,
-        "elapsed_s": 9.748e-6
+        "elapsed_s": 7.998999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "I9",
         "checks": 11,
-        "elapsed_s": 0.00001275
+        "elapsed_s": 0.000015833
       },
       {
         "kind": "partial_op",
         "name": "L_snooze_returns",
         "checks": 22,
-        "elapsed_s": 0.000022542000000000002
+        "elapsed_s": 0.000015876
       },
       {
         "kind": "partial_op",
         "name": "L_unblock_window",
         "checks": 22,
-        "elapsed_s": 0.000015666999999999998
+        "elapsed_s": 0.000014287999999999998
       },
       {
         "kind": "partial_op",
         "name": "R_agent_task_parked",
         "checks": 3,
-        "elapsed_s": 1.917e-6
+        "elapsed_s": 1.7909999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "R_confirm_asked",
         "checks": 4,
-        "elapsed_s": 3.4590000000000003e-6
+        "elapsed_s": 3.2500000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "R_feedback_closed",
         "checks": 3,
-        "elapsed_s": 1.876e-6
+        "elapsed_s": 1.875e-6
       },
       {
         "kind": "partial_op",
         "name": "R_orch_closes_unheld",
         "checks": 2,
-        "elapsed_s": 1.168e-6
+        "elapsed_s": 1.1249999999999998e-6
       },
       {
         "kind": "partial_op",
         "name": "R_orch_closes_user_task",
         "checks": 3,
-        "elapsed_s": 1.793e-6
+        "elapsed_s": 1.75e-6
       },
       {
         "kind": "partial_op",
         "name": "R_orch_dates_worker_task",
         "checks": 3,
-        "elapsed_s": 2e-6
+        "elapsed_s": 1.792e-6
       },
       {
         "kind": "partial_op",
         "name": "R_takeback_gone",
         "checks": 3,
-        "elapsed_s": 1.8750000000000003e-6
+        "elapsed_s": 1.7509999999999998e-6
       },
       {
         "kind": "partial_op",
         "name": "R_unblock_window",
         "checks": 3,
-        "elapsed_s": 2.0000000000000003e-6
+        "elapsed_s": 2.041e-6
       },
       {
         "kind": "partial_op",
         "name": "R_user_blocked",
         "checks": 3,
-        "elapsed_s": 1.917e-6
+        "elapsed_s": 1.833e-6
       },
       {
         "kind": "partial_op",
         "name": "R_user_closes",
         "checks": 2,
-        "elapsed_s": 1.2090000000000002e-6
+        "elapsed_s": 1.2080000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "R_user_reopens",
         "checks": 3,
-        "elapsed_s": 1.751e-6
+        "elapsed_s": 1.8760000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "R_user_snoozed",
         "checks": 3,
-        "elapsed_s": 1.8340000000000001e-6
+        "elapsed_s": 1.833e-6
       },
       {
         "kind": "partial_op",
         "name": "R_user_unblock_window",
         "checks": 4,
-        "elapsed_s": 2.4999999999999998e-6
+        "elapsed_s": 2.376e-6
       },
       {
         "kind": "partial_op",
         "name": "R_worker_drops_own",
         "checks": 3,
-        "elapsed_s": 1.917e-6
+        "elapsed_s": 1.749e-6
       },
       {
         "kind": "partial_op",
         "name": "R_worker_undefers",
         "checks": 4,
-        "elapsed_s": 2.584e-6
+        "elapsed_s": 2.417e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "U1_undefer_restores",
+        "checks": 10,
+        "elapsed_s": 9.541999999999998e-6
       },
       {
         "kind": "partial_op",
         "name": "actions",
         "checks": 20,
-        "elapsed_s": 0.001095498
+        "elapsed_s": 0.001330667
       },
       {
         "kind": "reachable",
         "name": "R_agent_task_parked",
         "checks": 4,
-        "elapsed_s": 0.000654083
+        "elapsed_s": 0.0006149160000000001
       },
       {
         "kind": "reachable",
         "name": "R_confirm_asked",
         "checks": 5,
-        "elapsed_s": 0.003974583
+        "elapsed_s": 0.001988085
       },
       {
         "kind": "reachable",
         "name": "R_feedback_closed",
         "checks": 4,
-        "elapsed_s": 0.000897876
+        "elapsed_s": 0.0012733739999999999
       },
       {
         "kind": "reachable",
         "name": "R_orch_closes_unheld",
         "checks": 3,
-        "elapsed_s": 0.000228708
+        "elapsed_s": 0.00034345899999999995
       },
       {
         "kind": "reachable",
         "name": "R_orch_closes_user_task",
         "checks": 4,
-        "elapsed_s": 0.001950124
+        "elapsed_s": 0.003005833
       },
       {
         "kind": "reachable",
         "name": "R_orch_dates_worker_task",
         "checks": 4,
-        "elapsed_s": 0.001011292
+        "elapsed_s": 0.001123417
       },
       {
         "kind": "reachable",
         "name": "R_takeback_gone",
         "checks": 4,
-        "elapsed_s": 0.0012167089999999998
+        "elapsed_s": 0.000613667
       },
       {
         "kind": "reachable",
         "name": "R_unblock_window",
         "checks": 4,
-        "elapsed_s": 0.000945916
+        "elapsed_s": 0.001508084
       },
       {
         "kind": "reachable",
         "name": "R_user_blocked",
         "checks": 4,
-        "elapsed_s": 0.000972583
+        "elapsed_s": 0.000696875
       },
       {
         "kind": "reachable",
         "name": "R_user_closes",
         "checks": 3,
-        "elapsed_s": 0.0002855
+        "elapsed_s": 0.00026866600000000003
       },
       {
         "kind": "reachable",
         "name": "R_user_reopens",
         "checks": 4,
-        "elapsed_s": 0.001073793
+        "elapsed_s": 0.002325458
       },
       {
         "kind": "reachable",
         "name": "R_user_snoozed",
         "checks": 4,
-        "elapsed_s": 0.000529333
+        "elapsed_s": 0.000588707
       },
       {
         "kind": "reachable",
         "name": "R_user_unblock_window",
         "checks": 5,
-        "elapsed_s": 0.008570376
+        "elapsed_s": 0.013979376
       },
       {
         "kind": "reachable",
         "name": "R_worker_drops_own",
         "checks": 4,
-        "elapsed_s": 0.002057125
+        "elapsed_s": 0.001931
       },
       {
         "kind": "reachable",
         "name": "R_worker_undefers",
         "checks": 5,
-        "elapsed_s": 0.008609209
+        "elapsed_s": 0.003640082
       },
       {
         "kind": "trans",
         "name": "A10_external_events",
         "checks": 11,
-        "elapsed_s": 0.01033704
+        "elapsed_s": 0.010764666
       },
       {
         "kind": "trans",
         "name": "A11_needs_reply_origin",
         "checks": 11,
-        "elapsed_s": 0.000765126
+        "elapsed_s": 0.000690957
       },
       {
         "kind": "trans",
         "name": "A12_ask_user_closes",
         "checks": 11,
-        "elapsed_s": 0.003219458
+        "elapsed_s": 0.003200333
       },
       {
         "kind": "trans",
         "name": "A13_started_task_kept",
         "checks": 11,
-        "elapsed_s": 0.0056287509999999995
+        "elapsed_s": 0.005621292
       },
       {
         "kind": "trans",
         "name": "A1_dispatch_by_orch",
         "checks": 11,
-        "elapsed_s": 0.006154082999999999
+        "elapsed_s": 0.0064109580000000005
       },
       {
         "kind": "trans",
         "name": "A2_start_by_holder",
         "checks": 11,
-        "elapsed_s": 0.016911042
+        "elapsed_s": 0.018002876
       },
       {
         "kind": "trans",
         "name": "A3_no_steal",
         "checks": 11,
-        "elapsed_s": 0.006045666000000001
+        "elapsed_s": 0.005992668000000001
       },
       {
         "kind": "trans",
         "name": "A3b_worker_scope",
         "checks": 11,
-        "elapsed_s": 0.009428665
+        "elapsed_s": 0.009345582000000002
       },
       {
         "kind": "trans",
         "name": "A3c_handback_by_holder",
         "checks": 11,
-        "elapsed_s": 0.002239293
+        "elapsed_s": 0.0019418740000000001
       },
       {
         "kind": "trans",
         "name": "A3c_worker_undefer_own",
         "checks": 11,
-        "elapsed_s": 0.004221791
+        "elapsed_s": 0.004257332
       },
       {
         "kind": "trans",
         "name": "A4_user_task_kept",
         "checks": 11,
-        "elapsed_s": 0.005465708999999999
+        "elapsed_s": 0.005579998999999999
       },
       {
         "kind": "trans",
         "name": "A5_close_authority",
         "checks": 11,
-        "elapsed_s": 0.011816209
+        "elapsed_s": 0.010092124000000001
       },
       {
         "kind": "trans",
         "name": "A5_close_live_worker",
         "checks": 11,
-        "elapsed_s": 0.010138002
+        "elapsed_s": 0.009644709999999999
       },
       {
         "kind": "trans",
         "name": "A6_feedback_recheck",
         "checks": 11,
-        "elapsed_s": 0.013714792
+        "elapsed_s": 0.011551415
       },
       {
         "kind": "trans",
         "name": "A7_user_acts",
         "checks": 11,
-        "elapsed_s": 0.009884542
+        "elapsed_s": 0.009763833999999999
       },
       {
         "kind": "trans",
         "name": "A8_block_authority",
         "checks": 11,
-        "elapsed_s": 0.001925792
+        "elapsed_s": 0.00165225
       },
       {
         "kind": "trans",
         "name": "A9_defer_authority",
         "checks": 11,
-        "elapsed_s": 0.0026387069999999997
+        "elapsed_s": 0.0022762909999999997
       },
       {
         "kind": "trans",
         "name": "E1_reopen_fresh",
         "checks": 11,
-        "elapsed_s": 0.009193418
+        "elapsed_s": 0.00779975
       },
       {
         "kind": "trans",
         "name": "E2_defer_entry",
         "checks": 11,
-        "elapsed_s": 0.001192958
+        "elapsed_s": 0.0010879589999999999
       },
       {
         "kind": "trans",
         "name": "E3_started_origin",
         "checks": 11,
-        "elapsed_s": 0.002236876
+        "elapsed_s": 0.0018908329999999998
       },
       {
         "kind": "trans",
         "name": "E4_new_holder_fresh",
         "checks": 11,
-        "elapsed_s": 0.015941289999999997
+        "elapsed_s": 0.015082792
       },
       {
         "kind": "trans",
         "name": "E5_takeback_changes_holder",
         "checks": 11,
-        "elapsed_s": 0.004964914
+        "elapsed_s": 0.005693751000000001
       },
       {
         "kind": "trans",
         "name": "E6_new_worker_holder_active",
         "checks": 11,
-        "elapsed_s": 0.010838544
+        "elapsed_s": 0.009224418
+      },
+      {
+        "kind": "trans",
+        "name": "U1_undefer_restores",
+        "checks": 11,
+        "elapsed_s": 0.044921414
       },
       {
         "kind": "type_bound",
         "name": "_bounds_act",
         "checks": 12,
-        "elapsed_s": 0.010202333000000001
+        "elapsed_s": 0.011492625
       },
       {
         "kind": "type_bound",
         "name": "_bounds_assignee",
         "checks": 12,
-        "elapsed_s": 0.020707335999999996
+        "elapsed_s": 0.024608544
       },
       {
         "kind": "type_bound",
         "name": "_bounds_confirm_asked",
         "checks": 11,
-        "elapsed_s": 6.251999999999999e-6
+        "elapsed_s": 5.959000000000001e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_gone",
         "checks": 11,
-        "elapsed_s": 0.000011123
+        "elapsed_s": 9e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_needs_reply",
         "checks": 11,
-        "elapsed_s": 0.000016377
+        "elapsed_s": 0.000013875
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_op",
+        "checks": 12,
+        "elapsed_s": 0.0228845
       },
       {
         "kind": "type_bound",
         "name": "_bounds_open_blocker",
         "checks": 11,
-        "elapsed_s": 7.749e-6
+        "elapsed_s": 7.707000000000001e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rc",
         "checks": 11,
-        "elapsed_s": 6.5000000000000004e-6
+        "elapsed_s": 6.168e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_snoozed",
         "checks": 11,
-        "elapsed_s": 5.750000000000001e-6
+        "elapsed_s": 5.628000000000001e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_started",
         "checks": 11,
-        "elapsed_s": 6.876e-6
+        "elapsed_s": 6.373000000000001e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_status",
         "checks": 12,
-        "elapsed_s": 0.089429375
+        "elapsed_s": 0.08165454400000001
       },
       {
         "kind": "type_bound",
         "name": "_bounds_user_feedback",
         "checks": 11,
-        "elapsed_s": 6.418e-6
+        "elapsed_s": 6.458000000000001e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_wake_to",
         "checks": 12,
-        "elapsed_s": 0.010122416
+        "elapsed_s": 0.010903709999999999
       },
       {
         "kind": "vacuity",
         "name": "ask_user",
         "checks": 21,
-        "elapsed_s": 0.009801706
+        "elapsed_s": 0.010122916000000001
       },
       {
         "kind": "vacuity",
         "name": "block",
         "checks": 7,
-        "elapsed_s": 0.005600207
+        "elapsed_s": 0.005958584000000001
       },
       {
         "kind": "vacuity",
         "name": "blockers_close",
         "checks": 1,
-        "elapsed_s": 0.001844125
+        "elapsed_s": 0.002404833
       },
       {
         "kind": "vacuity",
         "name": "close",
         "checks": 38,
-        "elapsed_s": 0.011738669
+        "elapsed_s": 0.013350124000000001
       },
       {
         "kind": "vacuity",
         "name": "defer",
         "checks": 7,
-        "elapsed_s": 0.00621204
+        "elapsed_s": 0.006114041000000001
       },
       {
         "kind": "vacuity",
         "name": "drop",
         "checks": 22,
-        "elapsed_s": 0.013445293
+        "elapsed_s": 0.012687289999999999
       },
       {
         "kind": "vacuity",
         "name": "give_user",
         "checks": 3,
-        "elapsed_s": 0.005719293
+        "elapsed_s": 0.006145251000000001
       },
       {
         "kind": "vacuity",
         "name": "handoff",
         "checks": 91,
-        "elapsed_s": 0.009470873000000008
+        "elapsed_s": 0.02860886499999999
       },
       {
         "kind": "vacuity",
         "name": "mark_user_feedback",
         "checks": 1,
-        "elapsed_s": 0.001877709
+        "elapsed_s": 0.002040834
       },
       {
         "kind": "vacuity",
         "name": "release",
         "checks": 11,
-        "elapsed_s": 0.005556833000000001
+        "elapsed_s": 0.006194168000000001
       },
       {
         "kind": "vacuity",
         "name": "reopen",
         "checks": 3,
-        "elapsed_s": 0.0037279999999999995
+        "elapsed_s": 0.004168875000000001
       },
       {
         "kind": "vacuity",
         "name": "session",
         "checks": 1,
-        "elapsed_s": 0.003774958
+        "elapsed_s": 0.011909625
       },
       {
         "kind": "vacuity",
         "name": "start",
         "checks": 10,
-        "elapsed_s": 0.007778083
+        "elapsed_s": 0.008398251
       },
       {
         "kind": "vacuity",
         "name": "takeback",
         "checks": 177,
-        "elapsed_s": 0.009876710000000007
+        "elapsed_s": 0.012385828000000017
       },
       {
         "kind": "vacuity",
         "name": "unblock",
         "checks": 7,
-        "elapsed_s": 0.005265665
+        "elapsed_s": 0.006317959
       },
       {
         "kind": "vacuity",
         "name": "undefer",
         "checks": 7,
-        "elapsed_s": 0.006356458000000001
+        "elapsed_s": 0.006518874000000001
       },
       {
         "kind": "vacuity",
         "name": "wake",
         "checks": 2,
-        "elapsed_s": 0.004105458
+        "elapsed_s": 0.004076958
       }
     ]
   },
@@ -2655,4 +2853,4 @@
 }
 
 # exit code: 0
-# wall time: 1.5 s
+# wall time: 1.7 s

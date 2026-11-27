@@ -103,9 +103,10 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | E6 a new worker holder gets the task hooked or in progress | reference | proved |
 | E7 in_progress <=> started; hooked => not started | reference | proved |
 | E8 every deferred task is dated and waits on no other task | 3.2 Task (D3) | proved |
+| U1 undefer restores a task (never closes or re-parks it); a parked task goes back to its remembered holder as hooked | 3.2 Task; reference undefer | proved |
 | L_snooze_returns: a dated defer returns by itself | I8's reason | proved (ranked, helpful `wake`) |
 | L_unblock_window: the blocked window ends | R6 for the owner; 3.3 | bounded 10 |
-| R_* (15 witnesses: confirm asked, unblock window, user blocked / snoozed, takeback of a gone holder, a dated park of an agent's task, each authority actually usable, ...) | 3.2 | witnessed @1-3 |
+| R_* (15 witnesses: confirm asked, unblock window, user blocked / snoozed, takeback of a gone holder, a dated park of an agent's task, each authority actually usable, ...). Every positive-authority witness names the executed action through the ghost `op` (for example `R_worker_undefers` needs `op == OUndefer`), so another path to the same state cannot stand in for it | 3.2 | witnessed @1-3 |
 
 ### request.fsl
 
@@ -209,7 +210,7 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 
 | Model | Catalog and what was sampled | Judged | Killed | Kill rate | Raw |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10 (re-run in full after the spec fixes: the builtin catalog cannot be limited to the changed actions) | 773 (all) | 493 | 63.8 % (before the fixes 65.1 % of 784; first version 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10 (re-run in full after the spec fixes: the builtin catalog cannot be limited to the changed actions) | 1062 (all) | 609 | 57.3 %; without the 289 mutants of the new `op` ghost (113 of them killed): 496 of 773 = 64.2 % (before the spec fixes 65.1 % of 784; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 | 265 (all) | 239 | 90.2 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | external catalog (below), 822 mutants covering every action and every definition guards read; 797 judged | 797 | 618 | 77.5 % | `results/mutation/lifecycle-mutation-summary.txt` |
@@ -263,14 +264,14 @@ run stand.
 
 **Survivors, explained** (per mutant in the raw files):
 
-- `task.fsl` (280, after the spec fixes), classified by `results/mutation/explain.py`: each survivor
+- `task.fsl` (453, after the spec fixes and the `op` ghost), classified by `results/mutation/explain.py`: each survivor
   is rebuilt and compared with `fslc diff --depth 10` (both refinement
   directions). 48 equivalent (no semantic change: redundant guards such as
-  `start`'s status test, dead branches of `wake` / `undefer`), 36 ghost-only
-  (writes of `act` / `gone` / `rc`), 15 init (the mutated initial state is a
-  reachable state, or `confirm_asked`, an informational field), 101 subset
+  `start`'s status test, dead branches of `wake` / `undefer`), 196 ghost-only
+  (writes of `act` / `gone` / `rc` / `op`; 176 are swaps of the `op` value), 31 init (the mutated initial state is a
+  reachable state, or `confirm_asked`, an informational field), 99 subset
   (the mutant only removes behaviour: a safety property cannot kill it; a
-  stronger reachable could), 80 superset (adds behaviour no property
+  stronger reachable could), 79 superset (adds behaviour no property
   forbids). The superset group, reviewed by cluster: `drop` / `close` of a
   task in a state that only changes ghosts (closing a closed task, `close` of
   an unstarted own task, indistinguishable in state from `drop`); `release`
@@ -278,7 +279,15 @@ run stand.
   `user-feedback` label put on a closed task; `started` left set after a
   release (an informational field once nobody holds the task). None of them
   contradicts a spec statement; the last two are informational fields the
-  reference does not constrain either. List: `results/task-mutation-survivors.txt`.
+  reference does not constrain either. The builtin catalog reports two
+  `undefer assignment Hooked->Closed` mutants (one per `Hooked` in the
+  status expression): the one on the parked-task branch now dies
+  (`A5_close_authority`, `U1_undefer_restores`); the one that survives is the
+  last branch (an agent-held deferred task that was not parked), which no
+  state reaches since every defer parks an agent's task (D3), so it is
+  equivalent (`fslc diff` reports no semantic change for that candidate; the
+  classifier lists it as superset because it cannot tell the two apart).
+  List: `results/task-mutation-survivors.txt`.
 - `request.fsl` (13): 8 bound-only (type ranges), 2 init values of the fixed
   fields and 2 removals of their write in `receive` (the value is a free
   choice; only constancy matters, checked by `Q_fixed_fields`), 1 ghost init
@@ -338,7 +347,7 @@ run stand.
   tightens (T1, T2), and the model's `defer`, `undefer` and `drop` were
   changed to match. `sr` (lifecycle) stands for the record id L1 stores
   with each STOP.
-- Ghost variables (`act`, `gone`, `rc` in task; `by`, `tok` in routing;
+- Ghost variables (`act`, `gone`, `rc`, `op` in task; `by`, `tok` in routing;
   `received` in request; `astop`, `woke`, `chg`, `to4`, `de_done`,
   `ret_done` in lifecycle) are never read by a guard. `AUX_*` invariants are
   induction helpers, not spec properties.

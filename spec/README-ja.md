@@ -102,9 +102,10 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | E6 新しい worker の保持者には hooked か in_progress で渡る | 参照 | proved |
 | E7 in_progress <=> started、hooked => 未着手 | 参照 | proved |
 | E8 deferred の task はすべて日付つきで、別の task を待たない | 3.2 Task (D3) | proved |
+| U1 undefer は task を戻す (閉じたり再び保留したりしない)。保留中の task は記憶された保持者に hooked で戻る | 3.2 Task、参照の undefer | proved |
 | L_snooze_returns: 日付つき defer は自分で戻る | I8 の理由 | proved (ranking、helpful `wake`) |
 | L_unblock_window: blocked の窓は終わる | owner にとっての R6、3.3 | bounded 10 |
-| R_* (15 個の証跡: 確認依頼、unblock の窓、user の blocked / snoozed、離脱した保持者からの takeback、agent の task の日付つき保留、各権限が実際に使えること など) | 3.2 | witnessed @1-3 |
+| R_* (15 個の証跡: 確認依頼、unblock の窓、user の blocked / snoozed、離脱した保持者からの takeback、agent の task の日付つき保留、各権限が実際に使えること など)。権限が使えることを示す証跡はどれも ghost `op` で実行した action を名指しする (例: `R_worker_undefers` は `op == OUndefer` を要する)。同じ状態への別の経路では代わりにならない | 3.2 | witnessed @1-3 |
 
 ### request.fsl
 
@@ -205,7 +206,7 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 
 | モデル | カタログと抽出したもの | 判定 | killed | kill rate | 生出力 |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10 (spec の修正後に全数を再実行。組み込みカタログは変更した action だけに絞れない) | 773 (全数) | 493 | 63.8 % (修正前は 784 個中 65.1 %、初版 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10 (spec の修正後に全数を再実行。組み込みカタログは変更した action だけに絞れない) | 1062 (全数) | 609 | 57.3 %。新しい ghost `op` の mutant 289 個 (うち 113 個 killed) を除くと 773 個中 496 個 = 64.2 % (spec の修正前は 784 個中 65.1 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 | 265 (全数) | 239 | 90.2 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 822 個のうち 797 個を判定 | 797 | 618 | 77.5 % | `results/mutation/lifecycle-mutation-summary.txt` |
@@ -253,19 +254,19 @@ action では 82.0 % (初回の同じ 6 つの action では 146 個中 116 個�
 
 **生き残りの説明** (mutant ごとの一覧は生出力):
 
-- `task.fsl` (280、spec の修正後): `results/mutation/explain.py` で分類。生き残りごとに変異後の
+- `task.fsl` (453、spec の修正と `op` の ghost の後): `results/mutation/explain.py` で分類。生き残りごとに変異後の
   モデルを作り直し、`fslc diff --depth 10` (両方向の refinement) で比べた。等価
   48 (意味の変化なし: `start` の状態検査のような冗長な guard、`wake` / `undefer`
-  の到達しない分岐)、ghost のみ 36 (`act` / `gone` / `rc` の書き込み)、init 15
+  の到達しない分岐)、ghost のみ 196 (`act` / `gone` / `rc` / `op` の書き込み。176 個は `op` の値の置換)、init 31
   (変異後の初期状態が到達可能な状態か、情報用のフィールド `confirm_asked`)、
-  部分集合 101 (振る舞いを減らすだけ。安全性の性質では殺せない。より強い
-  reachable なら殺せる)、上位集合 80 (どの性質も禁じない振る舞いを足す)。
+  部分集合 99 (振る舞いを減らすだけ。安全性の性質では殺せない。より強い
+  reachable なら殺せる)、上位集合 79 (どの性質も禁じない振る舞いを足す)。
   上位集合はまとまりごとに確認した: ghost しか変えない状態での `drop` /
   `close` (閉じた task を閉じる、着手していない自分の task の `close` は状態の上
   で `drop` と区別できない)、閉じた task の `release` (状態の上で `reopen` と
   区別できない)、閉じた task への `user-feedback` ラベル、release 後に残る
   `started` (誰も保持しない task では情報用のフィールド)。どれも spec の記述に
-  反しない。最後の 2 つは参照ルールも制約していない情報用のフィールド。一覧:
+  反しない。最後の 2 つは参照ルールも制約していない情報用のフィールド。組み込みカタログは `undefer assignment Hooked->Closed` を 2 つ報告する (状態式の `Hooked` ごとに 1 つ)。保留中の task の分岐のものは今は殺される (`A5_close_authority`、`U1_undefer_restores`)。生き残るのは最後の分岐 (保留されていない agent 保持の deferred task) で、defer はすべて agent の task を保留するのでどの状態も届かず (D3)、等価 (その候補について `fslc diff` は意味の変化なしと報告する。分類器は 2 つを区別できないため上位集合に入れている)。一覧:
   `results/task-mutation-survivors.txt`。
 - `request.fsl` (13): 境界のみ 8 (型の範囲)、固定フィールドの初期値 2 と
   `receive` でのその書き込みの削除 2 (値は自由な選択で、重要なのは不変性。
@@ -319,7 +320,7 @@ action では 82.0 % (初回の同じ 6 つの action では 146 個中 116 個�
   述べたもの。A3b と A6 は 3.2 が厳しくした 2 つのルール (T1、T2) に従い、
   モデルの `defer`、`undefer`、`drop` もそれに合わせて変えた。lifecycle の `sr`
   は、L1 が STOP ごとに記録するレコード id を表す。
-- ghost 変数 (task の `act`、`gone`、`rc`、routing の `by`、`tok`、request の
+- ghost 変数 (task の `act`、`gone`、`rc`、`op`、routing の `by`、`tok`、request の
   `received`、lifecycle の `astop`、`woke`、`chg`、`to4`、`de_done`、`ret_done`)
   はどの guard も読まない。`AUX_*` の invariant は帰納法の補助で、spec の性質では
   ない。

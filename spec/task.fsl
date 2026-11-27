@@ -9,6 +9,8 @@ spec Task {
   // NoOne = unassigned; User = the human; Orch = an orchestrator;
   // AgentA / AgentB stand for any two worker sessions.
   enum Who { NoOne, User, AgentA, AgentB, Orch }
+  // The executed action (ghost), for witnesses and action postconditions.
+  enum Op { ONone, OHandoff, OGiveUser, OStart, OAskUser, OBlock, OBlockersClose, OUnblock, ORelease, OTakeback, ODefer, OWake, OUndefer, OClose, ODrop, OReopen, OMarkUserFeedback }
 
   state {
     status: Status,
@@ -24,7 +26,8 @@ spec Task {
     // marks an event outside the wrapper (no action takes NoOne as actor).
     act: Who,
     gone: Bool,               // the step ran with holder_gone
-    rc: Bool                  // the step ran with a non-empty recheck
+    rc: Bool,                 // the step ran with a non-empty recheck
+    op: Op                    // the action that produced this state (ONone at init)
   }
 
   init {
@@ -40,6 +43,7 @@ spec Task {
     act = NoOne
     gone = false
     rc = false
+    op = ONone
   }
 
   def isAgent(w: Who) = w == AgentA or w == AgentB or w == Orch
@@ -59,6 +63,7 @@ spec Task {
     needs_reply = false
     wake_to = NoOne
     act = actor
+    op = OHandoff
     gone = false
     rc = false
   }
@@ -73,6 +78,7 @@ spec Task {
     needs_reply = reply
     wake_to = NoOne
     act = NoOne
+    op = OGiveUser
     gone = false
     rc = false
   }
@@ -91,6 +97,7 @@ spec Task {
     confirm_asked = false
     wake_to = NoOne
     act = actor
+    op = OStart
     gone = false
     rc = false
   }
@@ -107,6 +114,7 @@ spec Task {
     status = Closed
     confirm_asked = true
     act = actor
+    op = OAskUser
     gone = false
     rc = recheck
   }
@@ -120,6 +128,7 @@ spec Task {
     status = Blocked
     open_blocker = true
     act = actor
+    op = OBlock
     gone = false
     rc = false
   }
@@ -129,6 +138,7 @@ spec Task {
     requires open_blocker
     open_blocker = false
     act = NoOne
+    op = OBlockersClose
     gone = false
     rc = false
   }
@@ -142,6 +152,7 @@ spec Task {
     requires not open_blocker
     status = if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
     act = actor
+    op = OUnblock
     gone = false
     rc = false
   }
@@ -159,6 +170,7 @@ spec Task {
     assignee = NoOne
     started = if status == Blocked then started else false
     act = actor
+    op = ORelease
     gone = holder_gone
     rc = false
   }
@@ -174,6 +186,7 @@ spec Task {
     assignee = to
     started = false
     act = actor
+    op = OTakeback
     gone = holder_gone
     rc = false
   }
@@ -194,6 +207,7 @@ spec Task {
     wake_to = if isAgent(assignee) then assignee else NoOne
     assignee = if isAgent(assignee) then NoOne else assignee
     act = actor
+    op = ODefer
     gone = false
     rc = false
   }
@@ -206,6 +220,7 @@ spec Task {
     status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
     snoozed = false
     act = NoOne
+    op = OWake
     gone = false
     rc = false
   }
@@ -221,6 +236,7 @@ spec Task {
     wake_to = NoOne
     snoozed = false
     act = actor
+    op = OUndefer
     gone = false
     rc = false
   }
@@ -241,6 +257,7 @@ spec Task {
     snoozed = false
     wake_to = NoOne
     act = actor
+    op = OClose
     gone = holder_gone
     rc = recheck
   }
@@ -259,6 +276,7 @@ spec Task {
     snoozed = false
     wake_to = NoOne
     act = actor
+    op = ODrop
     gone = false
     rc = recheck
   }
@@ -274,6 +292,7 @@ spec Task {
     snoozed = false
     wake_to = NoOne
     act = actor
+    op = OReopen
     gone = false
     rc = false
   }
@@ -282,6 +301,7 @@ spec Task {
     requires status != Closed
     user_feedback = true
     act = NoOne
+    op = OMarkUserFeedback
     gone = false
     rc = false
   }
@@ -370,6 +390,9 @@ spec Task {
   // E4 a new agent holder starts fresh unless it starts the task itself.
   trans E4_new_holder_fresh { (assignee != old(assignee) and isAgent(assignee)) => (not started or (status == InProgress and act == assignee)) }
 
+  // U1 undefer restores a task, never closes or re-parks it; a parked task
+  // goes back to its remembered holder as hooked (3.2; reference undefer).
+  trans U1_undefer_restores { op == OUndefer => (status != Closed and status != Deferred and (old(wake_to) != NoOne => (assignee == old(wake_to) and status == Hooked))) }
   // E5 taking work back from an in-progress holder always changes the holder.
   trans E5_takeback_changes_holder { (old(status) == InProgress and status == Hooked) => assignee != old(assignee) }
   // E6 a new worker holder gets the task hooked or in progress.
@@ -395,15 +418,15 @@ spec Task {
   reachable R_user_blocked { assignee == User and status == Blocked and open_blocker and needs_reply }
   reachable R_user_snoozed { assignee == User and status == Deferred and snoozed }
   reachable R_user_unblock_window { assignee == User and status == Blocked and not open_blocker }
-  reachable R_takeback_gone { status == Hooked and act == Orch and gone }
+  reachable R_takeback_gone { op == OTakeback and status == Hooked and act == Orch and gone }
   // Positive authority cases (each permission is actually usable).
-  reachable R_user_closes { status == Closed and act == User }
-  reachable R_user_reopens { status == Open and act == User }
-  reachable R_orch_closes_unheld { status == Closed and act == Orch and assignee == NoOne }
-  reachable R_orch_closes_user_task { status == Closed and act == Orch and assignee == User }
-  reachable R_orch_dates_worker_task { status == Deferred and snoozed and isWorker(wake_to) and act == Orch }
-  reachable R_worker_undefers { status == Hooked and isWorker(act) }
-  reachable R_worker_drops_own { status == Closed and isWorker(act) and not started }
+  reachable R_user_closes { op == OClose and status == Closed and act == User }
+  reachable R_user_reopens { op == OReopen and status == Open and act == User }
+  reachable R_orch_closes_unheld { op == OClose and status == Closed and act == Orch and assignee == NoOne }
+  reachable R_orch_closes_user_task { op == OClose and status == Closed and act == Orch and assignee == User }
+  reachable R_orch_dates_worker_task { op == ODefer and status == Deferred and snoozed and isWorker(wake_to) and act == Orch }
+  reachable R_worker_undefers { op == OUndefer and status == Hooked and isWorker(act) and assignee == act }
+  reachable R_worker_drops_own { op == ODrop and status == Closed and isWorker(act) and not started }
   // A dated park of an agent's task (spec 3.2) is still possible.
-  reachable R_agent_task_parked { status == Deferred and snoozed and wake_to != NoOne }
+  reachable R_agent_task_parked { op == ODefer and status == Deferred and snoozed and wake_to != NoOne }
 }
