@@ -11,9 +11,11 @@ small program. The one idea:
 > task store, the session runtime and baton's own records, and prints exactly
 > one action from the closed set in §3.3, with the exact command lines to run
 > and the result values it accepts. The agent runs it and reports with
-> `baton done <action-id> --result <value>`. Free judgment is allowed only
-> inside the work content of a `WORK` action (writing code, reading,
-> reviewing) and in one logged fallback (§3.5).
+> `baton done <action-id> --result <value>`. The agent's own judgment is
+> confined to content that baton prints a slot for: the work content of
+> `WORK`, the child list of `PLAN`, the classification token of `RECEIVE`, the
+> free text of `WRITE`/`ASK`/`REPORT`/`RULE_REVIEW`, and one logged fallback
+> (§3.5). It never chooses the next action.
 
 Goal sources (the letters are this spec's own; the inventory uses other letters):
 
@@ -48,9 +50,13 @@ by the CLI, not tasks):
 - **L1 action log** `actions.jsonl`, append-only, written only by the baton CLI.
   Script-observed fields: action id, role, session, task, request, kind, command
   lines, input snapshot (L4, L5), issued_at, started_at (first L2 event of that
-  session after issue), done_at. Agent-supplied field: result.
+  session after issue), done_at, and the hash of every text baton delivered to
+  a session (`send`, `notify`, dispatch prompt). Agent-supplied field: result.
 - **L2 session transcripts**: the harness's own per-session files (Claude Code
-  JSONL; Codex session logs). They hold user turns and every tool call.
+  JSONL; Codex session logs). They hold user turns and every tool call. A
+  **human turn** is an L2 user turn whose text matches no delivered-text hash in
+  L1 and is not a harness insertion (task notifications, sub-agent hand-backs,
+  system reminders). Text baton sent is never a human turn.
 - **L3 task store**: beads events and comments (assignments, status, gates,
   labels).
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`.
@@ -71,7 +77,7 @@ do not add to the denominator.
 |---|---|---|---|---|---|
 | R1 | A | first-request success ≥99% | requests accepted against their original criteria without a re-request | L3 request fields + acceptance event | independent evaluator |
 | R2 | A | zero-intervention on-time acceptance ≥99% | requests accepted before the original due with R3 count 0 | L3 + R3 | independent evaluator |
-| R3 | A | human interventions ≤1 per request, all counted | every user turn in any session's L2 and every user-authored L3 event (gate answer, comment, approval, nudge, proxy operation, legitimate wait), matched to an open request by `baton audit`; unmatched ones go to the evaluator | L2, L3 | baton audit, checked by evaluator |
+| R3 | A | human interventions ≤1 per request, all counted | every human turn in any session's L2 and every user-authored L3 event (gate answer, comment, approval, nudge, proxy operation, legitimate wait), matched to an open request by `baton audit`; unmatched ones go to the evaluator. The turn that `RECEIVE` classifies as `new_request` starts the request and is not an intervention | L2, L3 | baton audit, checked by evaluator |
 | R4 | A | unnecessary interventions 0; re-confirmation of an adopted equivalent decision 0 | gates opened while the precedent lookup (logged in L1 with its key) had a hit | L1, L3 | evaluator |
 | R5 | A | rule-ization review after each human decision 100% | closed gates and user answers followed by a `RULE_REVIEW` action with a result | L1, L3 | baton report |
 | R6 | A | stall-to-progress p95 ≤15 min, all ≤60 min | from the stall origin (the first L3/L4 instant at which a role has a CAN action and its session is not executing one, computed by `tick` as well as `next`) to the `started_at` of the action that resolves it | L1, L3, L4 | baton report |
@@ -83,7 +89,7 @@ do not add to the denominator.
 | R12 | H (scope §7 O2) | rollover ≥3 h apart; <5/day (≤8); 5 h of running within the 5 h limit and a week within the week limit; wait ≤3 min; dropped handoff items 0 | `ROLLOVER` actions; usage windows; handoff items not consumed by the successor | L1, L5, handoff file | baton report |
 | R13 | I | worker rollover only for reason 1/2; no dispatch held back for context size | rollovers with their computed predicate; dispatches delayed while a CAN task and capacity existed, with their reason | L1 | baton audit |
 | R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT` | L1, L2 | baton report |
-| R15 | F, K | user input never missed | user turns (L2) and user-authored L3 events with no action referencing them by the owner's next `next` | L1, L2, L3 | baton audit |
+| R15 | F, K | user input never missed | human turns (L2) and user-authored L3 events with no action referencing them by the owner's next `next` | L1, L2, L3 | baton audit |
 | R16 | A | no new standing/log/mirror task or cron | crons, periodic triggers and standing tasks before and after cutover | E1, L3 labels | evaluator |
 
 Evaluation periods follow A unchanged: initial 2 weeks / 20 requests; formal
@@ -240,8 +246,9 @@ fixed follow-up. `done --result` is cross-checked by `audit` (e.g. `done` on
 | `STOP <reason>` | end the turn | none | reason ∈ {epic_done, gate, pr_merge, quota, day_end} |
 
 `RECEIVE` is how user chat reaches the machine: the hook point is the first
-`next` after an L2 user turn that no action references. Its classification is a
-fallback judgment only when the token is `other` (then a gate).
+`next` after a human turn that no action references. Its classification is a
+fallback judgment only when the token is `other` (then a gate). `audit` counts
+`RECEIVE` tokens later corrected to another kind as misclassifications (R10b).
 
 Inside baton, tool outcomes map to fixed actions (examples):
 
@@ -252,7 +259,7 @@ Inside baton, tool outcomes map to fixed actions (examples):
 | adapter `state` → `unknown` | never `send`; `WAIT` one tick and re-read; after 3 ticks `REPORT` |
 | beads write fails | retry once, then `REPORT` with stderr |
 | a task gets an open blocker | `RUN` the block line; the owner's next action is `WAIT <blocker>` |
-| an L2 user turn or user L3 event appears | the owner's next action references it (`RECEIVE` or the gate flow) |
+| a human turn or user L3 event appears | the owner's next action references it (`RECEIVE` or the gate flow) |
 
 ### 3.4 Agent duties vs script duties
 
