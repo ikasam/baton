@@ -1,0 +1,2385 @@
+# command: fslc verify spec/routing.fsl --engine induction --depth 12 --vacuity error
+# fslc version: fslc 4.12.0
+{
+  "fsl": "1.0",
+  "spec": "Routing",
+  "result": "proved",
+  "engine": "induction",
+  "completeness": "unbounded",
+  "checked_to_depth": 12,
+  "k_used": {
+    "D_approval_no_jev_llm": 1,
+    "D_check_only_approval": 1,
+    "D_irreversible_rule_or_gate": 1,
+    "D_jev_scope": 1,
+    "D_review_between_decisions": 1,
+    "D_rule_first": 1,
+    "_bounds_by": 1,
+    "_bounds_key": 1,
+    "_bounds_kind": 1,
+    "_bounds_rr_key": 1,
+    "_bounds_step": 1
+  },
+  "base_depth": 12,
+  "invariants_checked": [
+    "_bounds_step",
+    "_bounds_kind",
+    "_bounds_key",
+    "_bounds_rr_key",
+    "_bounds_by",
+    "D_approval_no_jev_llm",
+    "D_irreversible_rule_or_gate",
+    "D_check_only_approval",
+    "D_review_between_decisions",
+    "D_jev_scope",
+    "D_rule_first"
+  ],
+  "transitions_checked": [
+    "D_decided_by",
+    "D_by_is_step",
+    "D_by_only_on_decision",
+    "D_rule_decision_has_rule",
+    "D_allow_decides",
+    "D_gate_reason",
+    "D_llm_entry",
+    "D_approval_token",
+    "D_llm_then_review",
+    "D_human_then_review",
+    "D_review_before_next",
+    "D_rule_writer"
+  ],
+  "action_coverage": {
+    "check": true,
+    "elsewhere": true,
+    "gate_answer": true,
+    "jev": true,
+    "llm": true,
+    "rule_hit": true,
+    "rule_miss": true,
+    "rule_review": true,
+    "scene": true,
+    "set_allow": true,
+    "set_jev": true
+  },
+  "reachables": {
+    "R_approval_gate_open": {
+      "witnessed_at_step": 3,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Approval",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Approval",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "key": {
+              "from": 0,
+              "to": 1
+            },
+            "kind": {
+              "from": "Reversible",
+              "to": "Approval"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Approval",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "CheckStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "CheckStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Approval",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "GateStep",
+            "tok": false
+          },
+          "action": {
+            "name": "check",
+            "params": {},
+            "loc": {
+              "line": 78,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "CheckStep",
+              "to": "GateStep"
+            }
+          }
+        }
+      ]
+    },
+    "R_by_allow": {
+      "witnessed_at_step": 4,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Approval",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Approval",
+              "kk": 0
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "kind": {
+              "from": "Reversible",
+              "to": "Approval"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Approval",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "CheckStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "CheckStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": true,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Approval",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "CheckStep",
+            "tok": false
+          },
+          "action": {
+            "name": "set_allow",
+            "params": {
+              "k": 0,
+              "v": true
+            },
+            "loc": {
+              "line": 128,
+              "column": 3
+            }
+          },
+          "changes": {
+            "allow[0]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "allow": {
+              "0": true,
+              "1": false
+            },
+            "by": "CheckStep",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Approval",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "check",
+            "params": {},
+            "loc": {
+              "line": 78,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "Idle",
+              "to": "CheckStep"
+            },
+            "step": {
+              "from": "CheckStep",
+              "to": "Idle"
+            }
+          }
+        }
+      ]
+    },
+    "R_by_human": {
+      "witnessed_at_step": 3,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Irreversible",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "key": {
+              "from": 0,
+              "to": 1
+            },
+            "kind": {
+              "from": "Reversible",
+              "to": "Irreversible"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "GateStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "GateStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": true,
+            "rr_key": 1,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": true
+          },
+          "action": {
+            "name": "gate_answer",
+            "params": {
+              "a": "Token"
+            },
+            "loc": {
+              "line": 105,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "Idle",
+              "to": "GateStep"
+            },
+            "rr": {
+              "from": false,
+              "to": true
+            },
+            "rr_key": {
+              "from": 0,
+              "to": 1
+            },
+            "step": {
+              "from": "GateStep",
+              "to": "Idle"
+            },
+            "tok": {
+              "from": false,
+              "to": true
+            }
+          }
+        }
+      ]
+    },
+    "R_by_jev": {
+      "witnessed_at_step": 3,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "LowRisk",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "LowRisk",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "key": {
+              "from": 0,
+              "to": 1
+            },
+            "kind": {
+              "from": "Reversible",
+              "to": "LowRisk"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "LowRisk",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "JevStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "JevStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "JevStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "LowRisk",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "jev",
+            "params": {
+              "s": "No"
+            },
+            "loc": {
+              "line": 85,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "Idle",
+              "to": "JevStep"
+            },
+            "step": {
+              "from": "JevStep",
+              "to": "Idle"
+            }
+          }
+        }
+      ]
+    },
+    "R_by_llm": {
+      "witnessed_at_step": 3,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Reversible",
+              "kk": 0
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "LlmStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "LlmStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "LlmStep",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": true,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "llm",
+            "params": {
+              "inset": true
+            },
+            "loc": {
+              "line": 93,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "Idle",
+              "to": "LlmStep"
+            },
+            "rr": {
+              "from": false,
+              "to": true
+            },
+            "step": {
+              "from": "LlmStep",
+              "to": "Idle"
+            }
+          }
+        }
+      ]
+    },
+    "R_by_rule": {
+      "witnessed_at_step": 6,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Irreversible",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "key": {
+              "from": 0,
+              "to": 1
+            },
+            "kind": {
+              "from": "Reversible",
+              "to": "Irreversible"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "GateStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "GateStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": true,
+            "rr_key": 1,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": true
+          },
+          "action": {
+            "name": "gate_answer",
+            "params": {
+              "a": "Token"
+            },
+            "loc": {
+              "line": 105,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "Idle",
+              "to": "GateStep"
+            },
+            "rr": {
+              "from": false,
+              "to": true
+            },
+            "rr_key": {
+              "from": 0,
+              "to": 1
+            },
+            "step": {
+              "from": "GateStep",
+              "to": "Idle"
+            },
+            "tok": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 1,
+            "rule": {
+              "0": false,
+              "1": true
+            },
+            "step": "Idle",
+            "tok": true
+          },
+          "action": {
+            "name": "rule_review",
+            "params": {
+              "write": true
+            },
+            "loc": {
+              "line": 115,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rr": {
+              "from": true,
+              "to": false
+            },
+            "rule[1]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 1,
+            "rule": {
+              "0": false,
+              "1": true
+            },
+            "step": "RuleStep",
+            "tok": true
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Reversible",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "kind": {
+              "from": "Irreversible",
+              "to": "Reversible"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 6,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "RuleStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 1,
+            "rule": {
+              "0": false,
+              "1": true
+            },
+            "step": "Idle",
+            "tok": true
+          },
+          "action": {
+            "name": "rule_hit",
+            "params": {},
+            "loc": {
+              "line": 58,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "GateStep",
+              "to": "RuleStep"
+            },
+            "step": {
+              "from": "RuleStep",
+              "to": "Idle"
+            }
+          }
+        }
+      ]
+    },
+    "R_free_text_answer": {
+      "witnessed_at_step": 3,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Irreversible",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "key": {
+              "from": 0,
+              "to": 1
+            },
+            "kind": {
+              "from": "Reversible",
+              "to": "Irreversible"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "GateStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "GateStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": true,
+            "rr_key": 1,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "gate_answer",
+            "params": {
+              "a": "FreeText"
+            },
+            "loc": {
+              "line": 105,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "Idle",
+              "to": "GateStep"
+            },
+            "rr": {
+              "from": false,
+              "to": true
+            },
+            "rr_key": {
+              "from": 0,
+              "to": 1
+            },
+            "step": {
+              "from": "GateStep",
+              "to": "Idle"
+            }
+          }
+        }
+      ]
+    },
+    "R_jev_off_llm": {
+      "witnessed_at_step": 3,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": false,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "set_jev",
+            "params": {
+              "on": false
+            },
+            "loc": {
+              "line": 122,
+              "column": 3
+            }
+          },
+          "changes": {
+            "jev_on": {
+              "from": true,
+              "to": false
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": false,
+            "key": 1,
+            "kind": "LowRisk",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "LowRisk",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "key": {
+              "from": 0,
+              "to": 1
+            },
+            "kind": {
+              "from": "Reversible",
+              "to": "LowRisk"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": false,
+            "key": 1,
+            "kind": "LowRisk",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "LlmStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "LlmStep"
+            }
+          }
+        }
+      ]
+    },
+    "R_learned_both": {
+      "witnessed_at_step": 8,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Reversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Irreversible",
+              "kk": 0
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "kind": {
+              "from": "Reversible",
+              "to": "Irreversible"
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "Idle",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "GateStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "GateStep"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Irreversible",
+            "rr": true,
+            "rr_key": 0,
+            "rule": {
+              "0": false,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "gate_answer",
+            "params": {
+              "a": "FreeText"
+            },
+            "loc": {
+              "line": 105,
+              "column": 3
+            }
+          },
+          "changes": {
+            "by": {
+              "from": "Idle",
+              "to": "GateStep"
+            },
+            "rr": {
+              "from": false,
+              "to": true
+            },
+            "step": {
+              "from": "GateStep",
+              "to": "Idle"
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 0,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": true,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_review",
+            "params": {
+              "write": true
+            },
+            "loc": {
+              "line": 115,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rr": {
+              "from": true,
+              "to": false
+            },
+            "rule[0]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": true,
+              "1": false
+            },
+            "step": "RuleStep",
+            "tok": false
+          },
+          "action": {
+            "name": "scene",
+            "params": {
+              "k": "Irreversible",
+              "kk": 1
+            },
+            "loc": {
+              "line": 49,
+              "column": 3
+            }
+          },
+          "changes": {
+            "key": {
+              "from": 0,
+              "to": 1
+            },
+            "step": {
+              "from": "Idle",
+              "to": "RuleStep"
+            }
+          }
+        },
+        {
+          "step": 6,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 0,
+            "rule": {
+              "0": true,
+              "1": false
+            },
+            "step": "GateStep",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_miss",
+            "params": {},
+            "loc": {
+              "line": 68,
+              "column": 3
+            }
+          },
+          "changes": {
+            "step": {
+              "from": "RuleStep",
+              "to": "GateStep"
+            }
+          }
+        },
+        {
+          "step": 7,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": true,
+            "rr_key": 1,
+            "rule": {
+              "0": true,
+              "1": false
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "gate_answer",
+            "params": {
+              "a": "FreeText"
+            },
+            "loc": {
+              "line": 105,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rr": {
+              "from": false,
+              "to": true
+            },
+            "rr_key": {
+              "from": 0,
+              "to": 1
+            },
+            "step": {
+              "from": "GateStep",
+              "to": "Idle"
+            }
+          }
+        },
+        {
+          "step": 8,
+          "state": {
+            "allow": {
+              "0": false,
+              "1": false
+            },
+            "by": "GateStep",
+            "jev_on": true,
+            "key": 1,
+            "kind": "Irreversible",
+            "rr": false,
+            "rr_key": 1,
+            "rule": {
+              "0": true,
+              "1": true
+            },
+            "step": "Idle",
+            "tok": false
+          },
+          "action": {
+            "name": "rule_review",
+            "params": {
+              "write": true
+            },
+            "loc": {
+              "line": 115,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rr": {
+              "from": true,
+              "to": false
+            },
+            "rule[1]": {
+              "from": false,
+              "to": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  "warnings": [],
+  "leads_to": {
+    "L_review_done": {
+      "checked_to_depth": 12,
+      "proved": true,
+      "completeness": "unbounded",
+      "proof": "ranking",
+      "decreases": "1",
+      "helpful": [
+        "rule_review(true)"
+      ]
+    },
+    "L_routed": {
+      "checked_to_depth": 12
+    }
+  },
+  "note": "invariants and ranked leadsTo proved for all depths; unranked leadsTo checked to depth 12 only",
+  "cost": {
+    "elapsed_s": 3.444537334,
+    "solver": {
+      "checks": 1728,
+      "check_elapsed_s": 2.6131230649999964,
+      "conflicts": 28377,
+      "decisions": 148487,
+      "propagations": 4014195,
+      "memory_mb": 34.04
+    },
+    "properties": [
+      {
+        "kind": "action_coverage",
+        "name": "check",
+        "checks": 3,
+        "elapsed_s": 0.000345791
+      },
+      {
+        "kind": "action_coverage",
+        "name": "elsewhere",
+        "checks": 1,
+        "elapsed_s": 3.25e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "gate_answer",
+        "checks": 5,
+        "elapsed_s": 0.000132125
+      },
+      {
+        "kind": "action_coverage",
+        "name": "jev",
+        "checks": 7,
+        "elapsed_s": 0.000223999
+      },
+      {
+        "kind": "action_coverage",
+        "name": "llm",
+        "checks": 5,
+        "elapsed_s": 0.00014
+      },
+      {
+        "kind": "action_coverage",
+        "name": "rule_hit",
+        "checks": 6,
+        "elapsed_s": 0.001776542
+      },
+      {
+        "kind": "action_coverage",
+        "name": "rule_miss",
+        "checks": 2,
+        "elapsed_s": 0.00007245899999999999
+      },
+      {
+        "kind": "action_coverage",
+        "name": "rule_review",
+        "checks": 7,
+        "elapsed_s": 0.000662126
+      },
+      {
+        "kind": "action_coverage",
+        "name": "scene",
+        "checks": 1,
+        "elapsed_s": 0.000012708
+      },
+      {
+        "kind": "action_coverage",
+        "name": "set_allow",
+        "checks": 1,
+        "elapsed_s": 3.542e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "set_jev",
+        "checks": 1,
+        "elapsed_s": 4.708e-6
+      },
+      {
+        "kind": "deadlock",
+        "name": "deadlock",
+        "checks": 13,
+        "elapsed_s": 0.000012625
+      },
+      {
+        "kind": "init",
+        "name": "initial_state",
+        "checks": 1,
+        "elapsed_s": 0.000670291
+      },
+      {
+        "kind": "invariant",
+        "name": "D_approval_no_jev_llm",
+        "checks": 14,
+        "elapsed_s": 0.006999373999999999
+      },
+      {
+        "kind": "invariant",
+        "name": "D_check_only_approval",
+        "checks": 14,
+        "elapsed_s": 0.003775335
+      },
+      {
+        "kind": "invariant",
+        "name": "D_irreversible_rule_or_gate",
+        "checks": 14,
+        "elapsed_s": 0.003193041
+      },
+      {
+        "kind": "invariant",
+        "name": "D_jev_scope",
+        "checks": 14,
+        "elapsed_s": 0.005589584
+      },
+      {
+        "kind": "invariant",
+        "name": "D_review_between_decisions",
+        "checks": 14,
+        "elapsed_s": 0.003136836
+      },
+      {
+        "kind": "invariant",
+        "name": "D_rule_first",
+        "checks": 14,
+        "elapsed_s": 0.020787586
+      },
+      {
+        "kind": "leadsTo",
+        "name": "L_review_done",
+        "checks": 91,
+        "elapsed_s": 0.00006100400000000003
+      },
+      {
+        "kind": "leadsTo",
+        "name": "L_routed",
+        "checks": 741,
+        "elapsed_s": 2.3428303629999996
+      },
+      {
+        "kind": "leadsTo_rank",
+        "name": "L_review_done",
+        "checks": 58,
+        "elapsed_s": 0.0002797049999999999
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_allow_decides",
+        "checks": 12,
+        "elapsed_s": 0.00022391700000000005
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_approval_no_jev_llm",
+        "checks": 13,
+        "elapsed_s": 9.539e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_approval_token",
+        "checks": 12,
+        "elapsed_s": 0.000010377
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_by_is_step",
+        "checks": 12,
+        "elapsed_s": 0.000010501
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_by_only_on_decision",
+        "checks": 12,
+        "elapsed_s": 0.000011332999999999998
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_check_only_approval",
+        "checks": 13,
+        "elapsed_s": 0.00001154
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_decided_by",
+        "checks": 12,
+        "elapsed_s": 8.582e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_gate_reason",
+        "checks": 12,
+        "elapsed_s": 0.00026895900000000004
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_human_then_review",
+        "checks": 12,
+        "elapsed_s": 0.000010667
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_irreversible_rule_or_gate",
+        "checks": 13,
+        "elapsed_s": 0.000011582999999999996
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_jev_scope",
+        "checks": 13,
+        "elapsed_s": 0.000010211
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_llm_entry",
+        "checks": 12,
+        "elapsed_s": 0.000010208
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_llm_then_review",
+        "checks": 12,
+        "elapsed_s": 9.292e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_review_before_next",
+        "checks": 12,
+        "elapsed_s": 8.791000000000001e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_review_between_decisions",
+        "checks": 13,
+        "elapsed_s": 0.000011042
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_rule_decision_has_rule",
+        "checks": 12,
+        "elapsed_s": 0.0005269999999999999
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_rule_first",
+        "checks": 13,
+        "elapsed_s": 0.000428458
+      },
+      {
+        "kind": "partial_op",
+        "name": "D_rule_writer",
+        "checks": 12,
+        "elapsed_s": 0.000010373999999999998
+      },
+      {
+        "kind": "partial_op",
+        "name": "L_review_done",
+        "checks": 26,
+        "elapsed_s": 0.000018582
+      },
+      {
+        "kind": "partial_op",
+        "name": "L_routed",
+        "checks": 26,
+        "elapsed_s": 0.000016583
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_approval_gate_open",
+        "checks": 4,
+        "elapsed_s": 2.499e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_by_allow",
+        "checks": 5,
+        "elapsed_s": 3.082e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_by_human",
+        "checks": 4,
+        "elapsed_s": 2.5830000000000005e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_by_jev",
+        "checks": 4,
+        "elapsed_s": 2.292e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_by_llm",
+        "checks": 4,
+        "elapsed_s": 2.25e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_by_rule",
+        "checks": 7,
+        "elapsed_s": 6.083e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_free_text_answer",
+        "checks": 4,
+        "elapsed_s": 2.4149999999999997e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_jev_off_llm",
+        "checks": 4,
+        "elapsed_s": 2.6250000000000003e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_learned_both",
+        "checks": 9,
+        "elapsed_s": 7.085000000000001e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "actions",
+        "checks": 24,
+        "elapsed_s": 0.04038233199999999
+      },
+      {
+        "kind": "reachable",
+        "name": "R_approval_gate_open",
+        "checks": 5,
+        "elapsed_s": 0.001071083
+      },
+      {
+        "kind": "reachable",
+        "name": "R_by_allow",
+        "checks": 6,
+        "elapsed_s": 0.001764207
+      },
+      {
+        "kind": "reachable",
+        "name": "R_by_human",
+        "checks": 5,
+        "elapsed_s": 0.000547001
+      },
+      {
+        "kind": "reachable",
+        "name": "R_by_jev",
+        "checks": 5,
+        "elapsed_s": 0.000649959
+      },
+      {
+        "kind": "reachable",
+        "name": "R_by_llm",
+        "checks": 5,
+        "elapsed_s": 0.0005900829999999999
+      },
+      {
+        "kind": "reachable",
+        "name": "R_by_rule",
+        "checks": 8,
+        "elapsed_s": 0.00674075
+      },
+      {
+        "kind": "reachable",
+        "name": "R_free_text_answer",
+        "checks": 5,
+        "elapsed_s": 0.0005119580000000001
+      },
+      {
+        "kind": "reachable",
+        "name": "R_jev_off_llm",
+        "checks": 5,
+        "elapsed_s": 0.00105125
+      },
+      {
+        "kind": "reachable",
+        "name": "R_learned_both",
+        "checks": 10,
+        "elapsed_s": 0.012071209
+      },
+      {
+        "kind": "trans",
+        "name": "D_allow_decides",
+        "checks": 13,
+        "elapsed_s": 0.002250042
+      },
+      {
+        "kind": "trans",
+        "name": "D_approval_token",
+        "checks": 13,
+        "elapsed_s": 0.001916998
+      },
+      {
+        "kind": "trans",
+        "name": "D_by_is_step",
+        "checks": 13,
+        "elapsed_s": 0.004734209999999999
+      },
+      {
+        "kind": "trans",
+        "name": "D_by_only_on_decision",
+        "checks": 13,
+        "elapsed_s": 0.002430999
+      },
+      {
+        "kind": "trans",
+        "name": "D_decided_by",
+        "checks": 13,
+        "elapsed_s": 0.007002833
+      },
+      {
+        "kind": "trans",
+        "name": "D_gate_reason",
+        "checks": 13,
+        "elapsed_s": 0.006020707
+      },
+      {
+        "kind": "trans",
+        "name": "D_human_then_review",
+        "checks": 13,
+        "elapsed_s": 0.001575751
+      },
+      {
+        "kind": "trans",
+        "name": "D_llm_entry",
+        "checks": 13,
+        "elapsed_s": 0.002919915
+      },
+      {
+        "kind": "trans",
+        "name": "D_llm_then_review",
+        "checks": 13,
+        "elapsed_s": 0.0031518749999999997
+      },
+      {
+        "kind": "trans",
+        "name": "D_review_before_next",
+        "checks": 13,
+        "elapsed_s": 0.001425042
+      },
+      {
+        "kind": "trans",
+        "name": "D_rule_decision_has_rule",
+        "checks": 13,
+        "elapsed_s": 0.0033445009999999997
+      },
+      {
+        "kind": "trans",
+        "name": "D_rule_writer",
+        "checks": 13,
+        "elapsed_s": 0.007324165
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_allow",
+        "checks": 13,
+        "elapsed_s": 8.624e-6
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_by",
+        "checks": 14,
+        "elapsed_s": 0.008870875000000002
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_jev_on",
+        "checks": 13,
+        "elapsed_s": 7.834e-6
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_key",
+        "checks": 14,
+        "elapsed_s": 0.0034460430000000006
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_kind",
+        "checks": 14,
+        "elapsed_s": 0.010795457
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_rr",
+        "checks": 13,
+        "elapsed_s": 7.583999999999999e-6
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_rr_key",
+        "checks": 14,
+        "elapsed_s": 0.002557166
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_rule",
+        "checks": 13,
+        "elapsed_s": 0.000011957000000000004
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_step",
+        "checks": 14,
+        "elapsed_s": 0.065296207
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_tok",
+        "checks": 13,
+        "elapsed_s": 0.000011167000000000002
+      },
+      {
+        "kind": "vacuity",
+        "name": "check",
+        "checks": 1,
+        "elapsed_s": 0.001223833
+      },
+      {
+        "kind": "vacuity",
+        "name": "gate_answer",
+        "checks": 1,
+        "elapsed_s": 0.001397625
+      },
+      {
+        "kind": "vacuity",
+        "name": "jev",
+        "checks": 1,
+        "elapsed_s": 0.001383459
+      },
+      {
+        "kind": "vacuity",
+        "name": "llm",
+        "checks": 1,
+        "elapsed_s": 0.001433209
+      },
+      {
+        "kind": "vacuity",
+        "name": "rule_hit",
+        "checks": 2,
+        "elapsed_s": 0.002822583
+      },
+      {
+        "kind": "vacuity",
+        "name": "rule_miss",
+        "checks": 2,
+        "elapsed_s": 0.0024632910000000003
+      },
+      {
+        "kind": "vacuity",
+        "name": "rule_review",
+        "checks": 1,
+        "elapsed_s": 0.001328875
+      },
+      {
+        "kind": "vacuity",
+        "name": "scene",
+        "checks": 2,
+        "elapsed_s": 0.0025998339999999997
+      },
+      {
+        "kind": "vacuity",
+        "name": "session",
+        "checks": 1,
+        "elapsed_s": 0.004306875
+      },
+      {
+        "kind": "vacuity",
+        "name": "set_jev",
+        "checks": 1,
+        "elapsed_s": 0.00130225
+      }
+    ]
+  },
+  "cache": {
+    "hit": true,
+    "key": "e128e4b354bf8eda88f7eaa4cfe31903a02d1c32af8deefb6e24dd01af89ff0e",
+    "source": "exact"
+  },
+  "versions": {
+    "verifier": {
+      "name": "fslc-rust",
+      "version": "4.12.0"
+    },
+    "core": {
+      "name": "fsl-core",
+      "version": "4.12.0"
+    },
+    "solver": {
+      "name": "z3",
+      "backend": "native-z3",
+      "version": "Z3 4.16.0.0"
+    }
+  }
+}
+
+# exit code: 0
+# wall time: 0.0 s

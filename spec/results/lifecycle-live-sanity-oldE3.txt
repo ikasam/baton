@@ -1,0 +1,785 @@
+# command: fslc verify spec/results/variants/lc-e3w-w1-live-oldE3.fsl --depth 8 --property L_e3_completes
+# fslc version: fslc 4.12.0
+{
+  "fsl": "1.0",
+  "spec": "Lifecycle",
+  "result": "violated",
+  "violation_kind": "leadsTo",
+  "invariant": "L_e3_completes",
+  "loc": {
+    "line": 569,
+    "column": 3
+  },
+  "bindings": {},
+  "pending_since": 0,
+  "loop_start": 1,
+  "stutter": false,
+  "trace": [
+    {
+      "step": 0,
+      "state": {
+        "ad": {
+          "0": "Working"
+        },
+        "astop": {
+          "0": false
+        },
+        "can": {
+          "0": false
+        },
+        "chg": {
+          "0": true
+        },
+        "coll": true,
+        "ctx": {
+          "0": "Unknown"
+        },
+        "de_done": false,
+        "done6": {
+          "0": false
+        },
+        "flag": "Prohibited",
+        "held": {
+          "0": false
+        },
+        "ho": false,
+        "l6": {
+          "0": "Active"
+        },
+        "last": {
+          "0": "LCan"
+        },
+        "mode": "KDayEnd",
+        "nt": {
+          "0": false
+        },
+        "phase": "E3",
+        "raw": false,
+        "rde": true,
+        "ret": false,
+        "ret_done": false,
+        "rpend": false,
+        "to4": false,
+        "tries": {
+          "0": 0
+        },
+        "trig": true,
+        "turn": {
+          "0": "Acting"
+        },
+        "woke": {
+          "0": false
+        }
+      }
+    },
+    {
+      "step": 1,
+      "state": {
+        "ad": {
+          "0": "Absent"
+        },
+        "astop": {
+          "0": false
+        },
+        "can": {
+          "0": false
+        },
+        "chg": {
+          "0": true
+        },
+        "coll": true,
+        "ctx": {
+          "0": "Unknown"
+        },
+        "de_done": false,
+        "done6": {
+          "0": false
+        },
+        "flag": "Prohibited",
+        "held": {
+          "0": false
+        },
+        "ho": false,
+        "l6": {
+          "0": "Active"
+        },
+        "last": {
+          "0": "LCan"
+        },
+        "mode": "KDayEnd",
+        "nt": {
+          "0": false
+        },
+        "phase": "E3",
+        "raw": false,
+        "rde": true,
+        "ret": false,
+        "ret_done": false,
+        "rpend": false,
+        "to4": false,
+        "tries": {
+          "0": 0
+        },
+        "trig": true,
+        "turn": {
+          "0": "Acting"
+        },
+        "woke": {
+          "0": false
+        }
+      },
+      "action": {
+        "name": "crash",
+        "params": {
+          "w": 0
+        },
+        "loc": {
+          "line": 143,
+          "column": 3
+        }
+      },
+      "changes": {
+        "ad[0]": {
+          "from": "Working",
+          "to": "Absent"
+        }
+      }
+    },
+    {
+      "step": 2,
+      "state": {
+        "ad": {
+          "0": "Absent"
+        },
+        "astop": {
+          "0": false
+        },
+        "can": {
+          "0": false
+        },
+        "chg": {
+          "0": true
+        },
+        "coll": true,
+        "ctx": {
+          "0": "Unknown"
+        },
+        "de_done": false,
+        "done6": {
+          "0": false
+        },
+        "flag": "Prohibited",
+        "held": {
+          "0": false
+        },
+        "ho": false,
+        "l6": {
+          "0": "Active"
+        },
+        "last": {
+          "0": "LCan"
+        },
+        "mode": "KDayEnd",
+        "nt": {
+          "0": false
+        },
+        "phase": "E3",
+        "raw": false,
+        "rde": true,
+        "ret": false,
+        "ret_done": false,
+        "rpend": false,
+        "to4": false,
+        "tries": {
+          "0": 0
+        },
+        "trig": true,
+        "turn": {
+          "0": "Acting"
+        },
+        "woke": {
+          "0": false
+        }
+      },
+      "action": {
+        "name": "set_flag",
+        "params": {
+          "f": "Prohibited"
+        },
+        "loc": {
+          "line": 431,
+          "column": 3
+        }
+      },
+      "changes": {}
+    }
+  ],
+  "hint": "P held at step 0 but the loop from step 1 can repeat forever without Q; if progress relies on some action being taken eventually, annotate it with `fair action ...`",
+  "checked_to_depth": 8,
+  "completeness": "bounded",
+  "cost": {
+    "elapsed_s": 7.677216,
+    "solver": {
+      "checks": 435,
+      "check_elapsed_s": 7.570992623999992,
+      "conflicts": 95345,
+      "decisions": 746485,
+      "propagations": 27472347,
+      "memory_mb": 24.49
+    },
+    "properties": [
+      {
+        "kind": "action_coverage",
+        "name": "begin_away",
+        "checks": 9,
+        "elapsed_s": 0.5596233740000001
+      },
+      {
+        "kind": "action_coverage",
+        "name": "begin_day_end",
+        "checks": 9,
+        "elapsed_s": 0.654729958
+      },
+      {
+        "kind": "action_coverage",
+        "name": "begin_return",
+        "checks": 9,
+        "elapsed_s": 0.275864456
+      },
+      {
+        "kind": "action_coverage",
+        "name": "crash",
+        "checks": 1,
+        "elapsed_s": 4.709e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "done",
+        "checks": 1,
+        "elapsed_s": 3.667e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e1",
+        "checks": 9,
+        "elapsed_s": 0.499673083
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e2_done",
+        "checks": 9,
+        "elapsed_s": 0.412726458
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e2_notify",
+        "checks": 9,
+        "elapsed_s": 0.47281841699999994
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_complete",
+        "checks": 5,
+        "elapsed_s": 0.014004416
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_mark",
+        "checks": 4,
+        "elapsed_s": 0.007346917
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_stop",
+        "checks": 3,
+        "elapsed_s": 0.000403833
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_timeout",
+        "checks": 1,
+        "elapsed_s": 3.417e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e4",
+        "checks": 2,
+        "elapsed_s": 0.00007754100000000001
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e5",
+        "checks": 3,
+        "elapsed_s": 0.002885834
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e6",
+        "checks": 7,
+        "elapsed_s": 0.011467958
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e7",
+        "checks": 5,
+        "elapsed_s": 0.025176416
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e8",
+        "checks": 6,
+        "elapsed_s": 0.056791292
+      },
+      {
+        "kind": "action_coverage",
+        "name": "env",
+        "checks": 1,
+        "elapsed_s": 0.000022292
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_can",
+        "checks": 7,
+        "elapsed_s": 0.046590959
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_roll",
+        "checks": 6,
+        "elapsed_s": 0.019406665999999996
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_stop",
+        "checks": 2,
+        "elapsed_s": 0.00012725
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_wait",
+        "checks": 7,
+        "elapsed_s": 0.078016125
+      },
+      {
+        "kind": "action_coverage",
+        "name": "orch_dies",
+        "checks": 1,
+        "elapsed_s": 3.875e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "orch_rollover_done",
+        "checks": 9,
+        "elapsed_s": 0.483266248
+      },
+      {
+        "kind": "action_coverage",
+        "name": "orch_threshold",
+        "checks": 9,
+        "elapsed_s": 0.555845125
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s1",
+        "checks": 3,
+        "elapsed_s": 0.0015551660000000002
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s10",
+        "checks": 9,
+        "elapsed_s": 0.32678570900000004
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s2",
+        "checks": 4,
+        "elapsed_s": 0.006875041
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s3",
+        "checks": 5,
+        "elapsed_s": 0.024542875
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s4",
+        "checks": 6,
+        "elapsed_s": 0.069347501
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s5",
+        "checks": 7,
+        "elapsed_s": 0.116616749
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s6_done",
+        "checks": 8,
+        "elapsed_s": 0.209199543
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s6_reconcile",
+        "checks": 9,
+        "elapsed_s": 0.273784876
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s6_resume",
+        "checks": 18,
+        "elapsed_s": 0.7368813359999999
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s7",
+        "checks": 9,
+        "elapsed_s": 0.242008082
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s8_done",
+        "checks": 9,
+        "elapsed_s": 0.345999377
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s8_item",
+        "checks": 9,
+        "elapsed_s": 0.185707332
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s9",
+        "checks": 9,
+        "elapsed_s": 0.397424375
+      },
+      {
+        "kind": "action_coverage",
+        "name": "set_flag",
+        "checks": 1,
+        "elapsed_s": 3.5e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "start",
+        "checks": 2,
+        "elapsed_s": 0.000040625
+      },
+      {
+        "kind": "action_coverage",
+        "name": "tick_notify",
+        "checks": 7,
+        "elapsed_s": 0.09281575
+      },
+      {
+        "kind": "deadlock",
+        "name": "deadlock",
+        "checks": 9,
+        "elapsed_s": 0.000016583
+      },
+      {
+        "kind": "init",
+        "name": "definedness",
+        "checks": 1,
+        "elapsed_s": 1.917e-6
+      },
+      {
+        "kind": "init",
+        "name": "initial_state",
+        "checks": 1,
+        "elapsed_s": 0.000846
+      },
+      {
+        "kind": "leadsTo",
+        "name": "L_e3_completes",
+        "checks": 83,
+        "elapsed_s": 0.1867133299999999
+      },
+      {
+        "kind": "partial_op",
+        "name": "L_e3_completes",
+        "checks": 18,
+        "elapsed_s": 0.000026418999999999996
+      },
+      {
+        "kind": "partial_op",
+        "name": "actions",
+        "checks": 16,
+        "elapsed_s": 0.134634374
+      },
+      {
+        "kind": "vacuity",
+        "name": "begin_away",
+        "checks": 1,
+        "elapsed_s": 0.000732083
+      },
+      {
+        "kind": "vacuity",
+        "name": "begin_day_end",
+        "checks": 1,
+        "elapsed_s": 0.000762583
+      },
+      {
+        "kind": "vacuity",
+        "name": "begin_return",
+        "checks": 1,
+        "elapsed_s": 0.000678041
+      },
+      {
+        "kind": "vacuity",
+        "name": "crash",
+        "checks": 1,
+        "elapsed_s": 0.00076475
+      },
+      {
+        "kind": "vacuity",
+        "name": "done",
+        "checks": 1,
+        "elapsed_s": 0.00075875
+      },
+      {
+        "kind": "vacuity",
+        "name": "e1",
+        "checks": 1,
+        "elapsed_s": 0.000721542
+      },
+      {
+        "kind": "vacuity",
+        "name": "e2_done",
+        "checks": 2,
+        "elapsed_s": 0.001637625
+      },
+      {
+        "kind": "vacuity",
+        "name": "e2_notify",
+        "checks": 2,
+        "elapsed_s": 0.001411501
+      },
+      {
+        "kind": "vacuity",
+        "name": "e3_complete",
+        "checks": 2,
+        "elapsed_s": 0.001426293
+      },
+      {
+        "kind": "vacuity",
+        "name": "e3_mark",
+        "checks": 2,
+        "elapsed_s": 0.001438791
+      },
+      {
+        "kind": "vacuity",
+        "name": "e3_stop",
+        "checks": 2,
+        "elapsed_s": 0.001403375
+      },
+      {
+        "kind": "vacuity",
+        "name": "e3_timeout",
+        "checks": 2,
+        "elapsed_s": 0.0013887919999999998
+      },
+      {
+        "kind": "vacuity",
+        "name": "e4",
+        "checks": 1,
+        "elapsed_s": 0.000697
+      },
+      {
+        "kind": "vacuity",
+        "name": "e5",
+        "checks": 1,
+        "elapsed_s": 0.000674166
+      },
+      {
+        "kind": "vacuity",
+        "name": "e6",
+        "checks": 1,
+        "elapsed_s": 0.000689417
+      },
+      {
+        "kind": "vacuity",
+        "name": "e7",
+        "checks": 1,
+        "elapsed_s": 0.000687791
+      },
+      {
+        "kind": "vacuity",
+        "name": "e8",
+        "checks": 1,
+        "elapsed_s": 0.0006975
+      },
+      {
+        "kind": "vacuity",
+        "name": "next_can",
+        "checks": 2,
+        "elapsed_s": 0.001448376
+      },
+      {
+        "kind": "vacuity",
+        "name": "next_roll",
+        "checks": 2,
+        "elapsed_s": 0.001530833
+      },
+      {
+        "kind": "vacuity",
+        "name": "next_stop",
+        "checks": 2,
+        "elapsed_s": 0.001742792
+      },
+      {
+        "kind": "vacuity",
+        "name": "next_wait",
+        "checks": 2,
+        "elapsed_s": 0.001395584
+      },
+      {
+        "kind": "vacuity",
+        "name": "orch_dies",
+        "checks": 1,
+        "elapsed_s": 0.000794083
+      },
+      {
+        "kind": "vacuity",
+        "name": "orch_rollover_done",
+        "checks": 1,
+        "elapsed_s": 0.000735375
+      },
+      {
+        "kind": "vacuity",
+        "name": "orch_threshold",
+        "checks": 1,
+        "elapsed_s": 0.000739209
+      },
+      {
+        "kind": "vacuity",
+        "name": "s1",
+        "checks": 1,
+        "elapsed_s": 0.00067375
+      },
+      {
+        "kind": "vacuity",
+        "name": "s10",
+        "checks": 1,
+        "elapsed_s": 0.000820875
+      },
+      {
+        "kind": "vacuity",
+        "name": "s2",
+        "checks": 1,
+        "elapsed_s": 0.000664792
+      },
+      {
+        "kind": "vacuity",
+        "name": "s3",
+        "checks": 1,
+        "elapsed_s": 0.000690042
+      },
+      {
+        "kind": "vacuity",
+        "name": "s4",
+        "checks": 1,
+        "elapsed_s": 0.000767625
+      },
+      {
+        "kind": "vacuity",
+        "name": "s5",
+        "checks": 1,
+        "elapsed_s": 0.0007275
+      },
+      {
+        "kind": "vacuity",
+        "name": "s6_done",
+        "checks": 2,
+        "elapsed_s": 0.001368542
+      },
+      {
+        "kind": "vacuity",
+        "name": "s6_reconcile",
+        "checks": 2,
+        "elapsed_s": 0.001375583
+      },
+      {
+        "kind": "vacuity",
+        "name": "s6_resume",
+        "checks": 2,
+        "elapsed_s": 0.001405917
+      },
+      {
+        "kind": "vacuity",
+        "name": "s7",
+        "checks": 1,
+        "elapsed_s": 0.000676083
+      },
+      {
+        "kind": "vacuity",
+        "name": "s8_done",
+        "checks": 2,
+        "elapsed_s": 0.001391416
+      },
+      {
+        "kind": "vacuity",
+        "name": "s8_item",
+        "checks": 2,
+        "elapsed_s": 0.001334834
+      },
+      {
+        "kind": "vacuity",
+        "name": "s9",
+        "checks": 1,
+        "elapsed_s": 0.000951334
+      },
+      {
+        "kind": "vacuity",
+        "name": "session",
+        "checks": 1,
+        "elapsed_s": 0.000735709
+      },
+      {
+        "kind": "vacuity",
+        "name": "set_flag",
+        "checks": 1,
+        "elapsed_s": 0.000754125
+      },
+      {
+        "kind": "vacuity",
+        "name": "start",
+        "checks": 1,
+        "elapsed_s": 0.00069225
+      },
+      {
+        "kind": "vacuity",
+        "name": "tick_notify",
+        "checks": 3,
+        "elapsed_s": 0.0022992489999999997
+      }
+    ]
+  },
+  "trace_type": "leadsTo",
+  "cache": {
+    "hit": true,
+    "key": "ec621675e943c13ab735ef7c1e780418f466c96da0942c45f6589ac980ac6b49",
+    "source": "exact"
+  },
+  "versions": {
+    "verifier": {
+      "name": "fslc-rust",
+      "version": "4.12.0"
+    },
+    "core": {
+      "name": "fsl-core",
+      "version": "4.12.0"
+    },
+    "solver": {
+      "name": "z3",
+      "backend": "native-z3",
+      "version": "Z3 4.16.0.0"
+    }
+  }
+}
+
+# exit code: 1
+# wall time: 0.0 s

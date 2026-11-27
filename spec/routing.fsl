@@ -1,0 +1,190 @@
+// Decision routing (the decision ladder): baton design spec section 3.5, with
+// section 1 R4, R5, R10b and section 3.1 (decision rule store). One decision
+// at a time for one role. Commands: spec/README.md.
+//
+// Abstractions:
+//  - Kind: Approval (tool, dialog, merge, push), Irreversible, LowRisk
+//    (reversible and low-risk: Jev may classify; includes the RECEIVE
+//    classification), Reversible (any other reversible scene: no Jev).
+//    "Code only" decisions (next task, worker rollover, ...) are not routed.
+//  - Two scene keys; the rule store is one flag per key (an active rule).
+//  - Jev's score is a parameter (Yes / No at or beyond a threshold, Mid in
+//    between); the LLM's answer is in or outside the closed answer set.
+spec Routing {
+  type Key = 0..1
+  enum Kind { Approval, Irreversible, LowRisk, Reversible }
+  enum Step { Idle, RuleStep, CheckStep, JevStep, LlmStep, GateStep }
+  enum Score { Yes, No, Mid }
+  enum Answer { Token, FreeText }
+
+  state {
+    step: Step,
+    kind: Kind,
+    key: Key,
+    rule: Map<Key, Bool>,   // an active rule exists for the key
+    allow: Map<Key, Bool>,  // allow-list match or computed precondition holds (approvals)
+    jev_on: Bool,           // Jev enabled for this profile (off for the work profile unless approved)
+    rr: Bool,               // a RULE_REVIEW is pending
+    rr_key: Key,            // the key the pending RULE_REVIEW is about
+    // ghosts
+    by: Step,               // the step that made the last decision (Idle = none yet)
+    tok: Bool               // the last gate answer was a fixed answer token
+  }
+
+  init {
+    step = Idle
+    kind = Reversible
+    key = 0
+    forall k: Key { rule[k] = false }
+    forall k: Key { allow[k] = false }
+    jev_on = true
+    rr = false
+    rr_key = 0
+    by = Idle
+    tok = false
+  }
+
+  // A decision that the code does not settle arrives. Not while a RULE_REVIEW
+  // is pending: the review is the role's next action.
+  action scene(k: Kind, kk: Key) {
+    requires step == Idle
+    requires not rr
+    step = RuleStep
+    kind = k
+    key = kk
+  }
+
+  // Step 1: the rule store (exact key).
+  fair action rule_hit() {
+    requires step == RuleStep
+    requires rule[key]
+    step = Idle
+    by = RuleStep
+  }
+
+  // No active rule: approvals go to the allow list / computed precondition,
+  // irreversible decisions to the human gate, low-risk ones to Jev when it is
+  // enabled, everything else to the LLM.
+  fair action rule_miss() {
+    requires step == RuleStep
+    requires not rule[key]
+    step = if kind == Approval then CheckStep
+           else if kind == Irreversible then GateStep
+           else if kind == LowRisk and jev_on then JevStep
+           else LlmStep
+  }
+
+  // Approval: allow-list match or computed precondition decides, else gate.
+  fair action check() {
+    requires step == CheckStep
+    step = if allow[key] then Idle else GateStep
+    by = if allow[key] then CheckStep else by
+  }
+
+  // Step 2: Jev decides yes / no beyond its thresholds, passes on in between.
+  fair action jev(s: Score) {
+    requires step == JevStep
+    step = if s == Mid then LlmStep else Idle
+    by = if s == Mid then by else JevStep
+  }
+
+  // Step 3: LLM judgment (WORK kind judge). An answer inside the closed set
+  // decides and is always followed by RULE_REVIEW; outside it -> gate.
+  fair action llm(inset: Bool) {
+    requires step == LlmStep
+    step = if inset then Idle else GateStep
+    by = if inset then LlmStep else by
+    rr = inset
+    rr_key = key
+  }
+
+  // Step 4: the human answers the gate. A fixed token decides. Free text on an
+  // approval gate leaves it open (baton posts the accepted tokens); on any
+  // other gate it goes to RECEIVE, which records it as the answer. Every human
+  // answer is followed by RULE_REVIEW (R5).
+  action gate_answer(a: Answer) {
+    requires step == GateStep
+    step = if a == FreeText and kind == Approval then GateStep else Idle
+    by = if a == FreeText and kind == Approval then by else GateStep
+    tok = a == Token
+    rr = not (a == FreeText and kind == Approval)
+    rr_key = key
+  }
+
+  // RULE_REVIEW: rule / no-rule. The only writer of the rule store.
+  fair action rule_review(write: Bool) {
+    requires rr
+    rule[rr_key] = rule[rr_key] or write
+    rr = false
+  }
+
+  // A human changes whether Jev is enabled (between decisions).
+  action set_jev(on: Bool) {
+    requires step == Idle
+    jev_on = on
+  }
+
+  // The allow list changes (itself a human gate, outside this decision).
+  action set_allow(k: Key, v: Bool) {
+    allow[k] = v
+  }
+
+  // Time passes (other roles act). Never fair; it makes the fairness of the
+  // ladder steps matter for the leadsTo properties.
+  action elsewhere() {
+  }
+
+  // ---- ladder safety ----
+
+  // Approvals and irreversible decisions never reach Jev or the LLM.
+  invariant D_approval_no_jev_llm { kind == Approval => (step != JevStep and step != LlmStep) }
+  invariant D_irreversible_rule_or_gate { kind == Irreversible => (step == Idle or step == RuleStep or step == GateStep) }
+  // The allow list / computed precondition step is only for approvals.
+  invariant D_check_only_approval { step == CheckStep => kind == Approval }
+  // A pending RULE_REVIEW and a decision in progress never overlap.
+  invariant D_review_between_decisions { step != Idle => not rr }
+  // Jev only for reversible low-risk kinds, and only when enabled.
+  invariant D_jev_scope { step == JevStep => (kind == LowRisk and jev_on) }
+  // An active rule decides before any other step (R4: no repeat gate; R10b:
+  // no fallback judgment on a scene that has a rule).
+  invariant D_rule_first { (step == CheckStep or step == JevStep or step == LlmStep or step == GateStep) => not rule[key] }
+  // Who decided, by kind (ghost view of the same rules on finished decisions).
+  trans D_decided_by { (old(step) != Idle and step == Idle) => ((old(kind) == Approval and (by == RuleStep or by == CheckStep or by == GateStep)) or (old(kind) == Irreversible and (by == RuleStep or by == GateStep)) or (old(kind) == LowRisk and by != CheckStep) or (old(kind) == Reversible and (by == RuleStep or by == LlmStep or by == GateStep))) }
+  // The decision is recorded as made by the step it was made in, and only then.
+  trans D_by_is_step { (old(step) != Idle and step == Idle) => by == old(step) }
+  trans D_by_only_on_decision { by != old(by) => (old(step) != Idle and step == Idle) }
+  // A rule decision needs an active rule; an allow-list match decides.
+  trans D_rule_decision_has_rule { (old(step) == RuleStep and step == Idle) => old(rule[key]) }
+  trans D_allow_decides { (old(step) == CheckStep and step != CheckStep) => ((step == Idle) == old(allow[key])) }
+  // The human gate is reached only for an approval with no allow-list match,
+  // an irreversible decision with no rule, or an LLM answer outside the
+  // closed set (step 4); never straight from Jev or for a reversible scene.
+  trans D_gate_reason { (step == GateStep and old(step) != GateStep) => ((old(step) == CheckStep and kind == Approval and not allow[key]) or (old(step) == RuleStep and kind == Irreversible) or (old(step) == LlmStep and (kind == LowRisk or kind == Reversible))) }
+  // The LLM step comes after Jev passed, or straight after the rule store when
+  // Jev does not apply.
+  trans D_llm_entry { (step == LlmStep and old(step) != LlmStep) => (old(step) == JevStep or (old(step) == RuleStep and (kind == Reversible or not jev_on))) }
+  // An open approval gate stays open until a fixed answer token closes it.
+  trans D_approval_token { (old(step) == GateStep and old(kind) == Approval) => (step == GateStep or (step == Idle and tok)) }
+  // Every LLM judgment and every human answer is followed by RULE_REVIEW on
+  // the same key, and no new decision starts before it.
+  trans D_llm_then_review { (old(step) == LlmStep and step == Idle) => (rr and rr_key == old(key)) }
+  trans D_human_then_review { (old(step) == GateStep and step == Idle) => (rr and rr_key == old(key)) }
+  trans D_review_before_next { old(rr) => not (old(step) == Idle and step == RuleStep) }
+  // The rule store is written only by a RULE_REVIEW result.
+  trans D_rule_writer { forall k: Key { rule[k] != old(rule[k]) => (old(rr) and not rr and old(rr_key) == k) } }
+
+  // ---- progress (fairness: every ladder step baton runs and RULE_REVIEW are
+  // fair; the human's gate answer and the arrival of scenes are not) ----
+  leadsTo L_review_done { rr ~> not rr decreases 1 helpful rule_review(true) }
+  leadsTo L_routed { step == RuleStep ~> (step == Idle or step == GateStep) }
+
+  reachable R_by_rule { by == RuleStep }
+  reachable R_by_allow { by == CheckStep }
+  reachable R_by_jev { by == JevStep }
+  reachable R_by_llm { by == LlmStep }
+  reachable R_by_human { by == GateStep and tok }
+  reachable R_free_text_answer { by == GateStep and not tok }
+  reachable R_approval_gate_open { kind == Approval and step == GateStep }
+  reachable R_learned_both { rule[0] and rule[1] }
+  reachable R_jev_off_llm { not jev_on and kind == LowRisk and step == LlmStep }
+}

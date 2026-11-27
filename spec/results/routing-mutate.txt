@@ -1,0 +1,3209 @@
+# command: fslc mutate spec/routing.fsl --depth 10 --max-mutants 5000
+# fslc version: fslc 4.12.0
+{
+  "fsl": "1.0",
+  "result": "mutated",
+  "spec": "Routing",
+  "depth": 10,
+  "baseline": "verified",
+  "mutants": [
+    {
+      "op": "type_bound_lo_minus1",
+      "loc": null,
+      "target": "type Key lo",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_lo_plus1",
+      "loc": null,
+      "target": "type Key lo",
+      "status": "killed",
+      "killed_by": "_bounds_rr_key",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_minus1",
+      "loc": null,
+      "target": "type Key hi",
+      "status": "killed",
+      "killed_by": "build_spec",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_plus1",
+      "loc": null,
+      "target": "type Key hi",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment Idle->RuleStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment Idle->CheckStep",
+      "status": "killed",
+      "killed_by": "D_check_only_approval",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment Idle->JevStep",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment Idle->LlmStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment Idle->GateStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 36,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_kind",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 36,
+        "column": 5
+      },
+      "target": "init assignment Reversible->Approval",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 36,
+        "column": 5
+      },
+      "target": "init assignment Reversible->Irreversible",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 36,
+        "column": 5
+      },
+      "target": "init assignment Reversible->LowRisk",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 37,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_key",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_minus1",
+      "loc": {
+        "line": 37,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_key",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_plus1",
+      "loc": {
+        "line": 37,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 38,
+        "column": 21
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 39,
+        "column": 21
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 40,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 41,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 42,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_rr_key",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_minus1",
+      "loc": {
+        "line": 42,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_rr_key",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_plus1",
+      "loc": {
+        "line": 42,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 43,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 43,
+        "column": 5
+      },
+      "target": "init assignment Idle->RuleStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 43,
+        "column": 5
+      },
+      "target": "init assignment Idle->CheckStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 43,
+        "column": 5
+      },
+      "target": "init assignment Idle->JevStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 43,
+        "column": 5
+      },
+      "target": "init assignment Idle->LlmStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 43,
+        "column": 5
+      },
+      "target": "init assignment Idle->GateStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1",
+      "status": "killed",
+      "killed_by": "D_allow_decides",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1 Idle->RuleStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1 Idle->CheckStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1 Idle->JevStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1 Idle->LlmStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "scene requires #1 Idle->GateStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 51,
+        "column": 5
+      },
+      "target": "scene requires #2",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 51,
+        "column": 5
+      },
+      "target": "scene requires #2",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "scene assignment",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "scene assignment RuleStep->Idle",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "scene assignment RuleStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "scene assignment RuleStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "scene assignment RuleStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "scene assignment RuleStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "scene assignment",
+      "status": "killed",
+      "killed_by": "R_by_allow",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 54,
+        "column": 5
+      },
+      "target": "scene assignment",
+      "status": "killed",
+      "killed_by": "R_learned_both",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1 RuleStep->Idle",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1 RuleStep->CheckStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1 RuleStep->JevStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1 RuleStep->LlmStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "rule_hit requires #1 RuleStep->GateStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 60,
+        "column": 5
+      },
+      "target": "rule_hit requires #2",
+      "status": "killed",
+      "killed_by": "D_rule_decision_has_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 60,
+        "column": 5
+      },
+      "target": "rule_hit requires #2",
+      "status": "killed",
+      "killed_by": "D_rule_decision_has_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "rule_hit assignment",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "rule_hit assignment Idle->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "rule_hit assignment Idle->CheckStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "rule_hit assignment Idle->JevStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "rule_hit assignment Idle->LlmStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "rule_hit assignment Idle->GateStep",
+      "status": "killed",
+      "killed_by": "D_rule_first",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "rule_hit assignment",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "rule_hit assignment RuleStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "rule_hit assignment RuleStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "rule_hit assignment RuleStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "rule_hit assignment RuleStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "rule_hit assignment RuleStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 58,
+        "column": 3
+      },
+      "target": "rule_hit fair",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1",
+      "status": "killed",
+      "killed_by": "D_llm_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1",
+      "status": "killed",
+      "killed_by": "D_llm_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1",
+      "status": "killed",
+      "killed_by": "D_llm_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1 RuleStep->Idle",
+      "status": "killed",
+      "killed_by": "D_llm_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1 RuleStep->CheckStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1 RuleStep->JevStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1 RuleStep->LlmStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 69,
+        "column": 5
+      },
+      "target": "rule_miss requires #1 RuleStep->GateStep",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 70,
+        "column": 5
+      },
+      "target": "rule_miss requires #2",
+      "status": "killed",
+      "killed_by": "D_rule_first",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 70,
+        "column": 5
+      },
+      "target": "rule_miss requires #2",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment Approval->Irreversible",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment Approval->LowRisk",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment Approval->Reversible",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment CheckStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment CheckStep->RuleStep",
+      "status": "killed",
+      "killed_by": "R_by_allow",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment CheckStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment CheckStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment CheckStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment Irreversible->Approval",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment Irreversible->LowRisk",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment Irreversible->Reversible",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment GateStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment GateStep->RuleStep",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment GateStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment GateStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment GateStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LowRisk->Approval",
+      "status": "killed",
+      "killed_by": "D_llm_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LowRisk->Irreversible",
+      "status": "killed",
+      "killed_by": "D_llm_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LowRisk->Reversible",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment JevStep->Idle",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment JevStep->RuleStep",
+      "status": "killed",
+      "killed_by": "R_by_jev",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment JevStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_check_only_approval",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment JevStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_llm_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment JevStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LlmStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LlmStep->RuleStep",
+      "status": "killed",
+      "killed_by": "R_jev_off_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LlmStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_check_only_approval",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LlmStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "rule_miss assignment LlmStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 68,
+        "column": 3
+      },
+      "target": "rule_miss fair",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1 CheckStep->Idle",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1 CheckStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1 CheckStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1 CheckStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "check requires #1 CheckStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment Idle->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment Idle->CheckStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment Idle->JevStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment Idle->LlmStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment Idle->GateStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment GateStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment GateStep->RuleStep",
+      "status": "killed",
+      "killed_by": "R_approval_gate_open",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment GateStep->CheckStep",
+      "status": "killed",
+      "killed_by": "R_approval_gate_open",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment GateStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "check assignment GateStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "check assignment",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "check assignment CheckStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "check assignment CheckStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "check assignment CheckStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "check assignment CheckStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "check assignment CheckStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 78,
+        "column": 3
+      },
+      "target": "check fair",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1 JevStep->Idle",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1 JevStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1 JevStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1 JevStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "jev requires #1 JevStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment Mid->Yes",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment Mid->No",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment LlmStep->Idle",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment LlmStep->RuleStep",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment LlmStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_check_only_approval",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment LlmStep->JevStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment LlmStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_gate_reason",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment Idle->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment Idle->CheckStep",
+      "status": "killed",
+      "killed_by": "D_check_only_approval",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment Idle->JevStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment Idle->LlmStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "jev assignment Idle->GateStep",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment Mid->Yes",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment Mid->No",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment JevStep->Idle",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment JevStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment JevStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment JevStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "jev assignment JevStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 85,
+        "column": 3
+      },
+      "target": "jev fair",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1 LlmStep->Idle",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1 LlmStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1 LlmStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1 LlmStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "llm requires #1 LlmStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment Idle->RuleStep",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment Idle->CheckStep",
+      "status": "killed",
+      "killed_by": "D_check_only_approval",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment Idle->JevStep",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment Idle->LlmStep",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment Idle->GateStep",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment GateStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment GateStep->RuleStep",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment GateStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_check_only_approval",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment GateStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "llm assignment GateStep->LlmStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "llm assignment",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "llm assignment LlmStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "llm assignment LlmStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "llm assignment LlmStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "llm assignment LlmStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "llm assignment LlmStep->GateStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 97,
+        "column": 5
+      },
+      "target": "llm assignment",
+      "status": "killed",
+      "killed_by": "D_llm_then_review",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 98,
+        "column": 5
+      },
+      "target": "llm assignment",
+      "status": "killed",
+      "killed_by": "D_llm_then_review",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 93,
+        "column": 3
+      },
+      "target": "llm fair",
+      "status": "killed",
+      "killed_by": "L_routed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1 GateStep->Idle",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1 GateStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1 GateStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1 GateStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 106,
+        "column": 5
+      },
+      "target": "gate_answer requires #1 GateStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment FreeText->Token",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->Irreversible",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->LowRisk",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->Reversible",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_approval_token",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_approval_token",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_approval_no_jev_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Idle->RuleStep",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Idle->CheckStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Idle->JevStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Idle->LlmStep",
+      "status": "killed",
+      "killed_by": "D_irreversible_rule_or_gate",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 107,
+        "column": 5
+      },
+      "target": "gate_answer assignment Idle->GateStep",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment FreeText->Token",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->Irreversible",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->LowRisk",
+      "status": "killed",
+      "killed_by": "D_by_only_on_decision",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->Reversible",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->Idle",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->RuleStep",
+      "status": "killed",
+      "killed_by": "D_by_is_step",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->CheckStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->JevStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "gate_answer assignment GateStep->LlmStep",
+      "status": "killed",
+      "killed_by": "D_decided_by",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_approval_token",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_approval_token",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "gate_answer assignment Token->FreeText",
+      "status": "killed",
+      "killed_by": "D_approval_token",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_human_then_review",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "gate_answer assignment FreeText->Token",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_human_then_review",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->Irreversible",
+      "status": "killed",
+      "killed_by": "D_human_then_review",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->LowRisk",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "gate_answer assignment Approval->Reversible",
+      "status": "killed",
+      "killed_by": "D_review_between_decisions",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 111,
+        "column": 5
+      },
+      "target": "gate_answer assignment",
+      "status": "killed",
+      "killed_by": "D_human_then_review",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 116,
+        "column": 5
+      },
+      "target": "rule_review requires #1",
+      "status": "killed",
+      "killed_by": "D_rule_writer",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 116,
+        "column": 5
+      },
+      "target": "rule_review requires #1",
+      "status": "killed",
+      "killed_by": "D_rule_writer",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 117,
+        "column": 5
+      },
+      "target": "rule_review assignment",
+      "status": "killed",
+      "killed_by": "R_by_rule",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 118,
+        "column": 5
+      },
+      "target": "rule_review assignment",
+      "status": "killed",
+      "killed_by": "D_rule_writer",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 115,
+        "column": 3
+      },
+      "target": "rule_review fair",
+      "status": "killed",
+      "killed_by": "L_review_done",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1 Idle->RuleStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1 Idle->CheckStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1 Idle->JevStep",
+      "status": "killed",
+      "killed_by": "D_jev_scope",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1 Idle->LlmStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 123,
+        "column": 5
+      },
+      "target": "set_jev requires #1 Idle->GateStep",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 124,
+        "column": 5
+      },
+      "target": "set_jev assignment",
+      "status": "killed",
+      "killed_by": "R_jev_off_llm",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "set_allow assignment",
+      "status": "killed",
+      "killed_by": "R_by_allow",
+      "requirement": null,
+      "source": "builtin"
+    }
+  ],
+  "summary": {
+    "total": 265,
+    "killed": 239,
+    "survived": 26,
+    "invalid": 0,
+    "kill_rate": 0.9019,
+    "by_source": {
+      "builtin": {
+        "total": 265,
+        "killed": 239,
+        "survived": 26,
+        "invalid": 0,
+        "kill_rate": 0.9019
+      },
+      "external": {
+        "total": 0,
+        "killed": 0,
+        "survived": 0,
+        "invalid": 0,
+        "kill_rate": null
+      }
+    }
+  },
+  "by_requirement": {},
+  "notes": [
+    "possible equivalent mutants should be reviewed manually; survivors are a review queue, not a hard failure"
+  ]
+}
+
+# exit code: 0
+# wall time: 202.9 s

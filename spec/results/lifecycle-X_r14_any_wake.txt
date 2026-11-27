@@ -1,0 +1,710 @@
+# command: fslc verify spec/lifecycle.fsl --depth 8 --property X_r14_any_wake
+# fslc version: fslc 4.12.0
+{
+  "fsl": "1.0",
+  "spec": "Lifecycle",
+  "result": "violated",
+  "violation_kind": "trans",
+  "trans": "X_r14_any_wake",
+  "invariant": "X_r14_any_wake",
+  "loc": {
+    "line": 562,
+    "column": 3
+  },
+  "violated_at_step": 3,
+  "violating_bindings": null,
+  "blame": {
+    "conjuncts": [
+      {
+        "index": 0,
+        "text": "forall w: W { not (old(woke[w]) and old(ad[w]) == Working and ad[w] == Idle and last[w] == LWait) }",
+        "holds": false
+      }
+    ]
+  },
+  "last_action": {
+    "name": "next_wait",
+    "params": {
+      "w": 0
+    },
+    "loc": {
+      "line": 179,
+      "column": 3
+    }
+  },
+  "trace": [
+    {
+      "step": 0,
+      "state": {
+        "ad": {
+          "0": "Idle",
+          "1": "Idle"
+        },
+        "astop": {
+          "0": false,
+          "1": false
+        },
+        "can": {
+          "0": false,
+          "1": false
+        },
+        "chg": {
+          "0": false,
+          "1": false
+        },
+        "coll": true,
+        "ctx": {
+          "0": "Unknown",
+          "1": "Unknown"
+        },
+        "de_done": false,
+        "done6": {
+          "0": false,
+          "1": false
+        },
+        "flag": "Prohibited",
+        "held": {
+          "0": false,
+          "1": false
+        },
+        "ho": false,
+        "l6": {
+          "0": "Active",
+          "1": "Active"
+        },
+        "last": {
+          "0": "LNone",
+          "1": "LNone"
+        },
+        "mode": "KNone",
+        "nt": {
+          "0": false,
+          "1": false
+        },
+        "phase": "Running",
+        "raw": false,
+        "rde": false,
+        "ret": false,
+        "ret_done": false,
+        "rpend": false,
+        "to4": false,
+        "tries": {
+          "0": 0,
+          "1": 0
+        },
+        "trig": true,
+        "turn": {
+          "0": "AtNext",
+          "1": "AtNext"
+        },
+        "woke": {
+          "0": false,
+          "1": false
+        }
+      }
+    },
+    {
+      "step": 1,
+      "state": {
+        "ad": {
+          "0": "Working",
+          "1": "Idle"
+        },
+        "astop": {
+          "0": false,
+          "1": false
+        },
+        "can": {
+          "0": false,
+          "1": false
+        },
+        "chg": {
+          "0": false,
+          "1": false
+        },
+        "coll": true,
+        "ctx": {
+          "0": "Unknown",
+          "1": "Unknown"
+        },
+        "de_done": false,
+        "done6": {
+          "0": false,
+          "1": false
+        },
+        "flag": "Prohibited",
+        "held": {
+          "0": false,
+          "1": false
+        },
+        "ho": false,
+        "l6": {
+          "0": "Active",
+          "1": "Active"
+        },
+        "last": {
+          "0": "LNone",
+          "1": "LNone"
+        },
+        "mode": "KNone",
+        "nt": {
+          "0": false,
+          "1": false
+        },
+        "phase": "Running",
+        "raw": false,
+        "rde": false,
+        "ret": false,
+        "ret_done": false,
+        "rpend": false,
+        "to4": false,
+        "tries": {
+          "0": 0,
+          "1": 0
+        },
+        "trig": true,
+        "turn": {
+          "0": "AtNext",
+          "1": "AtNext"
+        },
+        "woke": {
+          "0": true,
+          "1": false
+        }
+      },
+      "action": {
+        "name": "tick_notify",
+        "params": {
+          "w": 0
+        },
+        "loc": {
+          "line": 161,
+          "column": 3
+        }
+      },
+      "changes": {
+        "ad[0]": {
+          "from": "Idle",
+          "to": "Working"
+        },
+        "woke[0]": {
+          "from": false,
+          "to": true
+        }
+      },
+      "blame": {
+        "guards": [],
+        "effects": []
+      }
+    },
+    {
+      "step": 2,
+      "state": {
+        "ad": {
+          "0": "Working",
+          "1": "Idle"
+        },
+        "astop": {
+          "0": false,
+          "1": false
+        },
+        "can": {
+          "0": false,
+          "1": false
+        },
+        "chg": {
+          "0": true,
+          "1": false
+        },
+        "coll": true,
+        "ctx": {
+          "0": "Far",
+          "1": "Unknown"
+        },
+        "de_done": false,
+        "done6": {
+          "0": false,
+          "1": false
+        },
+        "flag": "Prohibited",
+        "held": {
+          "0": true,
+          "1": false
+        },
+        "ho": false,
+        "l6": {
+          "0": "Active",
+          "1": "Active"
+        },
+        "last": {
+          "0": "LNone",
+          "1": "LNone"
+        },
+        "mode": "KNone",
+        "nt": {
+          "0": false,
+          "1": false
+        },
+        "phase": "Running",
+        "raw": false,
+        "rde": false,
+        "ret": false,
+        "ret_done": false,
+        "rpend": false,
+        "to4": false,
+        "tries": {
+          "0": 0,
+          "1": 0
+        },
+        "trig": true,
+        "turn": {
+          "0": "AtNext",
+          "1": "AtNext"
+        },
+        "woke": {
+          "0": true,
+          "1": false
+        }
+      },
+      "action": {
+        "name": "env",
+        "params": {
+          "c": false,
+          "h": true,
+          "w": 0,
+          "x": "Far"
+        },
+        "loc": {
+          "line": 137,
+          "column": 3
+        }
+      },
+      "changes": {
+        "chg[0]": {
+          "from": false,
+          "to": true
+        },
+        "ctx[0]": {
+          "from": "Unknown",
+          "to": "Far"
+        },
+        "held[0]": {
+          "from": false,
+          "to": true
+        }
+      },
+      "blame": {
+        "guards": [],
+        "effects": []
+      }
+    },
+    {
+      "step": 3,
+      "state": {
+        "ad": {
+          "0": "Idle",
+          "1": "Idle"
+        },
+        "astop": {
+          "0": false,
+          "1": false
+        },
+        "can": {
+          "0": false,
+          "1": false
+        },
+        "chg": {
+          "0": true,
+          "1": false
+        },
+        "coll": true,
+        "ctx": {
+          "0": "Far",
+          "1": "Unknown"
+        },
+        "de_done": false,
+        "done6": {
+          "0": false,
+          "1": false
+        },
+        "flag": "Prohibited",
+        "held": {
+          "0": true,
+          "1": false
+        },
+        "ho": false,
+        "l6": {
+          "0": "Active",
+          "1": "Active"
+        },
+        "last": {
+          "0": "LWait",
+          "1": "LNone"
+        },
+        "mode": "KNone",
+        "nt": {
+          "0": false,
+          "1": false
+        },
+        "phase": "Running",
+        "raw": false,
+        "rde": false,
+        "ret": false,
+        "ret_done": false,
+        "rpend": false,
+        "to4": false,
+        "tries": {
+          "0": 0,
+          "1": 0
+        },
+        "trig": true,
+        "turn": {
+          "0": "AtNext",
+          "1": "AtNext"
+        },
+        "woke": {
+          "0": false,
+          "1": false
+        }
+      },
+      "action": {
+        "name": "next_wait",
+        "params": {
+          "w": 0
+        },
+        "loc": {
+          "line": 179,
+          "column": 3
+        }
+      },
+      "changes": {
+        "ad[0]": {
+          "from": "Working",
+          "to": "Idle"
+        },
+        "last[0]": {
+          "from": "LNone",
+          "to": "LWait"
+        },
+        "woke[0]": {
+          "from": true,
+          "to": false
+        }
+      },
+      "blame": {
+        "guards": [],
+        "effects": []
+      }
+    }
+  ],
+  "checked_to_depth": 3,
+  "completeness": "bounded",
+  "cost": {
+    "elapsed_s": 0.217413458,
+    "solver": {
+      "checks": 158,
+      "check_elapsed_s": 0.16334745800000006,
+      "conflicts": 1470,
+      "decisions": 11426,
+      "propagations": 470305,
+      "memory_mb": 21.92
+    },
+    "properties": [
+      {
+        "kind": "action_coverage",
+        "name": "begin_away",
+        "checks": 1,
+        "elapsed_s": 3.333e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "begin_day_end",
+        "checks": 1,
+        "elapsed_s": 3.709e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "begin_return",
+        "checks": 3,
+        "elapsed_s": 0.0033432500000000003
+      },
+      {
+        "kind": "action_coverage",
+        "name": "crash",
+        "checks": 1,
+        "elapsed_s": 5.542e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "done",
+        "checks": 6,
+        "elapsed_s": 0.002106707
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e1",
+        "checks": 2,
+        "elapsed_s": 0.00007595800000000001
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e2_done",
+        "checks": 3,
+        "elapsed_s": 0.003214584
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e2_notify",
+        "checks": 5,
+        "elapsed_s": 0.004076918
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_complete",
+        "checks": 3,
+        "elapsed_s": 0.001037958
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_mark",
+        "checks": 6,
+        "elapsed_s": 0.005782418
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_stop",
+        "checks": 6,
+        "elapsed_s": 0.0021683329999999997
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e3_timeout",
+        "checks": 3,
+        "elapsed_s": 0.003000584
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e4",
+        "checks": 3,
+        "elapsed_s": 0.004131042000000001
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e5",
+        "checks": 3,
+        "elapsed_s": 0.0034339590000000003
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e6",
+        "checks": 6,
+        "elapsed_s": 0.008428875
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e7",
+        "checks": 3,
+        "elapsed_s": 0.004896833
+      },
+      {
+        "kind": "action_coverage",
+        "name": "e8",
+        "checks": 3,
+        "elapsed_s": 0.0040887910000000005
+      },
+      {
+        "kind": "action_coverage",
+        "name": "env",
+        "checks": 1,
+        "elapsed_s": 0.000028334
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_can",
+        "checks": 5,
+        "elapsed_s": 0.0015771670000000002
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_roll",
+        "checks": 3,
+        "elapsed_s": 0.000133374
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_stop",
+        "checks": 6,
+        "elapsed_s": 0.003308957
+      },
+      {
+        "kind": "action_coverage",
+        "name": "next_wait",
+        "checks": 5,
+        "elapsed_s": 0.00039608199999999997
+      },
+      {
+        "kind": "action_coverage",
+        "name": "orch_dies",
+        "checks": 3,
+        "elapsed_s": 0.006269001
+      },
+      {
+        "kind": "action_coverage",
+        "name": "orch_rollover_done",
+        "checks": 3,
+        "elapsed_s": 0.003097042
+      },
+      {
+        "kind": "action_coverage",
+        "name": "orch_threshold",
+        "checks": 1,
+        "elapsed_s": 3.208e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s1",
+        "checks": 3,
+        "elapsed_s": 0.0026736650000000004
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s10",
+        "checks": 3,
+        "elapsed_s": 0.003601707
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s2",
+        "checks": 3,
+        "elapsed_s": 0.003949917
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s3",
+        "checks": 3,
+        "elapsed_s": 0.004555583
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s4",
+        "checks": 3,
+        "elapsed_s": 0.004279582
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s5",
+        "checks": 3,
+        "elapsed_s": 0.0032782510000000003
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s6_done",
+        "checks": 3,
+        "elapsed_s": 0.002673043
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s6_reconcile",
+        "checks": 6,
+        "elapsed_s": 0.007162165999999999
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s6_resume",
+        "checks": 12,
+        "elapsed_s": 0.010922709
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s7",
+        "checks": 3,
+        "elapsed_s": 0.003890125
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s8_done",
+        "checks": 3,
+        "elapsed_s": 0.0038634999999999997
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s8_item",
+        "checks": 3,
+        "elapsed_s": 0.000677417
+      },
+      {
+        "kind": "action_coverage",
+        "name": "s9",
+        "checks": 3,
+        "elapsed_s": 0.004132042
+      },
+      {
+        "kind": "action_coverage",
+        "name": "set_flag",
+        "checks": 1,
+        "elapsed_s": 3.459e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "start",
+        "checks": 3,
+        "elapsed_s": 0.004241417
+      },
+      {
+        "kind": "action_coverage",
+        "name": "tick_notify",
+        "checks": 1,
+        "elapsed_s": 4.25e-6
+      },
+      {
+        "kind": "deadlock",
+        "name": "deadlock",
+        "checks": 3,
+        "elapsed_s": 4.041e-6
+      },
+      {
+        "kind": "init",
+        "name": "initial_state",
+        "checks": 1,
+        "elapsed_s": 0.00081675
+      },
+      {
+        "kind": "partial_op",
+        "name": "X_r14_any_wake",
+        "checks": 3,
+        "elapsed_s": 0.000010541
+      },
+      {
+        "kind": "partial_op",
+        "name": "actions",
+        "checks": 6,
+        "elapsed_s": 0.030416041999999997
+      },
+      {
+        "kind": "trans",
+        "name": "X_r14_any_wake",
+        "checks": 4,
+        "elapsed_s": 0.007579292
+      }
+    ]
+  },
+  "trace_type": "trans",
+  "versions": {
+    "verifier": {
+      "name": "fslc-rust",
+      "version": "4.12.0"
+    },
+    "core": {
+      "name": "fsl-core",
+      "version": "4.12.0"
+    },
+    "solver": {
+      "name": "z3",
+      "backend": "native-z3",
+      "version": "Z3 4.16.0.0"
+    }
+  }
+}
+
+# exit code: 1
+# wall time: 0.3 s
