@@ -351,7 +351,7 @@ Japanese counterparts (`*-ja.md`) live next to each English document.
 
 ## 6. Migration order
 
-1. **Ledger and spec acceptance**: the orchestrator resolves O1–O7.
+1. **Ledger and spec acceptance**: O1–O7 resolved (§7).
 2. **Core in isolation**: children 1–4 (§8) against a scratch beads DB only.
 3. **Pilot**: baton drives one real worker on baton's own child tasks; the
    current orchestrator dispatches everything else. Pilot tasks carry label
@@ -368,25 +368,21 @@ Japanese counterparts (`*-ja.md`) live next to each English document.
 7. **Retire the current skill** and change the skills-repo couplings after the
    freeze is lifted.
 
-## 7. Open items
+## 7. Open items and their resolution
 
-For the orchestrator first (a human gate only if it cannot decide):
-- **O1** treatment of ledger rule sk-s2b0 (formal spec as runtime source),
-  which contradicts sk-9rop (followed here).
-- **O2** value of `orchestrator_midday_rollover`: H (human targets that assume
-  mid-day rollover) vs sk-3lo7.5.8 (human prohibition). The design supports
-  both; with `prohibited`, R12's spacing and daily-limit rows do not apply and
-  K is covered by the structured handoff at day start only.
-- **O3** whether the decision ledger moves into baton or stays in the current
-  skill's store (read-only from baton until decided).
-- **O4** who lifts the freeze for the skills-repo coupling changes and the
-  orchestrator trigger change, and when.
-- **O5** form of the one periodic trigger for `baton tick` (an OS scheduler
-  replacing the current Claude cron one for one, so quiet ticks wake no LLM),
-  and confirmation that this meets A's "no new cron".
-- **O6** identity of the independent evaluator for the baton trial.
-- **O7** pilot isolation: whether the current sweeps' alerts on pilot tasks are
-  acceptable noise during the pilot.
+The orchestrator decided O1–O7 on 2026-11-27 (comment on EPIC sk-v3qi); no
+human gate was needed. A later user decision on the same subject takes
+precedence over an earlier one.
+
+| Item | Question | Resolution |
+|---|---|---|
+| O1 | ledger rule sk-s2b0 (formal spec as runtime source) vs sk-9rop | follow sk-9rop (the later user decision): formal model for pre-verification and conformance, runtime `decide()` in TypeScript. Child 1 is not held. The orchestrator supersedes sk-s2b0 in the ledger before cutover (child 10). |
+| O2 | value of `orchestrator_midday_rollover`: H vs sk-3lo7.5.8 | `prohibited` (the sk-3lo7.5.8 prohibition is later than H). R12's spacing and daily-limit rows do not apply for now; K is covered by the structured handoff at day start. |
+| O3 | does the decision ledger move into baton | until cutover baton reads the current ledger read-only; whether to move it is decided in child 10. |
+| O4 | who lifts the freeze for the skills-repo couplings and the trigger change | the orchestrator, when child 10 starts. The minimum changes the rebuild needs (`watcher_launch.ts`, `herdr_read.ts`, `launch.py`, the periodic trigger) are within the user's rebuild instruction; anything beyond becomes a gate then. |
+| O5 | form of the periodic trigger for `baton tick` | decided when child 10 starts; during the pilot (child 9) `tick` is run by hand. If the chosen form does not fit A's "no new cron", it becomes a gate. |
+| O6 | independent evaluator | codex-audit (as for contract v1). |
+| O7 | current sweep/patrol alerts on pilot tasks | accepted as noise; only their count is recorded. |
 
 ## 8. Child tasks (ordered)
 
