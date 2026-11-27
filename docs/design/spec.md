@@ -395,7 +395,7 @@ Japanese counterparts (`*-ja.md`) live next to each English document.
 
 ## 6. Migration order
 
-1. **Ledger and spec acceptance**: O1–O7 resolved, O8 open (§7).
+1. **Ledger and spec acceptance**: O1–O8 resolved (§7).
 2. **Core in isolation**: children 1–4 (§8) against a scratch beads DB only.
 3. **Pilot**: baton drives one real worker on baton's own child tasks; the
    current orchestrator dispatches everything else. Pilot tasks carry label
@@ -414,7 +414,7 @@ Japanese counterparts (`*-ja.md`) live next to each English document.
 
 ## 7. Open items and their resolution
 
-The orchestrator decided O1–O7 on 2026-11-27 (comment on EPIC sk-v3qi); no
+The orchestrator decided O1–O8 on 2026-11-27 (comments on EPIC sk-v3qi and on the child tasks); no
 human gate was needed. A later user decision on the same subject takes
 precedence over an earlier one.
 
@@ -427,7 +427,7 @@ precedence over an earlier one.
 | O5 | form of the periodic trigger for `baton tick` | decided when child 10 starts; during the pilot (child 9) `tick` is run by hand. If the chosen form does not fit A's "no new cron", it becomes a gate. |
 | O6 | independent evaluator | codex-audit (as for contract v1). |
 | O7 | current sweep/patrol alerts on pilot tasks | accepted as noise; only their count is recorded. |
-| O8 | the local OpenTelemetry collector for L7 is a resident process: does it conflict with A's "no new standing/log/mirror task or cron"? | open, for the orchestrator. Proposal: it is a process, not a task or cron, and it replaces the current telemetry boundary setup rather than adding to it. |
+| O8 | the local OpenTelemetry collector for L7 is a resident process: does it conflict with A's "no new standing/log/mirror task or cron"? | not in conflict (orchestrator, 2026-11-27): it is a process, not a task or cron. It is started at day start (S9) and stopped at day end (E7); no cron is created for it. |
 
 ## 8. Child tasks (ordered)
 
@@ -464,7 +464,7 @@ Day start:
 | S6 | `RUN` adapter `resume` for each stopped worker in L6 (one per action) | ok → next worker; failed ×3 → `REPORT`, next worker; none left → S7 |
 | S7 | if rollover pending: `ROLLOVER` successor start and old-session retire | ok → S8 |
 | S8 | consume each handoff item (one action each) | all consumed → S9 |
-| S9 | enable the periodic trigger for `tick` | ok → S10 |
+| S9 | enable the periodic trigger for `tick` and start the L7 telemetry collector | ok → S10 |
 | S10 | `REPORT` day start | → `running` |
 
 Day end:
@@ -477,7 +477,7 @@ Day end:
 | E4 | `REPORT` the workers not confirmed `absent`; their L6 state stays as it is (never `stopped`), so S6 does not resume them; their open items go into the handoff | → E5 |
 | E5 | `RUN` usage record | ok → E6 |
 | E6 | write the structured handoff (all open items) | ok → E7 |
-| E7 | disable the periodic trigger | ok → E8 |
+| E7 | disable the periodic trigger and stop the L7 telemetry collector | ok → E8 |
 | E8 | `REPORT` day end | → `off` |
 
 S6 resumes only sessions whose L6 state is `stopped` (set by E3 after a
