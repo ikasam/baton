@@ -50,13 +50,17 @@ by the CLI, not tasks):
 - **L1 action log** `actions.jsonl`, append-only, written only by the baton CLI.
   Script-observed fields: action id, role, session, task, request, kind, command
   lines, input snapshot (L4, L5), issued_at, started_at (first L2 event of that
-  session after issue), done_at, and the hash of every text baton delivered to
-  a session (`send`, `notify`, dispatch prompt). Agent-supplied field: result.
+  session after issue), done_at, and a delivery record for every text baton
+  delivered to a session (`send`, `notify`, dispatch prompt): delivery id,
+  session, text hash, delivered_at. Agent-supplied field: result.
 - **L2 session transcripts**: the harness's own per-session files (Claude Code
   JSONL; Codex session logs). They hold user turns and every tool call. A
-  **human turn** is an L2 user turn whose text matches no delivered-text hash in
-  L1 and is not a harness insertion (task notifications, sub-agent hand-backs,
-  system reminders). Text baton sent is never a human turn.
+  **human turn** is an L2 user turn that is neither a harness insertion (task
+  notifications, sub-agent hand-backs, system reminders) nor matched to a
+  delivery record. A turn is matched by provenance, not by content alone: it is
+  the first user turn in that session after the record's delivered_at with the
+  same text hash, and each delivery record matches at most one turn. A human
+  who types the same text as a baton prompt is therefore still a human turn.
 - **L3 task store**: beads events and comments (assignments, status, gates,
   labels).
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`.

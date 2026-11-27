@@ -34,8 +34,8 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 
 記録（新しい cron、常設タスク、ミラータスクは作らない。L1 と L6 は CLI が書くファイルであり、タスクではない）:
 
-- **L1 アクションログ** `actions.jsonl`。追記専用で、baton CLI だけが書く。スクリプトが観測するフィールドは、action id、role、session、task、request、kind、コマンド行、入力スナップショット（L4、L5）、issued_at、started_at（発行後にそのセッションで最初に起きた L2 イベント）、done_at と、baton がセッションに届けたすべての文（`send`、`notify`、配車時の prompt）の hash である。エージェントが渡すフィールドは result である。
-- **L2 セッションの transcript**。ハーネス自身がセッションごとに持つファイル（Claude Code の JSONL、Codex のセッションログ）。ユーザーのターンと、すべてのツール呼び出しを含む。**人の発言**とは、L2 のユーザーのターンのうち、L1 の届けた文の hash のどれにも一致せず、ハーネスの差し込み（task の通知、sub-agent の hand-back、system reminder）でもないものをいう。baton が送った文は人の発言にならない。
+- **L1 アクションログ** `actions.jsonl`。追記専用で、baton CLI だけが書く。スクリプトが観測するフィールドは、action id、role、session、task、request、kind、コマンド行、入力スナップショット（L4、L5）、issued_at、started_at（発行後にそのセッションで最初に起きた L2 イベント）、done_at と、baton がセッションに届けたすべての文（`send`、`notify`、配車時の prompt）の届け出記録（delivery id、session、文の hash、delivered_at）である。エージェントが渡すフィールドは result である。
+- **L2 セッションの transcript**。ハーネス自身がセッションごとに持つファイル（Claude Code の JSONL、Codex のセッションログ）。ユーザーのターンと、すべてのツール呼び出しを含む。**人の発言**とは、L2 のユーザーのターンのうち、ハーネスの差し込み（task の通知、sub-agent の hand-back、system reminder）でもなく、届け出記録にも対応しないものをいう。対応は文の中身だけでなく出どころで決める。ある届け出記録に対応するのは、そのセッションで delivered_at より後の最初のユーザーのターンのうち、文の hash が同じものである。1 つの届け出記録が対応するターンは 1 つまでである。したがって、人が baton の prompt と同じ文を打っても、それは人の発言として数える。
 - **L3 タスクストア**。beads のイベントとコメント（assignment、status、ゲート、ラベル）。
 - **L4 ランタイムのスナップショット**。`next` と `tick` のたびに取る adapter の `state`。
 - **L5 使用量**。`next` と `tick` のたびに取るハーネスの使用量。
