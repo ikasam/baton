@@ -418,7 +418,7 @@ Day start:
 | Step | Action | Results → next |
 |---|---|---|
 | S1 | read the predecessor's structured handoff | ok → S2; missing → S2 with a `REPORT` |
-| S2 | `RUN` release of an unfinished day end | ok / none → S3 |
+| S2 | `RUN` release of the preceding lifecycle stop record (`day_end` or `away`), whether its shutdown completed or not, so workers get CAN actions again | ok / none → S3 |
 | S3 | `RUN` audit from the last cursor (catch-up of L2/L3 since day end) | ok → S4 |
 | S4 | `RUN` wake-due and overdue listing | ok → S5 |
 | S5 | `RUN` usage read (L5) | ok → S6; over limit → S6 with throttling set |
@@ -432,7 +432,7 @@ Day end:
 
 | Step | Action | Results → next |
 |---|---|---|
-| E1 | `RUN` create the day-end lifecycle record | ok → E2 |
+| E1 | `RUN` create the lifecycle record of kind `<k>` (`day_end`; `away` in away mode) | ok → E2 |
 | E2 | the lifecycle record of kind `<k>` (`day_end`, or `away` in away mode) makes every worker's `decide()` return `STOP <k>` at its next `next`; `notify` each worker that is `idle` now (a `working` worker is not interrupted: it reaches `STOP <k>` after its current action's `done`) | ok → E3 |
 | E3 | for each worker whose last action is `STOP <k>` (the same kind as the record) and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
 | E4 | `REPORT` the workers not confirmed `absent`; their L6 state stays as it is (never `stopped`), so S6 does not resume them; their open items go into the handoff | → E5 |
@@ -446,7 +446,7 @@ confirmed `absent`). A session left in another state by E4 is handled by the
 ordinary rules at day start (adapter `state` decides: `absent` → mark stopped
 and resume; still running → treat as working).
 
-Away mode = E1 (creating a lifecycle record of kind `away`, which makes
-workers' `decide()` return `STOP away`) then E2–E4; E5–E7 are skipped.
-Return = S2 (releases the `away` record, so workers get CAN actions again) then
-S3–S6.
+Away mode = E1–E4 with `<k>` = `away`; where E3 or E4 would go to E5, away
+mode goes to state `away` instead (E5–E8 are skipped, the periodic trigger
+stays enabled). Return = S2 (releases the `away` record) then S3–S6, then state
+`running` (S7–S10 are skipped).
