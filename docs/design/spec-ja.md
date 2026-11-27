@@ -318,8 +318,8 @@ O1〜O7 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi へのコメ
 | ステップ | アクション | 結果 → 次 |
 |---|---|---|
 | E1 | 日次終了のライフサイクル記録の作成を `RUN` する | ok → E2 |
-| E2 | 日次終了の記録があると、各 worker の `decide()` は次の `next` で `STOP day_end` を返す。いま `idle` の worker には `notify` する（`working` の worker は中断しない。今の操作の `done` のあとで `STOP day_end` に至る） | ok → E3 |
-| E3 | 最後の操作が `STOP day_end` で、adapter の `state` が `idle` の worker ごとに、adapter の `stop` を `RUN` する。`stop` が `absent` を確かめたら、L6 で `stopped` にする（`tick` により、最大 30 分） | 全員停止 → E5。タイムアウト → E4 |
+| E2 | 種類 `<k>`（`day_end`、離席モードでは `away`）のライフサイクル記録があると、各 worker の `decide()` は次の `next` で `STOP <k>` を返す。いま `idle` の worker には `notify` する（`working` の worker は中断しない。今の操作の `done` のあとで `STOP <k>` に至る） | ok → E3 |
+| E3 | 最後の操作が記録と同じ種類の `STOP <k>` で、adapter の `state` が `idle` の worker ごとに、adapter の `stop` を `RUN` する。`stop` が `absent` を確かめたら、L6 で `stopped` にする（`tick` により、最大 30 分） | 全員停止 → E5。タイムアウト → E4 |
 | E4 | `absent` を確かめられなかった worker を `REPORT` する。その L6 の状態は変えない（`stopped` にはしない）ので、S6 は再開しない。未完了の項目は handoff に入れる | → E5 |
 | E5 | 使用量の記録を `RUN` する | ok → E6 |
 | E6 | 構造化 handoff（すべての未完了項目）を書く | ok → E7 |

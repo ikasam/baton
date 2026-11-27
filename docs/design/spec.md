@@ -429,8 +429,8 @@ Day end:
 | Step | Action | Results → next |
 |---|---|---|
 | E1 | `RUN` create the day-end lifecycle record | ok → E2 |
-| E2 | the day-end record makes every worker's `decide()` return `STOP day_end` at its next `next`; `notify` each worker that is `idle` now (a `working` worker is not interrupted: it reaches `STOP day_end` after its current action's `done`) | ok → E3 |
-| E3 | for each worker whose last action is `STOP day_end` and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
+| E2 | the lifecycle record of kind `<k>` (`day_end`, or `away` in away mode) makes every worker's `decide()` return `STOP <k>` at its next `next`; `notify` each worker that is `idle` now (a `working` worker is not interrupted: it reaches `STOP <k>` after its current action's `done`) | ok → E3 |
+| E3 | for each worker whose last action is `STOP <k>` (the same kind as the record) and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
 | E4 | `REPORT` the workers not confirmed `absent`; their L6 state stays as it is (never `stopped`), so S6 does not resume them; their open items go into the handoff | → E5 |
 | E5 | `RUN` usage record | ok → E6 |
 | E6 | write the structured handoff (all open items) | ok → E7 |
