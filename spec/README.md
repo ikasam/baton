@@ -24,18 +24,13 @@ their verification results; the prose follows the models.
 
 ## How to run (from the repo root)
 
-Properties whose name starts with `X_` are expected to fail: each records a
-spec or reference defect with its counterexample (see "Defects found"). The
-main runs exclude them by name.
+No property is expected to fail any more (the `X_` properties of the first
+review became passing properties once the spec was fixed; see "Defects").
 
 ```
 fslc check spec/task.fsl
-fslc verify spec/task.fsl --depth 10 --vacuity error \
-  --exclude-property X_A3_worker_scope --exclude-property X_A6_feedback_recheck_any
-fslc verify spec/task.fsl --engine induction --depth 10 --vacuity error \
-  --exclude-property X_A3_worker_scope --exclude-property X_A6_feedback_recheck_any
-fslc verify spec/task.fsl --depth 10 --property X_A3_worker_scope          # expected: violated
-fslc verify spec/task.fsl --depth 10 --property X_A6_feedback_recheck_any  # expected: violated
+fslc verify spec/task.fsl --depth 10 --vacuity error
+fslc verify spec/task.fsl --engine induction --depth 10 --vacuity error
 
 fslc check spec/request.fsl
 fslc verify spec/request.fsl --depth 16 --vacuity error
@@ -47,7 +42,7 @@ fslc verify spec/routing.fsl --engine induction --depth 12 --vacuity error
 
 fslc check spec/lifecycle.fsl
 # safety, unbounded (all invariants and trans properties); the exact
-# --exclude-property list (every leadsTo, reachable and X_ property) is on
+# --exclude-property list (every leadsTo and reachable property) is on
 # line 1 of results/lifecycle-verify-induction.txt
 fslc verify spec/lifecycle.fsl --engine induction --depth 3 --exclude-property ...
 # reachability witnesses and safety to depth 32 (several minutes)
@@ -57,17 +52,11 @@ fslc verify spec/lifecycle.fsl --depth 12 --exclude-property ...   # see results
 fslc verify spec/results/variants/lc-e3w-w2-live.fsl --depth 10 ...
 fslc verify spec/results/variants/lc-off-w1-live.fsl --depth 14 ...
 fslc verify spec/results/variants/lc-away-w1-live.fsl --depth 12 ...
-fslc verify spec/lifecycle.fsl --depth 8 --property X_r14_no_repeat_stop   # expected: violated
-fslc verify spec/lifecycle.fsl --depth 8 --property X_r14_any_wake         # expected: violated
 
-fslc mutate spec/results/variants/task-mut.fsl --depth 10 --max-mutants 5000
+fslc mutate spec/task.fsl --depth 10 --max-mutants 5000
 fslc mutate spec/request.fsl --depth 14 --max-mutants 5000
 fslc mutate spec/routing.fsl --depth 10 --max-mutants 5000
 ```
-
-`results/task-mutate.txt` was produced from an identical copy of
-`results/variants/task-mut.fsl` in an untracked scratch directory; its line 1
-shows that path.
 
 Lifecycle mutation uses its own catalog (see "Mutation"); the scripts in
 `results/mutation/` regenerate and judge it.
@@ -82,8 +71,7 @@ models run with `--vacuity error`.
 
 Result key: **proved** = unbounded induction proof (invariant / trans, or
 ranked leadsTo); **bounded N** = no violation up to depth N (BMC, lasso-shaped
-runs for leadsTo); **witnessed @N** = reachable at step N; **violated** =
-counterexample recorded (expected, `X_` properties only). Raw files:
+runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 `results/<model>-*.txt`.
 
 ### task.fsl
@@ -95,12 +83,14 @@ counterexample recorded (expected, `X_` properties only). Raw files:
 | A1 only the orchestrator dispatches (new holder as hooked) | 3.3 DISPATCH, R11(3); reference | proved |
 | A2 in_progress is entered only by the agent that becomes holder, on its own or an unassigned task | reference (start) | proved |
 | A3 a worker never takes or reassigns another live worker's task | C (EPIC owner end to end); reference | proved |
+| A3c a worker brings a deferred or parked task back only if it holds it or is its remembered holder | 3.2 Task (T1) | proved |
 | A4 the user's open task leaves the user only by the orchestrator | reference (release never on the user's task) | proved |
 | A5 closing only by the user, the holder or the orchestrator; the orchestrator never closes a live worker's started task | reference (close) | proved |
-| A6 a user-feedback task closed by an agent carries a recheck (started work) | R15; reference | proved |
+| A3b a worker never changes the status of another live worker's task (defer / undefer only its own), except the mechanical unblock | 3.2 Task (T1) | proved |
+| A6 closing or dropping a user-feedback task records a recheck (the user closing it is exempt) | 3.2 Task (T2), R15 | proved |
 | A7 the user only closes or reopens | reference | proved |
 | A8 a blocker is added only by the holder or the orchestrator | 3.3 event table; reference | proved |
-| A9 deferred only by an agent; the user's task only by the orchestrator with a date | reference, I8 | proved |
+| A9 deferred only by an agent; the user's task only by the orchestrator | reference, I8 | proved |
 | A10 events outside the wrapper change no holder (except giving an open task to the user) and change status only by a dated wake | 3.1 "all writes go through baton" | proved |
 | A11 needs-reply is set only when a task is given to the user | reference | proved |
 | A12 ask-user closes the work task, which was hooked / in progress and held by the asker | reference (ask_user) | proved |
@@ -112,12 +102,10 @@ counterexample recorded (expected, `X_` properties only). Raw files:
 | E5 taking back an in-progress task changes the holder | reference (takeback) | proved |
 | E6 a new worker holder gets the task hooked or in progress | reference | proved |
 | E7 in_progress <=> started; hooked => not started | reference | proved |
+| E8 every deferred task is dated and waits on no other task | 3.2 Task (D3) | proved |
 | L_snooze_returns: a dated defer returns by itself | I8's reason | proved (ranked, helpful `wake`) |
 | L_unblock_window: the blocked window ends | R6 for the owner; 3.3 | bounded 10 |
-| R_* (13 witnesses: confirm asked, unblock window, user blocked / snoozed, takeback of a gone holder, each authority actually usable, ...) | 3.2 | witnessed @1-3 |
-| X_A3_worker_scope | reference rule (comment of `block`) | violated @2 (finding T1) |
-| X_A6_feedback_recheck_any | reference rule, R15 | violated @2 (finding T2) |
-| X_agent_task_deferred, X_agent_task_dated (witnesses) | 3.2 "deferred only for a human-held wait" | witnessed @2 (defect D3) |
+| R_* (15 witnesses: confirm asked, unblock window, user blocked / snoozed, takeback of a gone holder, a dated park of an agent's task, each authority actually usable, ...) | 3.2 | witnessed @1-3 |
 
 ### request.fsl
 
@@ -176,16 +164,17 @@ counterexample recorded (expected, `X_` properties only). Raw files:
 | P_stop_kind, P_stop_kind_away | 3.2 step 0, E1 | proved |
 | P_wait_reason: WAIT only with a wake source, no work CAN, no record, no rollover reason | 3.2 step 4, R11(1) | proved |
 | P_roll_reason: rollover only for reason 1 / 2, never with a work CAN or a record; missing evidence never counts | 3.2 steps 1-3, R13 | proved |
-| P_r14_no_empty_wake: a notified worker whose inputs did not change never gets WAIT first | R14 | proved |
+| P_r14_no_empty_wake: a notified worker whose inputs did not change never gets WAIT first (R14 counts only that case) | R14 (D2) | proved |
+| P_r14_no_repeat_stop: no notify wakes a worker that already got STOP <k> under the current record instance | R14, Appendix A E2 (D1) | proved |
+| P_stop_instance: the record-instance flag means the last action is STOP of the active record's kind | Appendix A E2 | proved |
+| P_s6_absent_again_counts: a session resumed with ok and absent again counts as a failed attempt | Appendix A S6 (D5) | proved |
 | L_stop_reached: a worker reaches STOP <k> (or is gone / record released / off) | Appendix A E2 | bounded 12 (main), 10 (E3 start, 2 workers) |
 | L_e3_completes: E3 finishes without the timeout | Appendix A E3 | bounded 12 (main), 10 (E3 start, 2 workers) |
 | L_day_end: E1 reaches off or away | Appendix A | bounded 12 (main), 12 (away start, 1 worker) |
 | L_day_start: S1 / S2 reach running | Appendix A S1-S10, return | bounded 12 (main: the return path from S2), 14 (off start, 1 worker: from S1), 12 (away start, 1 worker) |
 | L_r6_woken: an idle worker with a work CAN is woken by tick | R6 | bounded 12 (main) and in each variant |
 | L_rpend_at_day_start | 3.2 Orchestrator, S7 | bounded 14 (off start, 1 worker) |
-| R_* (14 witnesses: day end then day start, away and return, timeout paths, E3 marks a crashed worker, S6 report, handoff consumed, rollover when allowed, pending rollover while prohibited, worker WAIT / CAN / ROLLOVER) | Appendix A, 3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
-| X_r14_no_repeat_stop | R14, Appendix A E2 | violated @5 (defect D1) |
-| X_r14_any_wake | R14, 3.1 tick | violated (defect D2) |
+| R_* (15 witnesses: day end then day start, away and return, timeout paths, E2 skipping a worker that already has STOP <k>, E3 marks a crashed worker, S6 report, handoff consumed, rollover when allowed, pending rollover while prohibited, worker WAIT / CAN / ROLLOVER) | Appendix A, 3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
 
 ## Liveness
 
@@ -220,7 +209,7 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 
 | Model | Catalog and what was sampled | Judged | Killed | Kill rate | Raw |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10, on `results/variants/task-mut.fsl` (= `task.fsl` without the two `X_` lines) | 784 (all) | 510 | 65.1 % (first version 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10 (re-run in full after the spec fixes: the builtin catalog cannot be limited to the changed actions) | 773 (all) | 493 | 63.8 % (before the fixes 65.1 % of 784; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 | 265 (all) | 239 | 90.2 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | external catalog (below), 822 mutants covering every action and every definition guards read; 797 judged | 797 | 618 | 77.5 % | `results/mutation/lifecycle-mutation-summary.txt` |
@@ -256,16 +245,32 @@ were judged with one worker only. Wall time: about 100 minutes for all four
 models together (the lifecycle stages ran at most 2 fslc processes at once
 after the load limit).
 
+**Lifecycle re-run after the spec fixes (changed actions only).** The fixes
+changed `next_stop`, `e1`, `e2_notify`, `e2_done`, `s2` (record-instance flag
+`sr`, D1) and `s6_reconcile` (D5). The catalog was regenerated
+(`results/mutation/catalog-rerun.json`, 840 mutants) and only the 169 mutants
+of these six actions were judged, on four rebuilt one-worker variants
+(`results/mutation/rerun/`: `running` for the five other than `s6_reconcile`, E3
+with a working worker for `e2_done` / `next_stop`, S6 for `s6_reconcile`,
+away for `e1`, `e2_*`, `next_stop`, `s2`). 161 placed and judged, 132 killed:
+82.0 % for these actions (the same six actions in the first run: 116 of 146,
+79.5 %). The 29 survivors (`results/mutation/lifecycle-mutation-rerun-summary.txt`):
+6 fair removals and 17 disabled or stalled steps (liveness-only; among them
+the removal of `nt[w] = true`, now redundant because `sr` already keeps a
+stopped worker from a second notify), 6 ghost writes (`woke`, `chg`). The
+other 671 mutants of the 840 were not re-run; their results from the first
+run stand.
+
 **Survivors, explained** (per mutant in the raw files):
 
-- `task.fsl` (274), classified by `results/mutation/explain.py`: each survivor
+- `task.fsl` (280, after the spec fixes), classified by `results/mutation/explain.py`: each survivor
   is rebuilt and compared with `fslc diff --depth 10` (both refinement
-  directions). 36 equivalent (no semantic change: redundant guards such as
-  `start`'s status test, dead branches of `wake` / `undefer`), 39 ghost-only
-  (writes of `act` / `gone` / `rc`), 16 init (the mutated initial state is a
-  reachable state, or `confirm_asked`, an informational field), 102 subset
+  directions). 48 equivalent (no semantic change: redundant guards such as
+  `start`'s status test, dead branches of `wake` / `undefer`), 36 ghost-only
+  (writes of `act` / `gone` / `rc`), 15 init (the mutated initial state is a
+  reachable state, or `confirm_asked`, an informational field), 101 subset
   (the mutant only removes behaviour: a safety property cannot kill it; a
-  stronger reachable could), 81 superset (adds behaviour no property
+  stronger reachable could), 80 superset (adds behaviour no property
   forbids). The superset group, reviewed by cluster: `drop` / `close` of a
   task in a state that only changes ghosts (closing a closed task, `close` of
   an unstarted own task, indistinguishable in state from `drop`); `release`
@@ -288,7 +293,7 @@ after the load limit).
   / stalled: the lifecycle mutation oracle has no `leadsTo`, too slow for
   ~800 mutants; the same steps are covered by the bounded `leadsTo` runs),
   19 env-subset (restricts a never-fair environment action), 15 ghost-only
-  (the `woke` / `chg` ones are killed only by the excluded `X_r14`
+  (the `woke` / `chg` ones were killed only by the then-excluded R14
   properties), 8 init-reachable, 7 now killed by `P_last_recorded` and
   `P_handoff_region` (added after the run from these survivors), 6 related to
   defect D1 (a stale last action after a resume), 5 equivalent, 2 shared-def
@@ -322,91 +327,50 @@ after the load limit).
   handoff (one flag) are not modeled. Step failures with "REPORT and stop at
   that step" are not modeled; the orchestrator session ending mid-shutdown is
   (`orch_dies`).
-- S6 reading (Appendix A leaves it open): a worker that S6 resumed with `ok`
-  and that died again in the same S6 is marked stopped but not resumed again
-  in that S6 (`done6`). Under the other reading (resume it again) a crash loop
-  keeps S6 from finishing, and `L_day_start` would fail.
-- Routing: "always followed by RULE_REVIEW" is modeled as "RULE_REVIEW is the
-  role's next action" (no new decision starts first). Accuracy of Jev and the
-  LLM, thresholds, and "Jev only on short facts" are outside the model.
-- Task authority properties (A1-A13) state the reference wrapper's rules as
-  its comments document them; the spec does not list actor rules.
+- S6: a session resumed with `ok` that is absent again is marked stopped
+  and counted as a failed attempt; after 3 failures it is reported (spec
+  Appendix A S6), so a crash loop cannot keep S6 from finishing.
+- Routing: RULE_REVIEW is the role's next action (no new decision starts
+  first), as section 3.5 now says. Accuracy of Jev and the LLM, thresholds,
+  and "Jev only on short facts" are outside the model.
+- Task authority properties A1-A13 state the reference wrapper's rules as its
+  comments document them; A3b and A6 follow the two rules section 3.2
+  tightens (T1, T2), and the model's `defer`, `undefer` and `drop` were
+  changed to match. `sr` (lifecycle) stands for the record id L1 stores
+  with each STOP.
 - Ghost variables (`act`, `gone`, `rc` in task; `by`, `tok` in routing;
   `received` in request; `astop`, `woke`, `chg`, `to4`, `de_done`,
   `ret_done` in lifecycle) are never read by a guard. `AUX_*` invariants are
   induction helpers, not spec properties.
 
-## Defects found
+## Defects
 
-The spec text was not changed. Each item has a counterexample or witness in
-`results/` and a suggested fix.
+The defects found in the first review (D1-D6, T1, T2) are fixed in the spec
+text, and the models now check them as passing properties:
 
-Spec defects:
+| Fix (spec section) | Checked by |
+|---|---|
+| D1 E2 skips a worker that already got STOP <k> under this record instance (Appendix A E2) | `P_r14_no_repeat_stop`, `P_stop_instance`, `R_e2_skips_stopped` (lifecycle) |
+| D2 R14 counts an empty wake-up only with equal input snapshots (1 R14) | `P_r14_no_empty_wake` (lifecycle) |
+| D3 deferred = dated wait or human-held wait, never a wait on another task (3.2 Task) | `E8_deferred_dated`, `E2_defer_entry`, I8 (task) |
+| D5 a resumed session absent again counts as a failed S6 attempt (Appendix A S6) | `P_s6_absent_again_counts`, `L_day_start` (lifecycle) |
+| D6 RULE_REVIEW is the role's next action, also after a human gate answer (3.5) | `D_review_before_next`, `D_llm_then_review`, `D_human_then_review` (routing) |
+| T1 a worker defers / undefers only a task it holds (3.2 Task) | `A3b_worker_scope`, `A3c_worker_undefer_own`, `A3c_handback_by_holder` (task) |
+| T2 closing or dropping a user-feedback task records a recheck (3.2 Task, R15) | `A6_feedback_recheck` (task) |
 
-- **D1. E2 re-sends a STOP the worker already has (Appendix A E2, R14).** E2
-  notifies "each worker that is idle now". A worker that was working at E1
-  finishes its action during E2, gets `STOP <k>` from its `next` and goes idle;
-  E2 then notifies it, and its next `next` returns the same `STOP <k>`: an LLM
-  wake-up R14 counts. Counterexample (5 steps): begin day end, tick notifies
-  worker 1, E1, worker 1 `next` -> STOP day_end, E2 notifies worker 1
-  (`results/lifecycle-X_r14_no_repeat_stop.txt`). Suggested fix: E2 notifies
-  only idle workers whose last action is not `STOP <k>` issued under the
-  current record (identify the record instance in L1, so a STOP from an
-  earlier record of the same kind does not count either).
-- **D2. R14 = 0 cannot be guaranteed when inputs change between `tick` and
-  `next` (section 1 R14, 3.1 tick).** tick notifies a worker whose `decide()` is
-  actionable; before the woken worker runs `next`, another write (another
-  worker takes the task, the wake source changes) can make its `decide()`
-  WAIT. Counterexample: `results/lifecycle-X_r14_any_wake.txt`. With the
-  inputs unchanged the property holds (`P_r14_no_empty_wake`, proved).
-  Suggested fix: R14 counts a wake-up only if the L1 input snapshot of the
-  notify equals that of the first `next`; or state R14 as a rate with the race
-  counted separately.
-- **D3. "deferred only for a human-held wait" conflicts with I1-I10 (3.2
-  Task).** The ported rules defer an agent's task waiting for usage and park an
-  agent's own task with a date (`wake_to`, I10); I10 is meaningless otherwise.
-  Witnesses: `X_agent_task_deferred`, `X_agent_task_dated` (2 steps,
-  `results/task-verify-depth10.txt`). Suggested fix: say "deferred: a wait
-  for a date or for usage; a task held by the user is deferred only with a
-  date (I8)", or drop agent defers and I10 together.
-- **D4. "the next tick retries from it" cannot happen while the trigger is
-  off (Appendix A, preamble).** A failed step stops and waits for the next
-  `tick`, but the trigger is disabled from E7 until S9: a failure at E8 or at
-  S1-S8 of a day start after a day end is never retried. Found by reading;
-  step failures are not modeled. Suggested fix: steps before S9 and after E7
-  are retried by the next `baton next` of the orchestrator (or by the human),
-  not by `tick`.
+Not modeled:
 
-Ambiguities (modeled one way, stated in "Known limits"):
+- **D4** (Appendix A preamble: while the trigger is off, a failed step is
+  retried at the next day start). Step failures are not in the lifecycle
+  model, so this rule is not checked.
 
-- **D5. S6 and a session that dies again right after its resume.** "ok ->
-  next worker" vs "absent -> mark stopped and resume". The model does not
-  resume it again in the same S6; the other reading allows an endless
-  resume / crash loop. Suggested fix: count every resume attempt (not only
-  failures) toward the 3 tries.
-- **D6. "always followed by RULE_REVIEW" (3.5 step 3).** Modeled as "the
-  role's next action"; if another decision may come first, a repeated scene
-  can reach the LLM again before the rule exists. Suggested fix: say "is the
-  role's next action".
+Open readings (modeled one way; say so in the spec if the other is meant):
 
-Findings in the ported reference rules (not the spec; the model keeps the
-reference behaviour and records the counterexample):
-
-- **T1. A worker may defer or undefer another live worker's task.**
-  `defer(until=false)` and `undefer` check only that the actor is an agent,
-  against the reference's own rule "a worker may not stop another worker's
-  task". Counterexample (2 steps): AgentA starts, AgentB defers it
-  (`results/task-X_A3_worker_scope.txt`). Suggested fix: both require the
-  actor to be the holder (or the remembered holder) or the orchestrator.
-- **T2. `drop` closes a user-feedback task without a recheck.** `close` and
-  `ask_user` require a recheck for a user-feedback task closed by an agent;
-  `drop` (not started) does not, so the user's feedback can be closed with no
-  record (R15). Counterexample (2 steps): mark user feedback, the orchestrator
-  drops it (`results/task-X_A6_feedback_recheck_any.txt`). Suggested fix:
-  `drop` refuses a user-feedback task, or requires the recheck text too.
-
-First-version defects that the current spec has fixed and the models now
-check: work CAN vs actionable (`P_can_issued`, `P_notify`, `P_roll_reason`),
-E1 replaces any record (`P_one_record`), E3 marks absent workers stopped
-(`L_e3_completes`, `R_e3_absent_marked`; the old rule fails the liveness, see
-"Liveness"), decide() step 0 (`P_can_issued`, `P_stop_kind`).
+- **A6 and the user.** The model lets the user close their own user-feedback
+  task without a recheck (the user is the source of the feedback). Section
+  3.2 says "closing or dropping a task labeled user-feedback requires a
+  recorded recheck" without naming the actor.
+- **D3 and the undated usage wait.** The model drops the reference's
+  undated usage defer (`until = false`): every defer is dated, a usage wait
+  carrying the usage reset as its date. If baton keeps an undated usage
+  wait, 3.2 should name it.

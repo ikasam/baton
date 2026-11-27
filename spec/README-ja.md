@@ -24,17 +24,13 @@ English: [README.md](README.md)。このモデルは
 
 ## 実行方法 (リポジトリのルートから)
 
-名前が `X_` で始まる性質は失敗が想定されている。それぞれ spec または参照ルールの
-欠陥を反例つきで記録する (「見つかった欠陥」を参照)。主な実行では名前で除外する。
+失敗が想定される性質はもうない (最初のレビューの `X_` の性質は、spec の修正後に
+通る性質になった。「欠陥」を参照)。
 
 ```
 fslc check spec/task.fsl
-fslc verify spec/task.fsl --depth 10 --vacuity error \
-  --exclude-property X_A3_worker_scope --exclude-property X_A6_feedback_recheck_any
-fslc verify spec/task.fsl --engine induction --depth 10 --vacuity error \
-  --exclude-property X_A3_worker_scope --exclude-property X_A6_feedback_recheck_any
-fslc verify spec/task.fsl --depth 10 --property X_A3_worker_scope          # 想定: violated
-fslc verify spec/task.fsl --depth 10 --property X_A6_feedback_recheck_any  # 想定: violated
+fslc verify spec/task.fsl --depth 10 --vacuity error
+fslc verify spec/task.fsl --engine induction --depth 10 --vacuity error
 
 fslc check spec/request.fsl
 fslc verify spec/request.fsl --depth 16 --vacuity error
@@ -46,7 +42,7 @@ fslc verify spec/routing.fsl --engine induction --depth 12 --vacuity error
 
 fslc check spec/lifecycle.fsl
 # 安全性、無限深さ (すべての invariant と trans)。正確な --exclude-property の
-# 一覧 (すべての leadsTo、reachable、X_ の性質) は
+# 一覧 (すべての leadsTo と reachable) は
 # results/lifecycle-verify-induction.txt の 1 行目
 fslc verify spec/lifecycle.fsl --engine induction --depth 3 --exclude-property ...
 # 到達可能性の証跡と深さ 32 までの安全性 (数分)
@@ -56,16 +52,11 @@ fslc verify spec/lifecycle.fsl --depth 12 --exclude-property ...   # results/lif
 fslc verify spec/results/variants/lc-e3w-w2-live.fsl --depth 10 ...
 fslc verify spec/results/variants/lc-off-w1-live.fsl --depth 14 ...
 fslc verify spec/results/variants/lc-away-w1-live.fsl --depth 12 ...
-fslc verify spec/lifecycle.fsl --depth 8 --property X_r14_no_repeat_stop   # 想定: violated
-fslc verify spec/lifecycle.fsl --depth 8 --property X_r14_any_wake         # 想定: violated
 
-fslc mutate spec/results/variants/task-mut.fsl --depth 10 --max-mutants 5000
+fslc mutate spec/task.fsl --depth 10 --max-mutants 5000
 fslc mutate spec/request.fsl --depth 14 --max-mutants 5000
 fslc mutate spec/routing.fsl --depth 10 --max-mutants 5000
 ```
-
-`results/task-mutate.txt` は、`results/variants/task-mut.fsl` と同一のコピーを
-追跡外の作業ディレクトリに置いて作った。1 行目にはそのパスが出る。
 
 lifecycle の mutation は独自のカタログを使う (「mutation」を参照)。
 `results/mutation/` のスクリプトで再生成し判定する。
@@ -79,8 +70,8 @@ vacuity probe が状態数の上限に達し、判定ではなく `vacuity_probe
 
 結果の凡例: **proved** = 帰納法による無限深さの証明 (invariant / trans、または
 ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。leadsTo は
-投げ縄形の実行)。**witnessed @N** = N ステップで到達可能。**violated** = 反例を
-記録 (想定どおり。`X_` の性質のみ)。生の出力は `results/<model>-*.txt`。
+投げ縄形の実行)。**witnessed @N** = N ステップで到達可能。生の出力は
+`results/<model>-*.txt`。
 
 ### task.fsl
 
@@ -91,12 +82,14 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | A1 dispatch (新しい保持者に hooked で渡す) は orchestrator だけ | 3.3 DISPATCH、R11(3)、参照 | proved |
 | A2 in_progress に入れるのは保持者になる agent だけ。対象は自分の task か未割り当ての task | 参照 (start) | proved |
 | A3 worker は別の生きている worker の task を取らない・付け替えない | C (EPIC を最後まで担う)、参照 | proved |
+| A3c worker が deferred / 保留中の task を戻せるのは、自分が保持するか記憶された保持者である場合だけ | 3.2 Task (T1) | proved |
 | A4 user の open な task が user から離れるのは orchestrator による場合だけ | 参照 (user の task は release しない) | proved |
 | A5 閉じるのは user、保持者、orchestrator だけ。orchestrator は生きている worker の着手済み task を閉じない | 参照 (close) | proved |
-| A6 agent が閉じる user-feedback の task には recheck がある (着手済みの作業) | R15、参照 | proved |
+| A3b worker は別の生きている worker の task の状態を変えない (defer / undefer は自分の task だけ)。機械的な unblock を除く | 3.2 Task (T1) | proved |
+| A6 user-feedback の task を閉じる・drop するときは recheck を記録する (user 本人が閉じる場合は除く) | 3.2 Task (T2)、R15 | proved |
 | A7 user は閉じるか再開するだけ | 参照 | proved |
 | A8 blocker を足すのは保持者か orchestrator だけ | 3.3 のイベント表、参照 | proved |
-| A9 defer は agent だけ。user の task は orchestrator が日付つきでだけ | 参照、I8 | proved |
+| A9 defer は agent だけ。user の task は orchestrator だけ | 参照、I8 | proved |
 | A10 wrapper 外のイベントは保持者を変えず (open な task を user に渡す場合を除く)、状態は日付による起床でだけ変える | 3.1「書き込みはすべて baton を通る」 | proved |
 | A11 needs-reply が付くのは task を user に渡したときだけ | 参照 | proved |
 | A12 ask-user は作業 task を閉じる。その task は hooked / in_progress で、尋ねた agent が保持していた | 参照 (ask_user) | proved |
@@ -108,12 +101,10 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | E5 in_progress の task を取り戻すと保持者が変わる | 参照 (takeback) | proved |
 | E6 新しい worker の保持者には hooked か in_progress で渡る | 参照 | proved |
 | E7 in_progress <=> started、hooked => 未着手 | 参照 | proved |
+| E8 deferred の task はすべて日付つきで、別の task を待たない | 3.2 Task (D3) | proved |
 | L_snooze_returns: 日付つき defer は自分で戻る | I8 の理由 | proved (ranking、helpful `wake`) |
 | L_unblock_window: blocked の窓は終わる | owner にとっての R6、3.3 | bounded 10 |
-| R_* (13 個の証跡: 確認依頼、unblock の窓、user の blocked / snoozed、離脱した保持者からの takeback、各権限が実際に使えること など) | 3.2 | witnessed @1-3 |
-| X_A3_worker_scope | 参照ルール (`block` のコメント) | violated @2 (発見 T1) |
-| X_A6_feedback_recheck_any | 参照ルール、R15 | violated @2 (発見 T2) |
-| X_agent_task_deferred、X_agent_task_dated (証跡) | 3.2「deferred は人が保持する待ちだけ」 | witnessed @2 (欠陥 D3) |
+| R_* (15 個の証跡: 確認依頼、unblock の窓、user の blocked / snoozed、離脱した保持者からの takeback、agent の task の日付つき保留、各権限が実際に使えること など) | 3.2 | witnessed @1-3 |
 
 ### request.fsl
 
@@ -172,16 +163,17 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_stop_kind、P_stop_kind_away | 3.2 手順 0、E1 | proved |
 | P_wait_reason: WAIT は wake source があり、作業の CAN も、レコードも、rollover の理由もないときだけ | 3.2 手順 4、R11(1) | proved |
 | P_roll_reason: rollover は理由 1 / 2 のときだけで、作業の CAN やレコードがあるときは出さない。根拠がなければ数えない | 3.2 手順 1-3、R13 | proved |
-| P_r14_no_empty_wake: 入力が変わっていない notify 後の worker は、最初に WAIT を受けない | R14 | proved |
+| P_r14_no_empty_wake: 入力が変わっていない notify 後の worker は、最初に WAIT を受けない (R14 が数えるのはこの場合だけ) | R14 (D2) | proved |
+| P_r14_no_repeat_stop: 現在のレコードの実体のもとですでに STOP <k> を受けた worker は、どの notify でも起こさない | R14、付録 A E2 (D1) | proved |
+| P_stop_instance: レコード実体のフラグは、最後の action が有効なレコードの種類の STOP であることを表す | 付録 A E2 | proved |
+| P_s6_absent_again_counts: ok で resume した後に再び absent になった session は失敗 1 回に数える | 付録 A S6 (D5) | proved |
 | L_stop_reached: worker は STOP <k> に達する (または消える / レコード解放 / off) | 付録 A E2 | bounded 12 (main)、10 (E3 開始、worker 2) |
 | L_e3_completes: E3 は timeout なしで終わる | 付録 A E3 | bounded 12 (main)、10 (E3 開始、worker 2) |
 | L_day_end: E1 から off か away に達する | 付録 A | bounded 12 (main)、12 (away 開始、worker 1) |
 | L_day_start: S1 / S2 から running に達する | 付録 A S1-S10、return | bounded 12 (main: S2 からの return の経路)、14 (off 開始、worker 1: S1 から)、12 (away 開始、worker 1) |
 | L_r6_woken: 作業の CAN を持つ idle の worker は tick に起こされる | R6 | bounded 12 (main) と各 variant |
 | L_rpend_at_day_start | 3.2 Orchestrator、S7 | bounded 14 (off 開始、worker 1) |
-| R_* (14 個の証跡: day end から day start、away と return、timeout の経路、E3 が crash した worker を stopped にする、S6 の REPORT、handoff の消費、allowed での rollover、prohibited での rollover 保留、worker の WAIT / CAN / ROLLOVER) | 付録 A、3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
-| X_r14_no_repeat_stop | R14、付録 A E2 | violated @5 (欠陥 D1) |
-| X_r14_any_wake | R14、3.1 tick | violated (欠陥 D2) |
+| R_* (15 個の証跡: day end から day start、away と return、timeout の経路、すでに STOP <k> を持つ worker を E2 が飛ばす、E3 が crash した worker を stopped にする、S6 の REPORT、handoff の消費、allowed での rollover、prohibited での rollover 保留、worker の WAIT / CAN / ROLLOVER) | 付録 A、3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
 
 ## liveness
 
@@ -213,7 +205,7 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 
 | モデル | カタログと抽出したもの | 判定 | killed | kill rate | 生出力 |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10。対象は `results/variants/task-mut.fsl` (= `task.fsl` から `X_` の 2 行を除いたもの) | 784 (全数) | 510 | 65.1 % (初版 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10 (spec の修正後に全数を再実行。組み込みカタログは変更した action だけに絞れない) | 773 (全数) | 493 | 63.8 % (修正前は 784 個中 65.1 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 | 265 (全数) | 239 | 90.2 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 822 個のうち 797 個を判定 | 797 | 618 | 77.5 % | `results/mutation/lifecycle-mutation-summary.txt` |
@@ -245,15 +237,29 @@ worker 1 つの variant (深さ 8) で判定する。段階 B は生き残りを
 の `forall`) は worker 1 つでだけ判定した。所要時間: 4 モデル合計で約 100 分
 (負荷上限のあと、lifecycle の各段階は fslc を同時に 2 つまでしか動かさなかった)。
 
+**spec の修正後の lifecycle の再実行 (変更した action のみ)。** 修正で変わった
+のは `next_stop`、`e1`、`e2_notify`、`e2_done`、`s2` (レコード実体のフラグ `sr`、
+D1) と `s6_reconcile` (D5)。カタログを作り直し (`results/mutation/catalog-rerun.json`、
+840 個)、この 6 つの action の 169 個だけを、作り直した worker 1 つの variant 4 つ
+(`results/mutation/rerun/`: `s6_reconcile` 以外の 5 つは `running`、`e2_done` /
+`next_stop` は worker が作業中の E3、`s6_reconcile` は S6、`e1`、`e2_*`、
+`next_stop`、`s2` は away) で判定した。配置・判定 161 個、killed 132 個で、これらの
+action では 82.0 % (初回の同じ 6 つの action では 146 個中 116 個、79.5 %)。生き
+残り 29 個 (`results/mutation/lifecycle-mutation-rerun-summary.txt`): fair の削除
+6、ステップの無効化・停滞 17 (liveness のみ。`nt[w] = true` の削除を含む。`sr` が
+すでに停止済みの worker への 2 回目の notify を防ぐので、今は冗長)、ghost の書き
+込み 6 (`woke`、`chg`)。840 個のうち残り 671 個は再実行していない。初回の結果が
+そのまま有効。
+
 **生き残りの説明** (mutant ごとの一覧は生出力):
 
-- `task.fsl` (274): `results/mutation/explain.py` で分類。生き残りごとに変異後の
+- `task.fsl` (280、spec の修正後): `results/mutation/explain.py` で分類。生き残りごとに変異後の
   モデルを作り直し、`fslc diff --depth 10` (両方向の refinement) で比べた。等価
-  36 (意味の変化なし: `start` の状態検査のような冗長な guard、`wake` / `undefer`
-  の到達しない分岐)、ghost のみ 39 (`act` / `gone` / `rc` の書き込み)、init 16
+  48 (意味の変化なし: `start` の状態検査のような冗長な guard、`wake` / `undefer`
+  の到達しない分岐)、ghost のみ 36 (`act` / `gone` / `rc` の書き込み)、init 15
   (変異後の初期状態が到達可能な状態か、情報用のフィールド `confirm_asked`)、
-  部分集合 102 (振る舞いを減らすだけ。安全性の性質では殺せない。より強い
-  reachable なら殺せる)、上位集合 81 (どの性質も禁じない振る舞いを足す)。
+  部分集合 101 (振る舞いを減らすだけ。安全性の性質では殺せない。より強い
+  reachable なら殺せる)、上位集合 80 (どの性質も禁じない振る舞いを足す)。
   上位集合はまとまりごとに確認した: ghost しか変えない状態での `drop` /
   `close` (閉じた task を閉じる、着手していない自分の task の `close` は状態の上
   で `drop` と区別できない)、閉じた task の `release` (状態の上で `reopen` と
@@ -272,7 +278,7 @@ worker 1 つの variant (深さ 8) で判定する。段階 B は生き残りを
   / 停滞。lifecycle の mutation の判定には `leadsTo` を入れていない。約 800 個の
   mutant には遅すぎるため。同じステップは深さ上限つきの `leadsTo` 実行が扱う)、
   環境の部分集合 19 (fair にならない環境 action を制限する)、ghost のみ 15
-  (`woke` / `chg` のものは、除外した `X_r14` の性質だけが殺す)、init 到達可能 8、
+  (`woke` / `chg` のものは、当時除外していた R14 の性質だけが殺した)、init 到達可能 8、
   現在は殺される 7 (`P_last_recorded` と `P_handoff_region`。この生き残りを見て
   実行後に追加)、欠陥 D1 に関係 6 (resume 後に古い最後の action が残る)、等価 5、
   共有定義 2 (`stopk()` を `P_adapter_stop` も読んでいた。この性質は今は生の
@@ -304,85 +310,48 @@ worker 1 つの variant (深さ 8) で判定する。段階 B は生き残りを
   いない。「REPORT してそのステップで止まる」というステップの失敗はモデル化して
   いない。shutdown の途中で orchestrator の session が終わる場合はモデル化した
   (`orch_dies`)。
-- S6 の読み方 (付録 A では未確定): S6 が `ok` で resume し、同じ S6 の中で再び
-  死んだ worker は stopped にするが、その S6 では再 resume しない (`done6`)。
-  もう一方の読み (再 resume する) では crash のループで S6 が終わらず、
-  `L_day_start` が失敗する。
-- routing: 「必ず RULE_REVIEW が続く」は「RULE_REVIEW がその role の次の action」
-  (新しい判断を先に始めない) としてモデル化した。Jev と LLM の精度、しきい値、
-  「Jev には短い事実だけ」はモデルの外。
-- task の権限の性質 (A1-A13) は、参照 wrapper のルールをそのコメントどおりに
-  述べたもの。spec は actor のルールを列挙していない。
+- S6: ok で resume した後に再び absent になった session は stopped にし、失敗
+  1 回に数える。3 回失敗すると REPORT する (spec 付録 A S6)。crash のループで
+  S6 が終わらないことはない。
+- routing: 3.5 のとおり、RULE_REVIEW はその role の次の action (新しい判断を先に
+  始めない)。Jev と LLM の精度、しきい値、「Jev には短い事実だけ」はモデルの外。
+- task の権限の性質 A1-A13 は、参照 wrapper のルールをそのコメントどおりに
+  述べたもの。A3b と A6 は 3.2 が厳しくした 2 つのルール (T1、T2) に従い、
+  モデルの `defer`、`undefer`、`drop` もそれに合わせて変えた。lifecycle の `sr`
+  は、L1 が STOP ごとに記録するレコード id を表す。
 - ghost 変数 (task の `act`、`gone`、`rc`、routing の `by`、`tok`、request の
   `received`、lifecycle の `astop`、`woke`、`chg`、`to4`、`de_done`、`ret_done`)
   はどの guard も読まない。`AUX_*` の invariant は帰納法の補助で、spec の性質では
   ない。
 
-## 見つかった欠陥
+## 欠陥
 
-spec の本文は変更していない。各項目には `results/` の反例または証跡と修正案がある。
+最初のレビューで見つけた欠陥 (D1-D6、T1、T2) は spec の本文で修正され、モデルは
+それらを通る性質として検査する:
 
-spec の欠陥:
+| 修正 (spec の節) | 検査する性質 |
+|---|---|
+| D1 E2 は、このレコードの実体のもとですでに STOP <k> を受けた worker を飛ばす (付録 A E2) | `P_r14_no_repeat_stop`、`P_stop_instance`、`R_e2_skips_stopped` (lifecycle) |
+| D2 R14 は、入力スナップショットが等しいときだけ空の起床を数える (1 章 R14) | `P_r14_no_empty_wake` (lifecycle) |
+| D3 deferred は日付つきの待ちか人が保持する待ちで、別の task を待つことはない (3.2 Task) | `E8_deferred_dated`、`E2_defer_entry`、I8 (task) |
+| D5 resume 後に再び absent になった session は S6 の失敗 1 回に数える (付録 A S6) | `P_s6_absent_again_counts`、`L_day_start` (lifecycle) |
+| D6 RULE_REVIEW はその role の次の action で、人の gate の回答の後も同じ (3.5) | `D_review_before_next`、`D_llm_then_review`、`D_human_then_review` (routing) |
+| T1 worker が defer / undefer できるのは自分が保持する task だけ (3.2 Task) | `A3b_worker_scope`、`A3c_worker_undefer_own`、`A3c_handback_by_holder` (task) |
+| T2 user-feedback の task を閉じる・drop するときは recheck を記録する (3.2 Task、R15) | `A6_feedback_recheck` (task) |
 
-- **D1. E2 が、worker がすでに受け取った STOP を再送する (付録 A E2、R14)。**
-  E2 は「いま idle の各 worker」に notify する。E1 の時点で working だった worker
-  は E2 の間に action を終え、`next` で `STOP <k>` を受けて idle になる。そこへ
-  E2 が notify すると、次の `next` は同じ `STOP <k>` を返し、R14 が数える LLM の
-  起床になる。反例 (5 ステップ): day end 開始、tick が worker 1 に notify、E1、
-  worker 1 の `next` -> STOP day_end、E2 が worker 1 に notify
-  (`results/lifecycle-X_r14_no_repeat_stop.txt`)。修正案: E2 は、最後の action
-  が現在のレコードのもとで出た `STOP <k>` ではない idle の worker にだけ notify
-  する (L1 でレコードの実体を識別し、同じ種類の以前のレコードの STOP も数えない)。
-- **D2. `tick` と `next` の間に入力が変わると R14 = 0 を保証できない (1 章 R14、
-  3.1 tick)。** tick は `decide()` が actionable な worker に notify するが、起こ
-  された worker が `next` を実行する前に別の書き込み (別の worker が task を取る、
-  wake source が変わる) で `decide()` が WAIT になりうる。反例:
-  `results/lifecycle-X_r14_any_wake.txt`。入力が変わらなければ性質は成り立つ
-  (`P_r14_no_empty_wake`、proved)。修正案: notify 時と最初の `next` 時の L1 の
-  入力スナップショットが等しい起床だけを R14 で数える。または R14 を率で定め、
-  競合は別に数える。
-- **D3. 「`deferred` は人が保持する待ちだけ」が I1-I10 と矛盾する (3.2 Task)。**
-  移植したルールは、usage 待ちの agent の task を defer し、agent 自身の task を
-  日付つきで保留する (`wake_to`、I10)。そうでなければ I10 は意味を持たない。
-  証跡: `X_agent_task_deferred`、`X_agent_task_dated` (2 ステップ、
-  `results/task-verify-depth10.txt`)。修正案: 「deferred: 日付または usage を
-  待つ。user が保持する task は日付つきでだけ defer する (I8)」とする。または
-  agent の defer と I10 をまとめて外す。
-- **D4. trigger が無効な間は「次の tick がそこから再試行する」が起きない (付録 A
-  冒頭)。** 失敗したステップは止まって次の `tick` を待つが、trigger は E7 から
-  S9 まで無効なので、E8 や day end 後の day start の S1-S8 での失敗は再試行され
-  ない。本文を読んで見つけたもので、ステップの失敗はモデル化していない。修正案:
-  E7 より後と S9 より前のステップは、`tick` ではなく orchestrator の次の
-  `baton next` (または人) が再試行する。
+モデル化していないもの:
 
-曖昧さ (一方の読みでモデル化し、「既知の制限」に記載):
+- **D4** (付録 A 冒頭: trigger が無効な間に失敗したステップは次の day start で
+  再試行する)。ステップの失敗は lifecycle モデルにないので、このルールは検査して
+  いない。
 
-- **D5. S6 と、resume 直後に再び死んだ session。** 「ok -> 次の worker」と
-  「absent -> stopped にして resume」。モデルは同じ S6 の中では再 resume しない。
-  もう一方の読みでは resume と crash の無限ループを許す。修正案: 失敗だけでなく
-  resume の試行すべてを 3 回に数える。
-- **D6. 「必ず RULE_REVIEW が続く」(3.5 手順 3)。** 「その role の次の action」と
-  してモデル化した。別の判断が先に来てよいなら、rule ができる前に同じ場面が再び
-  LLM に届く。修正案: 「その role の次の action である」と書く。
+残る読み方の選択 (一方でモデル化した。他方を意図するなら spec に書く):
 
-移植した参照ルールでの発見 (spec ではない。モデルは参照の振る舞いを保ち、反例を
-記録する):
-
-- **T1. worker が別の生きている worker の task を defer / undefer できる。**
-  `defer(until=false)` と `undefer` は actor が agent であることしか確かめず、
-  参照自身の「worker は別の worker の task を止めない」に反する。反例 (2 ステップ):
-  AgentA が start し、AgentB が defer する (`results/task-X_A3_worker_scope.txt`)。
-  修正案: どちらも actor が保持者 (または記憶された保持者) か orchestrator である
-  ことを求める。
-- **T2. `drop` が user-feedback の task を recheck なしで閉じる。** `close` と
-  `ask_user` は agent が user-feedback の task を閉じるとき recheck を求めるが、
-  `drop` (未着手) は求めないため、user のフィードバックが記録なしに閉じられうる
-  (R15)。反例 (2 ステップ): user feedback を付け、orchestrator が drop する
-  (`results/task-X_A6_feedback_recheck_any.txt`)。修正案: `drop` は user-feedback
-  の task を拒否するか、同じく recheck を求める。
-
-初版の欠陥で、現在の spec が直し、モデルが検査するようになったもの: work CAN と
-actionable (`P_can_issued`、`P_notify`、`P_roll_reason`)、E1 による既存レコード
-の置換 (`P_one_record`)、E3 が absent の worker を stopped にする
-(`L_e3_completes`、`R_e3_absent_marked`。旧ルールは liveness に違反する。
-「liveness」を参照)、decide() の手順 0 (`P_can_issued`、`P_stop_kind`)。
+- **A6 と user。** モデルは、user が自分の user-feedback の task を recheck なしで
+  閉じることを許す (フィードバックの出どころが user のため)。3.2 は「user-feedback
+  の task を閉じる・drop するには recheck の記録が要る」とだけ書き、actor を
+  挙げていない。
+- **D3 と日付のない usage 待ち。** モデルは参照の日付のない usage defer
+  (`until = false`) を外した。defer はすべて日付つきで、usage 待ちは usage の
+  リセット時刻を日付として持つ。baton が日付のない usage 待ちを残すなら、3.2 に
+  書く。

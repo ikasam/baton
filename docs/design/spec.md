@@ -220,8 +220,9 @@ human-held wait, never for a wait on another task (that is `blocked`).
 Invariants I1–I10 (I5 unused) of the current `status_rules.fsl` hold (e.g. I1
 hooked/in_progress ⇒ agent assignee; I4 open blocker ⇒ blocked). Two rules
 are tightened against the current skill: a worker may defer or undefer only a
-task it holds, and closing or dropping a task labeled user-feedback requires a
-recorded recheck (R15).
+task it holds, and an agent closing or dropping a task labeled user-feedback
+requires a recorded recheck (R15); the user may close it directly (that is
+the recheck).
 
 **Worker session**: `planned → starting → working ⇄ waiting → rollover_requested
 → retiring → retired`, plus `stopped → resuming → working` (day end, runtime

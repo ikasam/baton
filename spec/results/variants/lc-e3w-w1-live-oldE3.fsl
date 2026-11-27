@@ -50,6 +50,7 @@ spec Lifecycle {
     held: Map<W, Bool>,
     ctx: Map<W, Ctx>,
     nt: Map<W, Bool>,         // notified by E2 of the current shutdown
+    sr: Map<W, Bool>,         // got STOP <k> under the current record instance (L1 records the record id)
     tries: Map<W, Tries>,     // failed resumes in the current S6
     done6: Map<W, Bool>,      // S6 has finished with this worker (resumed, or reported after 3 failures)
     astop: Map<W, Bool>,      // ghost: adapter stop was issued for it (L1)
@@ -89,6 +90,7 @@ spec Lifecycle {
     astop[0] = false
     woke[0] = false
     chg[0] = true
+    sr[0] = false
   }
 
   // ---- definitions ----
@@ -187,6 +189,7 @@ spec Lifecycle {
     requires dec(w) == DStopDE or dec(w) == DStopAway
     ad[w] = Idle
     last[w] = if dec(w) == DStopDE then LStopDE else LStopAway
+    sr[w] = true
     woke[w] = false
   }
 
@@ -230,13 +233,16 @@ spec Lifecycle {
     forall w: W {
       nt[w] = false
       chg[w] = true
+      sr[w] = false
     }
   }
 
-  // E2: notify each worker that is idle now (once).
+  // E2: notify each worker that is idle now (once), except a worker whose
+  // last action is already STOP <k> issued under this record instance.
   fair action e2_notify(w: W) {
     requires phase == E2
     requires l6[w] == Active and ad[w] == Idle and not nt[w]
+    requires not sr[w]
     nt[w] = true
     ad[w] = Working
     turn[w] = AtNext
@@ -246,7 +252,7 @@ spec Lifecycle {
 
   fair action e2_done() {
     requires phase == E2
-    requires forall w: W { ad[w] != Idle or nt[w] }
+    requires forall w: W { ad[w] != Idle or nt[w] or sr[w] }
     phase = E3
   }
 
@@ -343,6 +349,7 @@ spec Lifecycle {
       tries[w] = 0
       done6[w] = false
       chg[w] = true
+      sr[w] = false
     }
   }
 
@@ -376,13 +383,16 @@ spec Lifecycle {
     done6[w] = ok or tries[w] + 1 == 3
   }
 
-  // S6, ordinary rules for a session in another state (left by E4, or died
-  // after its resume): the adapter says absent -> mark it stopped. A worker
-  // S6 has not finished with is then resumed.
+  // S6, ordinary rules for a session in another state: the adapter says
+  // absent -> mark it stopped (and resume it). A session that S6 resumed with
+  // ok and that is absent again counts as a failed attempt (Appendix A S6):
+  // after 3 failures S6 reports it and moves on.
   fair action s6_reconcile(w: W) {
     requires phase == S6
     requires l6[w] == Active and ad[w] == Absent
     l6[w] = Stopped
+    tries[w] = if done6[w] then tries[w] + 1 else tries[w]
+    done6[w] = done6[w] and tries[w] + 1 == 3
   }
 
   fair action s6_done() {
@@ -459,7 +469,7 @@ spec Lifecycle {
     ((phase == E2 or phase == E3 or phase == E4) => ((rde and mode == KDayEnd) or (raw and mode == KAway)))
     and (phase == E1 => mode != KNone)
   }
-  invariant AUX_tries { forall w: W { (tries[w] == 3 => done6[w]) and (l6[w] == Stopped => ad[w] == Absent) } }
+  invariant AUX_tries { forall w: W { (tries[w] == 3 => (done6[w] and l6[w] == Stopped)) and (l6[w] == Stopped => ad[w] == Absent) } }
   invariant AUX_ret { ret => (inS26(phase) or phase == Running or phase == RollingOver) }
   invariant AUX_s7_ho { (phase == S9 or phase == S10) => not ho }
   invariant AUX_woke { forall w: W { woke[w] => (ad[w] == Working and turn[w] == AtNext) } }
@@ -513,6 +523,7 @@ spec Lifecycle {
   // left when the trigger is enabled again.
   trans P_handoff_written_e6 { (ho and not old(ho)) => old(phase) == E6 }
   trans P_handoff_consumed_s8 { (old(ho) and not ho) => old(phase) == S8 }
+  invariant P_handoff_region { ho => (phase == E7 or phase == E8 or phase == Off or phase == S1 or inS26(phase) or phase == S7 or phase == S8) and (ret => not ho) }
   trans P_handoff_before_s9 { (old(phase) == S8 and phase == S9) => not old(ho) }
   // Orchestrator rollover: never rolling_over while prohibited; a pending
   // successor is started only at S7 (or by an allowed rollover).
@@ -526,7 +537,7 @@ spec Lifecycle {
   invariant P_stopped_absent { forall w: W { l6[w] == Stopped => ad[w] == Absent } }
   trans P_mark_stopped { forall w: W { (old(l6[w]) == Active and l6[w] == Stopped) => (old(ad[w]) == Absent and (old(phase) == E3 or old(phase) == S6)) } }
   // Adapter stop only in E3, for an idle worker whose last action is STOP <k>.
-  trans P_adapter_stop { forall w: W { (astop[w] and not old(astop[w])) => (old(phase) == E3 and old(ad[w]) == Idle and old(stopk(w))) } }
+  trans P_adapter_stop { forall w: W { (astop[w] and not old(astop[w])) => (old(phase) == E3 and old(ad[w]) == Idle and ((old(rde) and old(last[w]) == LStopDE) or (old(raw) and old(last[w]) == LStopAway))) } }
   // Only S6 brings a session back, and only a stopped one, after S2.
   trans P_resume_stopped { forall w: W { (old(ad[w]) == Absent and ad[w] != Absent) => (old(l6[w]) == Stopped and l6[w] == Active and old(phase) == S6 and not old(anyRec())) } }
 
@@ -539,6 +550,8 @@ spec Lifecycle {
   // Step 0: no work CAN action is issued while a record is active; and one is
   // issued only when it exists.
   trans P_can_issued { forall w: W { (old(turn[w]) == AtNext and turn[w] == Acting) => (not old(anyRec()) and old(can[w])) } }
+  // The issued action is recorded as the worker's last action (L1).
+  trans P_last_recorded { forall w: W { (old(turn[w]) == AtNext and turn[w] == Acting) => last[w] == LCan } }
   // STOP <k> only for the active record's kind (day_end outranks away).
   trans P_stop_kind { forall w: W { (old(ad[w]) == Working and ad[w] == Idle and last[w] == LStopDE) => old(rde) } }
   trans P_stop_kind_away { forall w: W { (old(ad[w]) == Working and ad[w] == Idle and last[w] == LStopAway) => (old(raw) and not old(rde)) } }
@@ -548,16 +561,19 @@ spec Lifecycle {
   // Worker rollover only for reason 1 or 2 and never with a work CAN action
   // or a record (R13); missing evidence never counts as near.
   trans P_roll_reason { forall w: W { (old(ad[w]) == Working and ad[w] == Idle and last[w] == LRoll) => (not old(anyRec()) and not old(can[w]) and (old(ctx[w]) == Near or not old(held[w]))) } }
-  // R14 (WAIT part): a notified worker whose inputs did not change since the
-  // notify never gets WAIT from its first `next`.
+  // R14 (WAIT part, as R14 counts it: only when the input snapshot at the
+  // notify equals the one at the first `next`): a notified worker whose inputs
+  // did not change never gets WAIT from its first `next`.
   trans P_r14_no_empty_wake { forall w: W { not (old(woke[w]) and not old(chg[w]) and old(ad[w]) == Working and ad[w] == Idle and last[w] == LWait) } }
-  // R14 without the "inputs unchanged" condition: expected to fail (input
-  // race between tick and next; README, spec defects). Excluded from the
-  // main runs; its counterexample is kept.
-  // R14 (STOP part): E2 never wakes a worker whose last action already is
-  // STOP <k> of the active record's kind. Expected to fail: E2 notifies every
-  // worker that is idle now, including one that reached STOP <k> after E1
-  // (README, spec defects). Excluded from the main runs.
+  // R14 (STOP part): no notify (E2 or tick) wakes a worker that already got
+  // STOP <k> under the current record instance.
+  trans P_r14_no_repeat_stop { forall w: W { (old(ad[w]) == Idle and ad[w] == Working) => not old(sr[w]) } }
+  // The record-instance flag means the last action is STOP of the active
+  // record's kind.
+  invariant P_stop_instance { forall w: W { sr[w] => ((rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)) } }
+  // S6 (Appendix A): a session resumed with ok that is absent again counts as
+  // a failed attempt.
+  trans P_s6_absent_again_counts { forall w: W { (old(phase) == S6 and old(l6[w]) == Active and l6[w] == Stopped and old(done6[w])) => tries[w] == old(tries[w]) + 1 } }
 
   // ---- progress (fairness: every action declared `fair` above; env, crash,
   // orch_dies, e3_timeout, start, begin_*, set_flag, orch_threshold are not) ----
@@ -586,6 +602,8 @@ spec Lifecycle {
   reachable R_away_then_day_end { phase == E5 and (forall w: W { l6[w] == Stopped and last[w] == LStopAway }) }
   // E3 marks a worker that died before STOP <k>, and completes without timeout.
   reachable R_e3_absent_marked { phase == E5 and not to4 and (exists w: W { l6[w] == Stopped and last[w] != LStopDE }) }
+  // E2 skips a worker that already got STOP <k> under this record.
+  reachable R_e2_skips_stopped { phase == E3 and (exists w: W { sr[w] and not nt[w] }) }
   reachable R_s6_reported { phase == S7 and (exists w: W { l6[w] == Stopped and done6[w] }) }
   reachable R_handoff_consumed { phase == S9 and de_done }
   reachable R_rpend_kept_running { phase == Running and rpend and flag == Prohibited }

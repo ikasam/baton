@@ -13,15 +13,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 os.chdir(ROOT)
 VD = ".scratch/fsl-opus/mut/lcv"
-RD = ".scratch/fsl-opus/mut/lcres"
-CAT = ".scratch/fsl-opus/mut/catalog.json"
+RD = os.environ.get("LCRES", ".scratch/fsl-opus/mut/lcres")
+CAT = os.environ.get("LCCAT", ".scratch/fsl-opus/mut/catalog.json")
 PY = sys.executable
 # (init name, workers, depth)
 VARIANTS = [("run", 1, 8), ("e3w", 1, 8), ("e5", 1, 8), ("off", 1, 8), ("s6", 1, 8),
             ("away", 1, 8), ("e2", 2, 6), ("s6b", 2, 6), ("run", 2, 6)]
 STAGES = {"A": [("run", 1, 8)], "B": [v for v in VARIANTS if v[1] == 1 and v[0] != "run"],
-          "C": [("e2", 2, 6), ("s6b", 2, 6)]}
-JOBS = 2  # load limit: at most 2 fslc processes at once
+          "C": [("e2", 2, 6), ("s6b", 2, 6)], "A2": [("run", 1, 8)], "R": [("run", 1, 8), ("e3w", 1, 8), ("s6", 1, 8), ("away", 1, 8)]}
+JOBS = int(os.environ.get("LCJOBS", "2"))  # load limit: at most 2 fslc processes at once
 SHARD = 25
 
 def vname(v):
@@ -35,9 +35,11 @@ def sh(args):
 def load(txt):
     return json.loads(txt[txt.find("{"):txt.rfind("}") + 1])
 
-def probe():
+def probe(only=None):
     os.makedirs(VD, exist_ok=True)
     for v in VARIANTS:
+        if only and vname(v) not in only:
+            continue
         name, w, d = v
         tmp = os.path.join(VD, "tmp")
         os.makedirs(tmp, exist_ok=True)
@@ -174,7 +176,7 @@ def report():
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "probe":
-        probe()
+        probe(sys.argv[2:] or None)
     elif cmd == "stage":
         stage(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
     elif cmd == "ids":
