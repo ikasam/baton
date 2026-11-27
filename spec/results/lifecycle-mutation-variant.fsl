@@ -1,0 +1,504 @@
+// Orchestrator day start / day end / away / return (spec Appendix A) together
+// with N = 2 worker sessions (spec sections 3.1, 3.2, 3.3). Check with fslc
+// 4.12.0 (see spec/README.md):
+//   fslc check spec/lifecycle.fsl
+//   fslc verify spec/lifecycle.fsl --depth 40
+//
+// Abstractions (see README, "Known limits"):
+//  - One orchestrator, N = 2 workers (type W). Workers are symmetric.
+//  - The task store is reduced to three inputs per worker that the
+//    worker's decide() reads: can (a work CAN action exists), held (an open
+//    wake source owned by the worker or an assigned open task exists) and
+//    ctx (auto-compaction evidence: Unknown = missing, Far, Near). They
+//    change at any time (action env).
+//  - Adapter state is reduced to Absent / Idle / Working; a Working worker
+//    is inside a turn (Turn: AtNext = about to run `baton next`, Acting =
+//    running a work action until `done`).
+//  - The lifecycle stop record is one variable (rec), set by E1, released
+//    by S2. mode is the kind chosen when shutdown starts (day_end / away).
+//  - A worker rollover is modeled as a decision that restarts the session
+//    slot (successor); retire / rollover_requested are not separate states.
+//  - Timeouts (E3 max 30 min) are a nondeterministic action; failures of
+//    adapter stop / resume are an `ok` parameter.
+//  - "CAN" in the rollover predicate (step 1) means a non-rollover action:
+//    can[w]. tick notifies for decide() in {CAN, ROLLOVER} (spec 3.1 defines
+//    CAN as "not WAIT or STOP"; see README, spec defects).
+spec Lifecycle {
+  type W = 0..0
+  type Lag = 0..3
+  type Tries = 0..3
+
+  enum Phase { Off, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, Running, RollingOver,
+               E1, E2, E3, E4, E5, E6, E7, E8, Away }
+  enum Kind { KNone, KDayEnd, KAway }      // lifecycle stop record kind (KNone = no record)
+  enum Flag { Prohibited, Allowed }        // orchestrator_midday_rollover
+  enum L6 { Active, Stopped }              // session record state (abstracted)
+  enum Ad { Absent, Idle, Working }        // adapter state (abstracted)
+  enum Turn { AtNext, Acting }
+  enum Ctx { Unknown, Far, Near }          // harness auto-compaction evidence
+  enum Last { LNone, LCan, LWait, LStopDE, LStopAway, LRoll }   // last action issued to the worker
+  enum Dec { DStopDE, DStopAway, DCan, DRoll, DWait }           // decide() result
+
+  state {
+    phase: Phase,
+    rec: Kind,                // lifecycle stop record
+    mode: Kind,               // kind of the shutdown in progress
+    ret: Bool,                // the current day-start sequence is a return
+    trig: Bool,               // the periodic trigger for tick is enabled
+    flag: Flag,
+    // per worker
+    l6: Map<W, L6>,
+    ad: Map<W, Ad>,
+    turn: Map<W, Turn>,
+    last: Map<W, Last>,
+    can: Map<W, Bool>,
+    held: Map<W, Bool>,
+    ctx: Map<W, Ctx>,
+    nt: Map<W, Bool>,         // notified by E2
+    tries: Map<W, Tries>,     // failed resumes in S6
+    skip: Map<W, Bool>,       // S6 gave up on this worker (REPORT)
+    // ghosts for the properties
+    lag: Map<W, Lag>,         // worker steps since the record without reaching STOP <k>
+    bad_tick: Bool,           // tick notified a worker whose decide() is WAIT or STOP
+    bad_nonidle: Bool,        // a notify went to a worker that was not idle
+    bad_resume: Bool,         // S6 resumed a session that was not stopped
+    bad_mark: Bool,           // a session was marked stopped without confirmed absent
+    bad_roll: Bool,           // worker rollover with a CAN action, a record, or no reason
+    bad_away_e5: Bool,        // E5-E8 executed in away mode
+    to4: Bool,                // the E3 timeout path to E4 was taken
+    de_done: Bool,            // a normal day end finished (E8)
+    ret_done: Bool            // a return finished in running
+  }
+
+  init {
+    // Steady state: mid-day, running, both workers up and idle. (Starting
+    // from Off would only lengthen every reachability witness; the day start
+    // is exercised after the first day end.)
+    phase = Running
+    rec = KNone
+    mode = KNone
+    ret = false
+    trig = true
+    flag = Prohibited
+    forall w: W {
+      l6[w] = Active
+      ad[w] = Idle
+      turn[w] = AtNext
+      last[w] = LNone
+      can[w] = false
+      held[w] = false
+      ctx[w] = Unknown
+      nt[w] = false
+      tries[w] = 0
+      skip[w] = false
+      lag[w] = 0
+    }
+    bad_tick = false
+    bad_nonidle = false
+    bad_resume = false
+    bad_mark = false
+    bad_roll = false
+    bad_away_e5 = false
+    to4 = false
+    de_done = false
+    ret_done = false
+  }
+
+  // ---- definitions ----
+
+  // decide() for a worker, in the order of spec 3.2: the stop record, then a
+  // CAN action, then rollover reason 2, then reason 1, else WAIT.
+  def dec(w: W) =
+    if rec == KDayEnd then DStopDE
+    else if rec == KAway then DStopAway
+    else if can[w] then DCan
+    else if ctx[w] == Near then DRoll
+    else if not held[w] then DRoll
+    else DWait
+
+  // The worker's last action is STOP <k> of the same kind as the record.
+  def stopk(w: W) = (rec == KDayEnd and last[w] == LStopDE) or (rec == KAway and last[w] == LStopAway)
+
+  def lag1(w: W) = if rec != KNone and not stopk(w) then lag[w] + 1 else lag[w]
+  def allStopped() = forall w: W { l6[w] == Stopped }
+  def inE58(p: Phase) = p == E5 or p == E6 or p == E7 or p == E8
+  def inS710(p: Phase) = p == S7 or p == S8 or p == S9 or p == S10
+
+  // ---- environment ----
+
+  action env(w: W, c: Bool, h: Bool, x: Ctx) {
+    can[w] = c
+    held[w] = h
+    ctx[w] = x
+  }
+
+  // A session dies (runtime restart, crash).
+  action crash(w: W) {
+    requires ad[w] != Absent
+    ad[w] = Absent
+  }
+
+  // The orchestrator session ends in the middle of the shutdown; its record
+  // stays (S2 releases it "whether its shutdown completed or not").
+  action orch_dies() {
+    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7
+    phase = Off
+    ret = false
+  }
+
+  // ---- worker turn ----
+
+  // tick: notify only for a worker with a CAN action (decide() not WAIT, not STOP).
+  action tick_notify(w: W) {
+    requires trig
+    requires l6[w] == Active and ad[w] == Idle
+    requires dec(w) == DCan or dec(w) == DRoll
+    ad[w] = Working
+    turn[w] = AtNext
+    lag[w] = lag1(w)
+    // written from the raw inputs, not from dec(): decide() is WAIT or STOP
+    bad_tick = bad_tick or rec != KNone or (not can[w] and held[w] and ctx[w] != Near)
+    bad_nonidle = bad_nonidle or ad[w] != Idle
+  }
+
+  action next_can(w: W) {
+    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext
+    requires dec(w) == DCan
+    turn[w] = Acting
+    last[w] = LCan
+    lag[w] = lag1(w)
+  }
+
+  action next_wait(w: W) {
+    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext
+    requires dec(w) == DWait
+    ad[w] = Idle
+    last[w] = LWait
+    lag[w] = lag1(w)
+  }
+
+  action next_stop(w: W) {
+    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext
+    requires dec(w) == DStopDE or dec(w) == DStopAway
+    ad[w] = Idle
+    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway
+    lag[w] = lag1(w)
+  }
+
+  // Worker rollover: the successor takes over the slot with fresh context.
+  action next_roll(w: W) {
+    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext
+    requires dec(w) == DRoll
+    ad[w] = Idle
+    last[w] = LRoll
+    ctx[w] = Unknown
+    lag[w] = lag1(w)
+    // written without dec(): the property must not share the guard's definition
+    bad_roll = bad_roll or can[w] or rec != KNone or (ctx[w] != Near and held[w])
+  }
+
+  action done(w: W) {
+    requires ad[w] == Working and turn[w] == Acting
+    turn[w] = AtNext
+    lag[w] = lag1(w)
+  }
+
+  // ---- day end (E1-E8), away ----
+
+  action begin_day_end() {
+    requires phase == Running or phase == Away
+    phase = E1
+    mode = KDayEnd
+    ret = false
+  }
+
+  action begin_away() {
+    requires phase == Running
+    phase = E1
+    mode = KAway
+    ret = false
+  }
+
+  // E1: create the lifecycle record of kind <k>.
+  action e1() {
+    requires phase == E1
+    phase = E2
+    rec = mode
+    forall w: W {
+      nt[w] = false
+      lag[w] = 0
+    }
+  }
+
+  // E2: notify each worker that is idle now.
+  action e2_notify(w: W) {
+    requires phase == E2
+    requires l6[w] == Active and ad[w] == Idle and not nt[w]
+    nt[w] = true
+    ad[w] = Working
+    turn[w] = AtNext
+    lag[w] = lag1(w)
+    bad_nonidle = bad_nonidle or ad[w] != Idle
+  }
+
+  action e2_done() {
+    requires phase == E2
+    requires forall w: W { ad[w] != Idle or nt[w] }
+    phase = E3
+  }
+
+  // E3: adapter stop for a worker whose last action is STOP <k> and that is idle.
+  action e3_stop(w: W, ok: Bool) {
+    requires phase == E3
+    requires l6[w] == Active and ad[w] == Idle and stopk(w)
+    ad[w] = if ok then Absent else Idle
+  }
+
+  // E3: mark it stopped in L6 once the adapter confirmed absent.
+  action e3_mark(w: W) {
+    requires phase == E3
+    requires l6[w] == Active and ad[w] == Absent and stopk(w)
+    l6[w] = Stopped
+    bad_mark = bad_mark or ad[w] != Absent
+  }
+
+  action e3_complete() {
+    requires phase == E3
+    requires allStopped()
+    phase = if mode == KAway then Away else E5
+  }
+
+  // E3 timeout (30 min): the workers not confirmed absent stay as they are.
+  action e3_timeout() {
+    requires phase == E3
+    requires not allStopped()
+    phase = E4
+    to4 = true
+  }
+
+  // E4: REPORT the workers not confirmed absent; away mode ends in state away.
+  action e4() {
+    requires phase == E4
+    phase = if mode == KAway then Away else E5
+  }
+
+  action e5() {
+    requires phase == E5
+    phase = E6
+    bad_away_e5 = bad_away_e5 or mode == KAway
+  }
+
+  action e6() {
+    requires phase == E6
+    phase = E7
+    bad_away_e5 = bad_away_e5 or mode == KAway
+  }
+
+  action e7() {
+    requires phase == E7
+    phase = E8
+    trig = false
+    bad_away_e5 = bad_away_e5 or mode == KAway
+  }
+
+  action e8() {
+    requires phase == E8
+    phase = Off
+    de_done = true
+    bad_away_e5 = bad_away_e5 or mode == KAway
+  }
+
+  // ---- day start (S1-S10), return ----
+
+  action start() {
+    requires phase == Off
+    phase = S1
+    ret = false
+  }
+
+  // Return = S2 (releases the away record), S3-S6, then running.
+  action begin_return() {
+    requires phase == Away
+    phase = S2
+    ret = true
+  }
+
+  action s1() {
+    requires phase == S1
+    phase = S2
+  }
+
+  // S2: release the preceding lifecycle stop record, completed or not.
+  action s2() {
+    requires phase == S2
+    phase = S3
+    rec = KNone
+    forall w: W {
+      tries[w] = 0
+      skip[w] = false
+      lag[w] = 0
+    }
+  }
+
+  action s3() {
+    requires phase == S3
+    phase = S4
+  }
+
+  action s4() {
+    requires phase == S4
+    phase = S5
+  }
+
+  action s5() {
+    requires phase == S5
+    phase = S6
+  }
+
+  // S6: resume each stopped worker (adapter resume restores the session).
+  action s6_resume(w: W, ok: Bool) {
+    requires phase == S6
+    requires l6[w] == Stopped and not skip[w]
+    l6[w] = if ok then Active else Stopped
+    ad[w] = if ok then Idle else Absent
+    turn[w] = AtNext
+    last[w] = if ok then LNone else last[w]
+    tries[w] = if ok then tries[w] else tries[w] + 1
+    skip[w] = if ok then false else tries[w] + 1 == 3
+    bad_resume = bad_resume or l6[w] != Stopped
+  }
+
+  // S6, ordinary rules for a session E4 left in another state: the adapter
+  // says absent -> mark it stopped (it is then resumed by s6_resume).
+  action s6_reconcile(w: W) {
+    requires phase == S6
+    requires l6[w] == Active and ad[w] == Absent
+    l6[w] = Stopped
+    bad_mark = bad_mark or ad[w] != Absent
+  }
+
+  action s6_done() {
+    requires phase == S6
+    requires forall w: W { (l6[w] == Stopped and skip[w]) or (l6[w] == Active and ad[w] != Absent) }
+    phase = if ret then Running else S7
+    ret_done = ret_done or ret
+  }
+
+  action s7() {
+    requires phase == S7
+    phase = S8
+  }
+
+  action s8() {
+    requires phase == S8
+    phase = S9
+  }
+
+  action s9() {
+    requires phase == S9
+    phase = S10
+    trig = true
+  }
+
+  action s10() {
+    requires phase == S10
+    phase = Running
+  }
+
+  // ---- orchestrator rollover (mid-day), only when the flag allows it ----
+
+  // The policy flag is changed by a human decision (O2); the model lets it
+  // take either value at any time except during a rollover.
+  action set_flag(f: Flag) {
+    requires phase != RollingOver
+    flag = f
+  }
+
+  action orch_rollover() {
+    requires phase == Running
+    requires flag == Allowed
+    phase = RollingOver
+    ret = false
+  }
+
+  action orch_rollover_done() {
+    requires phase == RollingOver
+    phase = Running
+  }
+
+  // ---- auxiliary invariants ----
+  // Not properties of the spec: they make the properties below inductive so
+  // the induction engine can prove them (the engine uses invariants declared
+  // earlier as hypotheses for later ones).
+  invariant AUX_trig {
+    (ret => trig) and
+    ((phase == Running or phase == RollingOver or phase == Away or phase == S10
+      or phase == E1 or phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7) => trig)
+  }
+  invariant AUX_rec_none {
+    (phase == Running or phase == RollingOver or phase == S3 or phase == S4 or phase == S5 or phase == S6
+     or inS710(phase)) => rec == KNone
+  }
+  invariant AUX_rec_shutdown {
+    ((phase == E2 or phase == E3 or phase == E4) => (rec == mode and mode != KNone))
+    and (inE58(phase) => (rec == KDayEnd and mode == KDayEnd))
+    and (phase == Away => (rec == KAway and mode == KAway))
+    and (phase == E1 => mode != KNone)
+  }
+  invariant AUX_tries { forall w: W { ((tries[w] == 3) == skip[w]) and (skip[w] => l6[w] == Stopped) } }
+  // A worker that has not yet reached STOP <k> has used lag steps and needs
+  // at most (remaining) more: one `next` from AtNext, else `done`/notify then `next`.
+  invariant AUX_lag {
+    forall w: W {
+      (rec != KNone and not stopk(w) and l6[w] == Active and ad[w] != Absent)
+        => (lag[w] + (if ad[w] == Working and turn[w] == AtNext then 1 else 2) <= 2)
+    }
+  }
+
+  // ---- properties ----
+
+  // (a) a session is stopped in L6 only if the adapter confirmed it absent.
+  invariant P_a_stopped_absent { forall w: W { l6[w] == Stopped => ad[w] == Absent } }
+  invariant P_a_mark_confirmed { not bad_mark }
+
+  // (b) S6 resumes only stopped sessions.
+  invariant P_b_resume_stopped { not bad_resume }
+
+  // (c) when day start (or return) reaches running, no stop record is active.
+  invariant P_c_running_no_record { phase == Running => rec == KNone }
+
+  // (d) tick never notifies a worker whose decide() is WAIT or STOP; and a
+  // notify goes only to an idle worker.
+  invariant P_d_tick_can_only { not bad_tick }
+  invariant P_d_notify_idle { not bad_nonidle }
+
+  // (e) away mode never executes E5-E8 and ends in state away; return ends in running.
+  invariant P_e_away_skips_e5 { not bad_away_e5 and (inE58(phase) => mode == KDayEnd) }
+  invariant P_e_away_state { phase == Away => (rec == KAway and mode == KAway and trig) }
+  invariant P_e_return_path { ret => (phase == S2 or phase == S3 or phase == S4 or phase == S5 or phase == S6 or phase == Running) }
+  invariant P_e_return_no_s1_s7 { ret => not (phase == S1 or inS710(phase)) }
+
+  // (f) a worker that is not interrupted reaches STOP <k> after its current
+  // action (bounded: at most its `done` or notify, then `next`).
+  invariant P_f_stop_bounded { forall w: W { lag[w] <= 2 } }
+
+  // (g) the orchestrator never rolls over mid-day while the flag is prohibited.
+  invariant P_g_no_midday_rollover { flag == Prohibited => phase != RollingOver }
+  invariant P_g_rollover_no_record { phase == RollingOver => rec == KNone }
+
+  // (h) worker rollover never happens while a CAN action exists (and only for a stated reason).
+  invariant P_h_roll_no_can { not bad_roll }
+
+  // The periodic trigger follows the steps.
+  invariant P_trig { (phase == Running => trig) and (phase == E8 => not trig) }
+
+  // (i) reachability.
+  reachable R_i_away_state { phase == Away and (forall w: W { l6[w] == Stopped }) }
+  reachable R_i_e3_timeout_e4 { phase == E4 and to4 }
+  reachable R_i_stop_reached { exists w: W { last[w] == LStopDE and l6[w] == Stopped } }
+  reachable R_g_rollover_when_allowed { phase == RollingOver and flag == Allowed }
+  // E3 as written marks only workers whose last action is STOP <k>: a worker
+  // that is already absent before reaching STOP <k> waits for the timeout.
+  reachable R_e3_absent_worker_waits { phase == E3 and (exists w: W { l6[w] == Active and ad[w] == Absent and not stopk(w) }) }
+  reachable R_i_worker_rollover { exists w: W { last[w] == LRoll } }
+}

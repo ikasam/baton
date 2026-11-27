@@ -1,0 +1,8571 @@
+# command: fslc mutate spec/task.fsl --depth 10 --max-mutants 2000
+# fslc version: fslc 4.12.0
+{
+  "fsl": "1.0",
+  "result": "mutated",
+  "spec": "Task",
+  "depth": 10,
+  "baseline": "verified",
+  "mutants": [
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_status",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment Open->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment Open->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_assignee",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 29,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 30,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 31,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 32,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 33,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 34,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_wake_to",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "AUX_wake_to_agent",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 35,
+        "column": 5
+      },
+      "target": "init assignment NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "handoff requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "handoff requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "handoff requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "handoff requires #1 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "handoff requires #1 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "handoff requires #1 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 44,
+        "column": 5
+      },
+      "target": "handoff requires #1 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 45,
+        "column": 5
+      },
+      "target": "handoff requires #2",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 45,
+        "column": 5
+      },
+      "target": "handoff requires #2",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3 Open->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3 Open->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3 Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3 Open->Deferred",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 46,
+        "column": 5
+      },
+      "target": "handoff requires #3 Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 47,
+        "column": 5
+      },
+      "target": "handoff requires #4 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 48,
+        "column": 5
+      },
+      "target": "handoff requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 48,
+        "column": 5
+      },
+      "target": "handoff requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 49,
+        "column": 5
+      },
+      "target": "handoff assignment",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 49,
+        "column": 5
+      },
+      "target": "handoff assignment Hooked->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 49,
+        "column": 5
+      },
+      "target": "handoff assignment Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 49,
+        "column": 5
+      },
+      "target": "handoff assignment Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 49,
+        "column": 5
+      },
+      "target": "handoff assignment Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 49,
+        "column": 5
+      },
+      "target": "handoff assignment Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 50,
+        "column": 5
+      },
+      "target": "handoff assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 51,
+        "column": 5
+      },
+      "target": "handoff assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "handoff assignment",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "handoff assignment",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "handoff assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "handoff assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "handoff assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "handoff assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1 Open->Hooked",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1 Open->InProgress",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1 Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1 Open->Deferred",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 61,
+        "column": 5
+      },
+      "target": "give_user requires #1 Open->Closed",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "give_user requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "give_user requires #2",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "give_user requires #2",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "give_user requires #2 NoOne->User",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "give_user requires #2 NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "give_user requires #2 NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 62,
+        "column": 5
+      },
+      "target": "give_user requires #2 NoOne->Orch",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 63,
+        "column": 5
+      },
+      "target": "give_user requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 63,
+        "column": 5
+      },
+      "target": "give_user requires #3",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "give_user assignment",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "give_user assignment User->NoOne",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "give_user assignment User->AgentA",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "give_user assignment User->AgentB",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "give_user assignment User->Orch",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "give_user assignment",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 66,
+        "column": 5
+      },
+      "target": "give_user assignment",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 66,
+        "column": 5
+      },
+      "target": "give_user assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 66,
+        "column": 5
+      },
+      "target": "give_user assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 66,
+        "column": 5
+      },
+      "target": "give_user assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 66,
+        "column": 5
+      },
+      "target": "give_user assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 73,
+        "column": 5
+      },
+      "target": "start requires #1",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 73,
+        "column": 5
+      },
+      "target": "start requires #1",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Hooked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Open->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Open->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 74,
+        "column": 5
+      },
+      "target": "start requires #2 Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 75,
+        "column": 5
+      },
+      "target": "start requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 75,
+        "column": 5
+      },
+      "target": "start requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Hooked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Open->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Open->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4 NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "start requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "start assignment",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "start assignment InProgress->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "start assignment InProgress->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "start assignment InProgress->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "start assignment InProgress->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "start assignment InProgress->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 78,
+        "column": 5
+      },
+      "target": "start assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 79,
+        "column": 5
+      },
+      "target": "start assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 80,
+        "column": 5
+      },
+      "target": "start assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "start assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "start assignment",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "start assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "start assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "start assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "start assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 90,
+        "column": 5
+      },
+      "target": "ask_user requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 90,
+        "column": 5
+      },
+      "target": "ask_user requires #1",
+      "status": "killed",
+      "killed_by": "R_confirm_asked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 InProgress->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 InProgress->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 InProgress->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 InProgress->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 InProgress->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 Hooked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 91,
+        "column": 5
+      },
+      "target": "ask_user requires #2 Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 92,
+        "column": 5
+      },
+      "target": "ask_user requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 92,
+        "column": 5
+      },
+      "target": "ask_user requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 92,
+        "column": 5
+      },
+      "target": "ask_user requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 93,
+        "column": 5
+      },
+      "target": "ask_user requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 93,
+        "column": 5
+      },
+      "target": "ask_user requires #4",
+      "status": "killed",
+      "killed_by": "R_confirm_asked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "ask_user requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "ask_user requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "ask_user assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "ask_user assignment Closed->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "ask_user assignment Closed->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "ask_user assignment Closed->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "ask_user assignment Closed->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "ask_user assignment Closed->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "ask_user assignment",
+      "status": "killed",
+      "killed_by": "R_confirm_asked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "block requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 108,
+        "column": 5
+      },
+      "target": "block requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2 Blocked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2 Blocked->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2 Blocked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2 Blocked->Deferred",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 109,
+        "column": 5
+      },
+      "target": "block requires #2 Blocked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3 Orch->NoOne",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3 Orch->User",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 110,
+        "column": 5
+      },
+      "target": "block requires #3 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 111,
+        "column": 5
+      },
+      "target": "block assignment",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 111,
+        "column": 5
+      },
+      "target": "block assignment Blocked->Open",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 111,
+        "column": 5
+      },
+      "target": "block assignment Blocked->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 111,
+        "column": 5
+      },
+      "target": "block assignment Blocked->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 111,
+        "column": 5
+      },
+      "target": "block assignment Blocked->Deferred",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 111,
+        "column": 5
+      },
+      "target": "block assignment Blocked->Closed",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 112,
+        "column": 5
+      },
+      "target": "block assignment",
+      "status": "killed",
+      "killed_by": "R_user_blocked",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 117,
+        "column": 5
+      },
+      "target": "blockers_close requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 117,
+        "column": 5
+      },
+      "target": "blockers_close requires #1",
+      "status": "killed",
+      "killed_by": "R_unblock_window",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 118,
+        "column": 5
+      },
+      "target": "blockers_close assignment",
+      "status": "killed",
+      "killed_by": "R_unblock_window",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 124,
+        "column": 5
+      },
+      "target": "unblock requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 124,
+        "column": 5
+      },
+      "target": "unblock requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2 Blocked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2 Blocked->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2 Blocked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2 Blocked->Deferred",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 125,
+        "column": 5
+      },
+      "target": "unblock requires #2 Blocked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 126,
+        "column": 5
+      },
+      "target": "unblock requires #3",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 126,
+        "column": 5
+      },
+      "target": "unblock requires #3",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment User->NoOne",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment User->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment User->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment User->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Open->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Open->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Open->Deferred",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Open->Closed",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment InProgress->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment InProgress->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment InProgress->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment InProgress->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment InProgress->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Hooked->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 129,
+        "column": 5
+      },
+      "target": "unblock assignment Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 140,
+        "column": 5
+      },
+      "target": "release requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 140,
+        "column": 5
+      },
+      "target": "release requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Hooked->Open",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Hooked->Blocked",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Hooked->Deferred",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 InProgress->Open",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 InProgress->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 InProgress->Blocked",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 InProgress->Deferred",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 InProgress->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Open->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Open->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Deferred->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Deferred->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Deferred->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Deferred->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Deferred->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Blocked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Blocked->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Blocked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Blocked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Blocked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 141,
+        "column": 5
+      },
+      "target": "release requires #2 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 142,
+        "column": 5
+      },
+      "target": "release requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 142,
+        "column": 5
+      },
+      "target": "release requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 142,
+        "column": 5
+      },
+      "target": "release requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Open",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Blocked->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Deferred",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Closed",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Deferred->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Deferred->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Deferred->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Deferred->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Deferred->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Open->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Open->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 143,
+        "column": 5
+      },
+      "target": "release assignment Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 144,
+        "column": 5
+      },
+      "target": "release assignment",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 144,
+        "column": 5
+      },
+      "target": "release assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 144,
+        "column": 5
+      },
+      "target": "release assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 144,
+        "column": 5
+      },
+      "target": "release assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 144,
+        "column": 5
+      },
+      "target": "release assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 145,
+        "column": 5
+      },
+      "target": "release assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 145,
+        "column": 5
+      },
+      "target": "release assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 145,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 145,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 145,
+        "column": 5
+      },
+      "target": "release assignment Blocked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 145,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 145,
+        "column": 5
+      },
+      "target": "release assignment Blocked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 150,
+        "column": 5
+      },
+      "target": "takeback requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 150,
+        "column": 5
+      },
+      "target": "takeback requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 150,
+        "column": 5
+      },
+      "target": "takeback requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 150,
+        "column": 5
+      },
+      "target": "takeback requires #1 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 150,
+        "column": 5
+      },
+      "target": "takeback requires #1 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 150,
+        "column": 5
+      },
+      "target": "takeback requires #1 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 150,
+        "column": 5
+      },
+      "target": "takeback requires #1 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 151,
+        "column": 5
+      },
+      "target": "takeback requires #2",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 151,
+        "column": 5
+      },
+      "target": "takeback requires #2",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 Hooked->Open",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 Hooked->Blocked",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 Hooked->Deferred",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 InProgress->Open",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 InProgress->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 InProgress->Blocked",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 InProgress->Deferred",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 152,
+        "column": 5
+      },
+      "target": "takeback requires #3 InProgress->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 153,
+        "column": 5
+      },
+      "target": "takeback requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 153,
+        "column": 5
+      },
+      "target": "takeback requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 153,
+        "column": 5
+      },
+      "target": "takeback requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5 Hooked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5 Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5 Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5 Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 154,
+        "column": 5
+      },
+      "target": "takeback requires #5 Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 155,
+        "column": 5
+      },
+      "target": "takeback assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 155,
+        "column": 5
+      },
+      "target": "takeback assignment Hooked->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 155,
+        "column": 5
+      },
+      "target": "takeback assignment Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 155,
+        "column": 5
+      },
+      "target": "takeback assignment Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 155,
+        "column": 5
+      },
+      "target": "takeback assignment Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 155,
+        "column": 5
+      },
+      "target": "takeback assignment Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 156,
+        "column": 5
+      },
+      "target": "takeback assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 157,
+        "column": 5
+      },
+      "target": "takeback assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 167,
+        "column": 5
+      },
+      "target": "defer requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 167,
+        "column": 5
+      },
+      "target": "defer requires #1",
+      "status": "killed",
+      "killed_by": "R_user_snoozed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 168,
+        "column": 5
+      },
+      "target": "defer requires #2",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 168,
+        "column": 5
+      },
+      "target": "defer requires #2",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 User->NoOne",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 User->AgentA",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 User->AgentB",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 User->Orch",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 Orch->NoOne",
+      "status": "killed",
+      "killed_by": "R_user_snoozed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 Orch->User",
+      "status": "killed",
+      "killed_by": "R_user_snoozed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 169,
+        "column": 5
+      },
+      "target": "defer requires #3 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4",
+      "status": "killed",
+      "killed_by": "R_user_snoozed",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 170,
+        "column": 5
+      },
+      "target": "defer requires #4 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 171,
+        "column": 5
+      },
+      "target": "defer assignment",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 171,
+        "column": 5
+      },
+      "target": "defer assignment Deferred->Open",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 171,
+        "column": 5
+      },
+      "target": "defer assignment Deferred->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 171,
+        "column": 5
+      },
+      "target": "defer assignment Deferred->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 171,
+        "column": 5
+      },
+      "target": "defer assignment Deferred->Blocked",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 171,
+        "column": 5
+      },
+      "target": "defer assignment Deferred->Closed",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 172,
+        "column": 5
+      },
+      "target": "defer assignment",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 173,
+        "column": 5
+      },
+      "target": "defer assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 173,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 173,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 173,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 173,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 174,
+        "column": 5
+      },
+      "target": "defer assignment",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 174,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 174,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 174,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 174,
+        "column": 5
+      },
+      "target": "defer assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1 Deferred->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1 Deferred->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1 Deferred->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1 Deferred->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 180,
+        "column": 5
+      },
+      "target": "wake requires #1 Deferred->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 181,
+        "column": 5
+      },
+      "target": "wake requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 181,
+        "column": 5
+      },
+      "target": "wake requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Blocked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Blocked->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Blocked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Blocked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Blocked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Deferred",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Closed",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment User->NoOne",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment User->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment User->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment User->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Deferred",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Open->Closed",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment InProgress->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment InProgress->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment InProgress->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment InProgress->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment InProgress->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Hooked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 184,
+        "column": 5
+      },
+      "target": "wake assignment Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 185,
+        "column": 5
+      },
+      "target": "wake assignment",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 189,
+        "column": 5
+      },
+      "target": "undefer requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 189,
+        "column": 5
+      },
+      "target": "undefer requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Deferred->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Deferred->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Deferred->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Deferred->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Deferred->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Open->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Open->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 190,
+        "column": 5
+      },
+      "target": "undefer requires #2 NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Blocked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Blocked->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Blocked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Blocked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Blocked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment User->NoOne",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment User->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment User->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment User->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Open->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Open->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Open->Deferred",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Open->Closed",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment InProgress->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment InProgress->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment InProgress->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment InProgress->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment InProgress->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 191,
+        "column": 5
+      },
+      "target": "undefer assignment Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 192,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 192,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 192,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 192,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 192,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 192,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 193,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 193,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 193,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 193,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 193,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 193,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 194,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 194,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "AUX_wake_to_agent",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 194,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 194,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 194,
+        "column": 5
+      },
+      "target": "undefer assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 195,
+        "column": 5
+      },
+      "target": "undefer assignment",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 203,
+        "column": 5
+      },
+      "target": "close requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 203,
+        "column": 5
+      },
+      "target": "close requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 203,
+        "column": 5
+      },
+      "target": "close requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 203,
+        "column": 5
+      },
+      "target": "close requires #1 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 203,
+        "column": 5
+      },
+      "target": "close requires #1 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 203,
+        "column": 5
+      },
+      "target": "close requires #1 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 203,
+        "column": 5
+      },
+      "target": "close requires #1 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2 Closed->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2 Closed->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2 Closed->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2 Closed->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 204,
+        "column": 5
+      },
+      "target": "close requires #2 Closed->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 205,
+        "column": 5
+      },
+      "target": "close requires #3 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 206,
+        "column": 5
+      },
+      "target": "close requires #4 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 207,
+        "column": 5
+      },
+      "target": "close requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 207,
+        "column": 5
+      },
+      "target": "close requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 207,
+        "column": 5
+      },
+      "target": "close requires #5",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 207,
+        "column": 5
+      },
+      "target": "close requires #5 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 207,
+        "column": 5
+      },
+      "target": "close requires #5 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 207,
+        "column": 5
+      },
+      "target": "close requires #5 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 207,
+        "column": 5
+      },
+      "target": "close requires #5 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 208,
+        "column": 5
+      },
+      "target": "close requires #6",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 208,
+        "column": 5
+      },
+      "target": "close requires #6",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 209,
+        "column": 5
+      },
+      "target": "close assignment",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 209,
+        "column": 5
+      },
+      "target": "close assignment Closed->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 209,
+        "column": 5
+      },
+      "target": "close assignment Closed->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 209,
+        "column": 5
+      },
+      "target": "close assignment Closed->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 209,
+        "column": 5
+      },
+      "target": "close assignment Closed->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 209,
+        "column": 5
+      },
+      "target": "close assignment Closed->Deferred",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 210,
+        "column": 5
+      },
+      "target": "close assignment",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 211,
+        "column": 5
+      },
+      "target": "close assignment",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 212,
+        "column": 5
+      },
+      "target": "close assignment",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 212,
+        "column": 5
+      },
+      "target": "close assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 212,
+        "column": 5
+      },
+      "target": "close assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 212,
+        "column": 5
+      },
+      "target": "close assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 212,
+        "column": 5
+      },
+      "target": "close assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1 Orch->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1 Orch->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1 Orch->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1 Orch->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 217,
+        "column": 5
+      },
+      "target": "drop requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 218,
+        "column": 5
+      },
+      "target": "drop requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 218,
+        "column": 5
+      },
+      "target": "drop requires #2",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Open->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Open->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Hooked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Hooked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Hooked->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Hooked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Hooked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Blocked->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Blocked->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Blocked->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Blocked->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Blocked->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Deferred->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Deferred->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Deferred->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Deferred->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 219,
+        "column": 5
+      },
+      "target": "drop requires #3 Deferred->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 220,
+        "column": 5
+      },
+      "target": "drop requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 220,
+        "column": 5
+      },
+      "target": "drop requires #4",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 221,
+        "column": 5
+      },
+      "target": "drop requires #5",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 221,
+        "column": 5
+      },
+      "target": "drop requires #5",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 222,
+        "column": 5
+      },
+      "target": "drop assignment",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 222,
+        "column": 5
+      },
+      "target": "drop assignment Closed->Open",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 222,
+        "column": 5
+      },
+      "target": "drop assignment Closed->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 222,
+        "column": 5
+      },
+      "target": "drop assignment Closed->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 222,
+        "column": 5
+      },
+      "target": "drop assignment Closed->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 222,
+        "column": 5
+      },
+      "target": "drop assignment Closed->Deferred",
+      "status": "killed",
+      "killed_by": "I8",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 223,
+        "column": 5
+      },
+      "target": "drop assignment",
+      "status": "killed",
+      "killed_by": "I3",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 224,
+        "column": 5
+      },
+      "target": "drop assignment",
+      "status": "killed",
+      "killed_by": "I9",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 225,
+        "column": 5
+      },
+      "target": "drop assignment",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 225,
+        "column": 5
+      },
+      "target": "drop assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 225,
+        "column": 5
+      },
+      "target": "drop assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 225,
+        "column": 5
+      },
+      "target": "drop assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 225,
+        "column": 5
+      },
+      "target": "drop assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I10",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 229,
+        "column": 5
+      },
+      "target": "reopen requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 229,
+        "column": 5
+      },
+      "target": "reopen requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 229,
+        "column": 5
+      },
+      "target": "reopen requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 229,
+        "column": 5
+      },
+      "target": "reopen requires #1 User->NoOne",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 229,
+        "column": 5
+      },
+      "target": "reopen requires #1 User->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 229,
+        "column": 5
+      },
+      "target": "reopen requires #1 User->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 229,
+        "column": 5
+      },
+      "target": "reopen requires #1 User->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2 Closed->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2 Closed->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2 Closed->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2 Closed->Blocked",
+      "status": "killed",
+      "killed_by": "I4",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 230,
+        "column": 5
+      },
+      "target": "reopen requires #2 Closed->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 231,
+        "column": 5
+      },
+      "target": "reopen assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 231,
+        "column": 5
+      },
+      "target": "reopen assignment Open->Hooked",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 231,
+        "column": 5
+      },
+      "target": "reopen assignment Open->InProgress",
+      "status": "killed",
+      "killed_by": "I1",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 231,
+        "column": 5
+      },
+      "target": "reopen assignment Open->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 231,
+        "column": 5
+      },
+      "target": "reopen assignment Open->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 231,
+        "column": 5
+      },
+      "target": "reopen assignment Open->Closed",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 232,
+        "column": 5
+      },
+      "target": "reopen assignment",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 232,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->User",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 232,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->AgentA",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 232,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->AgentB",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 232,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->Orch",
+      "status": "killed",
+      "killed_by": "I6",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 233,
+        "column": 5
+      },
+      "target": "reopen assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 234,
+        "column": 5
+      },
+      "target": "reopen assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 235,
+        "column": 5
+      },
+      "target": "reopen assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 236,
+        "column": 5
+      },
+      "target": "reopen assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 237,
+        "column": 5
+      },
+      "target": "reopen assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 237,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->User",
+      "status": "killed",
+      "killed_by": "AUX_wake_to_agent",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 237,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->AgentA",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 237,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->AgentB",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 237,
+        "column": 5
+      },
+      "target": "reopen assignment NoOne->Orch",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1 Closed->Open",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1 Closed->Hooked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1 Closed->InProgress",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1 Closed->Blocked",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 241,
+        "column": 5
+      },
+      "target": "mark_user_feedback requires #1 Closed->Deferred",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 242,
+        "column": 5
+      },
+      "target": "mark_user_feedback assignment",
+      "status": "killed",
+      "killed_by": "R_confirm_asked",
+      "requirement": null,
+      "source": "builtin"
+    }
+  ],
+  "summary": {
+    "total": 711,
+    "killed": 267,
+    "survived": 444,
+    "invalid": 0,
+    "kill_rate": 0.3755,
+    "by_source": {
+      "builtin": {
+        "total": 711,
+        "killed": 267,
+        "survived": 444,
+        "invalid": 0,
+        "kill_rate": 0.3755
+      },
+      "external": {
+        "total": 0,
+        "killed": 0,
+        "survived": 0,
+        "invalid": 0,
+        "kill_rate": null
+      }
+    }
+  },
+  "by_requirement": {},
+  "notes": [
+    "possible equivalent mutants should be reviewed manually; survivors are a review queue, not a hard failure"
+  ]
+}
+# exit code: 0

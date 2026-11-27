@@ -1,0 +1,145 @@
+// Request lifecycle: baton design spec section 3.2 (Request) and section 4
+// (states only; intervention counting is in `baton audit`). Check with fslc
+// 4.12.0 (see spec/README.md):
+//   fslc check spec/request.fsl
+//   fslc verify spec/request.fsl --depth 12
+//   fslc verify spec/request.fsl --engine induction
+//
+// One request. Created only by RECEIVE (action receive). Original acceptance
+// criteria (crit) and due date (due) are fixed fields: ocrit / odue are the
+// values RECEIVE wrote, and a rejection must not change them.
+// prev is the state before the last transition; it lets the properties talk
+// about edges (which state a request came from).
+spec Request {
+  type Due = 0..2
+  type Crit = 0..2
+  type Rounds = 0..2
+
+  enum St { NoReq, Received, Planned, Working, WaitingHuman, AwaitingAcceptance, Accepted, Rejected }
+
+  state {
+    st: St,
+    prev: St,
+    crit: Crit,
+    due: Due,
+    ocrit: Crit,
+    odue: Due,
+    rejections: Rounds,
+    wh_entries: Rounds        // entries into waiting_human (each is an intervention, R3); capped
+  }
+
+  init {
+    st = NoReq
+    prev = NoReq
+    crit = 0
+    due = 0
+    ocrit = 0
+    odue = 0
+    rejections = 0
+    wh_entries = 0
+  }
+
+  // RECEIVE classifies a user turn as new_request and writes the record.
+  action receive(c: Crit, d: Due) {
+    requires st == NoReq
+    st = Received
+    prev = st
+    crit = c
+    due = d
+    ocrit = c
+    odue = d
+  }
+
+  // PLAN: the child list is accepted.
+  action plan() {
+    requires st == Received
+    st = Planned
+    prev = st
+  }
+
+  action start_work() {
+    requires st == Planned
+    st = Working
+    prev = st
+  }
+
+  // Every entry into waiting_human is an intervention (R3).
+  action wait_human() {
+    requires st == Working
+    requires wh_entries < 2
+    st = WaitingHuman
+    prev = st
+    wh_entries = wh_entries + 1
+  }
+
+  action resume_work() {
+    requires st == WaitingHuman
+    st = Working
+    prev = st
+  }
+
+  action submit() {
+    requires st == Working
+    st = AwaitingAcceptance
+    prev = st
+  }
+
+  action accept() {
+    requires st == AwaitingAcceptance
+    st = Accepted
+    prev = st
+  }
+
+  action reject() {
+    requires st == AwaitingAcceptance
+    requires rejections < 2
+    st = Rejected
+    prev = st
+    rejections = rejections + 1
+  }
+
+  // rejected returns to planned and keeps the original criteria and due date.
+  action replan() {
+    requires st == Rejected
+    st = Planned
+    prev = st
+  }
+
+  def edge_ok(p: St, s: St) =
+    p == s
+    or (p == NoReq and s == Received)
+    or (p == Received and s == Planned)
+    or (p == Planned and s == Working)
+    or (p == Working and s == WaitingHuman)
+    or (p == WaitingHuman and s == Working)
+    or (p == Working and s == AwaitingAcceptance)
+    or (p == AwaitingAcceptance and s == Accepted)
+    or (p == AwaitingAcceptance and s == Rejected)
+    or (p == Rejected and s == Planned)
+
+  // rejected -> planned keeps the original due (and criteria).
+  invariant Q_due_kept { due == odue }
+  invariant Q_crit_kept { crit == ocrit }
+  invariant Q_replan_keeps_due { (st == Planned and prev == Rejected) => (due == odue and crit == ocrit) }
+
+  // accepted / rejected only from awaiting_acceptance.
+  invariant Q_terminal_from_awaiting { (st == Accepted or st == Rejected) => prev == AwaitingAcceptance }
+
+  // Only the edges of the spec exist (created only by receive, no other jumps).
+  invariant Q_edges { edge_ok(prev, st) }
+
+  // The rejection counter agrees with the state (support for the induction proof).
+  invariant Q_rejected_counted { (st == Rejected) => rejections >= 1 }
+
+  // Every entry into waiting_human is counted as an intervention (R3).
+  invariant Q_wh_counted { (st == WaitingHuman or prev == WaitingHuman) => wh_entries >= 1 }
+
+  terminal { st == Accepted }
+
+  reachable R_accepted { st == Accepted }
+  reachable R_rejected { st == Rejected }
+  reachable R_reject_then_replan { st == Planned and prev == Rejected }
+  reachable R_waiting_human { st == WaitingHuman }
+  reachable R_waiting_then_working { st == Working and prev == WaitingHuman and wh_entries >= 1 }
+  reachable R_reject_replan_accept { st == Accepted and rejections >= 1 }
+}

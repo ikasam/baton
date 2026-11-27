@@ -1,0 +1,285 @@
+// Task status and assignee transitions: baton design spec section 3.2 (Task)
+// and section 4. A port of the current skill's status_rules.fsl; invariants
+// I1-I10 are kept unchanged (I5 is unused). Not run at runtime. Check with
+// fslc 4.12.0 (see spec/README.md):
+//   fslc check spec/task.fsl
+//   fslc verify spec/task.fsl --depth 10
+//   fslc verify spec/task.fsl --engine induction
+spec Task {
+  enum Status { Open, Hooked, InProgress, Blocked, Deferred, Closed }
+  // NoOne = unassigned; User = the human; Orch = an orchestrator;
+  // AgentA / AgentB stand for any two worker sessions.
+  enum Who { NoOne, User, AgentA, AgentB, Orch }
+
+  state {
+    status: Status,
+    assignee: Who,
+    needs_reply: Bool,        // label needs-reply
+    open_blocker: Bool,       // at least one open blocker (gate or task)
+    started: Bool,            // the assignee has started it at least once
+    user_feedback: Bool,      // label user-feedback
+    confirm_asked: Bool,      // a confirmation task was created since the last start or reopen
+    snoozed: Bool,            // deferred with a date (--until): bd returns it to open by itself
+    wake_to: Who              // the agent a dated defer returns the task to (NoOne = none, sk-0a8r)
+  }
+
+  init {
+    status = Open
+    assignee = NoOne
+    needs_reply = false
+    open_blocker = false
+    started = false
+    user_feedback = false
+    confirm_asked = false
+    snoozed = false
+    wake_to = NoOne
+  }
+
+  def isAgent(w: Who) = w == AgentA or w == AgentB or w == Orch
+  def isWorker(w: Who) = w == AgentA or w == AgentB
+  def active(s: Status) = s == Open or s == Hooked or s == InProgress
+
+  // The orchestrator hands an unassigned task to a worker.
+  action handoff(actor: Who, to: Who) {
+    requires actor == Orch
+    requires isWorker(to)
+    requires status == Open
+    requires assignee == NoOne or assignee == User
+    requires not open_blocker
+    status = Hooked
+    assignee = to
+    started = false
+    needs_reply = false
+    wake_to = NoOne
+  }
+
+  // A task is given to the user: created for them (bd create -a <user>,
+  // bd_ask.ts, bd_status.ts new, the confirmation task of ask-user) or
+  // assigned to them while open and unassigned. An event outside the
+  // wrapper's transitions; reply = it carries needs-reply.
+  action give_user(reply: Bool) {
+    requires status == Open
+    requires assignee == NoOne
+    requires not open_blocker
+    assignee = User
+    needs_reply = reply
+    wake_to = NoOne
+  }
+
+  // The assignee starts; an agent may also take an unassigned open task, or an
+  // open task that names it as assignee (bd create -a <agent>, never hooked;
+  // unreachable under I6 like the release case, kept so the rule matches).
+  action start(actor: Who) {
+    requires isAgent(actor)
+    requires status == Hooked or status == Open
+    requires not open_blocker
+    requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))
+    status = InProgress
+    assignee = actor
+    started = true
+    needs_reply = false
+    confirm_asked = false
+    wake_to = NoOne
+  }
+
+  // The assignee hands finished work to the user for confirmation: the
+  // wrapper creates a separate confirmation task (open, held by the user,
+  // needs-reply; not modeled here, it satisfies the invariants as created)
+  // and closes the work task in the same command.
+  action ask_user(actor: Who, recheck: Bool) {
+    requires isAgent(actor)
+    requires status == InProgress or status == Hooked
+    requires assignee == actor
+    requires not open_blocker
+    requires not user_feedback or recheck
+    status = Closed
+    confirm_asked = true
+  }
+
+  // A blocker (gate, prerequisite) is added; the wrapper refuses a --by that is
+  // closed or pinned, so block always adds an open blocker and a task never
+  // becomes blocked without one. A task held by the user is blocked too, and
+  // unblock gives it back as open. A task that is already blocked takes
+  // another blocker the same way (status stays Blocked); this includes the
+  // window after the last blocker closed and before unblock ran. Only the
+  // assignee or an orchestrator blocks a task: a worker may not stop another
+  // worker's task (as start and release).
+  action block(actor: Who) {
+    requires isAgent(actor)
+    requires active(status) or status == Blocked
+    requires actor == assignee or actor == Orch
+    status = Blocked
+    open_blocker = true
+  }
+
+  // The last blocker closes (an event outside the wrapper).
+  action blockers_close() {
+    requires open_blocker
+    open_blocker = false
+  }
+
+  // Back from blocked once no blocker is open: in_progress if started,
+  // hooked if handed over but not started, open if unassigned.
+  action unblock(actor: Who) {
+    requires isAgent(actor)
+    requires status == Blocked
+    requires not open_blocker
+    // A task held by the user (or by nobody) goes back to open: real data can
+    // hold a blocked task assigned to the user (bd_ask.py --blocked-by).
+    status = if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
+  }
+
+  // A hooked or in-progress task goes back to the dispatch queue, and so does an
+  // open or deferred task that still has an agent as assignee (its holder is gone,
+  // or cannot act in this DB: sk-5br4); the user's is never released. A deferred
+  // task stays deferred (it was parked on purpose; undefer or handoff moves it on).
+  // A blocked task of a verified gone agent may be unassigned by the
+  // orchestrator, retaining its blocked state, dependencies and start record.
+  // The wrapper requires current same-owner registration and explicit retirement.
+  action release(actor: Who, holder_gone: Bool) {
+    requires isAgent(actor)
+    requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)
+    requires actor == assignee or holder_gone
+    status = if status == Blocked or status == Deferred then status else Open
+    assignee = NoOne
+    started = if status == Blocked then started else false
+  }
+
+  // Give a task to another worker (the old holder is gone, or it had not started).
+  action takeback(actor: Who, to: Who, holder_gone: Bool) {
+    requires actor == Orch
+    requires isWorker(to)
+    requires status == Hooked or status == InProgress
+    requires to != assignee
+    requires status == Hooked or holder_gone
+    status = Hooked
+    assignee = to
+    started = false
+  }
+
+  // Waiting for usage (until = false) or for a date (until = true, --until).
+  // A task held by the user is deferred only by an orchestrator and only with a
+  // date, so it comes back to Ready by itself (I8). A date on an agent's own
+  // task (its holder or an orchestrator defers it) parks it with nobody as
+  // assignee, since nobody works on it, and records the holder in wake_to: the
+  // date (wake) or undefer hands it back to that holder as hooked (sk-0a8r, I10).
+  action defer(actor: Who, until: Bool) {
+    requires isAgent(actor)
+    requires active(status)
+    requires assignee != User or (actor == Orch and until)
+    requires not (until and isAgent(assignee)) or actor == assignee or actor == Orch
+    status = Deferred
+    snoozed = until
+    wake_to = if until and isAgent(assignee) then assignee else NoOne
+    assignee = if until and isAgent(assignee) then NoOne else assignee
+  }
+
+  // The date passed: bd's next ready-front read returns the task to open (an
+  // event outside the wrapper, like undefer without the actor).
+  action wake() {
+    requires status == Deferred
+    requires snoozed
+    // A task with a remembered holder opens with nobody as assignee and keeps
+    // wake_to: the wrapper's undefer (wake-due) hands it back (sk-0a8r).
+    status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
+    snoozed = false
+  }
+
+  action undefer(actor: Who) {
+    requires isAgent(actor)
+    requires status == Deferred or (status == Open and wake_to != NoOne)
+    status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
+    assignee = if wake_to != NoOne then wake_to else assignee
+    started = if wake_to != NoOne then false else started
+    wake_to = NoOne
+    snoozed = false
+  }
+
+  // Close finished work. A live worker's task is closed only by that worker;
+  // an orchestrator also closes a task held by nobody, the user, an
+  // orchestrator, or a gone holder. A user-feedback task closed by an agent
+  // carries a recheck (non-empty --recheck text, modeled as a Bool).
+  action close(actor: Who, holder_gone: Bool, recheck: Bool) {
+    requires isAgent(actor) or actor == User
+    requires status != Closed
+    requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))
+    requires actor == User or started or assignee == User or actor == Orch
+    requires not user_feedback or actor == User or recheck
+    requires not open_blocker   // bd refuses to close with a live blocker (or open children; the wrapper relays that refusal)
+    status = Closed
+    needs_reply = false
+    snoozed = false
+    wake_to = NoOne
+  }
+
+  // Close work that is no longer needed (not started).
+  action drop(actor: Who) {
+    requires actor == Orch or actor == assignee
+    requires isAgent(actor)
+    requires status == Open or status == Hooked or status == Blocked or status == Deferred
+    requires not started
+    requires not open_blocker
+    status = Closed
+    needs_reply = false
+    snoozed = false
+    wake_to = NoOne
+  }
+
+  action reopen(actor: Who) {
+    requires isAgent(actor) or actor == User
+    requires status == Closed
+    status = Open
+    assignee = NoOne
+    started = false
+    needs_reply = false
+    confirm_asked = false
+    snoozed = false
+    wake_to = NoOne
+  }
+
+  action mark_user_feedback() {
+    requires status != Closed
+    user_feedback = true
+  }
+
+  // I1: hooked / in_progress always has an agent assignee.
+  invariant I1 { (status == Hooked or status == InProgress) => isAgent(assignee) }
+  // I2: a task assigned to the user is open (it shows in Ready), blocked or
+  // deferred: blocked only through block (an open blocker) or in the window after
+  // its last blocker closes and before unblock runs (R_user_unblock_window);
+  // deferred only with a date (I8).
+  invariant I2 { (assignee == User and status != Closed) => (status == Open or status == Blocked or status == Deferred) }
+  // I3: needs-reply means it waits for the user: assigned to the user and open,
+  // or blocked until a prerequisite closes (bd_ask.ts --blocked-by).
+  // or deferred with a date (it keeps the label and wakes as open).
+  invariant I3 { needs_reply => (assignee == User and (status == Open or status == Blocked or status == Deferred)) }
+  // I4: an open blocker keeps the task blocked (it cannot be deferred,
+  // closed or dropped meanwhile). The converse does not hold: blocked with no open
+  // blocker is the window after the last blocker closes and before unblock
+  // runs (bd_stale and bd_eod report it; see R_unblock_window).
+  invariant I4 { open_blocker => status == Blocked }
+  // I6: open is held by nobody or by the user (handed work is hooked).
+  invariant I6 { status == Open => (assignee == NoOne or assignee == User) }
+  // I7: closed work that was started or given to the user is never re-held.
+  invariant I7 { status == Closed => not needs_reply }
+
+  // I8: a deferred task of the user always has a date: it returns to Ready by itself.
+  invariant I8 { (status == Deferred and assignee == User) => snoozed }
+  // I9: only a deferred task is snoozed.
+  invariant I9 { snoozed => status == Deferred }
+  // I10: a remembered holder goes with a task nobody holds that is parked with a date,
+  // or open / blocked after bd's own wake, waiting to go back to it.
+  invariant I10 { wake_to != NoOne => (assignee == NoOne and ((status == Deferred and snoozed) or status == Open or status == Blocked)) }
+
+  // Auxiliary invariant (not in the reference): the remembered holder is an
+  // agent. Needed only so the induction engine can prove I1-I10 (without it
+  // the induction step finds an unreachable state with wake_to = User).
+  invariant AUX_wake_to_agent { wake_to == NoOne or isAgent(wake_to) }
+
+  reachable R_confirm_asked{ status == Closed and confirm_asked and user_feedback }
+  reachable R_unblock_window { status == Blocked and not open_blocker }
+  reachable R_feedback_closed { status == Closed and user_feedback }
+  reachable R_user_blocked { assignee == User and status == Blocked and open_blocker and needs_reply }
+  reachable R_user_snoozed { assignee == User and status == Deferred and snoozed }
+  reachable R_user_unblock_window { assignee == User and status == Blocked and not open_blocker }
+}
