@@ -406,6 +406,13 @@ Japanese counterparts (`*-ja.md`) live next to each English document.
    current orchestrator dispatches everything else. Pilot tasks carry label
    `baton` and baton writes keep I1–I10, so the current sweeps see normal states
    (O7).
+   **Self-hosting rule** (baton develops baton): the baton that runs is a
+   pinned release (a tagged build installed outside the repo), never the
+   worktree being edited. A change reaches the running baton only after its
+   models verify, its tests pass and it is merged and tagged; switching the
+   running release is a `RUN` step at day start. If the running baton fails,
+   the previous tag is restored, and the current skill (frozen, not retired
+   until §6 step 7) remains the fallback for driving the fix.
 4. **Acceptance of the collection path**: the evaluator accepts L1–L7 as
    records. Observation starts here (no backfill; sk-3lo7.11 only as baseline).
 5. **Orchestrator on baton**: day start/end and `tick` replace the current
