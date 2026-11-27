@@ -427,12 +427,17 @@ Day end:
 | Step | Action | Results → next |
 |---|---|---|
 | E1 | `RUN` create the day-end lifecycle record | ok → E2 |
-| E2 | `notify` each working worker with the stop order | ok → E3 |
-| E3 | wait for each worker to reach `waiting`/`stopped` (by `tick`, max 30 min) | all → E4; timeout → `REPORT` listing them, E4 |
-| E4 | `RUN` mark stopped in L6 | ok → E5 |
+| E2 | the day-end record makes every worker's `decide()` return `STOP day_end` at its next `next`; `notify` each worker that is `idle` now (a `working` worker is not interrupted: it reaches `STOP day_end` after its current action's `done`) | ok → E3 |
+| E3 | for each worker whose last action is `STOP day_end` and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
+| E4 | `REPORT` the workers not confirmed `absent`; their L6 state stays as it is (never `stopped`), so S6 does not resume them; their open items go into the handoff | → E5 |
 | E5 | `RUN` usage record | ok → E6 |
 | E6 | write the structured handoff (all open items) | ok → E7 |
 | E7 | disable the periodic trigger | ok → E8 |
 | E8 | `REPORT` day end | → `off` |
 
-Away mode = E2–E4 without E6–E7; return = S3–S6.
+S6 resumes only sessions whose L6 state is `stopped` (set by E3 after a
+confirmed `absent`). A session left in another state by E4 is handled by the
+ordinary rules at day start (adapter `state` decides: `absent` → mark stopped
+and resume; still running → treat as working).
+
+Away mode = E2–E4 without E5–E7; return = S3–S6.

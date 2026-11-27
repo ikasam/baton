@@ -318,12 +318,14 @@ O1〜O7 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi へのコメ
 | ステップ | アクション | 結果 → 次 |
 |---|---|---|
 | E1 | 日次終了のライフサイクル記録の作成を `RUN` する | ok → E2 |
-| E2 | 作業中の各 worker に、停止指示を付けて `notify` する | ok → E3 |
-| E3 | 各 worker が `waiting`/`stopped` になるのを待つ（`tick` により、最大 30 分） | 全員 → E4。タイムアウト → 該当者を列挙して `REPORT` し、E4 |
-| E4 | L6 に停止済みの印を付けることを `RUN` する | ok → E5 |
+| E2 | 日次終了の記録があると、各 worker の `decide()` は次の `next` で `STOP day_end` を返す。いま `idle` の worker には `notify` する（`working` の worker は中断しない。今の操作の `done` のあとで `STOP day_end` に至る） | ok → E3 |
+| E3 | 最後の操作が `STOP day_end` で、adapter の `state` が `idle` の worker ごとに、adapter の `stop` を `RUN` する。`stop` が `absent` を確かめたら、L6 で `stopped` にする（`tick` により、最大 30 分） | 全員停止 → E5。タイムアウト → E4 |
+| E4 | `absent` を確かめられなかった worker を `REPORT` する。その L6 の状態は変えない（`stopped` にはしない）ので、S6 は再開しない。未完了の項目は handoff に入れる | → E5 |
 | E5 | 使用量の記録を `RUN` する | ok → E6 |
 | E6 | 構造化 handoff（すべての未完了項目）を書く | ok → E7 |
 | E7 | 定期トリガーを無効にする | ok → E8 |
 | E8 | 日次終了の `REPORT` | → `off` |
 
-離席モードは、E6–E7 を除いた E2–E4 である。復帰は S3–S6 である。
+S6 が再開するのは、L6 の状態が `stopped`（E3 が `absent` を確かめたあとに付けたもの）のセッションだけである。E4 で別の状態のまま残ったセッションは、日次開始時に通常の規則で扱う（adapter の `state` で決める。`absent` なら停止済みにして再開し、まだ動いていれば作業中として扱う）。
+
+離席モードは、E5–E7 を除いた E2–E4 である。復帰は S3–S6 である。
