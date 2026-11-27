@@ -96,7 +96,7 @@ do not add to the denominator.
 | R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator dispatch/task-creation actions per EPIC ≤3; (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0 (`day_end` and `away` are stops of the whole system, not counted here); (5) tokens per child task not above the baseline | actions by kind, reason and EPIC; tokens per task | L1, L3, L7 | baton report |
 | R12 | H (scope §7 O2) | rollover ≥3 h apart; <5/day (≤8); 5 h of running within the 5 h limit and a week within the week limit; wait ≤3 min; dropped handoff items 0 | `ROLLOVER` actions; usage windows; handoff items not consumed by the successor | L1, L5, handoff file | baton report |
 | R13 | I | worker rollover only for reason 1/2; no dispatch held back for context size | rollovers with their computed predicate; dispatches delayed while a CAN task and capacity existed, with their reason | L1 | baton audit |
-| R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT`, or the same `STOP` it already received | L1, L2 | baton report |
+| R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT`, or the same `STOP` it already received, counted only when the L1 input snapshot at the notify and at that first `next` are equal (a change in between is not an empty wake-up) | L1, L2 | baton report |
 | R15 | F, K | user input never missed | human turns (L2) and user-authored L3 events with no action referencing them by the owner's next `next` | L1, L2, L3 | baton audit |
 | R16 | A | no new standing/log/mirror task or cron | crons, periodic triggers and standing tasks before and after cutover | E1, L3 labels | evaluator |
 
@@ -215,9 +215,13 @@ periodic trigger ──▶ baton tick (script only) ──notify only when actio
 keeps the original criteria and due date.
 
 **Task** (beads statuses kept): `open → hooked → in_progress ⇄ blocked → closed`;
-`deferred` only for a human-held wait. Invariants I1–I10 (I5 unused) of the
-current `status_rules.fsl` hold (e.g. I1 hooked/in_progress ⇒ agent assignee;
-I4 open blocker ⇒ blocked).
+`deferred` only for a dated wait (e.g. a usage wait or a dated park) or a
+human-held wait, never for a wait on another task (that is `blocked`).
+Invariants I1–I10 (I5 unused) of the current `status_rules.fsl` hold (e.g. I1
+hooked/in_progress ⇒ agent assignee; I4 open blocker ⇒ blocked). Two rules
+are tightened against the current skill: a worker may defer or undefer only a
+task it holds, and closing or dropping a task labeled user-feedback requires a
+recorded recheck (R15).
 
 **Worker session**: `planned → starting → working ⇄ waiting → rollover_requested
 → retiring → retired`, plus `stopped → resuming → working` (day end, runtime
@@ -308,8 +312,10 @@ outcome is logged in L1:
    on in between.
 3. **LLM judgment** (user instruction 2026-11-27T14:09Z): `next` returns
    `WORK` with kind `judge`, the facts and the closed answer set; the answer is
-   logged as a judgment event (R10b) and always followed by `RULE_REVIEW`, so a
-   repeated scene is settled by step 1 next time.
+   logged as a judgment event (R10b) and always followed by `RULE_REVIEW` (the
+   next action issued to the same role, before any other ladder decision), so
+   a repeated scene is settled by step 1 next time. A human gate answer is
+   followed by `RULE_REVIEW` the same way.
 4. **Human gate**: when the decision is an approval, irreversible, or outside
    the closed answer set.
 
@@ -462,7 +468,8 @@ existing records (L2, L3); children 3 and 4 add the computations.
 
 Each step: one action; result set; fixed next step. Failure after the stated
 retries → `REPORT` on the lifecycle task and stop at that step (the next `tick`
-retries from it).
+retries from it; while the periodic trigger is off, from E7 until S9, the
+next day start retries it).
 
 Day start:
 
@@ -473,7 +480,7 @@ Day start:
 | S3 | `RUN` audit from the last cursor (catch-up of L2/L3 since day end) | ok → S4 |
 | S4 | `RUN` wake-due and overdue listing | ok → S5 |
 | S5 | `RUN` usage read (L5) | ok → S6; over limit → S6 with throttling set |
-| S6 | `RUN` adapter `resume` for each stopped worker in L6 (one per action) | ok → next worker; failed ×3 → `REPORT`, next worker; none left → S7 |
+| S6 | `RUN` adapter `resume` for each stopped worker in L6 (one per action); a resumed session that is `absent` again at the next check counts as a failed attempt | ok → next worker; failed ×3 → `REPORT`, next worker; none left → S7 |
 | S7 | if rollover pending: `ROLLOVER` successor start and old-session retire | ok → S8 |
 | S8 | consume each handoff item (one action each) | all consumed → S9 |
 | S9 | enable the periodic trigger for `tick` and start the L7 telemetry collector | ok → S10 |
@@ -484,7 +491,7 @@ Day end:
 | Step | Action | Results → next |
 |---|---|---|
 | E1 | `RUN` create the lifecycle record of kind `<k>` (`day_end`; `away` in away mode). It replaces any record already active (day end entered from away replaces `away` with `day_end`), so at most one record is active | ok → E2 |
-| E2 | the lifecycle record of kind `<k>` (`day_end`, or `away` in away mode) makes every worker's `decide()` return `STOP <k>` at its next `next`; `notify` each worker that is `idle` now (a `working` worker is not interrupted: it reaches `STOP <k>` after its current action's `done`) | ok → E3 |
+| E2 | the lifecycle record of kind `<k>` (`day_end`, or `away` in away mode) makes every worker's `decide()` return `STOP <k>` at its next `next`; `notify` each worker that is `idle` now, except a worker whose last action is already `STOP <k>` issued under this record instance (L1 records the record id) (a `working` worker is not interrupted: it reaches `STOP <k>` after its current action's `done`) | ok → E3 |
 | E3 | for each worker the adapter reports `absent`: mark it `stopped` in L6 at once. For each worker whose last action is `STOP <k>` (the same kind as the record) and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
 | E4 | `REPORT` the workers not confirmed `absent`; their L6 state stays as it is (never `stopped`), so S6 does not resume them; their open items go into the handoff | → E5 |
 | E5 | `RUN` usage record | ok → E6 |

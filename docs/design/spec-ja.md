@@ -60,7 +60,7 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 | R11 | C | EPIC の owner: (1) owner に CAN アクションがあるのに `WAIT`/`STOP` した件数 = 0。(2) `CLOSE_EPIC` の計算された前提条件ではなく、エージェントが EPIC の完了を判断した件数 = 0。(3) EPIC あたりの orchestrator の dispatch/タスク作成アクション ≤ 3。(4) owner の `STOP`/`WAIT` で、理由が {epic_done, gate, pr_merge} の外にある件数 = 0（`day_end` と `away` は全体の停止なので、ここでは数えない）。(5) 子タスクあたりのトークンがベースラインを超えない | kind、理由、EPIC ごとのアクション。タスクごとのトークン | L1、L3、L7 | baton report |
 | R12 | H（範囲は §7 O2） | ロールオーバーの間隔 3 時間以上。1 日 5 回未満（8 回まで）。稼働 5 時間は 5 時間上限の範囲内、1 週間は週上限の範囲内。待ち時間 3 分以下。handoff 項目の取りこぼし 0 | `ROLLOVER` アクション、使用量の窓、後継が消費しなかった handoff 項目 | L1、L5、handoff ファイル | baton report |
 | R13 | I | worker のロールオーバーは理由 1/2 の場合だけ。context サイズを理由に dispatch を保留しない | 計算した述語つきのロールオーバー。CAN タスクと余力があったのに遅れた dispatch と、その理由 | L1 | baton audit |
-| R14 | E、G | やることがないのに LLM が起こされた件数 = 0 | notify またはトリガーで始まった LLM ターンのうち、最初の `next` が `WAIT`、またはすでに受け取ったのと同じ `STOP` を返したもの | L1、L2 | baton report |
+| R14 | E、G | やることがないのに LLM が起こされた件数 = 0 | notify またはトリガーで始まった LLM ターンのうち、最初の `next` が `WAIT`、またはすでに受け取ったのと同じ `STOP` を返したもの。数えるのは、notify 時点と、その最初の `next` の時点で L1 の入力スナップショットが等しい場合だけである（間に変化があれば、空の起動ではない） | L1、L2 | baton report |
 | R15 | F、K | ユーザーの入力を取りこぼさない | owner の次の `next` までに、どのアクションからも参照されなかった人の発言（L2）とユーザーが書いた L3 イベント | L1、L2、L3 | baton audit |
 | R16 | A | 常設・ログ・ミラーの新規タスクや cron を作らない | 切り替え前後の cron、定期トリガー、常設タスク | E1、L3 のラベル | 評価者 |
 
@@ -141,7 +141,7 @@ periodic trigger ──▶ baton tick (script only) ──notify only when actio
 
 **リクエスト**: `received → planned → working ⇄ waiting_human → awaiting_acceptance → accepted | rejected`。作成できるのは `RECEIVE` だけである。`waiting_human` に入るたびに、介入として数える（R3）。`rejected` は `planned` に戻り、元の基準と期日を保つ。
 
-**タスク**（beads の status を維持する）: `open → hooked → in_progress ⇄ blocked → closed`。`deferred` は、人間が保留する待機にだけ使う。現行の `status_rules.fsl` の不変条件 I1–I10（I5 は未使用）が成り立つ（例: I1 は hooked/in_progress ならエージェントが assignee であること。I4 は未解決の blocker があれば blocked であること）。
+**タスク**（beads の status を維持する）: `open → hooked → in_progress ⇄ blocked → closed`。`deferred` は、日付つきの待機（例: usage 待ち、日付つきの保留）または人間が保留する待機にだけ使う。別のタスクを待つ場合には使わない（それは `blocked` である）。現行の `status_rules.fsl` の不変条件 I1–I10（I5 は未使用）が成り立つ（例: I1 は hooked/in_progress ならエージェントが assignee であること。I4 は未解決の blocker があれば blocked であること）。現行の skill に対して、2 つのルールを厳しくする。worker が defer / undefer できるのは、自分が保持するタスクだけである。user-feedback ラベルのタスクを close または drop するには、記録された再確認が必要である（R15）。
 
 **worker セッション**: `planned → starting → working ⇄ waiting → rollover_requested → retiring → retired`。これに加えて `stopped → resuming → working`（日次終了、ランタイム再起動）がある。`waiting` は、必ず起こす元（タスク、ゲート、PR）を名指しする。
 worker の `decide()` は次の順に評価する（ロールオーバー述語もこの中にある）。
@@ -205,7 +205,7 @@ baton の内部では、ツールの結果は固定のアクションに対応�
 
 1. **ルールストア**（決定的）: キーが一致する active なルールがあれば、その結果を使う。回答済みの質問に一致した場合は、同じゲートの繰り返しも防ぐ（R4）。
 2. **Jev**（高速な yes/no 分類器、ledger sk-7jgj）: 元に戻せて低リスクな分類に限る。その判断の種類に設定した上の閾値以上なら「yes」、下の閾値以下なら「no」と決め、その間なら次へ渡す。
-3. **LLM 判断**（ユーザーの指示 2026-11-27T14:09Z）: `next` が kind `judge` の `WORK` を返す。事実と閉じた回答集合が付く。回答は判断イベントとして記録され（R10b）、必ず `RULE_REVIEW` が続く。そのため、同じ場面は次回ステップ 1 で決まる。
+3. **LLM 判断**（ユーザーの指示 2026-11-27T14:09Z）: `next` が kind `judge` の `WORK` を返す。事実と閉じた回答集合が付く。回答は判断イベントとして記録され（R10b）、必ず `RULE_REVIEW`（同じロールに次に出すアクションで、梯子の他の判断より先に出す）が続く。人間のゲートの回答にも、同じように `RULE_REVIEW` が続く。そのため、同じ場面は次回ステップ 1 で決まる。
 4. **人間ゲート**: 判断が承認である場合、元に戻せない場合、または閉じた回答集合の外にある場合。
 
 | 判断 | 梯子 |
@@ -314,7 +314,7 @@ O1〜O8 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi と子タス
 
 ## 付録 A. 日次開始と日次終了のステップ
 
-各ステップには、アクションが 1 つ、結果集合、固定の次ステップがある。決められた回数のリトライのあとも失敗した場合は、ライフサイクルタスクに `REPORT` し、そのステップで止まる（次の `tick` が、そのステップから再試行する）。
+各ステップには、アクションが 1 つ、結果集合、固定の次ステップがある。決められた回数のリトライのあとも失敗した場合は、ライフサイクルタスクに `REPORT` し、そのステップで止まる（次の `tick` が、そのステップから再試行する。E7 から S9 までは定期トリガーが止まっているので、次の業務開始が再試行する）。
 
 日次開始:
 
@@ -325,7 +325,7 @@ O1〜O8 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi と子タス
 | S3 | 最後のカーソルから audit を `RUN` する（日次終了以降の L2/L3 の追い付き） | ok → S4 |
 | S4 | 起床期限と超過の一覧を `RUN` する | ok → S5 |
 | S5 | 使用量の読み取り（L5）を `RUN` する | ok → S6。上限超過 → スロットリングを設定して S6 |
-| S6 | L6 にある停止中の worker ごとに adapter の `resume` を `RUN` する（1 アクションに 1 つ） | ok → 次の worker。3 回失敗 → `REPORT` して次の worker。残りなし → S7 |
+| S6 | L6 にある停止中の worker ごとに adapter の `resume` を `RUN` する（1 アクションに 1 つ）。再開したセッションが次の確認で再び `absent` なら、失敗した試行として数える | ok → 次の worker。3 回失敗 → `REPORT` して次の worker。残りなし → S7 |
 | S7 | ロールオーバーが保留中なら: `ROLLOVER` による後継の起動と、旧セッションの retire | ok → S8 |
 | S8 | handoff の各項目を消費する（1 項目に 1 アクション） | すべて消費 → S9 |
 | S9 | `tick` の定期トリガーを有効にし、L7 のテレメトリ collector を起動する | ok → S10 |
@@ -336,7 +336,7 @@ O1〜O8 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi と子タス
 | ステップ | アクション | 結果 → 次 |
 |---|---|---|
 | E1 | 種類 `<k>`（`day_end`。離席モードでは `away`）のライフサイクル記録の作成を `RUN` する。すでに有効な記録があれば置き換える（離席中に業務終了に入ったら `away` を `day_end` に置き換える）。有効な記録はいつも 1 つまでである | ok → E2 |
-| E2 | 種類 `<k>`（`day_end`、離席モードでは `away`）のライフサイクル記録があると、各 worker の `decide()` は次の `next` で `STOP <k>` を返す。いま `idle` の worker には `notify` する（`working` の worker は中断しない。今の操作の `done` のあとで `STOP <k>` に至る） | ok → E3 |
+| E2 | 種類 `<k>`（`day_end`、離席モードでは `away`）のライフサイクル記録があると、各 worker の `decide()` は次の `next` で `STOP <k>` を返す。いま `idle` の worker には `notify` する。ただし、最後のアクションがすでに、この記録インスタンスのもとで出された `STOP <k>` である worker は除く（L1 が記録 id を記録する）（`working` の worker は中断しない。今の操作の `done` のあとで `STOP <k>` に至る） | ok → E3 |
 | E3 | adapter が `absent` と報告する worker は、すぐに L6 で `stopped` にする。最後の操作が記録と同じ種類の `STOP <k>` で、adapter の `state` が `idle` の worker ごとに、adapter の `stop` を `RUN` する。`stop` が `absent` を確かめたら、L6 で `stopped` にする（`tick` により、最大 30 分） | 全員停止 → E5。タイムアウト → E4 |
 | E4 | `absent` を確かめられなかった worker を `REPORT` する。その L6 の状態は変えない（`stopped` にはしない）ので、S6 は再開しない。未完了の項目は handoff に入れる | → E5 |
 | E5 | 使用量の記録を `RUN` する | ok → E6 |
