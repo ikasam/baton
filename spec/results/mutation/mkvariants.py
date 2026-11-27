@@ -5,7 +5,8 @@ Each variant's init is a state reachable in spec/lifecycle.fsl (see the
 comment written into each file)."""
 import os, re, sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# repo root = four levels up from spec/results/mutation/<this file>
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SRC = os.path.join(ROOT, "spec", "lifecycle.fsl")
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)

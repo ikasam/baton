@@ -10,7 +10,8 @@ import json, os, subprocess, sys, time, glob
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
+# repo root = three levels up from spec/results/mutation/
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 os.chdir(ROOT)
 VD = ".scratch/fsl-opus/mut/lcv"
 RD = os.environ.get("LCRES", ".scratch/fsl-opus/mut/lcres")

@@ -25,7 +25,8 @@ mutated):
 """
 import json, re, sys, os
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# repo root = four levels up from spec/results/mutation/<this file>
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SRC = os.path.join(ROOT, "spec", "lifecycle.fsl")
 
 ENUMS = {}
