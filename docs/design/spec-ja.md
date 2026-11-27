@@ -111,11 +111,12 @@ agent ──runs──▶ baton CLI ──reads/writes──▶ task store (bead
                     ├──writes──▶ L1 action log, L6 session record, handoff file
                     ├──reads───▶ L2 transcripts, L5 usage, L7 telemetry
                     └──reads/writes─▶ decision rule store
-periodic trigger ──▶ baton tick (script only) ──notify only on a CAN action──▶ session
+periodic trigger ──▶ baton tick (script only) ──notify only when actionable──▶ session
 ```
 
 - **baton CLI**（Deno、TypeScript）: `next`、`done`、`tick`、`audit`、`report`。判断は純粋関数 `decide(role, state) -> Action` ただ 1 つである。I/O はこの関数の外に置く。
-- **CAN アクション**: `decide()` が、ある role に対して返し得るアクションのうち、`WAIT` と `STOP` 以外のもの。
+- **CAN アクション**（作業の CAN）: `decide()` が、ある role に対して返し得るアクションのうち、`WAIT`、`STOP`、`ROLLOVER`、`RETIRE` 以外のもの。worker の交代の判定（§3.2）、R6、R11(1) で使う。
+- **actionable**: `WAIT` と `STOP` 以外のすべてのアクション（CAN アクションに `ROLLOVER` と `RETIRE` を加えたもの）。`tick` の notify で使う。
 - **タスクストアポート**: 最初は beads（`bd ... --json`）。すべての書き込みは baton を通る。不変条件 I1–I10 を守り、対象を所有するセッションに通知する。
 - **ランタイム adapter ポート**（J）:
 
@@ -129,7 +130,7 @@ periodic trigger ──▶ baton tick (script only) ──notify only on a CAN a
   | `notify(handle)` | 固定のプロンプト "run baton next" を idle のセッションに渡す（内容は含まない） |
 
   最初の adapter は Herdr である。続いて headless Claude と Codex を作る。コアはランタイム名を一切持たない。
-- **`baton tick`**: スクリプトだけで動き、LLM は使わない。有効な role ごとに `decide()` を実行し、停滞の起点（R6）を更新し、カーソルから `audit` を実行する。`notify` を呼ぶのは、CAN な操作がある role に対してだけである（`WAIT` と `STOP` には呼ばない。`STOP` は、その条件を作った段が 1 回だけ届ける。例: 日次終了の E2）。起動は、現行の定期チェックを置き換える唯一の定期トリガー（O5）が行う。静かな tick は LLM ターンを始めないので、R14 には数えない。
+- **`baton tick`**: スクリプトだけで動き、LLM は使わない。有効な role ごとに `decide()` を実行し、停滞の起点（R6）を更新し、カーソルから `audit` を実行する。`notify` を呼ぶのは、結果が actionable な role に対してだけである（`WAIT` と `STOP` には呼ばない。`STOP` は、その条件を作った段が 1 回だけ届ける。例: 日次終了の E2）。起動は、現行の定期チェックを置き換える唯一の定期トリガー（O5）が行う。静かな tick は LLM ターンを始めないので、R14 には数えない。
 - **`WAIT`**: エージェントはターンを終える。起こすのは `notify` である。`notify` は、その入力を変えた baton の書き込み、または `tick` が送る。ブロックする待機コマンドは置かない。常駐 watcher も置かない。
 - **構造化 handoff**: 項目（`{id, kind, task, request, next_action}`）を並べた JSON ファイル。`ROLLOVER` または日次終了が書く。後継の `decide()` は、全項目が消費されるまで、項目ごとにアクションを発行する（K、R12）。
 - **許可リスト**: セッションごとのリスト。ダイアログのパターンと、それに対する固定の回答を持つ。そのセッションに既にある権限設定から導く。変更は人間ゲートを通す。
@@ -143,7 +144,8 @@ periodic trigger ──▶ baton tick (script only) ──notify only on a CAN a
 **タスク**（beads の status を維持する）: `open → hooked → in_progress ⇄ blocked → closed`。`deferred` は、人間が保留する待機にだけ使う。現行の `status_rules.fsl` の不変条件 I1–I10（I5 は未使用）が成り立つ（例: I1 は hooked/in_progress ならエージェントが assignee であること。I4 は未解決の blocker があれば blocked であること）。
 
 **worker セッション**: `planned → starting → working ⇄ waiting → rollover_requested → retiring → retired`。これに加えて `stopped → resuming → working`（日次終了、ランタイム再起動）がある。`waiting` は、必ず起こす元（タスク、ゲート、PR）を名指しする。
-worker のロールオーバー述語は、`decide()` 内で次の順に評価する。
+worker の `decide()` は次の順に評価する（ロールオーバー述語もこの中にある）。
+0. 種類 `<k>` のライフサイクルの停止記録が有効なら `STOP <k>`（どの CAN アクションよりも先）。
 1. CAN アクションがあれば、それを発行する（ロールオーバーはしない）。
 2. 理由 2: ハーネスの自動 compaction の閾値の証拠があり、現在の context が余裕の範囲内にあれば `ROLLOVER`。
 3. 理由 1: CAN アクションがなく、この worker が持つ未解決の起床元もなく、割り当て済みの未完了タスクもなければ `ROLLOVER`（dispatch キューに返す）。
@@ -332,9 +334,9 @@ O1〜O8 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi と子タス
 
 | ステップ | アクション | 結果 → 次 |
 |---|---|---|
-| E1 | 種類 `<k>`（`day_end`。離席モードでは `away`）のライフサイクル記録の作成を `RUN` する | ok → E2 |
+| E1 | 種類 `<k>`（`day_end`。離席モードでは `away`）のライフサイクル記録の作成を `RUN` する。すでに有効な記録があれば置き換える（離席中に業務終了に入ったら `away` を `day_end` に置き換える）。有効な記録はいつも 1 つまでである | ok → E2 |
 | E2 | 種類 `<k>`（`day_end`、離席モードでは `away`）のライフサイクル記録があると、各 worker の `decide()` は次の `next` で `STOP <k>` を返す。いま `idle` の worker には `notify` する（`working` の worker は中断しない。今の操作の `done` のあとで `STOP <k>` に至る） | ok → E3 |
-| E3 | 最後の操作が記録と同じ種類の `STOP <k>` で、adapter の `state` が `idle` の worker ごとに、adapter の `stop` を `RUN` する。`stop` が `absent` を確かめたら、L6 で `stopped` にする（`tick` により、最大 30 分） | 全員停止 → E5。タイムアウト → E4 |
+| E3 | adapter が `absent` と報告する worker は、すぐに L6 で `stopped` にする。最後の操作が記録と同じ種類の `STOP <k>` で、adapter の `state` が `idle` の worker ごとに、adapter の `stop` を `RUN` する。`stop` が `absent` を確かめたら、L6 で `stopped` にする（`tick` により、最大 30 分） | 全員停止 → E5。タイムアウト → E4 |
 | E4 | `absent` を確かめられなかった worker を `REPORT` する。その L6 の状態は変えない（`stopped` にはしない）ので、S6 は再開しない。未完了の項目は handoff に入れる | → E5 |
 | E5 | 使用量の記録を `RUN` する | ok → E6 |
 | E6 | 構造化 handoff（すべての未完了項目）を書く | ok → E7 |

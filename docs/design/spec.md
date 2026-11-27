@@ -155,14 +155,17 @@ agent ──runs──▶ baton CLI ──reads/writes──▶ task store (bead
                     ├──writes──▶ L1 action log, L6 session record, handoff file
                     ├──reads───▶ L2 transcripts, L5 usage, L7 telemetry
                     └──reads/writes─▶ decision rule store
-periodic trigger ──▶ baton tick (script only) ──notify only on a CAN action──▶ session
+periodic trigger ──▶ baton tick (script only) ──notify only when actionable──▶ session
 ```
 
 - **baton CLI** (Deno, TypeScript): `next`, `done`, `tick`, `audit`, `report`.
   The decision is one pure function `decide(role, state) -> Action`; I/O is
   outside it.
-- **CAN action**: an action `decide()` would return for a role other than
-  `WAIT` or `STOP`.
+- **CAN action** (work CAN): an action `decide()` would return for a role
+  other than `WAIT`, `STOP`, `ROLLOVER` or `RETIRE`. Used by the worker
+  rollover predicate (§3.2), R6 and R11(1).
+- **Actionable**: any action other than `WAIT` or `STOP` (CAN actions plus
+  `ROLLOVER` and `RETIRE`). Used by `tick`'s notify.
 - **Task store port**: beads first (`bd ... --json`). All writes go through
   baton, keep invariants I1–I10, and notify the session that owns the target.
 - **Runtime adapter port** (J):
@@ -180,7 +183,7 @@ periodic trigger ──▶ baton tick (script only) ──notify only on a CAN a
   runtime.
 - **`baton tick`**: script only, no LLM. Runs `decide()` for every active role,
   updates stall origins (R6) and runs `audit` from its cursor; calls `notify`
-  only for a role that has a CAN action (so never for `WAIT` or `STOP`; a
+  only for a role whose result is actionable (so never for `WAIT` or `STOP`; a
   `STOP` is delivered once, by the step that set its condition, e.g. day-end
   E2). It is started by the one periodic
   trigger that replaces the current periodic check (O5). Quiet ticks start no
@@ -219,7 +222,9 @@ I4 open blocker ⇒ blocked).
 **Worker session**: `planned → starting → working ⇄ waiting → rollover_requested
 → retiring → retired`, plus `stopped → resuming → working` (day end, runtime
 restart). `waiting` always names a wake source (task, gate, PR).
-Worker rollover predicate, in `decide()` order:
+Worker `decide()` order (it also carries the rollover predicate):
+0. a lifecycle stop record of kind `<k>` is active → `STOP <k>` (before any
+   CAN action);
 1. a CAN action exists → issue it (never roll over);
 2. reason 2: harness auto-compaction threshold evidence present and current
    context within its margin → `ROLLOVER`;
@@ -471,9 +476,9 @@ Day end:
 
 | Step | Action | Results → next |
 |---|---|---|
-| E1 | `RUN` create the lifecycle record of kind `<k>` (`day_end`; `away` in away mode) | ok → E2 |
+| E1 | `RUN` create the lifecycle record of kind `<k>` (`day_end`; `away` in away mode). It replaces any record already active (day end entered from away replaces `away` with `day_end`), so at most one record is active | ok → E2 |
 | E2 | the lifecycle record of kind `<k>` (`day_end`, or `away` in away mode) makes every worker's `decide()` return `STOP <k>` at its next `next`; `notify` each worker that is `idle` now (a `working` worker is not interrupted: it reaches `STOP <k>` after its current action's `done`) | ok → E3 |
-| E3 | for each worker whose last action is `STOP <k>` (the same kind as the record) and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
+| E3 | for each worker the adapter reports `absent`: mark it `stopped` in L6 at once. For each worker whose last action is `STOP <k>` (the same kind as the record) and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
 | E4 | `REPORT` the workers not confirmed `absent`; their L6 state stays as it is (never `stopped`), so S6 does not resume them; their open items go into the handoff | → E5 |
 | E5 | `RUN` usage record | ok → E6 |
 | E6 | write the structured handoff (all open items) | ok → E7 |
