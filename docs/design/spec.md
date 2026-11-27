@@ -325,6 +325,11 @@ No tests for prose, CLI help text, thin pass-through wrappers or trivial lib.
 No wall-clock timing tests (the clock is injected), so no load-only failures
 like sk-e1pc.29 or sk-pi52. Target: the whole suite runs in under 2 minutes.
 
+Review target (user instruction, 2026-11-27T13:00Z): design changes are
+expressed as changes to the formal models in `spec/`, verified with the
+pinned checker, and review covers the models and their verification results,
+not the prose of this document. The prose follows the models.
+
 ## 5. Repository layout and boundary with the skills repo
 
 Repository: `baton`, planned private GitHub remote under the user's account,
