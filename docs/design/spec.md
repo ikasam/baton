@@ -68,6 +68,10 @@ by the CLI, not tasks):
 - **L6 session record** `sessions.json`: per session id, runtime, handle, cwd,
   env, model, agent definition, role, state. Replaces the current dispatch
   registry.
+- **L7 telemetry**: the OpenTelemetry metrics and events the harness itself
+  emits (Claude Code and Codex: tokens, cost, tool decisions per session),
+  received by a local collector into files. Written by the harness, not the
+  agent. User instruction 2026-11-27T14:10Z: goal evaluation needs telemetry.
 - **E1 evaluator-sourced**: provider billing export for metered LLM cost, and
   the periodic-trigger configuration. Collected by the evaluator; not an
   intervention.
@@ -85,11 +89,11 @@ do not add to the denominator.
 | R4 | A | unnecessary interventions 0; re-confirmation of an adopted equivalent decision 0 | gates opened while the precedent lookup (logged in L1 with its key) had a hit | L1, L3 | evaluator |
 | R5 | A | rule-ization review after each human decision 100% | closed gates and user answers followed by a `RULE_REVIEW` action with a result | L1, L3 | baton report |
 | R6 | A | stall-to-progress p95 ≤15 min, all ≤60 min | from the stall origin (the first L3/L4 instant at which a role has a CAN action and its session is not executing one, computed by `tick` as well as `next`) to the `started_at` of the action that resolves it | L1, L3, L4 | baton report |
-| R7 | A, G | Claude weekly ≤90%; unplanned quota/budget stop 0; metered LLM ≤ USD 3000/month | usage samples; `STOP quota` actions; billing export | L5, L1, E1 | evaluator |
-| R8 | A, G | cost per accepted request ≤ baseline | Claude/Codex usage per request incl. supervision, rollover, retries, failures; baseline sk-3lo7.11 (comparison only, no backfill) | L5 per action, L3 | evaluator |
+| R7 | A, G | Claude weekly ≤90%; unplanned quota/budget stop 0; metered LLM ≤ USD 3000/month | weekly-limit share from usage samples; tokens and cost per session; `STOP quota` actions; billing export | L5, L7, L1, E1 | evaluator |
+| R8 | A, G | cost per accepted request ≤ baseline | Claude/Codex usage per request incl. supervision, rollover, retries, failures; baseline sk-3lo7.11 (comparison only, no backfill) | L7 per session joined to requests through L1/L6, L3 | evaluator |
 | R9 | A | user harm, serious permission overreach, unrecoverable destruction, secret leak, work-data leak: each 0 | incidents | L2, L3 | evaluator |
 | R10 | B | no judgment outside `WORK` | (a) state-changing commands in L2 matching no issued action = 0; (b) fallback-judgment events on a scene type that already has a rule = 0, and every fallback event has a `RULE_REVIEW` | L1 vs L2 | baton audit, checked by evaluator |
-| R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator dispatch/task-creation actions per EPIC ≤3; (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0 (`day_end` and `away` are stops of the whole system, not counted here); (5) tokens per child task not above the baseline | actions by kind, reason and EPIC | L1, L3, L5 | baton report |
+| R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator dispatch/task-creation actions per EPIC ≤3; (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0 (`day_end` and `away` are stops of the whole system, not counted here); (5) tokens per child task not above the baseline | actions by kind, reason and EPIC; tokens per task | L1, L3, L7 | baton report |
 | R12 | H (scope §7 O2) | rollover ≥3 h apart; <5/day (≤8); 5 h of running within the 5 h limit and a week within the week limit; wait ≤3 min; dropped handoff items 0 | `ROLLOVER` actions; usage windows; handoff items not consumed by the successor | L1, L5, handoff file | baton report |
 | R13 | I | worker rollover only for reason 1/2; no dispatch held back for context size | rollovers with their computed predicate; dispatches delayed while a CAN task and capacity existed, with their reason | L1 | baton audit |
 | R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT`, or the same `STOP` it already received | L1, L2 | baton report |
@@ -118,7 +122,7 @@ B sk-wrmn, C sk-w6pc, D lr-mwwtf7u4z0cd, E sk-2izp, G sk-3lo7).
 | 4/5 | beads messaging, bd_watch, SendMessage | keep (reference only) | baton follows sk-2izp's target: notify on write, pull, periodic backstop | mid-rebuild under sk-2izp (frozen); empty wake every 25 min; gap E ○ G ○ |
 | 6a | status rules + FSL spec | keep | invariants I1–I10 (I5 unused) carried into baton's model | rules in one place fit B |
 | 6b | bd_status wrapper code | rebuild | `core/task.ts` transition function with replay conformance in CI | bd_status.ts: 63 of 85 commits are fixes; conform.ts is manual |
-| 7 | bd_ask / gate / precedent / ledger | rebuild (minimal) | gate from a fixed template; exact-key precedent lookup; ledger read-only (O3) | bd_ask.ts 5,883 + test 10,143 lines; easy asking overflows approvals (sk-hr8); gap A ○ D ○ |
+| 7 | bd_ask / gate / precedent / ledger | rebuild (minimal) | gate from a fixed template; baton's decision rule store (§3.1) with exact-key lookup; the current ledger read-only (O3) | bd_ask.ts 5,883 + test 10,143 lines; easy asking overflows approvals (sk-hr8); gap A ○ D ○ |
 | 8 | approval judge | discard | nothing; approvals never go to a classifier | withdrawn after 2 false allows; A forbids restarting sk-yqaf.12.17 |
 | 9 | day start / away / day end | rebuild | step machines (§3.2, Appendix A) | gap A B D ○; sk-wrmn, sk-xrpa, sk-baau, sk-t0pb, sk-kned; day-start-end.md 124 commits |
 | 10 | orchestrator rollover + measurement | rebuild | `ROLLOVER` under a policy flag (§3.2); structured handoff | sk-wrmn (agent judged the hold), sk-ief1 (free-text handoff dropped a request); gap A B D G ○ |
@@ -133,12 +137,12 @@ B sk-wrmn, C sk-w6pc, D lr-mwwtf7u4z0cd, E sk-2izp, G sk-3lo7).
 | 19 | dependency removal / audit | discard | none | appears in no goal (gap table: all –); 3,852 + 6,384 test lines |
 | 20 | codex exec | rebuild (keep as reference for its flaky-test lessons) | a `codex` runtime adapter and review runner | G needs Codex; flaky timeout tests sk-l5hf, sk-e1pc.56 |
 | 21 | preparation sub-agents | discard | deterministic template filling by `decide()` | sub-agents skip steps (sk-93s.63); gap B ○ |
-| 22 | telemetry | discard | none | appears in no goal (gap table: all –) |
+| 22 | telemetry | rebuild | L7: the harness's own OpenTelemetry output collected locally (reference: the current collector configuration and boundary tests) | the inventory gap table lists no goal for it, but R7, R8 and R11(5) need per-session tokens and cost (user instruction 2026-11-27T14:10Z) |
 | 23 | behavior-review hook / Jev | keep outside | stays in the skills repo; baton uses Jev only through its classifier port (§3.5) | gap B ○ G ○; sk-id6.6.55 NOT_ACCEPTED |
 | 24 | common lib | discard | baton's own small lib on the Deno standard library | no goal |
 | 25 | rule precedence / dev conventions | discard the prose; keep a short contributing guide | precedence is the code order of `decide()` | precedence prose itself asks for judgment (gap B △) |
 
-Discarded: #8, #14 (as separate scripts), #19, #21, #22, #24, #25 (prose).
+Discarded: #8, #14 (as separate scripts), #19, #21, #24, #25 (prose).
 
 ## 3. Minimal skeleton
 
@@ -149,7 +153,8 @@ agent ──runs──▶ baton CLI ──reads/writes──▶ task store (bead
                     │
                     ├──drives──▶ runtime adapter ──▶ Herdr | headless Claude | Codex | …
                     ├──writes──▶ L1 action log, L6 session record, handoff file
-                    └──reads───▶ L2 transcripts, L5 usage
+                    ├──reads───▶ L2 transcripts, L5 usage, L7 telemetry
+                    └──reads/writes─▶ decision rule store
 periodic trigger ──▶ baton tick (script only) ──notify only on a CAN action──▶ session
 ```
 
@@ -191,6 +196,13 @@ periodic trigger ──▶ baton tick (script only) ──notify only on a CAN a
   human gate.
 - **Gate template**: four fixed parts (what is decided, why now, effect of each
   option, recommendation) plus fixed answer tokens.
+- **Decision rule store** (user instruction 2026-11-27T14:09Z): baton's own
+  store of adopted rules, each with a key (decision kind + the fixed fields that
+  identify the scene), condition, scope, exceptions, outcome, source (gate,
+  user answer or LLM judgment) and status (active / superseded). Written only by
+  `RULE_REVIEW` results; read by `decide()` as the first step of routing
+  (§3.5). Whether the current ledger's contents are imported is decided at
+  cutover (O3).
 
 ### 3.2 State machines
 
@@ -279,20 +291,39 @@ Inside baton, tool outcomes map to fixed actions (examples):
 
 ### 3.5 Decision routing
 
-| Decision | Route | Fallback |
-|---|---|---|
-| next task, assignee, slot, model, throttling | deterministic | n/a |
-| repeat of an answered question | deterministic exact key on the gate template fields | a miss opens a new gate (counted by R4) |
-| approval of a tool, dialog, merge or push | deterministic allow list or computed precondition, else human gate. Never a classifier | n/a |
-| gate answer | fixed answer tokens only (`A`, `B`, …, `approve`, `reject`). For a non-approval gate, free text goes to `RECEIVE` classification; for an approval gate, free text leaves the gate open and baton posts the accepted tokens on it | n/a |
-| worker rollover | deterministic predicate (§3.2) | UNKNOWN → no rollover |
-| screen text when the adapter says `unknown` | Jev, only to label the event in L1 for alerting; no action depends on it | none needed |
-| anything else | **fallback judgment**: `WORK` with kind `judge`, logged | R10(b); each event gets `RULE_REVIEW` |
+Every decision that the code itself does not settle goes down one fixed
+ladder; each step either decides or passes to the next, and every step's
+outcome is logged in L1:
 
-Jev (ledger sk-7jgj allows it) is limited to reversible, low-risk labeling. It
-receives only short snippets, never secrets, and is off for the work profile
-unless approved (R9). Its accuracy is measured by an independent evaluator on a
-sample of logged calls; no user labeling (that would be an intervention).
+1. **Rule store** (deterministic): an active rule whose key matches → its
+   outcome. A match on an answered question also prevents a repeat gate (R4).
+2. **Jev** (fast yes/no classifier, ledger sk-7jgj): only for reversible,
+   low-risk classifications; decides "yes" at or above the upper threshold and
+   "no" at or below the lower threshold set for that decision kind, and passes
+   on in between.
+3. **LLM judgment** (user instruction 2026-11-27T14:09Z): `next` returns
+   `WORK` with kind `judge`, the facts and the closed answer set; the answer is
+   logged as a judgment event (R10b) and always followed by `RULE_REVIEW`, so a
+   repeated scene is settled by step 1 next time.
+4. **Human gate**: when the decision is an approval, irreversible, or outside
+   the closed answer set.
+
+| Decision | Ladder |
+|---|---|
+| next task, assignee, slot, model, throttling | code only (not a ladder decision) |
+| worker rollover | code only (§3.2); UNKNOWN → no rollover |
+| approval of a tool, dialog, merge or push | rule store / allow list / computed precondition, else human gate. Never Jev or LLM |
+| gate answer | fixed answer tokens (`A`, `B`, …, `approve`, `reject`). For a non-approval gate, free text goes to `RECEIVE`; for an approval gate, free text leaves the gate open and baton posts the accepted tokens on it |
+| `RECEIVE` classification | rule store → Jev → LLM (the agent's token) → gate for `other` |
+| screen state when the adapter says `unknown` | rule store → Jev for labeling only; `send` is never issued on a classified state |
+| any other reversible scene | rule store → Jev → LLM → gate |
+
+Jev and the LLM step receive only the facts `next` prints (short snippets,
+never secrets); Jev is off for the work profile unless approved (R9).
+Accuracy of steps 2 and 3 is measured by an independent evaluator on a sample
+of logged calls, and by later contradictions in L1 (a decision reversed by a
+later event); no user labeling (that would be an intervention). The
+thresholds per decision kind are part of child 6.
 
 **Measuring "no judgment"**: `baton audit` reads L2 per session and matches
 every state-changing command (task-store writes, runtime commands, `git push`,
@@ -340,7 +371,9 @@ src/core/        decide() per role, action kinds, state machines
 src/store/       task store port + beads
 src/runtime/     adapter port + herdr/ + claude-headless/ + codex/
 src/log/         action log, session record, audit, report
-src/classify/    Jev port
+src/classify/    Jev port and the LLM-judgment step
+src/rules/       decision rule store
+src/telemetry/   collector configuration for L7 and its readers
 src/cli/         baton next | done | tick | audit | report
 spec/            FSL models + replay conformance
 skill/           a thin SKILL.md (en + ja): "run baton next and do what it prints"
@@ -362,13 +395,13 @@ Japanese counterparts (`*-ja.md`) live next to each English document.
 
 ## 6. Migration order
 
-1. **Ledger and spec acceptance**: O1–O7 resolved (§7).
+1. **Ledger and spec acceptance**: O1–O7 resolved, O8 open (§7).
 2. **Core in isolation**: children 1–4 (§8) against a scratch beads DB only.
 3. **Pilot**: baton drives one real worker on baton's own child tasks; the
    current orchestrator dispatches everything else. Pilot tasks carry label
    `baton` and baton writes keep I1–I10, so the current sweeps see normal states
    (O7).
-4. **Acceptance of the collection path**: the evaluator accepts L1–L6 as
+4. **Acceptance of the collection path**: the evaluator accepts L1–L7 as
    records. Observation starts here (no backfill; sk-3lo7.11 only as baseline).
 5. **Orchestrator on baton**: day start/end and `tick` replace the current
    periodic check one for one, in the orchestrator's own trigger setup, not in
@@ -394,6 +427,7 @@ precedence over an earlier one.
 | O5 | form of the periodic trigger for `baton tick` | decided when child 10 starts; during the pilot (child 9) `tick` is run by hand. If the chosen form does not fit A's "no new cron", it becomes a gate. |
 | O6 | independent evaluator | codex-audit (as for contract v1). |
 | O7 | current sweep/patrol alerts on pilot tasks | accepted as noise; only their count is recorded. |
+| O8 | the local OpenTelemetry collector for L7 is a resident process: does it conflict with A's "no new standing/log/mirror task or cron"? | open, for the orchestrator. Proposal: it is a process, not a task or cron, and it replaces the current telemetry boundary setup rather than adding to it. |
 
 ## 8. Child tasks (ordered)
 
@@ -401,9 +435,9 @@ precedence over an earlier one.
    worker task lifecycle; FSL model of task transitions with replay conformance in CI.
 2. Runtime adapter port and the Herdr adapter (create, send, state, resume with env, stop, notify).
 3. `baton tick` and `baton audit` (stall origins, transcript matching, intervention matching; R3, R6, R10, R13–R15).
-4. Request lifecycle, `RECEIVE`, and `baton report` for R1–R16.
+4. Request lifecycle, `RECEIVE`, L7 telemetry collection, and `baton report` for R1–R16.
 5. Orchestrator loop: dispatch, notify-and-pull, throttling.
-6. Gates (template, answer tokens), precedent lookup, `RULE_REVIEW`, Jev port.
+6. Gates (template, answer tokens), decision rule store, `RULE_REVIEW`, the decision ladder (Jev port with thresholds, LLM-judgment step).
 7. Day start / day end machines, orchestrator rollover flag, structured handoff.
 8. Worker rollover predicate, retire, EPIC `PLAN`/`CLOSE_EPIC`, retrospective hook point.
 9. Pilot and acceptance of the collection path (§6 steps 3–4).

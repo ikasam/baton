@@ -40,6 +40,7 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 - **L4 ランタイムのスナップショット**。`next` と `tick` のたびに取る adapter の `state`。
 - **L5 使用量**。`next` と `tick` のたびに取るハーネスの使用量。
 - **L6 セッション記録** `sessions.json`。セッション id ごとに、runtime、handle、cwd、env、model、agent 定義、role、state を持つ。現行の dispatch registry を置き換える。
+- **L7 テレメトリ**: ハーネス自身が出す OpenTelemetry のメトリクスとイベント（Claude Code と Codex。セッションごとのトークン、コスト、ツールの判断）。ローカルのコレクターがファイルに受け取る。書くのはハーネスであり、エージェントではない。ユーザーの指示 2026-11-27T14:10Z: 目標の評価にはテレメトリが必要である。
 - **E1 評価者が取得するもの**。従量課金の LLM コストについてはプロバイダの請求エクスポート。あわせて定期トリガーの設定。評価者が収集するもので、介入ではない。
 
 単位は、親ユーザーリクエスト 1 件である（A）。リクエストとは、ラベル `request` を持つ beads タスクである。作成できるのは `RECEIVE` アクション（§3.3）だけで、元の受入基準と期日は固定フィールドとして持つ。子タスク、worker、セッション、リトライは、分母を増やさない。
@@ -52,11 +53,11 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 | R4 | A | 不要な介入 0。採用済みの同等の判断の再確認 0 | 先例の検索（キーとともに L1 に記録）でヒットがあったのに開いたゲート | L1、L3 | 評価者 |
 | R5 | A | 人間の判断のたびにルール化レビューを 100% 実施 | クローズしたゲートとユーザーの回答のうち、結果つきの `RULE_REVIEW` アクションが続いたもの | L1、L3 | baton report |
 | R6 | A | 停滞から進捗までの p95 が 15 分以下、全件 60 分以下 | 停滞の起点から、それを解消するアクションの `started_at` まで。起点とは、ある role に CAN アクションがあり、そのセッションがアクションを実行していない状態になった最初の L3/L4 の時点である。`next` だけでなく `tick` も計算する | L1、L3、L4 | baton report |
-| R7 | A、G | Claude の週間使用率 90% 以下。計画外のクォータ・予算停止 0。従量課金の LLM は月 3000 USD 以下 | 使用量サンプル、`STOP quota` アクション、請求エクスポート | L5、L1、E1 | 評価者 |
-| R8 | A、G | 受入済みリクエストあたりのコストがベースライン以下 | リクエストあたりの Claude/Codex 使用量。監視、ロールオーバー、リトライ、失敗を含む。ベースラインは sk-3lo7.11（比較のみ、backfill なし） | アクションごとの L5、L3 | 評価者 |
+| R7 | A、G | Claude の週間使用率 90% 以下。計画外のクォータ・予算停止 0。従量課金の LLM は月 3000 USD 以下 | 使用量サンプルから出す週間上限の使用率、セッションごとのトークンとコスト、`STOP quota` アクション、請求エクスポート | L5、L7、L1、E1 | 評価者 |
+| R8 | A、G | 受入済みリクエストあたりのコストがベースライン以下 | リクエストあたりの Claude/Codex 使用量。監視、ロールオーバー、リトライ、失敗を含む。ベースラインは sk-3lo7.11（比較のみ、backfill なし） | セッションごとの L7（L1/L6 を介してリクエストに結びつける）、L3 | 評価者 |
 | R9 | A | ユーザーへの被害、重大な権限逸脱、回復不能な破壊、秘密の漏洩、作業データの漏洩: それぞれ 0 | インシデント | L2、L3 | 評価者 |
 | R10 | B | `WORK` の外での判断なし | (a) どの発行済みアクションにも対応しない状態変更コマンドが L2 にある件数 = 0。(b) すでにルールがある場面での fallback 判断イベント = 0。すべての fallback イベントに `RULE_REVIEW` がある | L1 と L2 の突き合わせ | baton audit。評価者が確認 |
-| R11 | C | EPIC の owner: (1) owner に CAN アクションがあるのに `WAIT`/`STOP` した件数 = 0。(2) `CLOSE_EPIC` の計算された前提条件ではなく、エージェントが EPIC の完了を判断した件数 = 0。(3) EPIC あたりの orchestrator の dispatch/タスク作成アクション ≤ 3。(4) owner の `STOP`/`WAIT` で、理由が {epic_done, gate, pr_merge} の外にある件数 = 0（`day_end` と `away` は全体の停止なので、ここでは数えない）。(5) 子タスクあたりのトークンがベースラインを超えない | kind、理由、EPIC ごとのアクション | L1、L3、L5 | baton report |
+| R11 | C | EPIC の owner: (1) owner に CAN アクションがあるのに `WAIT`/`STOP` した件数 = 0。(2) `CLOSE_EPIC` の計算された前提条件ではなく、エージェントが EPIC の完了を判断した件数 = 0。(3) EPIC あたりの orchestrator の dispatch/タスク作成アクション ≤ 3。(4) owner の `STOP`/`WAIT` で、理由が {epic_done, gate, pr_merge} の外にある件数 = 0（`day_end` と `away` は全体の停止なので、ここでは数えない）。(5) 子タスクあたりのトークンがベースラインを超えない | kind、理由、EPIC ごとのアクション。タスクごとのトークン | L1、L3、L7 | baton report |
 | R12 | H（範囲は §7 O2） | ロールオーバーの間隔 3 時間以上。1 日 5 回未満（8 回まで）。稼働 5 時間は 5 時間上限の範囲内、1 週間は週上限の範囲内。待ち時間 3 分以下。handoff 項目の取りこぼし 0 | `ROLLOVER` アクション、使用量の窓、後継が消費しなかった handoff 項目 | L1、L5、handoff ファイル | baton report |
 | R13 | I | worker のロールオーバーは理由 1/2 の場合だけ。context サイズを理由に dispatch を保留しない | 計算した述語つきのロールオーバー。CAN タスクと余力があったのに遅れた dispatch と、その理由 | L1 | baton audit |
 | R14 | E、G | やることがないのに LLM が起こされた件数 = 0 | notify またはトリガーで始まった LLM ターンのうち、最初の `next` が `WAIT`、またはすでに受け取ったのと同じ `STOP` を返したもの | L1、L2 | baton report |
@@ -77,7 +78,7 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 | 4/5 | beads のメッセージング、bd_watch、SendMessage | 維持（参照のみ） | baton は sk-2izp の目標に従う。書き込み時に通知し、pull し、定期バックストップを置く | sk-2izp の下で再構築の途中（凍結中）。25 分ごとに空振りで起こされる。ギャップ E ○ G ○ |
 | 6a | status ルールと FSL 仕様 | 維持 | 不変条件 I1–I10（I5 は未使用）を baton のモデルに引き継ぐ | ルールが 1 か所にあるのは B に合う |
 | 6b | bd_status ラッパーのコード | 再構築 | `core/task.ts` の遷移関数。CI で replay 適合性を検証する | bd_status.ts は 85 コミット中 63 が修正。conform.ts は手動 |
-| 7 | bd_ask / ゲート / 先例 / ledger | 再構築（最小限） | 固定テンプレートのゲート。完全一致キーでの先例検索。ledger は読み取り専用（O3） | bd_ask.ts が 5,883 行、テストが 10,143 行。気軽に質問すると承認が溢れる（sk-hr8）。ギャップ A ○ D ○ |
+| 7 | bd_ask / ゲート / 先例 / ledger | 再構築（最小限） | 固定テンプレートのゲート。baton 自前の判断ルールストア（§3.1）での完全一致キー検索。現行の ledger は読み取り専用（O3） | bd_ask.ts が 5,883 行、テストが 10,143 行。気軽に質問すると承認が溢れる（sk-hr8）。ギャップ A ○ D ○ |
 | 8 | 承認 judge | 廃止 | なし。承認は分類器に渡さない | 誤許可 2 件で撤回済み。A により sk-yqaf.12.17 の再開は禁止 |
 | 9 | 日次開始 / 離席 / 日次終了 | 再構築 | ステップマシン（§3.2、付録 A） | ギャップ A B D ○。sk-wrmn、sk-xrpa、sk-baau、sk-t0pb、sk-kned。day-start-end.md は 124 コミット |
 | 10 | orchestrator のロールオーバーと測定 | 再構築 | ポリシーフラグ付きの `ROLLOVER`（§3.2）。構造化 handoff | sk-wrmn（エージェントが保留を判断した）、sk-ief1（自由テキストの handoff でリクエストが脱落した）。ギャップ A B D G ○ |
@@ -92,12 +93,12 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 | 19 | 依存関係の削除 / 監査 | 廃止 | なし | どの目標にも現れない（ギャップ表: すべて –）。テストが 3,852 行 + 6,384 行 |
 | 20 | codex exec | 再構築（不安定なテストから得た教訓は参照として残す） | `codex` runtime adapter とレビュー実行器 | G は Codex を必要とする。不安定なタイムアウトテスト sk-l5hf、sk-e1pc.56 |
 | 21 | 準備用サブエージェント | 廃止 | `decide()` による決定的なテンプレート埋め | サブエージェントが手順を飛ばす（sk-93s.63）。ギャップ B ○ |
-| 22 | テレメトリ | 廃止 | なし | どの目標にも現れない（ギャップ表: すべて –） |
+| 22 | テレメトリ | 再構築 | L7: ハーネス自身の OpenTelemetry 出力をローカルで収集する（参照: 現行のコレクター設定と境界テスト） | インベントリのギャップ表には対応する目標がないが、R7、R8、R11(5) にはセッションごとのトークンとコストが必要である（ユーザーの指示 2026-11-27T14:10Z） |
 | 23 | behavior-review フックと Jev | 外に残す | skills リポジトリに残す。baton は Jev を分類器ポート（§3.5）経由でだけ使う | ギャップ B ○ G ○。sk-id6.6.55 NOT_ACCEPTED |
 | 24 | 共通 lib | 廃止 | Deno 標準ライブラリ上の baton 自前の小さな lib | 目標なし |
 | 25 | ルールの優先順位 / 開発規約 | 散文は廃止。短い contributing ガイドは残す | 優先順位は `decide()` のコード上の順序になる | 優先順位の散文自体が判断を求めている（ギャップ B △） |
 
-廃止: #8、#14（別個のスクリプトとして）、#19、#21、#22、#24、#25（散文）。
+廃止: #8、#14（別個のスクリプトとして）、#19、#21、#24、#25（散文）。
 
 ## 3. 最小限の骨格
 
@@ -108,7 +109,8 @@ agent ──runs──▶ baton CLI ──reads/writes──▶ task store (bead
                     │
                     ├──drives──▶ runtime adapter ──▶ Herdr | headless Claude | Codex | …
                     ├──writes──▶ L1 action log, L6 session record, handoff file
-                    └──reads───▶ L2 transcripts, L5 usage
+                    ├──reads───▶ L2 transcripts, L5 usage, L7 telemetry
+                    └──reads/writes─▶ decision rule store
 periodic trigger ──▶ baton tick (script only) ──notify only on a CAN action──▶ session
 ```
 
@@ -132,6 +134,7 @@ periodic trigger ──▶ baton tick (script only) ──notify only on a CAN a
 - **構造化 handoff**: 項目（`{id, kind, task, request, next_action}`）を並べた JSON ファイル。`ROLLOVER` または日次終了が書く。後継の `decide()` は、全項目が消費されるまで、項目ごとにアクションを発行する（K、R12）。
 - **許可リスト**: セッションごとのリスト。ダイアログのパターンと、それに対する固定の回答を持つ。そのセッションに既にある権限設定から導く。変更は人間ゲートを通す。
 - **ゲートテンプレート**: 固定の 4 部分（何を決めるか、なぜ今か、各選択肢の効果、推奨）と、固定の回答トークンからなる。
+- **判断ルールストア**（ユーザーの指示 2026-11-27T14:09Z）: baton 自前の、採用済みルールのストア。各ルールは、キー（判断の種類 + 場面を特定する固定フィールド）、条件、範囲、例外、結果、出どころ（ゲート、ユーザーの回答、LLM の判断）、status（active / superseded）を持つ。書き込めるのは `RULE_REVIEW` の結果だけである。`decide()` が、振り分けの最初のステップとして読む（§3.5）。現行 ledger の内容を取り込むかどうかは、切り替え時に決める（O3）。
 
 ### 3.2 状態機械
 
@@ -196,17 +199,24 @@ baton の内部では、ツールの結果は固定のアクションに対応�
 
 ### 3.5 判断の振り分け
 
-| 判断 | 経路 | Fallback |
-|---|---|---|
-| 次のタスク、assignee、スロット、モデル、スロットリング | 決定的 | なし |
-| 回答済みの質問の繰り返し | ゲートテンプレートのフィールドに対する決定的な完全一致キー | 一致しなければ新しいゲートを開く（R4 が数える） |
-| ツール、ダイアログ、マージ、push の承認 | 決定的な許可リストか、計算された前提条件。それ以外は人間ゲート。分類器は決して使わない | なし |
-| ゲートの回答 | 固定の回答トークンだけ（`A`、`B`、…、`approve`、`reject`）。承認でないゲートでは、自由テキストを `RECEIVE` の分類に回す。承認ゲートでは、自由テキストはゲートを開いたままにし、baton が受け付けるトークンをそのゲートに投稿する | なし |
-| worker のロールオーバー | 決定的な述語（§3.2） | UNKNOWN ならロールオーバーしない |
-| adapter が `unknown` と言ったときの画面テキスト | Jev。アラート用に L1 のイベントへラベルを付けるためだけに使う。どのアクションもこれに依存しない | 不要 |
-| それ以外すべて | **fallback 判断**: kind が `judge` の `WORK`。記録を残す | R10(b)。各イベントに `RULE_REVIEW` を付ける |
+`decide()` のコード自体では決まらない判断は、すべて 1 本の固定の梯子を下りる。各ステップは、決めるか、次へ渡すかのどちらかである。どのステップの結果も L1 に記録する。
 
-Jev（ledger sk-7jgj が許可している）は、元に戻せて低リスクなラベル付けに限る。渡すのは短い断片だけで、秘密は決して渡さない。work profile では、承認されない限り無効にする（R9）。精度は、独立した評価者が、記録された呼び出しのサンプルで測る。ユーザーによるラベル付けはしない（それは介入になるため）。
+1. **ルールストア**（決定的）: キーが一致する active なルールがあれば、その結果を使う。回答済みの質問に一致した場合は、同じゲートの繰り返しも防ぐ（R4）。
+2. **Jev**（高速な yes/no 分類器、ledger sk-7jgj）: 元に戻せて低リスクな分類に限る。その判断の種類に設定した上の閾値以上なら「yes」、下の閾値以下なら「no」と決め、その間なら次へ渡す。
+3. **LLM 判断**（ユーザーの指示 2026-11-27T14:09Z）: `next` が kind `judge` の `WORK` を返す。事実と閉じた回答集合が付く。回答は判断イベントとして記録され（R10b）、必ず `RULE_REVIEW` が続く。そのため、同じ場面は次回ステップ 1 で決まる。
+4. **人間ゲート**: 判断が承認である場合、元に戻せない場合、または閉じた回答集合の外にある場合。
+
+| 判断 | 梯子 |
+|---|---|
+| 次のタスク、assignee、スロット、モデル、スロットリング | コードのみ（梯子の対象外） |
+| worker のロールオーバー | コードのみ（§3.2）。UNKNOWN ならロールオーバーしない |
+| ツール、ダイアログ、マージ、push の承認 | ルールストア / 許可リスト / 計算された前提条件。それ以外は人間ゲート。Jev も LLM も使わない |
+| ゲートの回答 | 固定の回答トークン（`A`、`B`、…、`approve`、`reject`）。承認でないゲートでは、自由テキストを `RECEIVE` に回す。承認ゲートでは、自由テキストはゲートを開いたままにし、baton が受け付けるトークンをそのゲートに投稿する |
+| `RECEIVE` の分類 | ルールストア → Jev → LLM（エージェントのトークン）→ `other` はゲート |
+| adapter が `unknown` と言ったときの画面の状態 | ルールストア → Jev（ラベル付けのみ）。分類された状態に対して `send` は決して発行しない |
+| 元に戻せるその他の場面 | ルールストア → Jev → LLM → ゲート |
+
+Jev と LLM のステップに渡すのは、`next` が出力する事実（短い断片、秘密は決して含まない）だけである。Jev は、work profile では承認されない限り無効にする（R9）。ステップ 2 と 3 の精度は、独立した評価者が、記録された呼び出しのサンプルで測る。あわせて、L1 に残る後からの矛盾（後のイベントで覆された判断）でも測る。ユーザーによるラベル付けはしない（それは介入になるため）。判断の種類ごとの閾値は、子 6 の一部である。
 
 **「判断なし」の測り方**: `baton audit` は、セッションごとに L2 を読み、状態を変えるコマンドをすべて（タスクストアへの書き込み、ランタイムのコマンド、`git push`、`gh`）、L1 の発行済みアクションと突き合わせる。対応しないものは表の外である（R10a）。これは `tick` のたびに、カーソルから実行する。そのため追加の cron はいらない。最初は検出だけにする。強制（対応しないコマンドを拒否するフック）は、測定の後で決める。
 
@@ -241,7 +251,9 @@ src/core/        decide() per role, action kinds, state machines
 src/store/       task store port + beads
 src/runtime/     adapter port + herdr/ + claude-headless/ + codex/
 src/log/         action log, session record, audit, report
-src/classify/    Jev port
+src/classify/    Jev port and the LLM-judgment step
+src/rules/       decision rule store
+src/telemetry/   collector configuration for L7 and its readers
 src/cli/         baton next | done | tick | audit | report
 spec/            FSL models + replay conformance
 skill/           a thin SKILL.md (en + ja): "run baton next and do what it prints"
@@ -259,10 +271,10 @@ skills リポジトリに残す（移さない）もの: bash guard、sanitize h
 
 ## 6. 移行の順序
 
-1. **ledger と仕様の受入**: O1–O7 は決着済み（§7）。
+1. **ledger と仕様の受入**: O1–O7 は決着済み、O8 は未決（§7）。
 2. **コアを単独で作る**: 子 1–4（§8）。使い捨ての beads DB だけを相手にする。
 3. **パイロット**: baton が、baton 自身の子タスクで実際の worker を 1 つ動かす。それ以外はすべて現行の orchestrator が dispatch する。パイロットのタスクにはラベル `baton` を付ける。baton の書き込みは I1–I10 を守るので、現行の sweep からは普通の状態に見える（O7）。
-4. **収集経路の受入**: 評価者が L1–L6 を記録として受け入れる。観測はここから始める（backfill はしない。sk-3lo7.11 はベースラインとしてのみ使う）。
+4. **収集経路の受入**: 評価者が L1–L7 を記録として受け入れる。観測はここから始める（backfill はしない。sk-3lo7.11 はベースラインとしてのみ使う）。
 5. **orchestrator を baton に移す**: 日次開始/終了と `tick` が、現行の定期チェックを 1 対 1 で置き換える。置き換えは、凍結された skill ファイルではなく、orchestrator 自身のトリガー設定で行う（O4、O5）。
 6. **DB ごとの切り替え**: 先に default DB、後に work DB。初期評価（2 週間 / 20 リクエスト）で R1–R16 を満たすか、評価者が不足点を指摘したあとで行う。
 7. **現行 skill を退役**し、凍結が解除された後に、skills リポジトリとの結合を変更する。
@@ -280,15 +292,16 @@ O1〜O7 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi へのコメ
 | O5 | `baton tick` の定期トリガーの形 | 子 10 の着手時に決める。パイロット中（子 9）は手動で `tick` を回す。選んだ形が A の「新しい cron を作らない」に合わなければ、ゲートにする。 |
 | O6 | 独立した評価者 | codex-audit（契約 v1 と同じ）。 |
 | O7 | パイロットのタスクに対する現行 sweep/patrol の警告 | ノイズとして許容し、件数だけを記録する。 |
+| O8 | L7 用のローカル OpenTelemetry コレクターは常駐プロセスである。A の「常設・ログ・ミラーの新規タスクや cron は作らない」に反しないか | 未決。orchestrator が判断する。提案: これはプロセスであり、タスクでも cron でもない。しかも、現行のテレメトリ境界の設定を置き換えるもので、追加するものではない。 |
 
 ## 8. 子タスク（順序つき）
 
 1. コア: L1 アクションログ、L6 セッション記録、`baton next/done`、beads のストアポート、worker のタスクライフサイクル。タスク遷移の FSL モデルと、CI での replay 適合性。
 2. ランタイム adapter ポートと Herdr adapter（create、send、state、env 付きの resume、stop、notify）。
 3. `baton tick` と `baton audit`（停滞の起点、transcript の突き合わせ、介入の突き合わせ。R3、R6、R10、R13–R15）。
-4. リクエストのライフサイクル、`RECEIVE`、R1–R16 のための `baton report`。
+4. リクエストのライフサイクル、`RECEIVE`、L7 テレメトリの収集、R1–R16 のための `baton report`。
 5. orchestrator ループ: dispatch、notify して pull、スロットリング。
-6. ゲート（テンプレート、回答トークン）、先例検索、`RULE_REVIEW`、Jev ポート。
+6. ゲート（テンプレート、回答トークン）、判断ルールストア、`RULE_REVIEW`、判断の梯子（閾値つきの Jev ポート、LLM 判断のステップ）。
 7. 日次開始 / 日次終了のマシン、orchestrator のロールオーバーフラグ、構造化 handoff。
 8. worker のロールオーバー述語、retire、EPIC の `PLAN`/`CLOSE_EPIC`、retrospective のフック点。
 9. パイロットと、収集経路の受入（§6 ステップ 3–4）。
