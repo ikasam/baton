@@ -142,42 +142,47 @@ def catalog(text):
             if kind == "init_assign":
                 op = "init_" + op
             cat.append(dict(owner=owner, op=op, line=i, old=ln, new=new))
+    # occurrence rank of the mutated line among identical lines of the same
+    # owner (action / definition / init), and how many such lines it has
+    owned = {}
+    for i, kind, owner in region_lines(lines):
+        owned.setdefault(owner, []).append(i)
     for k, m in enumerate(cat):
         m["id"] = k
+        same = [i for i in owned[m["owner"]] if lines[i] == m["old"]]
+        m["owner_rank"] = same.index(m["line"])
+        m["owner_count"] = len(same)
     return cat
 
 def apply(cat_file, variant, out, ids_file=None):
+    """Write the mutants for VARIANT. Each mutation is located inside its
+    owning action / definition / init block of the variant, at the same
+    occurrence rank among identical lines of that owner; a mutant whose owner
+    does not hold the line exactly as often as in the model is not placed
+    (listed in OUT.unplaced) instead of being applied elsewhere."""
     cat = json.load(open(cat_file))
     ids = None
     if ids_file:
         ids = set(int(x) for x in open(ids_file).read().split())
-    vtext = open(variant).read()
-    vlines = vtext.split("\n")
-    base = open(SRC).read().split("\n")
-    is_run = "variant init: running" in vtext
-    n = 0
+    vlines = open(variant).read().split("\n")
+    owned = {}
+    for i, kind, owner in region_lines(vlines):
+        owned.setdefault(owner, []).append(i)
+    n, unplaced = 0, []
     with open(out, "w") as f:
         for m in cat:
             if ids is not None and m["id"] not in ids:
                 continue
-            if m["op"].startswith("init_") and not is_run:
+            same = [i for i in owned.get(m["owner"], []) if vlines[i] == m["old"]]
+            if len(same) != m["owner_count"]:
+                unplaced.append("m%d %s %s: %d matches in the owner, expected %d" % (m["id"], m["owner"], m["op"], len(same), m["owner_count"]))
                 continue
-            old = m["old"]
-            # locate the line in the variant: same text, same occurrence rank
-            # among identical lines up to that point in the base file
-            rank = sum(1 for x in base[:m["line"]] if x == old)
-            hits = [j for j, x in enumerate(vlines) if x == old]
-            if m["op"].startswith("init_"):
-                # init blocks differ: find inside the variant init
-                hits = [j for j in hits if j < vtext[:vtext.index("// ---- definitions")].count("\n")]
-                rank = 0 if hits else None
-            if rank is None or rank >= len(hits):
-                continue
-            j = hits[rank]
+            j = same[m["owner_rank"]]
             new_lines = vlines[:j] + ([m["new"]] if m["new"] != "" else []) + vlines[j + 1:]
             f.write(json.dumps({"mutated_spec": "\n".join(new_lines), "label": "m%d %s %s" % (m["id"], m["owner"], m["op"])}) + "\n")
             n += 1
-    print("wrote", n, "mutants to", out)
+    open(out + ".unplaced", "w").write("\n".join(unplaced) + ("\n" if unplaced else ""))
+    print("wrote", n, "mutants to", out, "; not placed:", len(unplaced))
 
 if __name__ == "__main__":
     if sys.argv[1] == "apply":

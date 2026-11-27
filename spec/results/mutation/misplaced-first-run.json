@@ -1,0 +1,47 @@
+[
+ {
+  "id": 739,
+  "variant": "s6-w1-d8",
+  "owner": "s7",
+  "op": "assignment_remove",
+  "old": "rpend = false",
+  "applied_in": "orch_rollover_done",
+  "status": "survived"
+ },
+ {
+  "id": 740,
+  "variant": "s6-w1-d8",
+  "owner": "s7",
+  "op": "bool_flip",
+  "old": "rpend = false",
+  "applied_in": "orch_rollover_done",
+  "status": "survived"
+ },
+ {
+  "id": 786,
+  "variant": "s6-w1-d8",
+  "owner": "s10",
+  "op": "assignment_remove",
+  "old": "phase = Running",
+  "applied_in": "orch_rollover_done",
+  "status": "survived"
+ },
+ {
+  "id": 787,
+  "variant": "s6-w1-d8",
+  "owner": "s10",
+  "op": "enum_swap:Running->RollingOver",
+  "old": "phase = Running",
+  "applied_in": "orch_rollover_done",
+  "status": "survived"
+ },
+ {
+  "id": 788,
+  "variant": "s6-w1-d8",
+  "owner": "s10",
+  "op": "enum_swap:Running->S10",
+  "old": "phase = Running",
+  "applied_in": "orch_rollover_done",
+  "status": "survived"
+ }
+]

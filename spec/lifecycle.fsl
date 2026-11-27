@@ -574,8 +574,9 @@ spec Lifecycle {
   // record's kind.
   invariant P_stop_instance { forall w: W { sr[w] => ((rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)) } }
   // S6 (Appendix A): a session resumed with ok that is absent again counts as
-  // a failed attempt.
-  trans P_s6_absent_again_counts { forall w: W { (old(phase) == S6 and old(l6[w]) == Active and l6[w] == Stopped and old(done6[w])) => tries[w] == old(tries[w]) + 1 } }
+  // a failed attempt, and stays eligible for another resume below three
+  // failures (reported, done6, only at the third).
+  trans P_s6_absent_again_counts { forall w: W { (old(phase) == S6 and old(l6[w]) == Active and l6[w] == Stopped and old(done6[w])) => (tries[w] == old(tries[w]) + 1 and (done6[w] == (tries[w] == 3))) } }
 
   // ---- progress (fairness: every action declared `fair` above; env, crash,
   // orch_dies, e3_timeout, start, begin_*, set_flag, orch_threshold are not) ----

@@ -167,7 +167,7 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_r14_no_empty_wake: 入力が変わっていない notify 後の worker は、最初に WAIT を受けない (R14 が数えるのはこの場合だけ) | R14 (D2) | proved |
 | P_r14_no_repeat_stop: 現在のレコードの実体のもとですでに STOP <k> を受けた worker は、どの notify でも起こさない | R14、付録 A E2 (D1) | proved |
 | P_stop_instance: レコード実体のフラグは、最後の action が有効なレコードの種類の STOP であることを表す | 付録 A E2 | proved |
-| P_s6_absent_again_counts: ok で resume した後に再び absent になった session は失敗 1 回に数える | 付録 A S6 (D5) | proved |
+| P_s6_absent_again_counts: ok で resume した後に再び absent になった session は失敗 1 回に数え、3 回目の失敗までは再び resume できる | 付録 A S6 (D5) | proved |
 | L_stop_reached: worker は STOP <k> に達する (または消える / レコード解放 / off) | 付録 A E2 | bounded 12 (main)、10 (E3 開始、worker 2) |
 | L_e3_completes: E3 は timeout なしで終わる | 付録 A E3 | bounded 12 (main)、10 (E3 開始、worker 2) |
 | L_day_end: E1 から off か away に達する | 付録 A | bounded 12 (main)、12 (away 開始、worker 1) |
@@ -209,7 +209,7 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 | `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10 (spec の修正後に全数を再実行。組み込みカタログは変更した action だけに絞れない) | 1062 (全数) | 609 | 57.3 %。新しい ghost `op` の mutant 289 個 (うち 113 個 killed) を除くと 773 個中 496 個 = 64.2 % (spec の修正前は 784 個中 65.1 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 | 265 (全数) | 239 | 90.2 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 822 個のうち 797 個を判定 | 797 | 618 | 77.5 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 840 個のうち 820 個を判定 | 820 | 643 | 78.4 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` は変異後のモデルの invariant、`trans`、reachable、`leadsTo` を
 検査する。deadlock は警告にとどまるので、ステップを無効にする mutant を殺せるのは
@@ -229,28 +229,40 @@ worker 1 つの variant (深さ 8) で判定する。段階 B は生き残りを
 作業中の E3、E5、off、E4 後の S6、away。対応は `OWNER_VARIANTS`)。段階 A2 は、
 マシンの負荷上限を守るため段階 A の 2 つの分割実行を止めたことで未判定に
 なった mutant を判定した。各 variant の開始状態は `lifecycle.fsl` で到達可能な
-状態で、その深さで到達できない reachable は baseline が通るよう外した。未判定:
-生成器が variant に配置できなかった 25 個 (モデルの `forall` ブロック内の init
-の 19 行。variant は worker ごとに書くため。`e1` / `s2` の `forall` ブロック内の
-6 行)。一覧は summary にある。カバーしていないもの: worker 2 つの variant
+状態で、その深さで到達できない reachable は baseline が通るよう外した。未判定: init の
+20 個 (モデルの `forall` の init ブロック内の行。variant は worker ごとに書く
+ため)。一覧は summary にある。カバーしていないもの: worker 2 つの variant
 (`e2-w2-d6`、`s6b-w2-d6`。`results/mutation/` に用意済み) は時間と負荷の予算内
 で実行しなかった。2 つ目の worker でしか現れない mutant (`e2_done`、`s6_done`
 の `forall`) は worker 1 つでだけ判定した。所要時間: 4 モデル合計で約 100 分
 (負荷上限のあと、lifecycle の各段階は fslc を同時に 2 つまでしか動かさなかった)。
 
-**spec の修正後の lifecycle の再実行 (変更した action のみ)。** 修正で変わった
-のは `next_stop`、`e1`、`e2_notify`、`e2_done`、`s2` (レコード実体のフラグ `sr`、
-D1) と `s6_reconcile` (D5)。カタログを作り直し (`results/mutation/catalog-rerun.json`、
-840 個)、この 6 つの action の 169 個だけを、作り直した worker 1 つの variant 4 つ
-(`results/mutation/rerun/`: `s6_reconcile` 以外の 5 つは `running`、`e2_done` /
-`next_stop` は worker が作業中の E3、`s6_reconcile` は S6、`e1`、`e2_*`、
-`next_stop`、`s2` は away) で判定した。配置・判定 161 個、killed 132 個で、これらの
-action では 82.0 % (初回の同じ 6 つの action では 146 個中 116 個、79.5 %)。生き
-残り 29 個 (`results/mutation/lifecycle-mutation-rerun-summary.txt`): fair の削除
-6、ステップの無効化・停滞 17 (liveness のみ。`nt[w] = true` の削除を含む。`sr` が
-すでに停止済みの worker への 2 回目の notify を防ぐので、今は冗長)、ghost の書き
-込み 6 (`woke`、`chg`)。840 個のうち残り 671 個は再実行していない。初回の結果が
-そのまま有効。
+**回と最終表の作り方。** 初回 (上記) はカタログ `results/mutation/catalog.json` を
+判定した。spec の修正後は、変更した 6 つの action (D1 のレコード実体フラグ `sr`
+のための `next_stop`、`e1`、`e2_notify`、`e2_done`、`s2` と、D5 のための
+`s6_reconcile`) の 169 個だけを再判定した (`catalog-rerun.json`、variant は
+`rerun/`)。その後のレビューで、`genmut.py` が変異をファイル全体の同一行の中での
+出現順位で配置していたことがわかった。variant の init ブロックが別の値
+(`phase = Running` ではなく `phase = S6`) を持つと順位がずれ、変異が別の action に
+入る (`s10` の `phase = Running` の削除が `orch_rollover_done` に適用された)。
+生成器は今、各変異をその持ち主の action、定義、init ブロックの中で、持ち主の同一行の
+中での同じ順位に置き、持ち主がその行をモデルと同じ回数持たない mutant は配置しない
+(未配置として一覧にする)。`results/mutation/audit_placement.py` は、以前の 2 回の
+実行の variant ファイルそのものに古い照合を再生した。13 件の判定が持ち主の外に適用
+されていた (初回 5 件。すべて S6 variant で、`s7` の `rpend` の行と `s10` の
+`phase = Running`。再実行 8 件。`e1` の `sr[w] = false` が `s2` に、`e2_done` の
+`phase = E3` が E3 variant の init に入った)。`misplaced-first-run.json` /
+`misplaced-rerun.json` に一覧があり、破棄した。第 3 回 (`round3/`: 現在のモデルから
+作り直したカタログ、作り直した worker 1 つの variant 6 つ) は、直した照合で 43 個を
+再判定した: 持ち主の外に置かれた 13 個、`s6_reconcile` の全 24 個 (性質が変わった
+ため)、古い照合では配置できなかった mutant (`e1` / `s2` の `forall` ブロック内)。
+結果: 5 件の判定が survived から killed に変わった (`s10` の `phase = Running` の
+3 個と、強めた `P_s6_absent_again_counts` が殺す `s6_reconcile` の `done6` の削除と
+`and`/`or` の交換)。killed から survived はなし、変わらず 30、初めて判定 8 (うち
+killed 3)。最終表 (`round3/merged-final.json`、`results/mutation/combine.py` が作る)
+は、現在のカタログの各 mutant について最新の有効な判定を取る: 第 3 回、なければ
+再実行、なければ初回 (カタログをまたいだ mutant の対応は、持ち主、演算子、元の行、
+新しい行で取る)。43 件が第 3 回、131 件が再実行、646 件が初回から来る。
 
 **生き残りの説明** (mutant ごとの一覧は生出力):
 
@@ -275,19 +287,19 @@ action では 82.0 % (初回の同じ 6 つの action では 146 個中 116 個�
   判断、学習済みの rule など)。足踏み 2 (Jev の Mid と closed set 外の LLM の回答
   が同じ手順に戻る。部分集合で、公平性のもとでは進む)。`set_jev` の guard の変更 4
   (`jev_on` は rule store が外れたときだけ読むので、他の手順で変えても等価)。
-- `lifecycle.fsl` (179): liveness のみ 114 (fair の削除、またはステップの無効化
-  / 停滞。lifecycle の mutation の判定には `leadsTo` を入れていない。約 800 個の
-  mutant には遅すぎるため。同じステップは深さ上限つきの `leadsTo` 実行が扱う)、
-  環境の部分集合 19 (fair にならない環境 action を制限する)、ghost のみ 15
-  (`woke` / `chg` のものは、当時除外していた R14 の性質だけが殺した)、init 到達可能 8、
-  現在は殺される 7 (`P_last_recorded` と `P_handoff_region`。この生き残りを見て
-  実行後に追加)、欠陥 D1 に関係 6 (resume 後に古い最後の action が残る)、等価 5、
-  共有定義 2 (`stopk()` を `P_adapter_stop` も読んでいた。この性質は今は生の
-  変数を使う)、隠れ 1 (E4 -> off は orchestrator の死の辺でもある)、部分集合 1、
-  小さな穴 1 (resume した session の adapter state を述べる性質がない)。
-  `results/mutation/` の variant は今回判定したときのスナップショットで、
-  `P_last_recorded`、`P_handoff_region`、生の変数を使う `P_adapter_stop` を足す
-  前のもの。したがって kill rate は現在のモデルに対する下限。
+- `lifecycle.fsl` (177、最終表): liveness のみ 110 (fair の削除、またはステップの
+  無効化 / 停滞。lifecycle の mutation の判定には `leadsTo` を入れていない。約 800
+  個には遅すぎるため。同じステップは深さ上限つきの `leadsTo` 実行が扱う。`s7` が
+  `rpend` を残す、`e1` / `s2` が `nt` / `tries` / `done6` を古いまま残す、を含む)、
+  環境の部分集合 19、ghost のみ 13、等価または ghost 4 (`e2_notify` の書き込み。
+  `sr` があれば停止済みの worker に 2 回 notify できないので `nt` は冗長)、init
+  到達可能 8、`P_last_recorded` / `P_handoff_region` が殺す 7 (それを判定した初回の
+  後に追加)、欠陥 D1 に関係 6 (resume 後に古い最後の action が残る)、等価 5、共有
+  定義 2 (`stopk()` を `P_adapter_stop` も読んでいた。この性質は今は生の変数を
+  使う)、隠れ 1 (E4 -> off は orchestrator の死の辺でもある)、部分集合 1、小さな穴 1
+  (resume した session の adapter state を述べる性質がない)。初回の判定はその回の
+  variant と性質を使ったので、それらの mutant については kill rate は現在のモデルに
+  対する下限。
 
 ## 既知の制限と抽象化
 

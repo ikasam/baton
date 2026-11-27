@@ -4,6 +4,7 @@ usage: lcclass.py MERGED_JSON CATALOG OUT_TXT"""
 import json, re, sys, collections
 
 merged, catf, out = sys.argv[1:4]
+manual_cat = sys.argv[4] if len(sys.argv) > 4 else None  # catalog the MANUAL ids refer to
 d = json.load(open(merged))
 cat = {m["id"]: m for m in json.load(open(catf))}
 GHOST = ("woke[", "chg[", "astop[", "de_done", "ret_done", "to4")
@@ -38,9 +39,26 @@ for k in (671, 672, 673, 674, 675, 676):
 for k in (677,):
     MANUAL[k] = "ghost-only"
 
+EXTRA_OWNER_NOTES = {
+    "e2_notify": {"assignment_remove": "equivalent or ghost: with sr a stopped worker cannot be notified twice, so nt is redundant; turn/woke/chg are ghosts or already AtNext"},
+}
+
+def _sig(m):
+    return (m["owner"], m["op"], m["old"].strip(), m["new"].strip())
+
+MANUAL_BY_SIG = None
+if manual_cat:
+    mc = {m["id"]: m for m in json.load(open(manual_cat))}
+    MANUAL_BY_SIG = {_sig(mc[k]): v for k, v in MANUAL.items() if k in mc}
+
 def classify(m):
     i = m["id"]
-    if i in MANUAL:
+    if MANUAL_BY_SIG is not None:
+        if _sig(m) in MANUAL_BY_SIG:
+            return MANUAL_BY_SIG[_sig(m)]
+        if m["owner"] in EXTRA_OWNER_NOTES and m["op"] in EXTRA_OWNER_NOTES[m["owner"]]:
+            return EXTRA_OWNER_NOTES[m["owner"]][m["op"]]
+    elif i in MANUAL:
         return MANUAL[i]
     op, owner, old, new = m["op"], m["owner"], m["old"], m["new"]
     if op.startswith("init_"):
@@ -48,7 +66,7 @@ def classify(m):
     if op == "fair_remove":
         return "liveness-only: leadsTo properties are not in the lifecycle mutation oracle"
     if any(g in old for g in GHOST):
-        return "ghost-only (woke/chg mutants are killed only by the excluded X_r14 properties)"
+        return "ghost-only"
     if owner == "orch_dies":
         return "env-subset: restricts where a never-fair environment action may happen"
     if owner in ("s9", "s10", "orch_rollover_done", "s8_item") and op in ("assignment_remove", "bool_flip", "enum_swap"):

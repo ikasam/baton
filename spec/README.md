@@ -168,7 +168,7 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_r14_no_empty_wake: a notified worker whose inputs did not change never gets WAIT first (R14 counts only that case) | R14 (D2) | proved |
 | P_r14_no_repeat_stop: no notify wakes a worker that already got STOP <k> under the current record instance | R14, Appendix A E2 (D1) | proved |
 | P_stop_instance: the record-instance flag means the last action is STOP of the active record's kind | Appendix A E2 | proved |
-| P_s6_absent_again_counts: a session resumed with ok and absent again counts as a failed attempt | Appendix A S6 (D5) | proved |
+| P_s6_absent_again_counts: a session resumed with ok and absent again counts as a failed attempt and stays eligible for another resume until the third failure | Appendix A S6 (D5) | proved |
 | L_stop_reached: a worker reaches STOP <k> (or is gone / record released / off) | Appendix A E2 | bounded 12 (main), 10 (E3 start, 2 workers) |
 | L_e3_completes: E3 finishes without the timeout | Appendix A E3 | bounded 12 (main), 10 (E3 start, 2 workers) |
 | L_day_end: E1 reaches off or away | Appendix A | bounded 12 (main), 12 (away start, 1 worker) |
@@ -213,7 +213,7 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 | `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10 (re-run in full after the spec fixes: the builtin catalog cannot be limited to the changed actions) | 1062 (all) | 609 | 57.3 %; without the 289 mutants of the new `op` ghost (113 of them killed): 496 of 773 = 64.2 % (before the spec fixes 65.1 % of 784; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 | 265 (all) | 239 | 90.2 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | external catalog (below), 822 mutants covering every action and every definition guards read; 797 judged | 797 | 618 | 77.5 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | external catalog (below), 840 mutants covering every action and every definition guards read; 820 judged | 820 | 643 | 78.4 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` checks invariants, `trans`, reachables and `leadsTo` of the
 mutated model; deadlocks are only warnings, so a mutant that disables a step
@@ -235,32 +235,48 @@ the one-worker variants whose start state reaches its action within depth 8
 `OWNER_VARIANTS`); stage A2 judged the mutants left unjudged when two stage-A
 shards were stopped to respect a machine load limit. Each variant's start
 state is a reachable state of `lifecycle.fsl`; its unreachable-at-that-depth
-reachables are removed so that the baseline verifies. Not judged: 25 mutants
-the generator could not place in the variants (19 init lines inside the
-model's `forall` block, which the variants write per worker; 6 lines inside
-the `forall` blocks of `e1` / `s2`); listed in the summary. Not
-covered: the two-worker variants (`e2-w2-d6`, `s6b-w2-d6`, prepared in
-`results/mutation/`) were not run within the time and load budget, so mutants
-that only a second worker can expose (the `forall` in `e2_done`, `s6_done`)
+reachables are removed so that the baseline verifies. Not judged: 20 init
+mutants (lines inside the model's `forall` init block, which the variants
+write per worker); listed in the summary. Not covered: the two-worker
+variants (`e2-w2-d6`, `s6b-w2-d6`, prepared in `results/mutation/`) were not
+run within the time and load budget, so mutants that only a second worker can
+expose (the `forall` in `e2_done`, `s6_done`)
 were judged with one worker only. Wall time: about 100 minutes for all four
 models together (the lifecycle stages ran at most 2 fslc processes at once
 after the load limit).
 
-**Lifecycle re-run after the spec fixes (changed actions only).** The fixes
-changed `next_stop`, `e1`, `e2_notify`, `e2_done`, `s2` (record-instance flag
-`sr`, D1) and `s6_reconcile` (D5). The catalog was regenerated
-(`results/mutation/catalog-rerun.json`, 840 mutants) and only the 169 mutants
-of these six actions were judged, on four rebuilt one-worker variants
-(`results/mutation/rerun/`: `running` for the five other than `s6_reconcile`, E3
-with a working worker for `e2_done` / `next_stop`, S6 for `s6_reconcile`,
-away for `e1`, `e2_*`, `next_stop`, `s2`). 161 placed and judged, 132 killed:
-82.0 % for these actions (the same six actions in the first run: 116 of 146,
-79.5 %). The 29 survivors (`results/mutation/lifecycle-mutation-rerun-summary.txt`):
-6 fair removals and 17 disabled or stalled steps (liveness-only; among them
-the removal of `nt[w] = true`, now redundant because `sr` already keeps a
-stopped worker from a second notify), 6 ghost writes (`woke`, `chg`). The
-other 671 mutants of the 840 were not re-run; their results from the first
-run stand.
+**Rounds and how the final table is built.** The first run (above) judged the
+catalog `results/mutation/catalog.json`. After the spec fixes, only the 169
+mutants of the six changed actions (`next_stop`, `e1`, `e2_notify`,
+`e2_done`, `s2` for the record-instance flag `sr` of D1, `s6_reconcile` for
+D5) were re-judged (`catalog-rerun.json`, variants in `rerun/`). Then a review
+found that `genmut.py` placed a mutation by its occurrence rank among
+identical lines of the whole file: when a variant's init block holds a
+different value (`phase = S6` instead of `phase = Running`), the rank shifts
+and the mutation lands in another action (the removal of `phase = Running`
+in `s10` was applied to `orch_rollover_done`). The generator now places each
+mutation inside its owning action, definition or init block at the same rank
+among that owner's identical lines, and refuses (lists as not placed) a
+mutant whose owner does not hold the line as often as the model does.
+`results/mutation/audit_placement.py` replayed the old matcher on the exact
+variant files of both earlier runs: 13 judgments had been applied outside
+their owner (5 in the first run, all on the S6 variant: `s7`'s `rpend` line
+and `s10`'s `phase = Running`; 8 in the re-run: `e1`'s `sr[w] = false` landed
+in `s2`, `e2_done`'s `phase = E3` in the E3 variant's init); they are listed
+in `misplaced-first-run.json` / `misplaced-rerun.json` and discarded. Round 3
+(`round3/`: catalog regenerated from the current model, six rebuilt one-worker
+variants) re-judged 43 mutants with the fixed matcher: the 13 misplaced ones,
+all 24 of `s6_reconcile` (its property changed) and the mutants that the old
+matcher could not place at all (in the `forall` blocks of `e1` / `s2`). Result:
+5 judgments changed from survived to killed (the three `s10` `phase = Running`
+mutants, and `s6_reconcile`'s `done6` removal and `and`/`or` swap, now killed
+by the strengthened `P_s6_absent_again_counts`), none from killed to
+survived, 30 unchanged, 8 judged for the first time (3 killed). The final
+table (`round3/merged-final.json`, built by `results/mutation/combine.py`)
+takes for each mutant of the current catalog its newest valid judgment: round
+3, else the re-run, else the first run (mutants are matched across catalogs
+by owner, operator, old and new line). 43 judgments come from round 3, 131
+from the re-run, 646 from the first run.
 
 **Survivors, explained** (per mutant in the raw files):
 
@@ -298,21 +314,22 @@ run stand.
   subset that fairness still lets progress); 4 `set_jev` guard changes
   (`jev_on` is read only when the rule store misses, so changing it in other
   steps is equivalent).
-- `lifecycle.fsl` (179): 114 liveness-only (fair removed, or a step disabled
-  / stalled: the lifecycle mutation oracle has no `leadsTo`, too slow for
-  ~800 mutants; the same steps are covered by the bounded `leadsTo` runs),
-  19 env-subset (restricts a never-fair environment action), 15 ghost-only
-  (the `woke` / `chg` ones were killed only by the then-excluded R14
-  properties), 8 init-reachable, 7 now killed by `P_last_recorded` and
-  `P_handoff_region` (added after the run from these survivors), 6 related to
-  defect D1 (a stale last action after a resume), 5 equivalent, 2 shared-def
-  (`stopk()` read by `P_adapter_stop`; that property now uses the raw
-  variables), 1 masked (E4 -> off is also the orchestrator-death edge), 1
-  subset, 1 minor gap (a resumed session's adapter state is not stated by
-  any property). The variant files in `results/mutation/` are the snapshots
-  judged in this run, taken before `P_last_recorded`, `P_handoff_region` and
-  the raw-variable `P_adapter_stop` were added; the kill rate is therefore a
-  lower bound for the current model.
+- `lifecycle.fsl` (177, final table): 110 liveness-only (fair removed, or a
+  step disabled or stalled: the lifecycle mutation oracle has no `leadsTo`,
+  too slow for `800 mutants; the same steps are covered by the bounded
+  `leadsTo` runs; this includes `s7` keeping `rpend`, `e1` / `s2` leaving
+  `nt` / `tries` / `done6` stale), 19 env-subset (restricts a never-fair
+  environment action), 13 ghost-only, 4 equivalent or ghost (`e2_notify`
+  writes: with `sr` a stopped worker cannot be notified twice, so `nt` is
+  redundant), 8 init-reachable, 7 killed by `P_last_recorded` /
+  `P_handoff_region` (added after the first run, which judged them), 6
+  related to defect D1 (a stale last action after a resume), 5 equivalent, 2
+  shared-def (`stopk()` read by `P_adapter_stop`; that property now uses the
+  raw variables), 1 masked (E4 -> off is also the orchestrator-death edge), 1
+  subset, 1 minor gap (a resumed session's adapter state is not stated by any
+  property). Judgments from the first run used the variants and properties of
+  that run, so for those mutants the kill rate is a lower bound for the
+  current model.
 
 ## Known limits and abstractions
 
