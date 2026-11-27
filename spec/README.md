@@ -154,14 +154,17 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_trig_on_s9, P_trig_off_e7, P_trig_running, P_collector_with_trigger | Appendix A S9, E7, away; O8 | proved |
 | P_e3_exit, P_e3_timeout_only_unstopped | Appendix A E3 | proved |
 | P_away_skips_e5, P_shutdown_end, P_away_state | Appendix A away mode | proved |
-| P_s6_exit (return -> running, day start -> S7), P_s6_no_record, P_s6_complete | Appendix A S6, return | proved |
+| P_s6_exit (return -> running, day start -> S7), P_s6_no_record, P_s6_complete (a stopped worker left by S6 was reported after three failures) | Appendix A S6, return | proved |
+| P_s6_reported_after_three: in S6 a stopped worker is given up only with three failures; P_s6_fresh: S2 resets the failure count and reports | Appendix A S2, S6 | proved |
 | P_handoff_written_e6, P_handoff_consumed_s8, P_handoff_before_s9 | Appendix A E6, S8; K, R12 | proved |
-| P_no_midday_rollover, P_rpend_consumed, P_rpend_set | 3.2 Orchestrator, O2, S7 | proved |
+| P_no_midday_rollover, P_rpend_consumed, P_rpend_set, P_s7_consumes_rpend (S7 and an allowed rollover clear the pending rollover) | 3.2 Orchestrator, O2, S7 | proved |
 | P_stopped_absent, P_mark_stopped: stopped only after confirmed absent, only in E3 / S6 | Appendix A E3, E4, S6 | proved |
 | P_adapter_stop: adapter stop only in E3 for an idle worker with STOP <k> | Appendix A E3 | proved |
-| P_resume_stopped: only S6 resumes, only stopped sessions, after S2 | Appendix A S6 | proved |
+| P_resume_stopped: only S6 resumes, only stopped sessions, after S2; P_resume_idle: a resumed session is idle and about to run next | Appendix A S6, 3.1 resume | proved |
+| P_absent_keeps_last: a session becomes absent (crash, adapter stop) without an action being issued | Appendix A E3 | proved |
 | P_notify: notify only to idle workers; E2 once per worker under a record, tick only when actionable (raw inputs) | 3.1 tick, actionable, notify; E2 | proved |
-| P_can_issued: step 0 (no work CAN action under a record) and CAN only when one exists | 3.2 step 0, 1 | proved |
+| P_can_issued: step 0 (no work CAN action under a record), CAN only when one exists, and only to an active session that is working and about to run next | 3.2 step 0, 1 | proved |
+| P_issue_ready, P_issued_ends_turn, P_turn_end: any action is issued only to an active session inside its turn at next; WAIT / STOP / ROLLOVER end the turn, a work CAN starts acting, and only next ends a turn | 3.2, 3.3 | proved |
 | P_stop_kind, P_stop_kind_away | 3.2 step 0, E1 | proved |
 | P_wait_reason: WAIT only with a wake source, no work CAN, no record, no rollover reason | 3.2 step 4, R11(1) | proved |
 | P_roll_reason: rollover only for reason 1 / 2, never with a work CAN or a record; missing evidence never counts | 3.2 steps 1-3, R13 | proved |
@@ -213,7 +216,7 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 | `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10 (re-run in full after the spec fixes: the builtin catalog cannot be limited to the changed actions) | 1062 (all) | 609 | 57.3 %; without the 289 mutants of the new `op` ghost (113 of them killed): 496 of 773 = 64.2 % (before the spec fixes 65.1 % of 784; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 | 265 (all) | 239 | 90.2 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | external catalog (below), 840 mutants covering every action and every definition guards read; 820 judged | 820 | 643 | 78.4 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | external catalog (below), 840 mutants covering every action and every definition guards read; 820 judged | 820 | 699 | 85.2 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` checks invariants, `trans`, reachables and `leadsTo` of the
 mutated model; deadlocks are only warnings, so a mutant that disables a step
@@ -275,8 +278,32 @@ survived, 30 unchanged, 8 judged for the first time (3 killed). The final
 table (`round3/merged-final.json`, built by `results/mutation/combine.py`)
 takes for each mutant of the current catalog its newest valid judgment: round
 3, else the re-run, else the first run (mutants are matched across catalogs
-by owner, operator, old and new line). 43 judgments come from round 3, 131
-from the re-run, 646 from the first run.
+by owner, operator, old and new line).
+
+**Rounds 4 and 5: auditing the survivor classes.** A further review showed
+that survivors classed as liveness-only can add forbidden behaviour (m693 /
+m695 set `done6` after one or two failed resumes, so S6 finished early; m170 /
+m179 issued a work CAN to an idle or absent worker). Every survivor of the
+classes liveness-only (110), depth (8), environment subset (19), masked (1)
+and subset (1) was re-audited, and the safety properties that the
+add-behaviour cases showed missing were added: `P_can_issued` now requires a
+ready session; `P_issue_ready`, `P_issued_ends_turn`, `P_turn_end` cover
+every issued action; `P_s6_complete` / `P_s6_reported_after_three` require
+three failures before S6 gives up a worker and `P_s6_fresh` that S2 resets
+the count; `P_resume_idle`, `P_absent_keeps_last`, `P_s7_consumes_rpend`.
+Round 4 re-judged all 177 survivors on the six rebuilt one-worker variants
+(427 variant runs): 53 killed. The off and S6 variants were then given start
+states that exercise stale S6 counters (a worker reported by the previous
+day start, with `tries = 3`) and a worker that crashed while acting, and
+round 5 re-judged the 42 survivors those variants reach: 3 more killed (S2
+not resetting `tries` / `done6`, resume not resetting `turn`). Of the 177
+survivors, 56 died; the other 121 were reclassified with an argument each
+(`results/mutation/lcclass2.py`): of the former 110 liveness-only, 36 died,
+31 stay liveness-only (all are removals of `fair` only), 27 became subset, 3
+env-subset, 3 equivalent, 2 subsumed. The final table takes 42 judgments
+from round 5, 135 from round 4, 36 from round 3, 105 from the re-run and 502
+from the first run (`round5/merged-final.json`; the variants of rounds 4-5 are
+in `round5/`).
 
 **Survivors, explained** (per mutant in the raw files):
 
@@ -314,22 +341,20 @@ from the re-run, 646 from the first run.
   subset that fairness still lets progress); 4 `set_jev` guard changes
   (`jev_on` is read only when the rule store misses, so changing it in other
   steps is equivalent).
-- `lifecycle.fsl` (177, final table): 110 liveness-only (fair removed, or a
-  step disabled or stalled: the lifecycle mutation oracle has no `leadsTo`,
-  too slow for `800 mutants; the same steps are covered by the bounded
-  `leadsTo` runs; this includes `s7` keeping `rpend`, `e1` / `s2` leaving
-  `nt` / `tries` / `done6` stale), 19 env-subset (restricts a never-fair
-  environment action), 13 ghost-only, 4 equivalent or ghost (`e2_notify`
-  writes: with `sr` a stopped worker cannot be notified twice, so `nt` is
-  redundant), 8 init-reachable, 7 killed by `P_last_recorded` /
-  `P_handoff_region` (added after the first run, which judged them), 6
-  related to defect D1 (a stale last action after a resume), 5 equivalent, 2
-  shared-def (`stopk()` read by `P_adapter_stop`; that property now uses the
-  raw variables), 1 masked (E4 -> off is also the orchestrator-death edge), 1
-  subset, 1 minor gap (a resumed session's adapter state is not stated by any
-  property). Judgments from the first run used the variants and properties of
-  that run, so for those mutants the kill rate is a lower bound for the
-  current model.
+- `lifecycle.fsl` (121, final table; each with its argument in
+  `results/mutation/lifecycle-mutation-summary.txt`): 31 liveness-only (only a
+  `fair` is removed; no transition is added), 29 subset (a guard becomes
+  stricter or unsatisfiable under a proved invariant, or a step loses its
+  effect and stalls; the mutant can only do less), 21 env-subset (restricts a
+  never-fair environment action, or a free choice such as the next context
+  or the handoff's items), 17 ghost-only, 12 equivalent (argued from proved
+  invariants, e.g. `sr` makes `nt` redundant; in E3 every idle active worker
+  already has STOP <k>), 6 init-reachable, 4 subsumed (the added transition
+  already exists through `orch_dies` or `done` with the same state, ghosts
+  aside), 1 allowed (a stale last action after a resume: E3 checks the STOP's
+  kind, not its record instance). No survivor adds a transition the spec
+  forbids. Judgments taken from earlier rounds used that round's variants and
+  properties, so for those mutants the kill rate is a lower bound.
 
 ## Known limits and abstractions
 

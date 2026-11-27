@@ -60,10 +60,16 @@ else:
     v1, v2 = valid(m1, cat1, mis1), valid(m2, cat2, mis2)
     m3 = load(os.path.join(S, "merged.json"))["detail"]
     v3 = {sig(next(x for x in cat3 if x["id"] == int(k))): v for k, v in m3.items()}
+    def rnd(name):
+        p = os.path.join(H, name, "merged.json")
+        if not os.path.exists(p):
+            return {}
+        return {sig(next(x for x in cat3 if x["id"] == int(k))): v for k, v in load(p)["detail"].items()}
+    v4, v5 = rnd("round4"), rnd("round5")
     final, src = {}, {}
     for m in cat3:
         s = sig(m)
-        for name, table in (("this round", v3), ("rerun", v2), ("first run", v1)):
+        for name, table in (("round 5", v5), ("round 4", v4), ("round 3", v3), ("rerun", v2), ("first run", v1)):
             if s in table:
                 final[m["id"]] = table[s]; src[m["id"]] = name
                 break

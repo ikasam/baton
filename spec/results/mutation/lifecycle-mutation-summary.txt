@@ -1,183 +1,127 @@
-# lifecycle mutation summary (external catalog, staged variants; see spec/README.md)
-catalog 840, judged 820, killed 643, survived 177, not judged 20, kill rate 78.4 %
-survivor classes: {"init-reachable": 8, "now killed": 7, "liveness-only": 102, "shared-def": 2, "env-subset": 19, "equivalent": 5, "ghost-only": 13, "equivalent or ghost": 4, "masked": 1, "gap (minor)": 1, "related to D1": 6, "subset": 1, "liveness-only or depth": 8}
+# lifecycle mutation summary: final table (combine.py), every survivor justified (lcclass2.py)
+catalog 840, judged 820, killed 699, survived 121, not judged 20, kill rate 85.2 %
+survivor classes: {"init-reachable": 6, "ghost-only": 17, "subset": 29, "equivalent": 12, "env-subset": 21, "subsumed": 4, "liveness-only": 31, "allowed": 1}
 
-m1	init	init_enum_swap:Running->S10	phase = Running -> phase = S10	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m4	init	init_enum_swap:KNone->KDayEnd	mode = KNone -> mode = KDayEnd	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m5	init	init_enum_swap:KNone->KAway	mode = KNone -> mode = KAway	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m6	init	init_bool_flip	ret = false -> ret = true	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m9	init	init_enum_swap:Prohibited->Allowed	flag = Prohibited -> flag = Allowed	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m10	init	init_bool_flip	rpend = false -> rpend = true	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m11	init	init_bool_flip	ho = false -> ho = true	now killed: P_handoff_region (added after the run)
-m33	init	init_bool_flip	de_done = false -> de_done = true	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m34	init	init_bool_flip	ret_done = false -> ret_done = true	init-reachable: the mutated initial state is reachable in the model (or sets a ghost)
-m68	def:actionable	enum_swap:DCan->DRoll	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DRoll or dec(w) == DRoll	liveness-only: tick notifies only for ROLLOVER (subset of notifies); L_r6_woken
-m72	def:actionable	enum_swap:DRoll->DCan	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DCan or dec(w) == DCan	liveness-only: tick notifies only for work CAN (subset of notifies); L_r6_woken
-m77	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde or last[w] == LStopDE) or (raw and last[w] == LStopAway)	shared-def: stopk() was also read by P_adapter_stop; that property is now written from raw variables
-m78	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde and last[w] == LStopDE) or (raw or last[w] == LStopAway)	shared-def: as m76
-m94	env	assignment_remove	ctx[w] = x -> 	env-subset: ctx never changes (subset of environment behaviour)
-m102	crash	requires_remove	requires ad[w] != Absent -> 	equivalent: crash of an absent session changes nothing observable
-m105	crash	enum_swap:Absent->Idle	requires ad[w] != Absent -> requires ad[w] != Idle	env-subset: crash restricted to some adapter states
-m120	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 and phase == E3 or phase == E4 or phase == E5 or phase == E	env-subset: restricts where a never-fair environment action may happen
-m122	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 and phase == E5 or phase == E	env-subset: restricts where a never-fair environment action may happen
-m123	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 and phase == E	env-subset: restricts where a never-fair environment action may happen
-m124	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m126	orch_dies	enum_swap:E2->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E3 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m128	orch_dies	enum_swap:E3->E2	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E2 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m129	orch_dies	enum_swap:E3->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E4 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m131	orch_dies	enum_swap:E4->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E3 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m132	orch_dies	enum_swap:E4->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E5 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m134	orch_dies	enum_swap:E5->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E4 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m135	orch_dies	enum_swap:E5->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E6 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m137	orch_dies	enum_swap:E6->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E5	env-subset: restricts where a never-fair environment action may happen
-m138	orch_dies	enum_swap:E6->E7	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E7	env-subset: restricts where a never-fair environment action may happen
-m140	orch_dies	enum_swap:E7->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m141	orch_dies	enum_swap:E7->E8	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts where a never-fair environment action may happen
-m147	tick_notify	fair_remove	fair action tick_notify(w: W) { -> action tick_notify(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
+m1	init	init_enum_swap:Running->S10	phase = Running -> phase = S10	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
+m4	init	init_enum_swap:KNone->KDayEnd	mode = KNone -> mode = KDayEnd	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
+m5	init	init_enum_swap:KNone->KAway	mode = KNone -> mode = KAway	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
+m6	init	init_bool_flip	ret = false -> ret = true	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
+m9	init	init_enum_swap:Prohibited->Allowed	flag = Prohibited -> flag = Allowed	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
+m10	init	init_bool_flip	rpend = false -> rpend = true	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
+m33	init	init_bool_flip	de_done = false -> de_done = true	ghost-only: initial value of a ghost
+m34	init	init_bool_flip	ret_done = false -> ret_done = true	ghost-only: initial value of a ghost
+m68	def:actionable	enum_swap:DCan->DRoll	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DRoll or dec(w) == DRoll	subset: tick notifies for fewer decide() results (only ROLLOVER or only work CAN)
+m72	def:actionable	enum_swap:DRoll->DCan	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DCan or dec(w) == DCan	subset: tick notifies for fewer decide() results (only ROLLOVER or only work CAN)
+m77	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde or last[w] == LStopDE) or (raw and last[w] == LStopAway)	equivalent: in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop
+m78	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde and last[w] == LStopDE) or (raw or last[w] == LStopAway)	equivalent: in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop
+m94	env	assignment_remove	ctx[w] = x -> 	env-subset: the environment no longer changes ctx
+m102	crash	requires_remove	requires ad[w] != Absent -> 	equivalent: crashing an absent session changes only woke, which is already false (AUX_woke)
+m105	crash	enum_swap:Absent->Idle	requires ad[w] != Absent -> requires ad[w] != Idle	env-subset: crash restricted to fewer adapter states
+m120	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 and phase == E3 or phase == E4 or phase == E5 or phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m122	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 and phase == E5 or phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m123	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 and phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m124	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m126	orch_dies	enum_swap:E2->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E3 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m128	orch_dies	enum_swap:E3->E2	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E2 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m129	orch_dies	enum_swap:E3->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E4 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m131	orch_dies	enum_swap:E4->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E3 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m132	orch_dies	enum_swap:E4->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E5 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m134	orch_dies	enum_swap:E5->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E4 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m135	orch_dies	enum_swap:E5->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E6 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m137	orch_dies	enum_swap:E6->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E5	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m138	orch_dies	enum_swap:E6->E7	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E7	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m140	orch_dies	enum_swap:E7->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m141	orch_dies	enum_swap:E7->E8	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	subsumed: orch_dies in E8 has the same state effect as e8 (de_done is a ghost)
+m147	tick_notify	fair_remove	fair action tick_notify(w: W) { -> action tick_notify(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
 m163	tick_notify	assignment_remove	turn[w] = AtNext -> 	equivalent: an idle worker's turn is always AtNext already
-m165	tick_notify	assignment_remove	woke[w] = true -> 	ghost-only
-m166	tick_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only
-m167	tick_notify	assignment_remove	chg[w] = false -> 	ghost-only
-m168	tick_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only
-m169	next_can	fair_remove	fair action next_can(w: W) { -> action next_can(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m170	next_can	requires_remove	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m171	next_can	requires_negate	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires not (l6[w] == Active and ad[w] == Working and turn[w] == AtNext)	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m173	next_can	eq_flip	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] != Working and turn[w] == AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m175	next_can	andor_swap	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active or ad[w] == Working and turn[w] == AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m176	next_can	andor_swap	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Working or turn[w] == AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m178	next_can	enum_swap:Working->Absent	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Absent and turn[w] == AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m179	next_can	enum_swap:Working->Idle	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Idle and turn[w] == AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m190	next_can	assignment_remove	last[w] = LCan -> 	now killed: P_last_recorded (added after the run)
-m191	next_can	enum_swap:LCan->LNone	last[w] = LCan -> last[w] = LNone	now killed: P_last_recorded
-m192	next_can	enum_swap:LCan->LWait	last[w] = LCan -> last[w] = LWait	now killed: P_last_recorded
-m193	next_can	enum_swap:LCan->LStopDE	last[w] = LCan -> last[w] = LStopDE	now killed: P_last_recorded
-m194	next_can	enum_swap:LCan->LStopAway	last[w] = LCan -> last[w] = LStopAway	now killed: P_last_recorded
-m195	next_can	enum_swap:LCan->LRoll	last[w] = LCan -> last[w] = LRoll	now killed: P_last_recorded
-m198	next_wait	fair_remove	fair action next_wait(w: W) { -> action next_wait(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m203	next_wait	eq_flip	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Working and turn[w] != AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m208	next_wait	enum_swap:Working->Idle	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Idle and turn[w] == AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m209	next_wait	enum_swap:AtNext->Acting	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Working and turn[w] == Acting	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m217	next_wait	assignment_remove	ad[w] = Idle -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m218	next_wait	enum_swap:Idle->Absent	ad[w] = Idle -> ad[w] = Absent	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m219	next_wait	enum_swap:Idle->Working	ad[w] = Idle -> ad[w] = Working	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m228	next_stop	fair_remove	fair action next_stop(w: W) { -> action next_stop(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m233	next_stop	eq_flip	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Working and turn[w] != AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m239	next_stop	enum_swap:AtNext->Acting	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Working and turn[w] == Acting	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m249	next_stop	enum_swap:DStopAway->DStopDE	requires dec(w) == DStopDE or dec(w) == DStopAway -> requires dec(w) == DStopDE or dec(w) == DStopDE	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m253	next_stop	assignment_remove	ad[w] = Idle -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m254	next_stop	enum_swap:Idle->Absent	ad[w] = Idle -> ad[w] = Absent	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m255	next_stop	enum_swap:Idle->Working	ad[w] = Idle -> ad[w] = Working	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m276	next_roll	fair_remove	fair action next_roll(w: W) { -> action next_roll(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m281	next_roll	eq_flip	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Working and turn[w] != AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m286	next_roll	enum_swap:Working->Idle	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Idle and turn[w] == AtNext	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m287	next_roll	enum_swap:AtNext->Acting	requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext -> requires l6[w] == Active and ad[w] == Working and turn[w] == Acting	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m295	next_roll	assignment_remove	ad[w] = Idle -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m296	next_roll	enum_swap:Idle->Absent	ad[w] = Idle -> ad[w] = Absent	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m297	next_roll	enum_swap:Idle->Working	ad[w] = Idle -> ad[w] = Working	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m304	next_roll	assignment_remove	ctx[w] = Unknown -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m305	next_roll	enum_swap:Unknown->Far	ctx[w] = Unknown -> ctx[w] = Far	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m306	next_roll	enum_swap:Unknown->Near	ctx[w] = Unknown -> ctx[w] = Near	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m309	done	fair_remove	fair action done(w: W) { -> action done(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m310	done	requires_remove	requires ad[w] == Working and turn[w] == Acting -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m314	done	andor_swap	requires ad[w] == Working and turn[w] == Acting -> requires ad[w] == Working or turn[w] == Acting	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m351	begin_away	assignment_remove	ret = false -> 	equivalent: ret is only read at S6, and every path to S6 sets it
-m353	e1	fair_remove	fair action e1() { -> action e1() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m372	e1	assignment_remove	nt[w] = false -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m374	e1	assignment_remove	chg[w] = true -> 	ghost-only
-m375	e1	bool_flip	chg[w] = true -> chg[w] = false	ghost-only
-m378	e2_notify	fair_remove	fair action e2_notify(w: W) { -> action e2_notify(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m383	e2_notify	enum_swap:E2->E3	requires phase == E2 -> requires phase == E3	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m387	e2_notify	eq_flip	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] != Active and ad[w] == Idle and not nt[w]	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m391	e2_notify	not_remove	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Active and ad[w] == Idle and nt[w]	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m392	e2_notify	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Stopped and ad[w] == Idle and not nt[w]	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m394	e2_notify	enum_swap:Idle->Working	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Active and ad[w] == Working and not nt[w]	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m398	e2_notify	assignment_remove	nt[w] = true -> 	equivalent or ghost: with sr a stopped worker cannot be notified twice, so nt is redundant; turn/woke/chg are ghosts or already AtNext
-m399	e2_notify	bool_flip	nt[w] = true -> nt[w] = false	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m403	e2_notify	assignment_remove	turn[w] = AtNext -> 	equivalent or ghost: with sr a stopped worker cannot be notified twice, so nt is redundant; turn/woke/chg are ghosts or already AtNext
-m405	e2_notify	assignment_remove	woke[w] = true -> 	equivalent or ghost: with sr a stopped worker cannot be notified twice, so nt is redundant; turn/woke/chg are ghosts or already AtNext
-m406	e2_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only
-m407	e2_notify	assignment_remove	chg[w] = false -> 	equivalent or ghost: with sr a stopped worker cannot be notified twice, so nt is redundant; turn/woke/chg are ghosts or already AtNext
-m408	e2_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only
-m409	e2_done	fair_remove	fair action e2_done() { -> action e2_done() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m420	e2_done	andor_swap	requires forall w: W { ad[w] != Idle or nt[w] or sr[w] } -> requires forall w: W { ad[w] != Idle or nt[w] and sr[w] }	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m427	e3_mark	fair_remove	fair action e3_mark(w: W) { -> action e3_mark(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m444	e3_stop	fair_remove	fair action e3_stop(w: W) { -> action e3_stop(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m450	e3_stop	enum_swap:E3->Running	requires phase == E3 -> requires phase == Running	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m453	e3_stop	eq_flip	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] != Active and ad[w] == Idle and stopk(w)	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m457	e3_stop	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] == Stopped and ad[w] == Idle and stopk(w)	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m460	e3_stop	assignment_remove	ad[w] = Absent -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m461	e3_stop	enum_swap:Absent->Idle	ad[w] = Absent -> ad[w] = Idle	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m463	e3_stop	assignment_remove	astop[w] = true -> 	ghost-only
-m464	e3_stop	bool_flip	astop[w] = true -> astop[w] = false	ghost-only
-m465	e3_complete	fair_remove	fair action e3_complete() { -> action e3_complete() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m499	e4	fair_remove	fair action e4() { -> action e4() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m511	e4	enum_swap:Away->Off	phase = if mode == KAway then Away else E5 -> phase = if mode == KAway then Off else E5	masked: E4 -> off is also the orchestrator-death edge (orch_dies) in P_phase_edges
-m516	e5	fair_remove	fair action e5() { -> action e5() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m521	e5	enum_swap:E5->E6	requires phase == E5 -> requires phase == E6	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m523	e5	assignment_remove	phase = E6 -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m524	e5	enum_swap:E6->E5	phase = E6 -> phase = E5	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m527	e6	fair_remove	fair action e6(items: Bool) { -> action e6(items: Bool) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m532	e6	enum_swap:E6->E7	requires phase == E6 -> requires phase == E7	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m534	e6	assignment_remove	phase = E7 -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m535	e6	enum_swap:E7->E6	phase = E7 -> phase = E6	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m538	e6	assignment_remove	ho = ho or items -> 	env-subset: the handoff gets no items (items is a free choice)
-m539	e6	andor_swap	ho = ho or items -> ho = ho and items	env-subset: as m529
-m540	e7	fair_remove	fair action e7() { -> action e7() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m545	e7	enum_swap:E7->E8	requires phase == E7 -> requires phase == E8	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m555	e8	fair_remove	fair action e8() { -> action e8() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m560	e8	enum_swap:E8->E7	requires phase == E8 -> requires phase == E7	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m562	e8	assignment_remove	phase = Off -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m566	e8	assignment_remove	de_done = true -> 	ghost-only
-m567	e8	bool_flip	de_done = true -> de_done = false	ghost-only
-m573	start	enum_swap:Off->S1	requires phase == Off -> requires phase == S1	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m574	start	assignment_remove	phase = S1 -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m575	start	enum_swap:S1->Off	phase = S1 -> phase = Off	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m578	start	assignment_remove	ret = false -> 	equivalent: as m348
-m592	s1	fair_remove	fair action s1() { -> action s1() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m598	s1	enum_swap:S1->S2	requires phase == S1 -> requires phase == S2	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m599	s1	assignment_remove	phase = S2 -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m601	s1	enum_swap:S2->S1	phase = S2 -> phase = S1	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m603	s2	fair_remove	fair action s2() { -> action s2() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m618	s2	assignment_remove	tries[w] = 0 -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m619	s2	int_plus1	tries[w] = 0 -> tries[w] = 1	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m620	s2	assignment_remove	done6[w] = false -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m626	s3	fair_remove	fair action s3() { -> action s3() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m637	s4	fair_remove	fair action s4() { -> action s4() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m648	s5	fair_remove	fair action s5() { -> action s5() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m659	s6_resume	fair_remove	fair action s6_resume(w: W, ok: Bool) { -> action s6_resume(w: W, ok: Bool) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m674	s6_resume	enum_swap:Stopped->Active	l6[w] = if ok then Active else Stopped -> l6[w] = if ok then Active else Active	liveness-only: a failed resume marks Active; reconcile undoes it, S6 loops
-m677	s6_resume	enum_swap:Idle->Working	ad[w] = if ok then Idle else Absent -> ad[w] = if ok then Working else Absent	gap (minor): a resumed session starts Working without a notify; no property states the resumed adapter state
-m680	s6_resume	assignment_remove	turn[w] = AtNext -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m682	s6_resume	assignment_remove	last[w] = if ok then LNone else last[w] -> 	related to D1: a stale last action survives a resume; only matters under a later record of the same kind
-m683	s6_resume	enum_swap:LNone->LCan	last[w] = if ok then LNone else last[w] -> last[w] = if ok then LCan else last[w]	related to D1: a stale last action survives a resume; only matters under a later record of the same kind
-m684	s6_resume	enum_swap:LNone->LWait	last[w] = if ok then LNone else last[w] -> last[w] = if ok then LWait else last[w]	related to D1: a stale last action survives a resume; only matters under a later record of the same kind
-m685	s6_resume	enum_swap:LNone->LStopDE	last[w] = if ok then LNone else last[w] -> last[w] = if ok then LStopDE else last[w]	related to D1: a stale last action survives a resume; only matters under a later record of the same kind
-m686	s6_resume	enum_swap:LNone->LStopAway	last[w] = if ok then LNone else last[w] -> last[w] = if ok then LStopAway else last[w]	related to D1: a stale last action survives a resume; only matters under a later record of the same kind
-m687	s6_resume	enum_swap:LNone->LRoll	last[w] = if ok then LNone else last[w] -> last[w] = if ok then LRoll else last[w]	related to D1: a stale last action survives a resume; only matters under a later record of the same kind
-m688	s6_resume	assignment_remove	astop[w] = if ok then false else astop[w] -> 	ghost-only
-m690	s6_resume	assignment_remove	tries[w] = if ok then tries[w] else tries[w] + 1 -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m693	s6_resume	eq_flip	done6[w] = ok or tries[w] + 1 == 3 -> done6[w] = ok or tries[w] + 1 != 3	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m695	s6_resume	int_plus1	done6[w] = ok or tries[w] + 1 == 3 -> done6[w] = ok or tries[w] + 2 == 3	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m697	s6_reconcile	fair_remove	fair action s6_reconcile(w: W) { -> action s6_reconcile(w: W) {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m721	s6_done	fair_remove	fair action s6_done() { -> action s6_done() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m737	s6_done	enum_swap:Absent->Working	requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad -> requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad	subset: s6_done waits longer
-m746	s7	fair_remove	fair action s7() { -> action s7() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m757	s7	assignment_remove	rpend = false -> 	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m758	s7	bool_flip	rpend = false -> rpend = true	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m759	s8_item	fair_remove	fair action s8_item() { -> action s8_item() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m766	s8_item	requires_remove	requires ho -> 	equivalent: s8_item without ho changes nothing
-m768	s8_item	assignment_remove	ho = false -> 	liveness-only or depth: the step stalls / is reached only beyond the variant depth
-m769	s8_item	bool_flip	ho = false -> ho = true	liveness-only or depth: the step stalls / is reached only beyond the variant depth
-m770	s8_done	fair_remove	fair action s8_done() { -> action s8_done() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m784	s9	fair_remove	fair action s9() { -> action s9() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m794	s9	assignment_remove	trig = true -> 	liveness-only or depth: the step stalls / is reached only beyond the variant depth
-m795	s9	bool_flip	trig = true -> trig = false	liveness-only or depth: the step stalls / is reached only beyond the variant depth
-m796	s9	assignment_remove	coll = true -> 	liveness-only or depth: the step stalls / is reached only beyond the variant depth
-m797	s9	bool_flip	coll = true -> coll = false	liveness-only or depth: the step stalls / is reached only beyond the variant depth
-m798	s10	fair_remove	fair action s10() { -> action s10() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m829	orch_rollover_done	fair_remove	fair action orch_rollover_done() { -> action orch_rollover_done() {	liveness-only: leadsTo properties are not in the lifecycle mutation oracle
-m835	orch_rollover_done	assignment_remove	phase = Running -> 	liveness-only or depth: the step stalls / is reached only beyond the variant depth
-m836	orch_rollover_done	enum_swap:Running->RollingOver	phase = Running -> phase = RollingOver	liveness-only: the step becomes disabled or stalls (deadlock is not a mutation oracle)
-m838	orch_rollover_done	assignment_remove	rpend = false -> 	liveness-only or depth: the step stalls / is reached only beyond the variant depth
+m165	tick_notify	assignment_remove	woke[w] = true -> 	ghost-only: writes only a ghost variable
+m166	tick_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only: writes only a ghost variable
+m167	tick_notify	assignment_remove	chg[w] = false -> 	ghost-only: writes only a ghost variable
+m168	tick_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only: writes only a ghost variable
+m169	next_can	fair_remove	fair action next_can(w: W) { -> action next_can(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m198	next_wait	fair_remove	fair action next_wait(w: W) { -> action next_wait(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m228	next_stop	fair_remove	fair action next_stop(w: W) { -> action next_stop(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m249	next_stop	enum_swap:DStopAway->DStopDE	requires dec(w) == DStopDE or dec(w) == DStopAway -> requires dec(w) == DStopDE or dec(w) == DStopDE	subset: STOP away is never issued: the away shutdown stalls until the timeout
+m276	next_roll	fair_remove	fair action next_roll(w: W) { -> action next_roll(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m304	next_roll	assignment_remove	ctx[w] = Unknown -> 	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
+m305	next_roll	enum_swap:Unknown->Far	ctx[w] = Unknown -> ctx[w] = Far	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
+m306	next_roll	enum_swap:Unknown->Near	ctx[w] = Unknown -> ctx[w] = Near	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
+m309	done	fair_remove	fair action done(w: W) { -> action done(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m310	done	requires_remove	requires ad[w] == Working and turn[w] == Acting -> 	equivalent: done outside Working/Acting only sets turn = AtNext on an absent worker (overwritten by resume) or is a no-op
+m314	done	andor_swap	requires ad[w] == Working and turn[w] == Acting -> requires ad[w] == Working or turn[w] == Acting	equivalent: as the requires removal: no observable change
+m351	begin_away	assignment_remove	ret = false -> 	equivalent: ret is read only at S6 and every path to S6 sets it
+m353	e1	fair_remove	fair action e1() { -> action e1() {	liveness-only: only a fairness assumption is removed; no transition is added
+m372	e1	assignment_remove	nt[w] = false -> 	subset: a stale nt only suppresses E2's notify of that worker (fewer notifies; the shutdown waits for the timeout)
+m374	e1	assignment_remove	chg[w] = true -> 	ghost-only: writes only a ghost variable
+m375	e1	bool_flip	chg[w] = true -> chg[w] = false	ghost-only: writes only a ghost variable
+m378	e2_notify	fair_remove	fair action e2_notify(w: W) { -> action e2_notify(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m383	e2_notify	enum_swap:E2->E3	requires phase == E2 -> requires phase == E3	subset: in E3 every idle active worker already has sr (it reached STOP under this record), so the moved notify is never enabled
+m387	e2_notify	eq_flip	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] != Active and ad[w] == Idle and not nt[w]	subset: a stopped worker is absent (P_stopped_absent), so the guard is unsatisfiable
+m391	e2_notify	not_remove	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Active and ad[w] == Idle and nt[w]	subset: notify only already-notified workers: fewer notifies
+m392	e2_notify	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Stopped and ad[w] == Idle and not nt[w]	subset: a stopped worker is absent, so the guard is unsatisfiable
+m394	e2_notify	enum_swap:Idle->Working	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Active and ad[w] == Working and not nt[w]	subsumed: notifying a working worker only sets turn = AtNext (what done does for an acting worker) plus the ghosts nt / woke / chg
+m398	e2_notify	assignment_remove	nt[w] = true -> 	equivalent: sr already keeps a worker that got STOP from a second notify, so nt is redundant
+m399	e2_notify	bool_flip	nt[w] = true -> nt[w] = false	equivalent: sr already keeps a worker that got STOP from a second notify, so nt is redundant
+m403	e2_notify	assignment_remove	turn[w] = AtNext -> 	equivalent: an idle worker's turn is always AtNext already
+m405	e2_notify	assignment_remove	woke[w] = true -> 	ghost-only: writes only a ghost variable
+m406	e2_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only: writes only a ghost variable
+m407	e2_notify	assignment_remove	chg[w] = false -> 	ghost-only: writes only a ghost variable
+m408	e2_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only: writes only a ghost variable
+m409	e2_done	fair_remove	fair action e2_done() { -> action e2_done() {	liveness-only: only a fairness assumption is removed; no transition is added
+m420	e2_done	andor_swap	requires forall w: W { ad[w] != Idle or nt[w] or sr[w] } -> requires forall w: W { ad[w] != Idle or nt[w] and sr[w] }	subset: E2 waits for a stricter condition: fewer transitions
+m427	e3_mark	fair_remove	fair action e3_mark(w: W) { -> action e3_mark(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m444	e3_stop	fair_remove	fair action e3_stop(w: W) { -> action e3_stop(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m450	e3_stop	enum_swap:E3->Running	requires phase == E3 -> requires phase == Running	subset: stopk needs a record, which never exists in running: never enabled
+m453	e3_stop	eq_flip	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] != Active and ad[w] == Idle and stopk(w)	subset: a stopped worker is absent, so an idle stopped worker does not exist: never enabled
+m457	e3_stop	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] == Stopped and ad[w] == Idle and stopk(w)	subset: as above: never enabled
+m460	e3_stop	assignment_remove	ad[w] = Absent -> 	subset: adapter stop has no effect on the adapter: E3 stalls until the timeout
+m461	e3_stop	enum_swap:Absent->Idle	ad[w] = Absent -> ad[w] = Idle	subset: adapter stop has no effect on the adapter: E3 stalls until the timeout
+m463	e3_stop	assignment_remove	astop[w] = true -> 	ghost-only: writes only a ghost variable
+m464	e3_stop	bool_flip	astop[w] = true -> astop[w] = false	ghost-only: writes only a ghost variable
+m465	e3_complete	fair_remove	fair action e3_complete() { -> action e3_complete() {	liveness-only: only a fairness assumption is removed; no transition is added
+m499	e4	fair_remove	fair action e4() { -> action e4() {	liveness-only: only a fairness assumption is removed; no transition is added
+m511	e4	enum_swap:Away->Off	phase = if mode == KAway then Away else E5 -> phase = if mode == KAway then Off else E5	subsumed: E4 -> off with the same state already happens through orch_dies
+m516	e5	fair_remove	fair action e5() { -> action e5() {	liveness-only: only a fairness assumption is removed; no transition is added
+m521	e5	enum_swap:E5->E6	requires phase == E5 -> requires phase == E6	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m523	e5	assignment_remove	phase = E6 -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m524	e5	enum_swap:E6->E5	phase = E6 -> phase = E5	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m527	e6	fair_remove	fair action e6(items: Bool) { -> action e6(items: Bool) {	liveness-only: only a fairness assumption is removed; no transition is added
+m532	e6	enum_swap:E6->E7	requires phase == E6 -> requires phase == E7	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m538	e6	assignment_remove	ho = ho or items -> 	env-subset: items is a free choice: writing no handoff is already possible
+m539	e6	andor_swap	ho = ho or items -> ho = ho and items	env-subset: items is a free choice: writing no handoff is already possible
+m540	e7	fair_remove	fair action e7() { -> action e7() {	liveness-only: only a fairness assumption is removed; no transition is added
+m545	e7	enum_swap:E7->E8	requires phase == E7 -> requires phase == E8	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m555	e8	fair_remove	fair action e8() { -> action e8() {	liveness-only: only a fairness assumption is removed; no transition is added
+m560	e8	enum_swap:E8->E7	requires phase == E8 -> requires phase == E7	subsumed: E7 -> off with the same state already happens through orch_dies (de_done is a ghost)
+m562	e8	assignment_remove	phase = Off -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m566	e8	assignment_remove	de_done = true -> 	ghost-only: writes only a ghost variable
+m567	e8	bool_flip	de_done = true -> de_done = false	ghost-only: writes only a ghost variable
+m573	start	enum_swap:Off->S1	requires phase == Off -> requires phase == S1	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m574	start	assignment_remove	phase = S1 -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m575	start	enum_swap:S1->Off	phase = S1 -> phase = Off	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m578	start	assignment_remove	ret = false -> 	equivalent: ret is read only at S6 and every path to S6 sets it
+m592	s1	fair_remove	fair action s1() { -> action s1() {	liveness-only: only a fairness assumption is removed; no transition is added
+m598	s1	enum_swap:S1->S2	requires phase == S1 -> requires phase == S2	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m599	s1	assignment_remove	phase = S2 -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m601	s1	enum_swap:S2->S1	phase = S2 -> phase = S1	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m603	s2	fair_remove	fair action s2() { -> action s2() {	liveness-only: only a fairness assumption is removed; no transition is added
+m626	s3	fair_remove	fair action s3() { -> action s3() {	liveness-only: only a fairness assumption is removed; no transition is added
+m637	s4	fair_remove	fair action s4() { -> action s4() {	liveness-only: only a fairness assumption is removed; no transition is added
+m648	s5	fair_remove	fair action s5() { -> action s5() {	liveness-only: only a fairness assumption is removed; no transition is added
+m659	s6_resume	fair_remove	fair action s6_resume(w: W, ok: Bool) { -> action s6_resume(w: W, ok: Bool) {	liveness-only: only a fairness assumption is removed; no transition is added
+m682	s6_resume	assignment_remove	last[w] = if ok then LNone else last[w] -> 	allowed: a stale last action survives a resume; E3 checks the STOP's kind, not its record instance, so the spec allows treating it as STOP <k> (and the worker is idle anyway)
+m688	s6_resume	assignment_remove	astop[w] = if ok then false else astop[w] -> 	ghost-only: writes only a ghost variable
+m697	s6_reconcile	fair_remove	fair action s6_reconcile(w: W) { -> action s6_reconcile(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m721	s6_done	fair_remove	fair action s6_done() { -> action s6_done() {	liveness-only: only a fairness assumption is removed; no transition is added
+m737	s6_done	enum_swap:Absent->Working	requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad -> requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad	subset: s6_done waits for a stricter condition
+m746	s7	fair_remove	fair action s7() { -> action s7() {	liveness-only: only a fairness assumption is removed; no transition is added
+m759	s8_item	fair_remove	fair action s8_item() { -> action s8_item() {	liveness-only: only a fairness assumption is removed; no transition is added
+m766	s8_item	requires_remove	requires ho -> 	equivalent: consuming a handoff item when there is none changes nothing
+m770	s8_done	fair_remove	fair action s8_done() { -> action s8_done() {	liveness-only: only a fairness assumption is removed; no transition is added
+m784	s9	fair_remove	fair action s9() { -> action s9() {	liveness-only: only a fairness assumption is removed; no transition is added
+m798	s10	fair_remove	fair action s10() { -> action s10() {	liveness-only: only a fairness assumption is removed; no transition is added
+m829	orch_rollover_done	fair_remove	fair action orch_rollover_done() { -> action orch_rollover_done() {	liveness-only: only a fairness assumption is removed; no transition is added
+m835	orch_rollover_done	assignment_remove	phase = Running -> 	subset: the rollover never completes: a stall
+m836	orch_rollover_done	enum_swap:Running->RollingOver	phase = Running -> phase = RollingOver	subset: the rollover never completes: a stall
 
 # not judged (ids): m12(init) m13(init) m14(init) m15(init) m16(init) m17(init) m18(init) m19(init) m20(init) m21(init) m22(init) m23(init) m24(init) m25(init) m26(init) m27(init) m28(init) m29(init) m30(init) m31(init)

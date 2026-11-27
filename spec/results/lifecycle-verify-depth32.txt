@@ -21,6 +21,7 @@
     "AUX_rec_none",
     "AUX_rec_shutdown",
     "AUX_tries",
+    "P_s6_fresh",
     "AUX_ret",
     "AUX_s7_ho",
     "AUX_woke",
@@ -33,6 +34,7 @@
     "P_away_skips_e5",
     "P_away_state",
     "P_s6_no_record",
+    "P_s6_reported_after_three",
     "P_handoff_region",
     "P_no_midday_rollover",
     "P_stopped_absent",
@@ -52,13 +54,19 @@
     "P_handoff_written_e6",
     "P_handoff_consumed_s8",
     "P_handoff_before_s9",
+    "P_s7_consumes_rpend",
     "P_rpend_consumed",
     "P_rpend_set",
     "P_mark_stopped",
     "P_adapter_stop",
+    "P_resume_idle",
+    "P_absent_keeps_last",
     "P_resume_stopped",
     "P_notify",
     "P_can_issued",
+    "P_issue_ready",
+    "P_issued_ends_turn",
+    "P_turn_end",
     "P_last_recorded",
     "P_stop_kind",
     "P_stop_kind_away",
@@ -151,101 +159,7 @@
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Working"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": false,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KNone",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "Running",
-            "raw": false,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": true
-            }
-          },
-          "action": {
-            "name": "tick_notify",
-            "params": {
-              "w": 1
-            },
-            "loc": {
-              "line": 163,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[1]": {
-              "from": "Idle",
-              "to": "Working"
-            },
-            "woke[1]": {
-              "from": false,
-              "to": true
-            }
-          }
-        },
-        {
-          "step": 2,
-          "state": {
-            "ad": {
-              "0": "Idle",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -310,7 +224,7 @@
             },
             "woke": {
               "0": false,
-              "1": true
+              "1": false
             }
           },
           "action": {
@@ -333,11 +247,11 @@
           }
         },
         {
-          "step": 3,
+          "step": 2,
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -402,7 +316,7 @@
             },
             "woke": {
               "0": false,
-              "1": true
+              "1": false
             }
           },
           "action": {
@@ -433,6 +347,108 @@
           }
         },
         {
+          "step": 3,
+          "state": {
+            "ad": {
+              "0": "Idle",
+              "1": "Working"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": true,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KAway",
+            "nt": {
+              "0": false,
+              "1": true
+            },
+            "phase": "E2",
+            "raw": true,
+            "rde": false,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": false,
+              "1": true
+            }
+          },
+          "action": {
+            "name": "e2_notify",
+            "params": {
+              "w": 1
+            },
+            "loc": {
+              "line": 244,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[1]": {
+              "from": "Idle",
+              "to": "Working"
+            },
+            "chg[1]": {
+              "from": true,
+              "to": false
+            },
+            "nt[1]": {
+              "from": false,
+              "to": true
+            },
+            "woke[1]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
           "step": 4,
           "state": {
             "ad": {
@@ -449,7 +465,7 @@
             },
             "chg": {
               "0": false,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -478,7 +494,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "E2",
             "raw": true,
@@ -551,7 +567,7 @@
             },
             "chg": {
               "0": false,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -580,7 +596,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "E3",
             "raw": true,
@@ -639,7 +655,7 @@
             },
             "chg": {
               "0": false,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -668,7 +684,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "E4",
             "raw": true,
@@ -731,7 +747,7 @@
             },
             "chg": {
               "0": false,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -760,7 +776,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "Away",
             "raw": true,
@@ -819,7 +835,7 @@
             },
             "chg": {
               "0": false,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -848,7 +864,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "S2",
             "raw": true,
@@ -940,7 +956,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "S3",
             "raw": false,
@@ -977,6 +993,10 @@
           },
           "changes": {
             "chg[0]": {
+              "from": false,
+              "to": true
+            },
+            "chg[1]": {
               "from": false,
               "to": true
             },
@@ -1036,7 +1056,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "S4",
             "raw": false,
@@ -1124,7 +1144,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "S5",
             "raw": false,
@@ -1212,7 +1232,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "S6",
             "raw": false,
@@ -1300,7 +1320,7 @@
             "mode": "KAway",
             "nt": {
               "0": true,
-              "1": false
+              "1": true
             },
             "phase": "Running",
             "raw": false,
@@ -1429,8 +1449,8 @@
           "step": 1,
           "state": {
             "ad": {
-              "0": "Absent",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -1501,7 +1521,7 @@
           "action": {
             "name": "crash",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 147,
@@ -1509,7 +1529,7 @@
             }
           },
           "changes": {
-            "ad[0]": {
+            "ad[1]": {
               "from": "Idle",
               "to": "Absent"
             }
@@ -1519,8 +1539,8 @@
           "step": 2,
           "state": {
             "ad": {
-              "0": "Absent",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -1611,8 +1631,8 @@
           "step": 3,
           "state": {
             "ad": {
-              "0": "Absent",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -1783,7 +1803,7 @@
           "action": {
             "name": "crash",
             "params": {
-              "w": 1
+              "w": 0
             },
             "loc": {
               "line": 147,
@@ -1791,7 +1811,7 @@
             }
           },
           "changes": {
-            "ad[1]": {
+            "ad[0]": {
               "from": "Idle",
               "to": "Absent"
             }
@@ -1921,8 +1941,8 @@
             },
             "ho": false,
             "l6": {
-              "0": "Active",
-              "1": "Stopped"
+              "0": "Stopped",
+              "1": "Active"
             },
             "last": {
               "0": "LNone",
@@ -1961,7 +1981,7 @@
           "action": {
             "name": "e3_mark",
             "params": {
-              "w": 1
+              "w": 0
             },
             "loc": {
               "line": 262,
@@ -1969,7 +1989,7 @@
             }
           },
           "changes": {
-            "l6[1]": {
+            "l6[0]": {
               "from": "Active",
               "to": "Stopped"
             }
@@ -2051,7 +2071,7 @@
           "action": {
             "name": "e3_mark",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 262,
@@ -2059,7 +2079,7 @@
             }
           },
           "changes": {
-            "l6[0]": {
+            "l6[1]": {
               "from": "Active",
               "to": "Stopped"
             }
@@ -2236,8 +2256,102 @@
           "step": 1,
           "state": {
             "ad": {
+              "0": "Idle",
+              "1": "Working"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": false,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KNone",
+            "nt": {
+              "0": false,
+              "1": false
+            },
+            "phase": "Running",
+            "raw": false,
+            "rde": false,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": false,
+              "1": true
+            }
+          },
+          "action": {
+            "name": "tick_notify",
+            "params": {
+              "w": 1
+            },
+            "loc": {
+              "line": 163,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[1]": {
+              "from": "Idle",
+              "to": "Working"
+            },
+            "woke[1]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "ad": {
               "0": "Working",
-              "1": "Idle"
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -2302,7 +2416,7 @@
             },
             "woke": {
               "0": true,
-              "1": false
+              "1": true
             }
           },
           "action": {
@@ -2327,11 +2441,11 @@
           }
         },
         {
-          "step": 2,
+          "step": 3,
           "state": {
             "ad": {
               "0": "Working",
-              "1": "Idle"
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -2396,7 +2510,7 @@
             },
             "woke": {
               "0": true,
-              "1": false
+              "1": true
             }
           },
           "action": {
@@ -2419,11 +2533,11 @@
           }
         },
         {
-          "step": 3,
+          "step": 4,
           "state": {
             "ad": {
               "0": "Working",
-              "1": "Idle"
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -2488,7 +2602,7 @@
             },
             "woke": {
               "0": true,
-              "1": false
+              "1": true
             }
           },
           "action": {
@@ -2519,11 +2633,11 @@
           }
         },
         {
-          "step": 4,
+          "step": 5,
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Idle"
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -2588,7 +2702,7 @@
             },
             "woke": {
               "0": false,
-              "1": false
+              "1": true
             }
           },
           "action": {
@@ -2621,10 +2735,10 @@
           }
         },
         {
-          "step": 5,
+          "step": 6,
           "state": {
             "ad": {
-              "0": "Idle",
+              "0": "Absent",
               "1": "Working"
             },
             "astop": {
@@ -2637,7 +2751,7 @@
             },
             "chg": {
               "0": true,
-              "1": false
+              "1": true
             },
             "coll": true,
             "ctx": {
@@ -2666,7 +2780,7 @@
             "mode": "KAway",
             "nt": {
               "0": false,
-              "1": true
+              "1": false
             },
             "phase": "E2",
             "raw": true,
@@ -2694,39 +2808,27 @@
             }
           },
           "action": {
-            "name": "e2_notify",
+            "name": "crash",
             "params": {
-              "w": 1
+              "w": 0
             },
             "loc": {
-              "line": 244,
+              "line": 147,
               "column": 3
             }
           },
           "changes": {
-            "ad[1]": {
+            "ad[0]": {
               "from": "Idle",
-              "to": "Working"
-            },
-            "chg[1]": {
-              "from": true,
-              "to": false
-            },
-            "nt[1]": {
-              "from": false,
-              "to": true
-            },
-            "woke[1]": {
-              "from": false,
-              "to": true
+              "to": "Absent"
             }
           }
         },
         {
-          "step": 6,
+          "step": 7,
           "state": {
             "ad": {
-              "0": "Idle",
+              "0": "Absent",
               "1": "Idle"
             },
             "astop": {
@@ -2739,7 +2841,7 @@
             },
             "chg": {
               "0": true,
-              "1": false
+              "1": true
             },
             "coll": true,
             "ctx": {
@@ -2768,7 +2870,7 @@
             "mode": "KAway",
             "nt": {
               "0": false,
-              "1": true
+              "1": false
             },
             "phase": "E2",
             "raw": true,
@@ -2825,185 +2927,7 @@
           }
         },
         {
-          "step": 7,
-          "state": {
-            "ad": {
-              "0": "Absent",
-              "1": "Idle"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": true,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LStopAway",
-              "1": "LStopAway"
-            },
-            "mode": "KAway",
-            "nt": {
-              "0": false,
-              "1": true
-            },
-            "phase": "E2",
-            "raw": true,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": true,
-              "1": true
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": false
-            }
-          },
-          "action": {
-            "name": "crash",
-            "params": {
-              "w": 0
-            },
-            "loc": {
-              "line": 147,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[0]": {
-              "from": "Idle",
-              "to": "Absent"
-            }
-          }
-        },
-        {
           "step": 8,
-          "state": {
-            "ad": {
-              "0": "Absent",
-              "1": "Idle"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": true,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LStopAway",
-              "1": "LStopAway"
-            },
-            "mode": "KAway",
-            "nt": {
-              "0": false,
-              "1": true
-            },
-            "phase": "E3",
-            "raw": true,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": true,
-              "1": true
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": false
-            }
-          },
-          "action": {
-            "name": "e2_done",
-            "params": {},
-            "loc": {
-              "line": 255,
-              "column": 3
-            }
-          },
-          "changes": {
-            "phase": {
-              "from": "E2",
-              "to": "E3"
-            }
-          }
-        },
-        {
-          "step": 9,
           "state": {
             "ad": {
               "0": "Absent",
@@ -3019,7 +2943,7 @@
             },
             "chg": {
               "0": true,
-              "1": false
+              "1": true
             },
             "coll": true,
             "ctx": {
@@ -3048,9 +2972,9 @@
             "mode": "KAway",
             "nt": {
               "0": false,
-              "1": true
+              "1": false
             },
-            "phase": "E3",
+            "phase": "E2",
             "raw": true,
             "rde": false,
             "ret": false,
@@ -3093,6 +3017,94 @@
           }
         },
         {
+          "step": 9,
+          "state": {
+            "ad": {
+              "0": "Absent",
+              "1": "Absent"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": true,
+              "1": true
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LStopAway",
+              "1": "LStopAway"
+            },
+            "mode": "KAway",
+            "nt": {
+              "0": false,
+              "1": false
+            },
+            "phase": "E3",
+            "raw": true,
+            "rde": false,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": true,
+              "1": true
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": false,
+              "1": false
+            }
+          },
+          "action": {
+            "name": "e2_done",
+            "params": {},
+            "loc": {
+              "line": 255,
+              "column": 3
+            }
+          },
+          "changes": {
+            "phase": {
+              "from": "E2",
+              "to": "E3"
+            }
+          }
+        },
+        {
           "step": 10,
           "state": {
             "ad": {
@@ -3109,7 +3121,7 @@
             },
             "chg": {
               "0": true,
-              "1": false
+              "1": true
             },
             "coll": true,
             "ctx": {
@@ -3138,7 +3150,7 @@
             "mode": "KAway",
             "nt": {
               "0": false,
-              "1": true
+              "1": false
             },
             "phase": "E3",
             "raw": true,
@@ -3199,7 +3211,7 @@
             },
             "chg": {
               "0": true,
-              "1": false
+              "1": true
             },
             "coll": true,
             "ctx": {
@@ -3228,7 +3240,7 @@
             "mode": "KAway",
             "nt": {
               "0": false,
-              "1": true
+              "1": false
             },
             "phase": "E3",
             "raw": true,
@@ -3289,7 +3301,7 @@
             },
             "chg": {
               "0": true,
-              "1": false
+              "1": true
             },
             "coll": true,
             "ctx": {
@@ -3318,7 +3330,7 @@
             "mode": "KAway",
             "nt": {
               "0": false,
-              "1": true
+              "1": false
             },
             "phase": "Away",
             "raw": true,
@@ -3377,7 +3389,7 @@
             },
             "chg": {
               "0": true,
-              "1": false
+              "1": true
             },
             "coll": true,
             "ctx": {
@@ -3406,7 +3418,7 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
-              "1": true
+              "1": false
             },
             "phase": "E1",
             "raw": true,
@@ -3534,14 +3546,6 @@
             }
           },
           "changes": {
-            "chg[1]": {
-              "from": false,
-              "to": true
-            },
-            "nt[1]": {
-              "from": true,
-              "to": false
-            },
             "phase": {
               "from": "E1",
               "to": "E2"
@@ -3823,196 +3827,8 @@
           "step": 1,
           "state": {
             "ad": {
-              "0": "Working",
+              "0": "Idle",
               "1": "Idle"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": false,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KNone",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "Running",
-            "raw": false,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": true,
-              "1": false
-            }
-          },
-          "action": {
-            "name": "tick_notify",
-            "params": {
-              "w": 0
-            },
-            "loc": {
-              "line": 163,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[0]": {
-              "from": "Idle",
-              "to": "Working"
-            },
-            "woke[0]": {
-              "from": false,
-              "to": true
-            }
-          }
-        },
-        {
-          "step": 2,
-          "state": {
-            "ad": {
-              "0": "Working",
-              "1": "Working"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": false,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KNone",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "Running",
-            "raw": false,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": true,
-              "1": true
-            }
-          },
-          "action": {
-            "name": "tick_notify",
-            "params": {
-              "w": 1
-            },
-            "loc": {
-              "line": 163,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[1]": {
-              "from": "Idle",
-              "to": "Working"
-            },
-            "woke[1]": {
-              "from": false,
-              "to": true
-            }
-          }
-        },
-        {
-          "step": 3,
-          "state": {
-            "ad": {
-              "0": "Working",
-              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -4076,8 +3892,8 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             }
           },
           "action": {
@@ -4100,11 +3916,11 @@
           }
         },
         {
-          "step": 4,
+          "step": 2,
           "state": {
             "ad": {
-              "0": "Working",
-              "1": "Working"
+              "0": "Idle",
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -4168,8 +3984,8 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             }
           },
           "action": {
@@ -4200,11 +4016,11 @@
           }
         },
         {
-          "step": 5,
+          "step": 3,
           "state": {
             "ad": {
               "0": "Working",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -4215,7 +4031,7 @@
               "1": false
             },
             "chg": {
-              "0": true,
+              "0": false,
               "1": true
             },
             "coll": true,
@@ -4244,8 +4060,212 @@
             },
             "mode": "KDayEnd",
             "nt": {
+              "0": true,
+              "1": false
+            },
+            "phase": "E2",
+            "raw": false,
+            "rde": true,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
               "0": false,
               "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": true,
+              "1": false
+            }
+          },
+          "action": {
+            "name": "e2_notify",
+            "params": {
+              "w": 0
+            },
+            "loc": {
+              "line": 244,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[0]": {
+              "from": "Idle",
+              "to": "Working"
+            },
+            "chg[0]": {
+              "from": true,
+              "to": false
+            },
+            "nt[0]": {
+              "from": false,
+              "to": true
+            },
+            "woke[0]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "ad": {
+              "0": "Working",
+              "1": "Working"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": false,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KDayEnd",
+            "nt": {
+              "0": true,
+              "1": true
+            },
+            "phase": "E2",
+            "raw": false,
+            "rde": true,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": true,
+              "1": true
+            }
+          },
+          "action": {
+            "name": "e2_notify",
+            "params": {
+              "w": 1
+            },
+            "loc": {
+              "line": 244,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[1]": {
+              "from": "Idle",
+              "to": "Working"
+            },
+            "chg[1]": {
+              "from": true,
+              "to": false
+            },
+            "nt[1]": {
+              "from": false,
+              "to": true
+            },
+            "woke[1]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "ad": {
+              "0": "Working",
+              "1": "Working"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": false,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KDayEnd",
+            "nt": {
+              "0": true,
+              "1": true
             },
             "phase": "E3",
             "raw": false,
@@ -4303,8 +4323,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -4332,8 +4352,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E4",
             "raw": false,
@@ -4395,8 +4415,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -4424,8 +4444,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E5",
             "raw": false,
@@ -4483,8 +4503,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -4512,8 +4532,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E6",
             "raw": false,
@@ -4571,8 +4591,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -4600,8 +4620,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E7",
             "raw": false,
@@ -4661,8 +4681,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": false,
             "ctx": {
@@ -4690,8 +4710,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E8",
             "raw": false,
@@ -4757,8 +4777,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": false,
             "ctx": {
@@ -4786,8 +4806,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "Off",
             "raw": false,
@@ -4849,8 +4869,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": false,
             "ctx": {
@@ -4878,8 +4898,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S1",
             "raw": false,
@@ -4937,8 +4957,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": false,
             "ctx": {
@@ -4966,8 +4986,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S2",
             "raw": false,
@@ -5054,8 +5074,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S3",
             "raw": false,
@@ -5091,6 +5111,14 @@
             }
           },
           "changes": {
+            "chg[0]": {
+              "from": false,
+              "to": true
+            },
+            "chg[1]": {
+              "from": false,
+              "to": true
+            },
             "phase": {
               "from": "S2",
               "to": "S3"
@@ -5146,8 +5174,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S4",
             "raw": false,
@@ -5234,8 +5262,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S5",
             "raw": false,
@@ -5322,8 +5350,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S6",
             "raw": false,
@@ -5410,8 +5438,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S7",
             "raw": false,
@@ -5498,8 +5526,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S8",
             "raw": false,
@@ -5586,8 +5614,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S9",
             "raw": false,
@@ -5674,8 +5702,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "S10",
             "raw": false,
@@ -5770,8 +5798,8 @@
             },
             "mode": "KDayEnd",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "Running",
             "raw": false,
@@ -5897,7 +5925,7 @@
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -5935,12 +5963,12 @@
               "0": "LNone",
               "1": "LNone"
             },
-            "mode": "KNone",
+            "mode": "KDayEnd",
             "nt": {
               "0": false,
               "1": false
             },
-            "phase": "Running",
+            "phase": "E1",
             "raw": false,
             "rde": false,
             "ret": false,
@@ -5962,27 +5990,25 @@
             },
             "woke": {
               "0": false,
-              "1": true
+              "1": false
             }
           },
           "action": {
-            "name": "tick_notify",
-            "params": {
-              "w": 1
-            },
+            "name": "begin_day_end",
+            "params": {},
             "loc": {
-              "line": 163,
+              "line": 215,
               "column": 3
             }
           },
           "changes": {
-            "ad[1]": {
-              "from": "Idle",
-              "to": "Working"
+            "mode": {
+              "from": "KNone",
+              "to": "KDayEnd"
             },
-            "woke[1]": {
-              "from": false,
-              "to": true
+            "phase": {
+              "from": "Running",
+              "to": "E1"
             }
           }
         },
@@ -5990,97 +6016,7 @@
           "step": 2,
           "state": {
             "ad": {
-              "0": "Absent",
-              "1": "Working"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": false,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KNone",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "Running",
-            "raw": false,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": true
-            }
-          },
-          "action": {
-            "name": "crash",
-            "params": {
-              "w": 0
-            },
-            "loc": {
-              "line": 147,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[0]": {
-              "from": "Idle",
-              "to": "Absent"
-            }
-          }
-        },
-        {
-          "step": 3,
-          "state": {
-            "ad": {
-              "0": "Absent",
+              "0": "Idle",
               "1": "Working"
             },
             "astop": {
@@ -6150,29 +6086,31 @@
             }
           },
           "action": {
-            "name": "begin_day_end",
-            "params": {},
+            "name": "tick_notify",
+            "params": {
+              "w": 1
+            },
             "loc": {
-              "line": 215,
+              "line": 163,
               "column": 3
             }
           },
           "changes": {
-            "mode": {
-              "from": "KNone",
-              "to": "KDayEnd"
+            "ad[1]": {
+              "from": "Idle",
+              "to": "Working"
             },
-            "phase": {
-              "from": "Running",
-              "to": "E1"
+            "woke[1]": {
+              "from": false,
+              "to": true
             }
           }
         },
         {
-          "step": 4,
+          "step": 3,
           "state": {
             "ad": {
-              "0": "Absent",
+              "0": "Idle",
               "1": "Working"
             },
             "astop": {
@@ -6269,7 +6207,7 @@
           }
         },
         {
-          "step": 5,
+          "step": 4,
           "state": {
             "ad": {
               "0": "Absent",
@@ -6316,7 +6254,7 @@
               "0": false,
               "1": false
             },
-            "phase": "E3",
+            "phase": "E2",
             "raw": false,
             "rde": true,
             "ret": false,
@@ -6342,17 +6280,121 @@
             }
           },
           "action": {
-            "name": "e2_done",
-            "params": {},
+            "name": "crash",
+            "params": {
+              "w": 0
+            },
             "loc": {
-              "line": 255,
+              "line": 147,
               "column": 3
             }
           },
           "changes": {
-            "phase": {
-              "from": "E2",
-              "to": "E3"
+            "ad[0]": {
+              "from": "Idle",
+              "to": "Absent"
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "ad": {
+              "0": "Absent",
+              "1": "Idle"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": true,
+              "1": true
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LStopDE"
+            },
+            "mode": "KDayEnd",
+            "nt": {
+              "0": false,
+              "1": false
+            },
+            "phase": "E2",
+            "raw": false,
+            "rde": true,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": true
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": false,
+              "1": false
+            }
+          },
+          "action": {
+            "name": "next_stop",
+            "params": {
+              "w": 1
+            },
+            "loc": {
+              "line": 189,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[1]": {
+              "from": "Working",
+              "to": "Idle"
+            },
+            "last[1]": {
+              "from": "LNone",
+              "to": "LStopDE"
+            },
+            "sr[1]": {
+              "from": false,
+              "to": true
+            },
+            "woke[1]": {
+              "from": true,
+              "to": false
             }
           }
         },
@@ -6430,31 +6472,17 @@
             }
           },
           "action": {
-            "name": "next_stop",
-            "params": {
-              "w": 1
-            },
+            "name": "e2_done",
+            "params": {},
             "loc": {
-              "line": 189,
+              "line": 255,
               "column": 3
             }
           },
           "changes": {
-            "ad[1]": {
-              "from": "Working",
-              "to": "Idle"
-            },
-            "last[1]": {
-              "from": "LNone",
-              "to": "LStopDE"
-            },
-            "sr[1]": {
-              "from": false,
-              "to": true
-            },
-            "woke[1]": {
-              "from": true,
-              "to": false
+            "phase": {
+              "from": "E2",
+              "to": "E3"
             }
           }
         }
@@ -6542,7 +6570,187 @@
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Idle"
+              "1": "Absent"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": false,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KNone",
+            "nt": {
+              "0": false,
+              "1": false
+            },
+            "phase": "Running",
+            "raw": false,
+            "rde": false,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": false,
+              "1": false
+            }
+          },
+          "action": {
+            "name": "crash",
+            "params": {
+              "w": 1
+            },
+            "loc": {
+              "line": 147,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[1]": {
+              "from": "Idle",
+              "to": "Absent"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "ad": {
+              "0": "Absent",
+              "1": "Absent"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": false,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KNone",
+            "nt": {
+              "0": false,
+              "1": false
+            },
+            "phase": "Running",
+            "raw": false,
+            "rde": false,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": false,
+              "1": false
+            }
+          },
+          "action": {
+            "name": "crash",
+            "params": {
+              "w": 0
+            },
+            "loc": {
+              "line": 147,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[0]": {
+              "from": "Idle",
+              "to": "Absent"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "ad": {
+              "0": "Absent",
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -6630,11 +6838,11 @@
           }
         },
         {
-          "step": 2,
+          "step": 4,
           "state": {
             "ad": {
-              "0": "Idle",
-              "1": "Idle"
+              "0": "Absent",
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -6726,186 +6934,6 @@
             "rde": {
               "from": false,
               "to": true
-            }
-          }
-        },
-        {
-          "step": 3,
-          "state": {
-            "ad": {
-              "0": "Absent",
-              "1": "Idle"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": true,
-              "1": true
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KDayEnd",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "E2",
-            "raw": false,
-            "rde": true,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": false
-            }
-          },
-          "action": {
-            "name": "crash",
-            "params": {
-              "w": 0
-            },
-            "loc": {
-              "line": 147,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[0]": {
-              "from": "Idle",
-              "to": "Absent"
-            }
-          }
-        },
-        {
-          "step": 4,
-          "state": {
-            "ad": {
-              "0": "Absent",
-              "1": "Absent"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": true,
-              "1": true
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KDayEnd",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "E2",
-            "raw": false,
-            "rde": true,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": false
-            }
-          },
-          "action": {
-            "name": "crash",
-            "params": {
-              "w": 1
-            },
-            "loc": {
-              "line": 147,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[1]": {
-              "from": "Idle",
-              "to": "Absent"
             }
           }
         },
@@ -7442,7 +7470,7 @@
           "step": 2,
           "state": {
             "ad": {
-              "0": "Idle",
+              "0": "Working",
               "1": "Working"
             },
             "astop": {
@@ -7481,12 +7509,12 @@
               "0": "LNone",
               "1": "LNone"
             },
-            "mode": "KDayEnd",
+            "mode": "KNone",
             "nt": {
               "0": false,
               "1": false
             },
-            "phase": "E1",
+            "phase": "Running",
             "raw": false,
             "rde": false,
             "ret": false,
@@ -7507,26 +7535,28 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": false,
+              "0": true,
               "1": true
             }
           },
           "action": {
-            "name": "begin_day_end",
-            "params": {},
+            "name": "tick_notify",
+            "params": {
+              "w": 0
+            },
             "loc": {
-              "line": 215,
+              "line": 163,
               "column": 3
             }
           },
           "changes": {
-            "mode": {
-              "from": "KNone",
-              "to": "KDayEnd"
+            "ad[0]": {
+              "from": "Idle",
+              "to": "Working"
             },
-            "phase": {
-              "from": "Running",
-              "to": "E1"
+            "woke[0]": {
+              "from": false,
+              "to": true
             }
           }
         },
@@ -7604,23 +7634,21 @@
             }
           },
           "action": {
-            "name": "tick_notify",
-            "params": {
-              "w": 0
-            },
+            "name": "begin_day_end",
+            "params": {},
             "loc": {
-              "line": 163,
+              "line": 215,
               "column": 3
             }
           },
           "changes": {
-            "ad[0]": {
-              "from": "Idle",
-              "to": "Working"
+            "mode": {
+              "from": "KNone",
+              "to": "KDayEnd"
             },
-            "woke[0]": {
-              "from": false,
-              "to": true
+            "phase": {
+              "from": "Running",
+              "to": "E1"
             }
           }
         },
@@ -9662,7 +9690,97 @@
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Idle"
+              "1": "Absent"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": false,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KNone",
+            "nt": {
+              "0": false,
+              "1": false
+            },
+            "phase": "Running",
+            "raw": false,
+            "rde": false,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": false,
+              "1": false
+            }
+          },
+          "action": {
+            "name": "crash",
+            "params": {
+              "w": 1
+            },
+            "loc": {
+              "line": 147,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[1]": {
+              "from": "Idle",
+              "to": "Absent"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "ad": {
+              "0": "Idle",
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -9750,11 +9868,11 @@
           }
         },
         {
-          "step": 2,
+          "step": 3,
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Idle"
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -9850,11 +9968,11 @@
           }
         },
         {
-          "step": 3,
+          "step": 4,
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Idle"
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -9938,11 +10056,11 @@
           }
         },
         {
-          "step": 4,
+          "step": 5,
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Idle"
+              "1": "Absent"
             },
             "astop": {
               "0": false,
@@ -10022,96 +10140,6 @@
             "phase": {
               "from": "Off",
               "to": "S1"
-            }
-          }
-        },
-        {
-          "step": 5,
-          "state": {
-            "ad": {
-              "0": "Idle",
-              "1": "Absent"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": true,
-              "1": true
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KAway",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "S1",
-            "raw": true,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": false
-            }
-          },
-          "action": {
-            "name": "crash",
-            "params": {
-              "w": 1
-            },
-            "loc": {
-              "line": 147,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[1]": {
-              "from": "Idle",
-              "to": "Absent"
             }
           }
         },
@@ -11098,7 +11126,7 @@
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -11136,101 +11164,7 @@
               "0": "LNone",
               "1": "LNone"
             },
-            "mode": "KNone",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "Running",
-            "raw": false,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": true
-            }
-          },
-          "action": {
-            "name": "tick_notify",
-            "params": {
-              "w": 1
-            },
-            "loc": {
-              "line": 163,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[1]": {
-              "from": "Idle",
-              "to": "Working"
-            },
-            "woke[1]": {
-              "from": false,
-              "to": true
-            }
-          }
-        },
-        {
-          "step": 2,
-          "state": {
-            "ad": {
-              "0": "Idle",
-              "1": "Working"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": false,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KDayEnd",
+            "mode": "KAway",
             "nt": {
               "0": false,
               "1": false
@@ -11257,21 +11191,21 @@
             },
             "woke": {
               "0": false,
-              "1": true
+              "1": false
             }
           },
           "action": {
-            "name": "begin_day_end",
+            "name": "begin_away",
             "params": {},
             "loc": {
-              "line": 215,
+              "line": 222,
               "column": 3
             }
           },
           "changes": {
             "mode": {
               "from": "KNone",
-              "to": "KDayEnd"
+              "to": "KAway"
             },
             "phase": {
               "from": "Running",
@@ -11280,11 +11214,11 @@
           }
         },
         {
-          "step": 3,
+          "step": 2,
           "state": {
             "ad": {
               "0": "Idle",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -11322,14 +11256,14 @@
               "0": "LNone",
               "1": "LNone"
             },
-            "mode": "KDayEnd",
+            "mode": "KAway",
             "nt": {
               "0": false,
               "1": false
             },
             "phase": "E2",
-            "raw": false,
-            "rde": true,
+            "raw": true,
+            "rde": false,
             "ret": false,
             "ret_done": false,
             "rpend": false,
@@ -11349,7 +11283,7 @@
             },
             "woke": {
               "0": false,
-              "1": true
+              "1": false
             }
           },
           "action": {
@@ -11373,7 +11307,109 @@
               "from": "E1",
               "to": "E2"
             },
-            "rde": {
+            "raw": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "ad": {
+              "0": "Working",
+              "1": "Idle"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": false,
+              "1": true
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KAway",
+            "nt": {
+              "0": true,
+              "1": false
+            },
+            "phase": "E2",
+            "raw": true,
+            "rde": false,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
+              "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": true,
+              "1": false
+            }
+          },
+          "action": {
+            "name": "e2_notify",
+            "params": {
+              "w": 0
+            },
+            "loc": {
+              "line": 244,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[0]": {
+              "from": "Idle",
+              "to": "Working"
+            },
+            "chg[0]": {
+              "from": true,
+              "to": false
+            },
+            "nt[0]": {
+              "from": false,
+              "to": true
+            },
+            "woke[0]": {
               "from": false,
               "to": true
             }
@@ -11383,7 +11419,7 @@
           "step": 4,
           "state": {
             "ad": {
-              "0": "Absent",
+              "0": "Working",
               "1": "Working"
             },
             "astop": {
@@ -11395,8 +11431,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -11422,14 +11458,14 @@
               "0": "LNone",
               "1": "LNone"
             },
-            "mode": "KDayEnd",
+            "mode": "KAway",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E2",
-            "raw": false,
-            "rde": true,
+            "raw": true,
+            "rde": false,
             "ret": false,
             "ret_done": false,
             "rpend": false,
@@ -11448,24 +11484,36 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": false,
+              "0": true,
               "1": true
             }
           },
           "action": {
-            "name": "crash",
+            "name": "e2_notify",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
-              "line": 147,
+              "line": 244,
               "column": 3
             }
           },
           "changes": {
-            "ad[0]": {
+            "ad[1]": {
               "from": "Idle",
-              "to": "Absent"
+              "to": "Working"
+            },
+            "chg[1]": {
+              "from": true,
+              "to": false
+            },
+            "nt[1]": {
+              "from": false,
+              "to": true
+            },
+            "woke[1]": {
+              "from": false,
+              "to": true
             }
           }
         },
@@ -11473,7 +11521,7 @@
           "step": 5,
           "state": {
             "ad": {
-              "0": "Absent",
+              "0": "Working",
               "1": "Working"
             },
             "astop": {
@@ -11485,8 +11533,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -11512,14 +11560,14 @@
               "0": "LNone",
               "1": "LNone"
             },
-            "mode": "KDayEnd",
+            "mode": "KAway",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E3",
-            "raw": false,
-            "rde": true,
+            "raw": true,
+            "rde": false,
             "ret": false,
             "ret_done": false,
             "rpend": false,
@@ -11538,7 +11586,7 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": false,
+              "0": true,
               "1": true
             }
           },
@@ -11561,7 +11609,7 @@
           "step": 6,
           "state": {
             "ad": {
-              "0": "Absent",
+              "0": "Working",
               "1": "Working"
             },
             "astop": {
@@ -11573,8 +11621,8 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": true
+              "0": false,
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -11600,14 +11648,14 @@
               "0": "LNone",
               "1": "LNone"
             },
-            "mode": "KDayEnd",
+            "mode": "KAway",
             "nt": {
-              "0": false,
-              "1": false
+              "0": true,
+              "1": true
             },
             "phase": "E4",
-            "raw": false,
-            "rde": true,
+            "raw": true,
+            "rde": false,
             "ret": false,
             "ret_done": false,
             "rpend": false,
@@ -11626,7 +11674,7 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": false,
+              "0": true,
               "1": true
             }
           },
@@ -11732,102 +11780,8 @@
           "step": 1,
           "state": {
             "ad": {
-              "0": "Idle",
-              "1": "Working"
-            },
-            "astop": {
-              "0": false,
-              "1": false
-            },
-            "can": {
-              "0": false,
-              "1": false
-            },
-            "chg": {
-              "0": false,
-              "1": false
-            },
-            "coll": true,
-            "ctx": {
-              "0": "Unknown",
-              "1": "Unknown"
-            },
-            "de_done": false,
-            "done6": {
-              "0": false,
-              "1": false
-            },
-            "flag": "Prohibited",
-            "held": {
-              "0": false,
-              "1": false
-            },
-            "ho": false,
-            "l6": {
-              "0": "Active",
-              "1": "Active"
-            },
-            "last": {
-              "0": "LNone",
-              "1": "LNone"
-            },
-            "mode": "KNone",
-            "nt": {
-              "0": false,
-              "1": false
-            },
-            "phase": "Running",
-            "raw": false,
-            "rde": false,
-            "ret": false,
-            "ret_done": false,
-            "rpend": false,
-            "sr": {
-              "0": false,
-              "1": false
-            },
-            "to4": false,
-            "tries": {
-              "0": 0,
-              "1": 0
-            },
-            "trig": true,
-            "turn": {
-              "0": "AtNext",
-              "1": "AtNext"
-            },
-            "woke": {
-              "0": false,
-              "1": true
-            }
-          },
-          "action": {
-            "name": "tick_notify",
-            "params": {
-              "w": 1
-            },
-            "loc": {
-              "line": 163,
-              "column": 3
-            }
-          },
-          "changes": {
-            "ad[1]": {
-              "from": "Idle",
-              "to": "Working"
-            },
-            "woke[1]": {
-              "from": false,
-              "to": true
-            }
-          }
-        },
-        {
-          "step": 2,
-          "state": {
-            "ad": {
               "0": "Working",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -11892,7 +11846,7 @@
             },
             "woke": {
               "0": true,
-              "1": true
+              "1": false
             }
           },
           "action": {
@@ -11917,11 +11871,11 @@
           }
         },
         {
-          "step": 3,
+          "step": 2,
           "state": {
             "ad": {
               "0": "Working",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -11986,7 +11940,7 @@
             },
             "woke": {
               "0": true,
-              "1": true
+              "1": false
             }
           },
           "action": {
@@ -12009,11 +11963,11 @@
           }
         },
         {
-          "step": 4,
+          "step": 3,
           "state": {
             "ad": {
               "0": "Working",
-              "1": "Working"
+              "1": "Idle"
             },
             "astop": {
               "0": false,
@@ -12078,7 +12032,7 @@
             },
             "woke": {
               "0": true,
-              "1": true
+              "1": false
             }
           },
           "action": {
@@ -12109,7 +12063,7 @@
           }
         },
         {
-          "step": 5,
+          "step": 4,
           "state": {
             "ad": {
               "0": "Working",
@@ -12125,7 +12079,7 @@
             },
             "chg": {
               "0": true,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -12154,7 +12108,109 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
+              "1": true
+            },
+            "phase": "E2",
+            "raw": false,
+            "rde": true,
+            "ret": false,
+            "ret_done": false,
+            "rpend": false,
+            "sr": {
+              "0": false,
               "1": false
+            },
+            "to4": false,
+            "tries": {
+              "0": 0,
+              "1": 0
+            },
+            "trig": true,
+            "turn": {
+              "0": "AtNext",
+              "1": "AtNext"
+            },
+            "woke": {
+              "0": true,
+              "1": true
+            }
+          },
+          "action": {
+            "name": "e2_notify",
+            "params": {
+              "w": 1
+            },
+            "loc": {
+              "line": 244,
+              "column": 3
+            }
+          },
+          "changes": {
+            "ad[1]": {
+              "from": "Idle",
+              "to": "Working"
+            },
+            "chg[1]": {
+              "from": true,
+              "to": false
+            },
+            "nt[1]": {
+              "from": false,
+              "to": true
+            },
+            "woke[1]": {
+              "from": false,
+              "to": true
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "ad": {
+              "0": "Working",
+              "1": "Working"
+            },
+            "astop": {
+              "0": false,
+              "1": false
+            },
+            "can": {
+              "0": false,
+              "1": false
+            },
+            "chg": {
+              "0": true,
+              "1": false
+            },
+            "coll": true,
+            "ctx": {
+              "0": "Unknown",
+              "1": "Unknown"
+            },
+            "de_done": false,
+            "done6": {
+              "0": false,
+              "1": false
+            },
+            "flag": "Prohibited",
+            "held": {
+              "0": false,
+              "1": false
+            },
+            "ho": false,
+            "l6": {
+              "0": "Active",
+              "1": "Active"
+            },
+            "last": {
+              "0": "LNone",
+              "1": "LNone"
+            },
+            "mode": "KDayEnd",
+            "nt": {
+              "0": false,
+              "1": true
             },
             "phase": "E3",
             "raw": false,
@@ -12213,7 +12269,7 @@
             },
             "chg": {
               "0": true,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -12242,7 +12298,7 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
-              "1": false
+              "1": true
             },
             "phase": "E4",
             "raw": false,
@@ -12305,7 +12361,7 @@
             },
             "chg": {
               "0": true,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -12334,7 +12390,7 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
-              "1": false
+              "1": true
             },
             "phase": "E5",
             "raw": false,
@@ -12393,7 +12449,7 @@
             },
             "chg": {
               "0": true,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -12422,7 +12478,7 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
-              "1": false
+              "1": true
             },
             "phase": "E6",
             "raw": false,
@@ -12481,7 +12537,7 @@
             },
             "chg": {
               "0": true,
-              "1": true
+              "1": false
             },
             "coll": true,
             "ctx": {
@@ -12510,7 +12566,7 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
-              "1": false
+              "1": true
             },
             "phase": "E7",
             "raw": false,
@@ -12575,7 +12631,7 @@
             },
             "chg": {
               "0": true,
-              "1": true
+              "1": false
             },
             "coll": false,
             "ctx": {
@@ -12604,7 +12660,7 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
-              "1": false
+              "1": true
             },
             "phase": "E8",
             "raw": false,
@@ -12671,7 +12727,7 @@
             },
             "chg": {
               "0": true,
-              "1": true
+              "1": false
             },
             "coll": false,
             "ctx": {
@@ -12700,7 +12756,7 @@
             "mode": "KDayEnd",
             "nt": {
               "0": false,
-              "1": false
+              "1": true
             },
             "phase": "Off",
             "raw": false,
@@ -12829,8 +12885,8 @@
           "step": 1,
           "state": {
             "ad": {
-              "0": "Working",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -12894,14 +12950,14 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             }
           },
           "action": {
             "name": "tick_notify",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 163,
@@ -12909,11 +12965,11 @@
             }
           },
           "changes": {
-            "ad[0]": {
+            "ad[1]": {
               "from": "Idle",
               "to": "Working"
             },
-            "woke[0]": {
+            "woke[1]": {
               "from": false,
               "to": true
             }
@@ -12923,25 +12979,25 @@
           "step": 2,
           "state": {
             "ad": {
-              "0": "Working",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Working"
             },
             "astop": {
               "0": false,
               "1": false
             },
             "can": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "chg": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "coll": true,
             "ctx": {
               "0": "Unknown",
-              "1": "Unknown"
+              "1": "Far"
             },
             "de_done": false,
             "done6": {
@@ -12951,7 +13007,7 @@
             "flag": "Prohibited",
             "held": {
               "0": false,
-              "1": false
+              "1": true
             },
             "ho": false,
             "l6": {
@@ -12988,17 +13044,17 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             }
           },
           "action": {
             "name": "env",
             "params": {
               "c": true,
-              "h": false,
-              "w": 0,
-              "x": "Unknown"
+              "h": true,
+              "w": 1,
+              "x": "Far"
             },
             "loc": {
               "line": 139,
@@ -13006,11 +13062,19 @@
             }
           },
           "changes": {
-            "can[0]": {
+            "can[1]": {
               "from": false,
               "to": true
             },
-            "chg[0]": {
+            "chg[1]": {
+              "from": false,
+              "to": true
+            },
+            "ctx[1]": {
+              "from": "Unknown",
+              "to": "Far"
+            },
+            "held[1]": {
               "from": false,
               "to": true
             }
@@ -13020,25 +13084,25 @@
           "step": 3,
           "state": {
             "ad": {
-              "0": "Working",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Working"
             },
             "astop": {
               "0": false,
               "1": false
             },
             "can": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "chg": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "coll": true,
             "ctx": {
               "0": "Unknown",
-              "1": "Unknown"
+              "1": "Far"
             },
             "de_done": false,
             "done6": {
@@ -13048,7 +13112,7 @@
             "flag": "Prohibited",
             "held": {
               "0": false,
-              "1": false
+              "1": true
             },
             "ho": false,
             "l6": {
@@ -13056,8 +13120,8 @@
               "1": "Active"
             },
             "last": {
-              "0": "LCan",
-              "1": "LNone"
+              "0": "LNone",
+              "1": "LCan"
             },
             "mode": "KNone",
             "nt": {
@@ -13081,8 +13145,8 @@
             },
             "trig": true,
             "turn": {
-              "0": "Acting",
-              "1": "AtNext"
+              "0": "AtNext",
+              "1": "Acting"
             },
             "woke": {
               "0": false,
@@ -13092,7 +13156,7 @@
           "action": {
             "name": "next_can",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 173,
@@ -13100,15 +13164,15 @@
             }
           },
           "changes": {
-            "last[0]": {
+            "last[1]": {
               "from": "LNone",
               "to": "LCan"
             },
-            "turn[0]": {
+            "turn[1]": {
               "from": "AtNext",
               "to": "Acting"
             },
-            "woke[0]": {
+            "woke[1]": {
               "from": true,
               "to": false
             }
@@ -13197,8 +13261,8 @@
           "step": 1,
           "state": {
             "ad": {
-              "0": "Working",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -13262,14 +13326,14 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             }
           },
           "action": {
             "name": "tick_notify",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 163,
@@ -13277,11 +13341,11 @@
             }
           },
           "changes": {
-            "ad[0]": {
+            "ad[1]": {
               "from": "Idle",
               "to": "Working"
             },
-            "woke[0]": {
+            "woke[1]": {
               "from": false,
               "to": true
             }
@@ -13327,8 +13391,8 @@
               "1": "Active"
             },
             "last": {
-              "0": "LRoll",
-              "1": "LNone"
+              "0": "LNone",
+              "1": "LRoll"
             },
             "mode": "KNone",
             "nt": {
@@ -13363,7 +13427,7 @@
           "action": {
             "name": "next_roll",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 199,
@@ -13371,15 +13435,15 @@
             }
           },
           "changes": {
-            "ad[0]": {
+            "ad[1]": {
               "from": "Working",
               "to": "Idle"
             },
-            "last[0]": {
+            "last[1]": {
               "from": "LNone",
               "to": "LRoll"
             },
-            "woke[0]": {
+            "woke[1]": {
               "from": true,
               "to": false
             }
@@ -13468,8 +13532,8 @@
           "step": 1,
           "state": {
             "ad": {
-              "0": "Working",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -13533,14 +13597,14 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             }
           },
           "action": {
             "name": "tick_notify",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 163,
@@ -13548,11 +13612,11 @@
             }
           },
           "changes": {
-            "ad[0]": {
+            "ad[1]": {
               "from": "Idle",
               "to": "Working"
             },
-            "woke[0]": {
+            "woke[1]": {
               "from": false,
               "to": true
             }
@@ -13562,8 +13626,8 @@
           "step": 2,
           "state": {
             "ad": {
-              "0": "Working",
-              "1": "Idle"
+              "0": "Idle",
+              "1": "Working"
             },
             "astop": {
               "0": false,
@@ -13574,13 +13638,13 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "coll": true,
             "ctx": {
               "0": "Unknown",
-              "1": "Unknown"
+              "1": "Far"
             },
             "de_done": false,
             "done6": {
@@ -13589,8 +13653,8 @@
             },
             "flag": "Prohibited",
             "held": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "ho": false,
             "l6": {
@@ -13627,8 +13691,8 @@
               "1": "AtNext"
             },
             "woke": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             }
           },
           "action": {
@@ -13636,8 +13700,8 @@
             "params": {
               "c": false,
               "h": true,
-              "w": 0,
-              "x": "Unknown"
+              "w": 1,
+              "x": "Far"
             },
             "loc": {
               "line": 139,
@@ -13645,11 +13709,15 @@
             }
           },
           "changes": {
-            "chg[0]": {
+            "chg[1]": {
               "from": false,
               "to": true
             },
-            "held[0]": {
+            "ctx[1]": {
+              "from": "Unknown",
+              "to": "Far"
+            },
+            "held[1]": {
               "from": false,
               "to": true
             }
@@ -13671,13 +13739,13 @@
               "1": false
             },
             "chg": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "coll": true,
             "ctx": {
               "0": "Unknown",
-              "1": "Unknown"
+              "1": "Far"
             },
             "de_done": false,
             "done6": {
@@ -13686,8 +13754,8 @@
             },
             "flag": "Prohibited",
             "held": {
-              "0": true,
-              "1": false
+              "0": false,
+              "1": true
             },
             "ho": false,
             "l6": {
@@ -13695,8 +13763,8 @@
               "1": "Active"
             },
             "last": {
-              "0": "LWait",
-              "1": "LNone"
+              "0": "LNone",
+              "1": "LWait"
             },
             "mode": "KNone",
             "nt": {
@@ -13731,7 +13799,7 @@
           "action": {
             "name": "next_wait",
             "params": {
-              "w": 0
+              "w": 1
             },
             "loc": {
               "line": 181,
@@ -13739,15 +13807,15 @@
             }
           },
           "changes": {
-            "ad[0]": {
+            "ad[1]": {
               "from": "Working",
               "to": "Idle"
             },
-            "last[0]": {
+            "last[1]": {
               "from": "LNone",
               "to": "LWait"
             },
-            "woke[0]": {
+            "woke[1]": {
               "from": true,
               "to": false
             }
@@ -13805,11 +13873,25 @@
   "warnings": [
     {
       "kind": "vacuity_probe_truncated",
+      "name": "P_s6_fresh",
+      "message": "invariant 'P_s6_fresh' has an implication antecedent whose reachability the probe could not establish within depth 32",
+      "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
+      "loc": {
+        "line": 477,
+        "column": 3
+      },
+      "classification": "probe_truncated",
+      "blocking": [],
+      "faithfulness_class": "reachability_unknown",
+      "recommended_action": "the implication antecedent's reachability could not be established by the probe; this is unusual and typically means either the state shape (e.g. an order-sensitive history variable) defeats BFS dedup and exhausts the internal budget -- simplify it or reduce --depth -- or the implication antecedent itself fails to evaluate in some reached state -- check it for a construct the concrete evaluator cannot represent"
+    },
+    {
+      "kind": "vacuity_probe_truncated",
       "name": "AUX_ret",
       "message": "invariant 'AUX_ret' has an implication antecedent whose reachability the probe could not establish within depth 32",
       "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
       "loc": {
-        "line": 475,
+        "line": 478,
         "column": 3
       },
       "classification": "probe_truncated",
@@ -13823,7 +13905,7 @@
       "message": "invariant 'AUX_s7_ho' has an implication antecedent whose reachability the probe could not establish within depth 32",
       "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
       "loc": {
-        "line": 476,
+        "line": 479,
         "column": 3
       },
       "classification": "probe_truncated",
@@ -13837,7 +13919,7 @@
       "message": "invariant 'P_away_skips_e5' has an implication antecedent whose reachability the probe could not establish within depth 32",
       "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
       "loc": {
-        "line": 515,
+        "line": 518,
         "column": 3
       },
       "classification": "probe_truncated",
@@ -13851,7 +13933,7 @@
       "message": "invariant 'P_away_state' has an implication antecedent whose reachability the probe could not establish within depth 32",
       "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
       "loc": {
-        "line": 517,
+        "line": 520,
         "column": 3
       },
       "classification": "probe_truncated",
@@ -13865,7 +13947,21 @@
       "message": "invariant 'P_s6_no_record' has an implication antecedent whose reachability the probe could not establish within depth 32",
       "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
       "loc": {
-        "line": 522,
+        "line": 525,
+        "column": 3
+      },
+      "classification": "probe_truncated",
+      "blocking": [],
+      "faithfulness_class": "reachability_unknown",
+      "recommended_action": "the implication antecedent's reachability could not be established by the probe; this is unusual and typically means either the state shape (e.g. an order-sensitive history variable) defeats BFS dedup and exhausts the internal budget -- simplify it or reduce --depth -- or the implication antecedent itself fails to evaluate in some reached state -- check it for a construct the concrete evaluator cannot represent"
+    },
+    {
+      "kind": "vacuity_probe_truncated",
+      "name": "P_s6_reported_after_three",
+      "message": "invariant 'P_s6_reported_after_three' has an implication antecedent whose reachability the probe could not establish within depth 32",
+      "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
+      "loc": {
+        "line": 528,
         "column": 3
       },
       "classification": "probe_truncated",
@@ -13879,7 +13975,7 @@
       "message": "invariant 'P_handoff_region' has an implication antecedent whose reachability the probe could not establish within depth 32",
       "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
       "loc": {
-        "line": 528,
+        "line": 533,
         "column": 3
       },
       "classification": "probe_truncated",
@@ -13893,7 +13989,7 @@
       "message": "invariant 'P_stopped_absent' has an implication antecedent whose reachability the probe could not establish within depth 32",
       "hint": "vacuity was not established either way for this antecedent; the probe either exhausted its internal state budget or failed to evaluate the antecedent in some reached state before reaching a verdict",
       "loc": {
-        "line": 539,
+        "line": 546,
         "column": 3
       },
       "classification": "probe_truncated",
@@ -13904,14 +14000,14 @@
   ],
   "note": "bounded verification: no violation within depth 32",
   "cost": {
-    "elapsed_s": 80.752013042,
+    "elapsed_s": 85.276936666,
     "solver": {
-      "checks": 4804,
-      "check_elapsed_s": 53.8636777569998,
-      "conflicts": 230888,
-      "decisions": 1165359,
-      "propagations": 131218116,
-      "memory_mb": 112.93
+      "checks": 5320,
+      "check_elapsed_s": 55.184646766999535,
+      "conflicts": 227113,
+      "decisions": 1091450,
+      "propagations": 126518863,
+      "memory_mb": 113.95
     },
     "properties": [
       {
@@ -13924,1423 +14020,1519 @@
         "kind": "action_coverage",
         "name": "begin_day_end",
         "checks": 1,
-        "elapsed_s": 4.625e-6
+        "elapsed_s": 3.625e-6
       },
       {
         "kind": "action_coverage",
         "name": "begin_return",
         "checks": 8,
-        "elapsed_s": 0.098741791
+        "elapsed_s": 0.094152209
       },
       {
         "kind": "action_coverage",
         "name": "crash",
         "checks": 1,
-        "elapsed_s": 4.75e-6
+        "elapsed_s": 4.541e-6
       },
       {
         "kind": "action_coverage",
         "name": "done",
         "checks": 7,
-        "elapsed_s": 0.004032041
+        "elapsed_s": 0.0011974590000000001
       },
       {
         "kind": "action_coverage",
         "name": "e1",
         "checks": 2,
-        "elapsed_s": 0.000117792
+        "elapsed_s": 0.000124542
       },
       {
         "kind": "action_coverage",
         "name": "e2_done",
         "checks": 5,
-        "elapsed_s": 0.014278165
+        "elapsed_s": 0.013804585000000001
       },
       {
         "kind": "action_coverage",
         "name": "e2_notify",
         "checks": 5,
-        "elapsed_s": 0.000448542
+        "elapsed_s": 0.000411916
       },
       {
         "kind": "action_coverage",
         "name": "e3_complete",
         "checks": 8,
-        "elapsed_s": 0.102742208
+        "elapsed_s": 0.120323085
       },
       {
         "kind": "action_coverage",
         "name": "e3_mark",
         "checks": 11,
-        "elapsed_s": 0.054509082
+        "elapsed_s": 0.060334707
       },
       {
         "kind": "action_coverage",
         "name": "e3_stop",
         "checks": 13,
-        "elapsed_s": 0.12142104100000001
+        "elapsed_s": 0.121231582
       },
       {
         "kind": "action_coverage",
         "name": "e3_timeout",
         "checks": 6,
-        "elapsed_s": 0.043527874999999994
+        "elapsed_s": 0.021936791
       },
       {
         "kind": "action_coverage",
         "name": "e4",
         "checks": 7,
-        "elapsed_s": 0.070303294
+        "elapsed_s": 0.07686116700000001
       },
       {
         "kind": "action_coverage",
         "name": "e5",
         "checks": 8,
-        "elapsed_s": 0.07544791599999999
+        "elapsed_s": 0.119922833
       },
       {
         "kind": "action_coverage",
         "name": "e6",
         "checks": 17,
-        "elapsed_s": 0.24907037399999998
+        "elapsed_s": 0.268063791
       },
       {
         "kind": "action_coverage",
         "name": "e7",
         "checks": 10,
-        "elapsed_s": 0.23614041600000002
+        "elapsed_s": 0.19868929200000002
       },
       {
         "kind": "action_coverage",
         "name": "e8",
         "checks": 11,
-        "elapsed_s": 0.279300916
+        "elapsed_s": 0.297060958
       },
       {
         "kind": "action_coverage",
         "name": "env",
         "checks": 1,
-        "elapsed_s": 0.000022417
+        "elapsed_s": 0.000019958
       },
       {
         "kind": "action_coverage",
         "name": "next_can",
         "checks": 5,
-        "elapsed_s": 0.001654459
+        "elapsed_s": 0.001429959
       },
       {
         "kind": "action_coverage",
         "name": "next_roll",
         "checks": 3,
-        "elapsed_s": 0.000210666
+        "elapsed_s": 0.000221791
       },
       {
         "kind": "action_coverage",
         "name": "next_stop",
         "checks": 7,
-        "elapsed_s": 0.004211749
+        "elapsed_s": 0.005199584
       },
       {
         "kind": "action_coverage",
         "name": "next_wait",
         "checks": 5,
-        "elapsed_s": 0.001617542
+        "elapsed_s": 0.000602167
       },
       {
         "kind": "action_coverage",
         "name": "orch_dies",
         "checks": 3,
-        "elapsed_s": 0.000901666
+        "elapsed_s": 0.001131334
       },
       {
         "kind": "action_coverage",
         "name": "orch_rollover_done",
         "checks": 3,
-        "elapsed_s": 0.000762832
+        "elapsed_s": 0.00042358200000000004
       },
       {
         "kind": "action_coverage",
         "name": "orch_threshold",
         "checks": 1,
-        "elapsed_s": 3.083e-6
+        "elapsed_s": 3.375e-6
       },
       {
         "kind": "action_coverage",
         "name": "s1",
         "checks": 5,
-        "elapsed_s": 0.021299667
+        "elapsed_s": 0.013706374
       },
       {
         "kind": "action_coverage",
         "name": "s10",
         "checks": 14,
-        "elapsed_s": 1.226845209
+        "elapsed_s": 1.193014664
       },
       {
         "kind": "action_coverage",
         "name": "s2",
         "checks": 6,
-        "elapsed_s": 0.042367002
+        "elapsed_s": 0.048159375000000004
       },
       {
         "kind": "action_coverage",
         "name": "s3",
         "checks": 7,
-        "elapsed_s": 0.06365375000000001
+        "elapsed_s": 0.077757209
       },
       {
         "kind": "action_coverage",
         "name": "s4",
         "checks": 8,
-        "elapsed_s": 0.075579458
+        "elapsed_s": 0.10197579000000001
       },
       {
         "kind": "action_coverage",
         "name": "s5",
         "checks": 9,
-        "elapsed_s": 0.161050252
+        "elapsed_s": 0.172026292
       },
       {
         "kind": "action_coverage",
         "name": "s6_done",
         "checks": 10,
-        "elapsed_s": 0.213758584
+        "elapsed_s": 0.278844376
       },
       {
         "kind": "action_coverage",
         "name": "s6_reconcile",
         "checks": 21,
-        "elapsed_s": 0.6803449619999999
+        "elapsed_s": 0.747429832
       },
       {
         "kind": "action_coverage",
         "name": "s6_resume",
         "checks": 45,
-        "elapsed_s": 1.7870039190000002
+        "elapsed_s": 1.874506336
       },
       {
         "kind": "action_coverage",
         "name": "s7",
         "checks": 11,
-        "elapsed_s": 0.27940245799999996
+        "elapsed_s": 0.36997425000000006
       },
       {
         "kind": "action_coverage",
         "name": "s8_done",
         "checks": 12,
-        "elapsed_s": 0.508924292
+        "elapsed_s": 0.527097124
       },
       {
         "kind": "action_coverage",
         "name": "s8_item",
         "checks": 19,
-        "elapsed_s": 1.8888267490000001
+        "elapsed_s": 1.752582208
       },
       {
         "kind": "action_coverage",
         "name": "s9",
         "checks": 13,
-        "elapsed_s": 0.739797875
+        "elapsed_s": 1.108691416
       },
       {
         "kind": "action_coverage",
         "name": "set_flag",
         "checks": 1,
-        "elapsed_s": 3.458e-6
+        "elapsed_s": 4.541e-6
       },
       {
         "kind": "action_coverage",
         "name": "start",
         "checks": 4,
-        "elapsed_s": 0.0035408749999999998
+        "elapsed_s": 0.004186541
       },
       {
         "kind": "action_coverage",
         "name": "tick_notify",
         "checks": 1,
-        "elapsed_s": 4.084e-6
+        "elapsed_s": 3.917e-6
       },
       {
         "kind": "deadlock",
         "name": "deadlock",
         "checks": 33,
-        "elapsed_s": 0.000100457
+        "elapsed_s": 0.00010954000000000001
       },
       {
         "kind": "init",
         "name": "initial_state",
         "checks": 1,
-        "elapsed_s": 0.000802166
+        "elapsed_s": 0.000824334
       },
       {
         "kind": "invariant",
         "name": "AUX_idle_under_record",
         "checks": 33,
-        "elapsed_s": 0.47110695799999996
+        "elapsed_s": 0.47317799899999996
       },
       {
         "kind": "invariant",
         "name": "AUX_rec_none",
         "checks": 33,
-        "elapsed_s": 0.467500374
+        "elapsed_s": 0.3800441279999999
       },
       {
         "kind": "invariant",
         "name": "AUX_rec_shutdown",
         "checks": 33,
-        "elapsed_s": 0.310920833
+        "elapsed_s": 0.3145726279999999
       },
       {
         "kind": "invariant",
         "name": "AUX_ret",
         "checks": 33,
-        "elapsed_s": 0.17590229199999996
+        "elapsed_s": 0.15568471200000003
       },
       {
         "kind": "invariant",
         "name": "AUX_s7_ho",
         "checks": 33,
-        "elapsed_s": 0.20388500099999998
+        "elapsed_s": 0.158285418
       },
       {
         "kind": "invariant",
         "name": "AUX_tries",
         "checks": 33,
-        "elapsed_s": 0.48458362299999996
+        "elapsed_s": 0.6788891659999999
       },
       {
         "kind": "invariant",
         "name": "AUX_trig",
         "checks": 33,
-        "elapsed_s": 0.725031415
+        "elapsed_s": 0.7337908769999999
       },
       {
         "kind": "invariant",
         "name": "AUX_woke",
         "checks": 33,
-        "elapsed_s": 0.5040802090000001
+        "elapsed_s": 0.3130471630000001
       },
       {
         "kind": "invariant",
         "name": "AUX_woke_unchanged",
         "checks": 33,
-        "elapsed_s": 0.276647417
+        "elapsed_s": 0.27839195699999997
       },
       {
         "kind": "invariant",
         "name": "P_away_skips_e5",
         "checks": 33,
-        "elapsed_s": 0.47973045999999997
+        "elapsed_s": 0.44537466700000006
       },
       {
         "kind": "invariant",
         "name": "P_away_state",
         "checks": 33,
-        "elapsed_s": 0.173282874
+        "elapsed_s": 0.174183253
       },
       {
         "kind": "invariant",
         "name": "P_collector_with_trigger",
         "checks": 33,
-        "elapsed_s": 0.024978419999999998
+        "elapsed_s": 0.025516541999999996
       },
       {
         "kind": "invariant",
         "name": "P_handoff_region",
         "checks": 33,
-        "elapsed_s": 0.3627313339999999
+        "elapsed_s": 0.31091399899999994
       },
       {
         "kind": "invariant",
         "name": "P_no_midday_rollover",
         "checks": 33,
-        "elapsed_s": 0.11495979400000003
+        "elapsed_s": 0.128594502
       },
       {
         "kind": "invariant",
         "name": "P_one_record",
         "checks": 33,
-        "elapsed_s": 0.036293293
+        "elapsed_s": 0.036464914999999994
       },
       {
         "kind": "invariant",
         "name": "P_running_no_record",
         "checks": 33,
-        "elapsed_s": 0.0053560809999999995
+        "elapsed_s": 0.0048890389999999995
+      },
+      {
+        "kind": "invariant",
+        "name": "P_s6_fresh",
+        "checks": 33,
+        "elapsed_s": 0.286582249
       },
       {
         "kind": "invariant",
         "name": "P_s6_no_record",
         "checks": 33,
-        "elapsed_s": 0.0075171230000000006
+        "elapsed_s": 0.013792793
+      },
+      {
+        "kind": "invariant",
+        "name": "P_s6_reported_after_three",
+        "checks": 33,
+        "elapsed_s": 0.29629670999999996
       },
       {
         "kind": "invariant",
         "name": "P_stop_instance",
         "checks": 33,
-        "elapsed_s": 0.21606479
+        "elapsed_s": 0.24149345499999997
       },
       {
         "kind": "invariant",
         "name": "P_stopped_absent",
         "checks": 33,
-        "elapsed_s": 0.00008562500000000001
+        "elapsed_s": 0.00008083100000000003
       },
       {
         "kind": "invariant",
         "name": "P_trig_running",
         "checks": 33,
-        "elapsed_s": 0.063942417
+        "elapsed_s": 0.06404971200000001
       },
       {
         "kind": "partial_op",
         "name": "AUX_idle_under_record",
         "checks": 33,
-        "elapsed_s": 0.00006378699999999999
+        "elapsed_s": 0.00006791700000000001
       },
       {
         "kind": "partial_op",
         "name": "AUX_rec_none",
         "checks": 33,
-        "elapsed_s": 0.00007771300000000002
+        "elapsed_s": 0.000081621
       },
       {
         "kind": "partial_op",
         "name": "AUX_rec_shutdown",
         "checks": 33,
-        "elapsed_s": 0.00006333300000000001
+        "elapsed_s": 0.000067002
       },
       {
         "kind": "partial_op",
         "name": "AUX_ret",
         "checks": 33,
-        "elapsed_s": 0.000068004
+        "elapsed_s": 0.00005683500000000001
       },
       {
         "kind": "partial_op",
         "name": "AUX_s7_ho",
         "checks": 33,
-        "elapsed_s": 0.000049499000000000015
+        "elapsed_s": 0.000045459
       },
       {
         "kind": "partial_op",
         "name": "AUX_tries",
         "checks": 33,
-        "elapsed_s": 0.000055914999999999996
+        "elapsed_s": 0.00006641800000000001
       },
       {
         "kind": "partial_op",
         "name": "AUX_trig",
         "checks": 33,
-        "elapsed_s": 0.000032461000000000007
+        "elapsed_s": 0.00003117000000000001
       },
       {
         "kind": "partial_op",
         "name": "AUX_woke",
         "checks": 33,
-        "elapsed_s": 0.00005271200000000001
+        "elapsed_s": 0.00005113100000000001
       },
       {
         "kind": "partial_op",
         "name": "AUX_woke_unchanged",
         "checks": 33,
-        "elapsed_s": 0.000069668
+        "elapsed_s": 0.000065333
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_absent_keeps_last",
+        "checks": 32,
+        "elapsed_s": 0.000049455
       },
       {
         "kind": "partial_op",
         "name": "P_adapter_stop",
         "checks": 32,
-        "elapsed_s": 0.000032206
+        "elapsed_s": 0.000047963
       },
       {
         "kind": "partial_op",
         "name": "P_away_skips_e5",
         "checks": 33,
-        "elapsed_s": 0.000030583
+        "elapsed_s": 0.00003366499999999999
       },
       {
         "kind": "partial_op",
         "name": "P_away_state",
         "checks": 33,
-        "elapsed_s": 0.000059418
+        "elapsed_s": 0.00006924799999999997
       },
       {
         "kind": "partial_op",
         "name": "P_can_issued",
         "checks": 32,
-        "elapsed_s": 0.000038249
+        "elapsed_s": 0.000044328
       },
       {
         "kind": "partial_op",
         "name": "P_collector_with_trigger",
         "checks": 33,
-        "elapsed_s": 0.000037832999999999995
+        "elapsed_s": 0.0000355
       },
       {
         "kind": "partial_op",
         "name": "P_e3_exit",
         "checks": 32,
-        "elapsed_s": 0.000028333
+        "elapsed_s": 0.00003508500000000001
       },
       {
         "kind": "partial_op",
         "name": "P_e3_timeout_only_unstopped",
         "checks": 32,
-        "elapsed_s": 0.000032999999999999996
+        "elapsed_s": 0.000037793
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_before_s9",
         "checks": 32,
-        "elapsed_s": 0.000024416
+        "elapsed_s": 0.000029415999999999998
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_consumed_s8",
         "checks": 32,
-        "elapsed_s": 0.000024418000000000006
+        "elapsed_s": 0.00003295700000000001
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_region",
         "checks": 33,
-        "elapsed_s": 0.000030668000000000005
+        "elapsed_s": 0.00005979199999999999
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_written_e6",
         "checks": 32,
-        "elapsed_s": 0.000027456
+        "elapsed_s": 0.00003533300000000001
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_issue_ready",
+        "checks": 32,
+        "elapsed_s": 0.00004946199999999999
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_issued_ends_turn",
+        "checks": 32,
+        "elapsed_s": 0.000049127000000000006
       },
       {
         "kind": "partial_op",
         "name": "P_last_recorded",
         "checks": 32,
-        "elapsed_s": 0.00004128999999999999
+        "elapsed_s": 0.000044667
       },
       {
         "kind": "partial_op",
         "name": "P_mark_stopped",
         "checks": 32,
-        "elapsed_s": 0.00002746
+        "elapsed_s": 0.000031794
       },
       {
         "kind": "partial_op",
         "name": "P_no_midday_rollover",
         "checks": 33,
-        "elapsed_s": 0.000059999000000000006
+        "elapsed_s": 0.00005720600000000001
       },
       {
         "kind": "partial_op",
         "name": "P_notify",
         "checks": 32,
-        "elapsed_s": 0.000046707
+        "elapsed_s": 0.00004358499999999999
       },
       {
         "kind": "partial_op",
         "name": "P_one_record",
         "checks": 33,
-        "elapsed_s": 0.00006562199999999999
+        "elapsed_s": 0.000065497
       },
       {
         "kind": "partial_op",
         "name": "P_phase_edges",
         "checks": 32,
-        "elapsed_s": 0.000032832999999999995
+        "elapsed_s": 0.00004945400000000001
       },
       {
         "kind": "partial_op",
         "name": "P_r14_no_empty_wake",
         "checks": 32,
-        "elapsed_s": 0.00003891500000000001
+        "elapsed_s": 0.000042124000000000005
       },
       {
         "kind": "partial_op",
         "name": "P_r14_no_repeat_stop",
         "checks": 32,
-        "elapsed_s": 0.00003158200000000001
+        "elapsed_s": 0.00003329400000000001
       },
       {
         "kind": "partial_op",
         "name": "P_record_clear_s2",
         "checks": 32,
-        "elapsed_s": 0.000029249999999999993
+        "elapsed_s": 0.000037456000000000015
       },
       {
         "kind": "partial_op",
         "name": "P_record_set_e1",
         "checks": 32,
-        "elapsed_s": 0.000031664
+        "elapsed_s": 0.000038414
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_resume_idle",
+        "checks": 32,
+        "elapsed_s": 0.00005183200000000001
       },
       {
         "kind": "partial_op",
         "name": "P_resume_stopped",
         "checks": 32,
-        "elapsed_s": 0.00005154100000000001
+        "elapsed_s": 0.00004574799999999999
       },
       {
         "kind": "partial_op",
         "name": "P_roll_reason",
         "checks": 32,
-        "elapsed_s": 0.000038708
+        "elapsed_s": 0.00004745800000000001
       },
       {
         "kind": "partial_op",
         "name": "P_rpend_consumed",
         "checks": 32,
-        "elapsed_s": 0.000024210999999999996
+        "elapsed_s": 0.000039499
       },
       {
         "kind": "partial_op",
         "name": "P_rpend_set",
         "checks": 32,
-        "elapsed_s": 0.000024168000000000006
+        "elapsed_s": 0.00002796
       },
       {
         "kind": "partial_op",
         "name": "P_running_no_record",
         "checks": 33,
-        "elapsed_s": 0.000033539000000000005
+        "elapsed_s": 0.00004
       },
       {
         "kind": "partial_op",
         "name": "P_s6_absent_again_counts",
         "checks": 32,
-        "elapsed_s": 0.003246207999999999
+        "elapsed_s": 0.003509584
       },
       {
         "kind": "partial_op",
         "name": "P_s6_complete",
         "checks": 32,
-        "elapsed_s": 0.00003375
+        "elapsed_s": 0.000035377000000000004
       },
       {
         "kind": "partial_op",
         "name": "P_s6_exit",
         "checks": 32,
-        "elapsed_s": 0.00002875100000000001
+        "elapsed_s": 0.000028458999999999996
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_fresh",
+        "checks": 33,
+        "elapsed_s": 0.000063044
       },
       {
         "kind": "partial_op",
         "name": "P_s6_no_record",
         "checks": 33,
-        "elapsed_s": 0.00004870999999999999
+        "elapsed_s": 0.00005116699999999999
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_reported_after_three",
+        "checks": 33,
+        "elapsed_s": 0.000037127
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s7_consumes_rpend",
+        "checks": 32,
+        "elapsed_s": 0.000027331000000000006
       },
       {
         "kind": "partial_op",
         "name": "P_shutdown_end",
         "checks": 32,
-        "elapsed_s": 0.000032045
+        "elapsed_s": 0.000036042000000000005
       },
       {
         "kind": "partial_op",
         "name": "P_stop_instance",
         "checks": 33,
-        "elapsed_s": 0.000027290999999999997
+        "elapsed_s": 0.000027874
       },
       {
         "kind": "partial_op",
         "name": "P_stop_kind",
         "checks": 32,
-        "elapsed_s": 0.000033994999999999996
+        "elapsed_s": 0.00004504300000000001
       },
       {
         "kind": "partial_op",
         "name": "P_stop_kind_away",
         "checks": 32,
-        "elapsed_s": 0.000041462
+        "elapsed_s": 0.00004846000000000001
       },
       {
         "kind": "partial_op",
         "name": "P_stopped_absent",
         "checks": 33,
-        "elapsed_s": 0.000039705
+        "elapsed_s": 0.000058083000000000006
       },
       {
         "kind": "partial_op",
         "name": "P_trig_off_e7",
         "checks": 32,
-        "elapsed_s": 0.000027082000000000003
+        "elapsed_s": 0.000031541
       },
       {
         "kind": "partial_op",
         "name": "P_trig_on_s9",
         "checks": 32,
-        "elapsed_s": 0.000039624
+        "elapsed_s": 0.000055582000000000004
       },
       {
         "kind": "partial_op",
         "name": "P_trig_running",
         "checks": 33,
-        "elapsed_s": 0.000027960000000000007
+        "elapsed_s": 0.000030213000000000007
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_turn_end",
+        "checks": 32,
+        "elapsed_s": 0.000040251000000000005
       },
       {
         "kind": "partial_op",
         "name": "P_wait_reason",
         "checks": 32,
-        "elapsed_s": 0.000032501
+        "elapsed_s": 0.00004470899999999999
       },
       {
         "kind": "partial_op",
         "name": "R_away_return_running",
         "checks": 14,
-        "elapsed_s": 0.000011624000000000001
+        "elapsed_s": 0.000011208999999999999
       },
       {
         "kind": "partial_op",
         "name": "R_away_state",
         "checks": 9,
-        "elapsed_s": 7.667000000000001e-6
+        "elapsed_s": 7.4160000000000015e-6
       },
       {
         "kind": "partial_op",
         "name": "R_away_then_day_end",
         "checks": 17,
-        "elapsed_s": 0.000013495999999999998
+        "elapsed_s": 0.000015292
       },
       {
         "kind": "partial_op",
         "name": "R_day_end_then_running",
         "checks": 23,
-        "elapsed_s": 0.000029707
+        "elapsed_s": 0.000032045
       },
       {
         "kind": "partial_op",
         "name": "R_e2_skips_stopped",
         "checks": 7,
-        "elapsed_s": 5.1260000000000006e-6
+        "elapsed_s": 5.584000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "R_e3_absent_marked",
         "checks": 9,
-        "elapsed_s": 6.375e-6
+        "elapsed_s": 9.459e-6
       },
       {
         "kind": "partial_op",
         "name": "R_handoff_consumed",
         "checks": 21,
-        "elapsed_s": 0.000014375999999999998
+        "elapsed_s": 0.000015917
       },
       {
         "kind": "partial_op",
         "name": "R_rollover_when_allowed",
         "checks": 3,
-        "elapsed_s": 1.708e-6
+        "elapsed_s": 1.917e-6
       },
       {
         "kind": "partial_op",
         "name": "R_rpend_kept_running",
         "checks": 2,
-        "elapsed_s": 1.1249999999999998e-6
+        "elapsed_s": 1.2090000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "R_s6_reported",
         "checks": 16,
-        "elapsed_s": 0.000011875999999999998
+        "elapsed_s": 0.000012708
       },
       {
         "kind": "partial_op",
         "name": "R_timeout_e4",
         "checks": 7,
-        "elapsed_s": 4.6669999999999995e-6
+        "elapsed_s": 4.874e-6
       },
       {
         "kind": "partial_op",
         "name": "R_timeout_then_off",
         "checks": 12,
-        "elapsed_s": 8.376e-6
+        "elapsed_s": 7.916999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "R_worker_can",
         "checks": 4,
-        "elapsed_s": 2.584e-6
+        "elapsed_s": 2.792e-6
       },
       {
         "kind": "partial_op",
         "name": "R_worker_rollover",
         "checks": 3,
-        "elapsed_s": 2.042e-6
+        "elapsed_s": 2.041e-6
       },
       {
         "kind": "partial_op",
         "name": "R_worker_wait",
         "checks": 4,
-        "elapsed_s": 2.6250000000000003e-6
+        "elapsed_s": 2.8330000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "actions",
         "checks": 56,
-        "elapsed_s": 0.065203962
+        "elapsed_s": 0.06491383399999999
       },
       {
         "kind": "reachable",
         "name": "R_away_return_running",
         "checks": 15,
-        "elapsed_s": 1.787452791
+        "elapsed_s": 2.512299541
       },
       {
         "kind": "reachable",
         "name": "R_away_state",
         "checks": 10,
-        "elapsed_s": 0.102973292
+        "elapsed_s": 0.19816329100000002
       },
       {
         "kind": "reachable",
         "name": "R_away_then_day_end",
         "checks": 18,
-        "elapsed_s": 5.085013042
+        "elapsed_s": 4.685460794
       },
       {
         "kind": "reachable",
         "name": "R_day_end_then_running",
         "checks": 24,
-        "elapsed_s": 10.938338624
+        "elapsed_s": 11.130148793
       },
       {
         "kind": "reachable",
         "name": "R_e2_skips_stopped",
         "checks": 8,
-        "elapsed_s": 0.10080475
+        "elapsed_s": 0.099429836
       },
       {
         "kind": "reachable",
         "name": "R_e3_absent_marked",
         "checks": 10,
-        "elapsed_s": 0.125879751
+        "elapsed_s": 0.20632229300000002
       },
       {
         "kind": "reachable",
         "name": "R_handoff_consumed",
         "checks": 22,
-        "elapsed_s": 6.8065655839999994
+        "elapsed_s": 6.982869418
       },
       {
         "kind": "reachable",
         "name": "R_rollover_when_allowed",
         "checks": 4,
-        "elapsed_s": 0.002062334
+        "elapsed_s": 0.002880833
       },
       {
         "kind": "reachable",
         "name": "R_rpend_kept_running",
         "checks": 3,
-        "elapsed_s": 0.00023283400000000001
+        "elapsed_s": 0.000284918
       },
       {
         "kind": "reachable",
         "name": "R_s6_reported",
         "checks": 17,
-        "elapsed_s": 3.6699250420000005
+        "elapsed_s": 2.921680791
       },
       {
         "kind": "reachable",
         "name": "R_timeout_e4",
         "checks": 8,
-        "elapsed_s": 0.077646252
+        "elapsed_s": 0.07952716500000001
       },
       {
         "kind": "reachable",
         "name": "R_timeout_then_off",
         "checks": 13,
-        "elapsed_s": 1.005894584
+        "elapsed_s": 0.5691012930000001
       },
       {
         "kind": "reachable",
         "name": "R_worker_can",
         "checks": 5,
-        "elapsed_s": 0.008566251
+        "elapsed_s": 0.001731082
       },
       {
         "kind": "reachable",
         "name": "R_worker_rollover",
         "checks": 4,
-        "elapsed_s": 0.005689167
+        "elapsed_s": 0.002072833
       },
       {
         "kind": "reachable",
         "name": "R_worker_wait",
         "checks": 5,
-        "elapsed_s": 0.015558916999999998
+        "elapsed_s": 0.010021666
+      },
+      {
+        "kind": "trans",
+        "name": "P_absent_keeps_last",
+        "checks": 32,
+        "elapsed_s": 0.036831501
       },
       {
         "kind": "trans",
         "name": "P_adapter_stop",
         "checks": 32,
-        "elapsed_s": 0.48625537799999996
+        "elapsed_s": 0.324628207
       },
       {
         "kind": "trans",
         "name": "P_can_issued",
         "checks": 32,
-        "elapsed_s": 0.31574354299999996
+        "elapsed_s": 0.233679833
       },
       {
         "kind": "trans",
         "name": "P_e3_exit",
         "checks": 32,
-        "elapsed_s": 0.050354963999999995
+        "elapsed_s": 0.058902624
       },
       {
         "kind": "trans",
         "name": "P_e3_timeout_only_unstopped",
         "checks": 32,
-        "elapsed_s": 0.037514042
+        "elapsed_s": 0.039830165
       },
       {
         "kind": "trans",
         "name": "P_handoff_before_s9",
         "checks": 32,
-        "elapsed_s": 0.0062012080000000015
+        "elapsed_s": 0.006842625
       },
       {
         "kind": "trans",
         "name": "P_handoff_consumed_s8",
         "checks": 32,
-        "elapsed_s": 0.004091251999999999
+        "elapsed_s": 0.0045802479999999994
       },
       {
         "kind": "trans",
         "name": "P_handoff_written_e6",
         "checks": 32,
-        "elapsed_s": 0.004357918
+        "elapsed_s": 0.005493415999999999
+      },
+      {
+        "kind": "trans",
+        "name": "P_issue_ready",
+        "checks": 32,
+        "elapsed_s": 0.06450345700000001
+      },
+      {
+        "kind": "trans",
+        "name": "P_issued_ends_turn",
+        "checks": 32,
+        "elapsed_s": 0.036781917
       },
       {
         "kind": "trans",
         "name": "P_last_recorded",
         "checks": 32,
-        "elapsed_s": 0.034049499
+        "elapsed_s": 0.093099004
       },
       {
         "kind": "trans",
         "name": "P_mark_stopped",
         "checks": 32,
-        "elapsed_s": 0.082836584
+        "elapsed_s": 0.08217966900000002
       },
       {
         "kind": "trans",
         "name": "P_notify",
         "checks": 32,
-        "elapsed_s": 0.080163294
+        "elapsed_s": 0.089403252
       },
       {
         "kind": "trans",
         "name": "P_phase_edges",
         "checks": 32,
-        "elapsed_s": 0.085504043
+        "elapsed_s": 0.12084745999999999
       },
       {
         "kind": "trans",
         "name": "P_r14_no_empty_wake",
         "checks": 32,
-        "elapsed_s": 0.019881710000000004
+        "elapsed_s": 0.022268209
       },
       {
         "kind": "trans",
         "name": "P_r14_no_repeat_stop",
         "checks": 32,
-        "elapsed_s": 0.06288166499999999
+        "elapsed_s": 0.069573579
       },
       {
         "kind": "trans",
         "name": "P_record_clear_s2",
         "checks": 32,
-        "elapsed_s": 0.015634958
+        "elapsed_s": 0.017539250999999995
       },
       {
         "kind": "trans",
         "name": "P_record_set_e1",
         "checks": 32,
-        "elapsed_s": 0.03129654
+        "elapsed_s": 0.03189333
+      },
+      {
+        "kind": "trans",
+        "name": "P_resume_idle",
+        "checks": 32,
+        "elapsed_s": 0.09374291600000001
       },
       {
         "kind": "trans",
         "name": "P_resume_stopped",
         "checks": 32,
-        "elapsed_s": 0.08850354099999998
+        "elapsed_s": 0.053816253999999994
       },
       {
         "kind": "trans",
         "name": "P_roll_reason",
         "checks": 32,
-        "elapsed_s": 0.054070002000000006
+        "elapsed_s": 0.055363375
       },
       {
         "kind": "trans",
         "name": "P_rpend_consumed",
         "checks": 32,
-        "elapsed_s": 0.003809166
+        "elapsed_s": 0.004815084000000001
       },
       {
         "kind": "trans",
         "name": "P_rpend_set",
         "checks": 32,
-        "elapsed_s": 0.010495835
+        "elapsed_s": 0.011103707000000003
       },
       {
         "kind": "trans",
         "name": "P_s6_absent_again_counts",
         "checks": 32,
-        "elapsed_s": 1.618713125
+        "elapsed_s": 1.451130955
       },
       {
         "kind": "trans",
         "name": "P_s6_complete",
         "checks": 32,
-        "elapsed_s": 0.030278708000000005
+        "elapsed_s": 0.04031462599999999
       },
       {
         "kind": "trans",
         "name": "P_s6_exit",
         "checks": 32,
-        "elapsed_s": 0.036583500000000005
+        "elapsed_s": 0.041095917999999995
+      },
+      {
+        "kind": "trans",
+        "name": "P_s7_consumes_rpend",
+        "checks": 32,
+        "elapsed_s": 0.08304687400000002
       },
       {
         "kind": "trans",
         "name": "P_shutdown_end",
         "checks": 32,
-        "elapsed_s": 0.003991167
+        "elapsed_s": 0.004840460999999999
       },
       {
         "kind": "trans",
         "name": "P_stop_kind",
         "checks": 32,
-        "elapsed_s": 0.12133487200000001
+        "elapsed_s": 0.104048
       },
       {
         "kind": "trans",
         "name": "P_stop_kind_away",
         "checks": 32,
-        "elapsed_s": 0.055064168000000004
+        "elapsed_s": 0.06015041499999999
       },
       {
         "kind": "trans",
         "name": "P_trig_off_e7",
         "checks": 32,
-        "elapsed_s": 0.004912582000000001
+        "elapsed_s": 0.005600914
       },
       {
         "kind": "trans",
         "name": "P_trig_on_s9",
         "checks": 32,
-        "elapsed_s": 0.006217623
+        "elapsed_s": 0.007431121
+      },
+      {
+        "kind": "trans",
+        "name": "P_turn_end",
+        "checks": 32,
+        "elapsed_s": 0.14949853899999999
       },
       {
         "kind": "trans",
         "name": "P_wait_reason",
         "checks": 32,
-        "elapsed_s": 0.051459043
+        "elapsed_s": 0.055684208000000006
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ad",
         "checks": 33,
-        "elapsed_s": 0.11762295299999997
+        "elapsed_s": 0.11437691800000002
       },
       {
         "kind": "type_bound",
         "name": "_bounds_astop",
         "checks": 33,
-        "elapsed_s": 0.000028578
+        "elapsed_s": 0.000025331000000000002
       },
       {
         "kind": "type_bound",
         "name": "_bounds_can",
         "checks": 33,
-        "elapsed_s": 0.000050372
+        "elapsed_s": 0.00006625000000000001
       },
       {
         "kind": "type_bound",
         "name": "_bounds_chg",
         "checks": 33,
-        "elapsed_s": 0.000020417000000000005
+        "elapsed_s": 0.000019455000000000006
       },
       {
         "kind": "type_bound",
         "name": "_bounds_coll",
         "checks": 33,
-        "elapsed_s": 0.00002037700000000001
+        "elapsed_s": 0.000020084
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ctx",
         "checks": 33,
-        "elapsed_s": 0.12096116600000001
+        "elapsed_s": 0.12482850200000004
       },
       {
         "kind": "type_bound",
         "name": "_bounds_de_done",
         "checks": 33,
-        "elapsed_s": 0.000019001
+        "elapsed_s": 0.000017833999999999996
       },
       {
         "kind": "type_bound",
         "name": "_bounds_done6",
         "checks": 33,
-        "elapsed_s": 0.00009637799999999999
+        "elapsed_s": 0.00007541700000000001
       },
       {
         "kind": "type_bound",
         "name": "_bounds_flag",
         "checks": 33,
-        "elapsed_s": 0.028152333999999994
+        "elapsed_s": 0.044917585
       },
       {
         "kind": "type_bound",
         "name": "_bounds_held",
         "checks": 33,
-        "elapsed_s": 0.000024834999999999995
+        "elapsed_s": 0.000027040000000000005
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ho",
         "checks": 33,
-        "elapsed_s": 0.000020956
+        "elapsed_s": 0.000020668999999999998
       },
       {
         "kind": "type_bound",
         "name": "_bounds_l6",
         "checks": 33,
-        "elapsed_s": 0.07378166900000001
+        "elapsed_s": 0.08875562499999999
       },
       {
         "kind": "type_bound",
         "name": "_bounds_last",
         "checks": 33,
-        "elapsed_s": 0.20615533299999997
+        "elapsed_s": 0.221265792
       },
       {
         "kind": "type_bound",
         "name": "_bounds_mode",
         "checks": 33,
-        "elapsed_s": 0.03722875099999999
+        "elapsed_s": 0.058131458000000004
       },
       {
         "kind": "type_bound",
         "name": "_bounds_nt",
         "checks": 33,
-        "elapsed_s": 0.000042167
+        "elapsed_s": 0.000051755000000000015
       },
       {
         "kind": "type_bound",
         "name": "_bounds_phase",
         "checks": 33,
-        "elapsed_s": 3.084267581
+        "elapsed_s": 3.843854542
       },
       {
         "kind": "type_bound",
         "name": "_bounds_raw",
         "checks": 33,
-        "elapsed_s": 0.000028751000000000003
+        "elapsed_s": 0.000027502000000000005
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rde",
         "checks": 33,
-        "elapsed_s": 0.00010282999999999999
+        "elapsed_s": 0.00011120599999999998
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ret",
         "checks": 33,
-        "elapsed_s": 0.00004016700000000002
+        "elapsed_s": 0.000048166999999999995
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ret_done",
         "checks": 33,
-        "elapsed_s": 0.000018625999999999994
+        "elapsed_s": 0.000017083
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rpend",
         "checks": 33,
-        "elapsed_s": 0.00003429200000000001
+        "elapsed_s": 0.00003987200000000001
       },
       {
         "kind": "type_bound",
         "name": "_bounds_sr",
         "checks": 33,
-        "elapsed_s": 0.000024250000000000003
+        "elapsed_s": 0.000025875999999999994
       },
       {
         "kind": "type_bound",
         "name": "_bounds_to4",
         "checks": 33,
-        "elapsed_s": 0.000019543999999999998
+        "elapsed_s": 0.00001837
       },
       {
         "kind": "type_bound",
         "name": "_bounds_tries",
         "checks": 33,
-        "elapsed_s": 1.6984818319999997
+        "elapsed_s": 1.110817294
       },
       {
         "kind": "type_bound",
         "name": "_bounds_trig",
         "checks": 33,
-        "elapsed_s": 0.000022749000000000002
+        "elapsed_s": 0.000022336
       },
       {
         "kind": "type_bound",
         "name": "_bounds_turn",
         "checks": 33,
-        "elapsed_s": 0.11132874600000002
+        "elapsed_s": 0.11664091800000001
       },
       {
         "kind": "type_bound",
         "name": "_bounds_woke",
         "checks": 33,
-        "elapsed_s": 0.000023541000000000007
+        "elapsed_s": 0.00002108300000000001
       },
       {
         "kind": "vacuity",
         "name": "begin_away",
         "checks": 1,
-        "elapsed_s": 0.013389958
+        "elapsed_s": 0.015259375
       },
       {
         "kind": "vacuity",
         "name": "begin_day_end",
         "checks": 1,
-        "elapsed_s": 0.013419583
+        "elapsed_s": 0.01580425
       },
       {
         "kind": "vacuity",
         "name": "begin_return",
         "checks": 1,
-        "elapsed_s": 0.013450666
+        "elapsed_s": 0.013789958
       },
       {
         "kind": "vacuity",
         "name": "crash",
         "checks": 1,
-        "elapsed_s": 0.013838917
+        "elapsed_s": 0.015845666
       },
       {
         "kind": "vacuity",
         "name": "done",
         "checks": 1,
-        "elapsed_s": 0.013333625
+        "elapsed_s": 0.016421208
       },
       {
         "kind": "vacuity",
         "name": "e1",
         "checks": 1,
-        "elapsed_s": 0.013905167
+        "elapsed_s": 0.014815958
       },
       {
         "kind": "vacuity",
         "name": "e2_done",
         "checks": 2,
-        "elapsed_s": 0.028842999
+        "elapsed_s": 0.032019167
       },
       {
         "kind": "vacuity",
         "name": "e2_notify",
         "checks": 3,
-        "elapsed_s": 0.04160271
+        "elapsed_s": 0.047300376000000005
       },
       {
         "kind": "vacuity",
         "name": "e3_complete",
         "checks": 2,
-        "elapsed_s": 0.026634875
+        "elapsed_s": 0.032699
       },
       {
         "kind": "vacuity",
         "name": "e3_mark",
         "checks": 2,
-        "elapsed_s": 0.030867875
+        "elapsed_s": 0.0302245
       },
       {
         "kind": "vacuity",
         "name": "e3_stop",
         "checks": 2,
-        "elapsed_s": 0.03148025
+        "elapsed_s": 0.029507832999999997
       },
       {
         "kind": "vacuity",
         "name": "e3_timeout",
         "checks": 2,
-        "elapsed_s": 0.026527542
+        "elapsed_s": 0.030689917
       },
       {
         "kind": "vacuity",
         "name": "e4",
         "checks": 1,
-        "elapsed_s": 0.012626792
+        "elapsed_s": 0.015282208
       },
       {
         "kind": "vacuity",
         "name": "e5",
         "checks": 1,
-        "elapsed_s": 0.012744625
+        "elapsed_s": 0.014691
       },
       {
         "kind": "vacuity",
         "name": "e6",
         "checks": 1,
-        "elapsed_s": 0.013132416
+        "elapsed_s": 0.014937834
       },
       {
         "kind": "vacuity",
         "name": "e7",
         "checks": 1,
-        "elapsed_s": 0.013321083
+        "elapsed_s": 0.015040458
       },
       {
         "kind": "vacuity",
         "name": "e8",
         "checks": 1,
-        "elapsed_s": 0.012920417
+        "elapsed_s": 0.014355709
       },
       {
         "kind": "vacuity",
         "name": "next_can",
         "checks": 2,
-        "elapsed_s": 0.031265251
+        "elapsed_s": 0.030635625
       },
       {
         "kind": "vacuity",
         "name": "next_roll",
         "checks": 2,
-        "elapsed_s": 0.026533417
+        "elapsed_s": 0.032663499
       },
       {
         "kind": "vacuity",
         "name": "next_stop",
         "checks": 2,
-        "elapsed_s": 0.02915725
+        "elapsed_s": 0.029623166
       },
       {
         "kind": "vacuity",
         "name": "next_wait",
         "checks": 2,
-        "elapsed_s": 0.029904209
+        "elapsed_s": 0.029778666000000002
       },
       {
         "kind": "vacuity",
         "name": "orch_dies",
         "checks": 1,
-        "elapsed_s": 0.014953292
+        "elapsed_s": 0.015695584
       },
       {
         "kind": "vacuity",
         "name": "orch_rollover_done",
         "checks": 1,
-        "elapsed_s": 0.014998583
+        "elapsed_s": 0.013936834
       },
       {
         "kind": "vacuity",
         "name": "orch_threshold",
         "checks": 1,
-        "elapsed_s": 0.014970875
+        "elapsed_s": 0.014209084
       },
       {
         "kind": "vacuity",
         "name": "s1",
         "checks": 1,
-        "elapsed_s": 0.014084875
+        "elapsed_s": 0.01344175
       },
       {
         "kind": "vacuity",
         "name": "s10",
         "checks": 1,
-        "elapsed_s": 0.014254125
+        "elapsed_s": 0.013890125
       },
       {
         "kind": "vacuity",
         "name": "s2",
         "checks": 1,
-        "elapsed_s": 0.014006875
+        "elapsed_s": 0.014705667
       },
       {
         "kind": "vacuity",
         "name": "s3",
         "checks": 1,
-        "elapsed_s": 0.013671666
+        "elapsed_s": 0.014803333
       },
       {
         "kind": "vacuity",
         "name": "s4",
         "checks": 1,
-        "elapsed_s": 0.013769125
+        "elapsed_s": 0.014163542
       },
       {
         "kind": "vacuity",
         "name": "s5",
         "checks": 1,
-        "elapsed_s": 0.014736792
+        "elapsed_s": 0.014493292
       },
       {
         "kind": "vacuity",
         "name": "s6_done",
         "checks": 2,
-        "elapsed_s": 0.027838334
+        "elapsed_s": 0.029355208
       },
       {
         "kind": "vacuity",
         "name": "s6_reconcile",
         "checks": 2,
-        "elapsed_s": 0.029459666000000002
+        "elapsed_s": 0.030708792000000002
       },
       {
         "kind": "vacuity",
         "name": "s6_resume",
         "checks": 2,
-        "elapsed_s": 0.029882667
+        "elapsed_s": 0.029453875
       },
       {
         "kind": "vacuity",
         "name": "s7",
         "checks": 1,
-        "elapsed_s": 0.014449625
+        "elapsed_s": 0.013453916
       },
       {
         "kind": "vacuity",
         "name": "s8_done",
         "checks": 2,
-        "elapsed_s": 0.028483249
+        "elapsed_s": 0.028093624999999997
       },
       {
         "kind": "vacuity",
         "name": "s8_item",
         "checks": 2,
-        "elapsed_s": 0.029983834
+        "elapsed_s": 0.027767833999999998
       },
       {
         "kind": "vacuity",
         "name": "s9",
         "checks": 1,
-        "elapsed_s": 0.014582458
+        "elapsed_s": 0.013267584
       },
       {
         "kind": "vacuity",
         "name": "session",
         "checks": 1,
-        "elapsed_s": 0.198701125
+        "elapsed_s": 0.369981458
       },
       {
         "kind": "vacuity",
         "name": "set_flag",
         "checks": 1,
-        "elapsed_s": 0.014352875
+        "elapsed_s": 0.014987375
       },
       {
         "kind": "vacuity",
         "name": "start",
         "checks": 1,
-        "elapsed_s": 0.013667833
+        "elapsed_s": 0.013897209
       },
       {
         "kind": "vacuity",
         "name": "tick_notify",
         "checks": 3,
-        "elapsed_s": 0.04266125
+        "elapsed_s": 0.046931791
       }
     ]
   },
@@ -15362,4 +15554,4 @@
 }
 
 # exit code: 0
-# wall time: 104.8 s
+# wall time: 112.0 s

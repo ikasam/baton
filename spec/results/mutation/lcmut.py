@@ -22,7 +22,7 @@ VARIANTS = [("run", 1, 8), ("e3w", 1, 8), ("e5", 1, 8), ("off", 1, 8), ("s6", 1,
             ("away", 1, 8), ("e2", 2, 6), ("s6b", 2, 6), ("run", 2, 6)]
 STAGES = {"A": [("run", 1, 8)], "B": [v for v in VARIANTS if v[1] == 1 and v[0] != "run"],
           "C": [("e2", 2, 6), ("s6b", 2, 6)], "A2": [("run", 1, 8)], "R": [("run", 1, 8), ("e3w", 1, 8), ("s6", 1, 8), ("away", 1, 8)],
-          "J": [v for v in VARIANTS if v[1] == 1]}
+          "J": [v for v in VARIANTS if v[1] == 1], "K": [v for v in VARIANTS if v[1] == 1], "L": [("off", 1, 8), ("s6", 1, 8)]}
 JOBS = int(os.environ.get("LCJOBS", "2"))  # load limit: at most 2 fslc processes at once
 SHARD = 25
 

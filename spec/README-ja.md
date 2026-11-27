@@ -153,14 +153,17 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_trig_on_s9、P_trig_off_e7、P_trig_running、P_collector_with_trigger | 付録 A S9、E7、away、O8 | proved |
 | P_e3_exit、P_e3_timeout_only_unstopped | 付録 A E3 | proved |
 | P_away_skips_e5、P_shutdown_end、P_away_state | 付録 A away mode | proved |
-| P_s6_exit (return -> running、day start -> S7)、P_s6_no_record、P_s6_complete | 付録 A S6、return | proved |
+| P_s6_exit (return -> running、day start -> S7)、P_s6_no_record、P_s6_complete (S6 が stopped のまま残す worker は 3 回失敗して REPORT されたもの) | 付録 A S6、return | proved |
+| P_s6_reported_after_three: S6 が stopped の worker をあきらめるのは失敗 3 回のときだけ。P_s6_fresh: S2 が失敗回数と REPORT をリセットする | 付録 A S2、S6 | proved |
 | P_handoff_written_e6、P_handoff_consumed_s8、P_handoff_before_s9 | 付録 A E6、S8、K、R12 | proved |
-| P_no_midday_rollover、P_rpend_consumed、P_rpend_set | 3.2 Orchestrator、O2、S7 | proved |
+| P_no_midday_rollover、P_rpend_consumed、P_rpend_set、P_s7_consumes_rpend (S7 と allowed での rollover が保留中の rollover を消す) | 3.2 Orchestrator、O2、S7 | proved |
 | P_stopped_absent、P_mark_stopped: stopped になるのは absent を確認した後で、E3 / S6 の中だけ | 付録 A E3、E4、S6 | proved |
 | P_adapter_stop: adapter stop は E3 で、STOP <k> を受けた idle の worker にだけ | 付録 A E3 | proved |
-| P_resume_stopped: resume するのは S6 だけ、stopped の session だけ、S2 の後 | 付録 A S6 | proved |
+| P_resume_stopped: resume するのは S6 だけ、stopped の session だけ、S2 の後。P_resume_idle: resume した session は idle で next の直前 | 付録 A S6、3.1 resume | proved |
+| P_absent_keeps_last: session が absent になる (crash、adapter stop) とき action は出ない | 付録 A E3 | proved |
 | P_notify: notify は idle の worker にだけ。E2 はレコードのもとで worker ごとに 1 回、tick は actionable のときだけ (生の入力で判定) | 3.1 tick、actionable、notify、E2 | proved |
-| P_can_issued: 手順 0 (レコードがあれば作業の CAN action を出さない) と、CAN は存在するときだけ | 3.2 手順 0、1 | proved |
+| P_can_issued: 手順 0 (レコードがあれば作業の CAN action を出さない)、CAN は存在するときだけ、かつ active で作業中かつ next の直前の session にだけ | 3.2 手順 0、1 | proved |
+| P_issue_ready、P_issued_ends_turn、P_turn_end: action を出すのは、ターン中で next の直前の active な session にだけ。WAIT / STOP / ROLLOVER はターンを終え、作業の CAN は作業を始め、ターンを終えるのは next だけ | 3.2、3.3 | proved |
 | P_stop_kind、P_stop_kind_away | 3.2 手順 0、E1 | proved |
 | P_wait_reason: WAIT は wake source があり、作業の CAN も、レコードも、rollover の理由もないときだけ | 3.2 手順 4、R11(1) | proved |
 | P_roll_reason: rollover は理由 1 / 2 のときだけで、作業の CAN やレコードがあるときは出さない。根拠がなければ数えない | 3.2 手順 1-3、R13 | proved |
@@ -209,7 +212,7 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 | `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10 (spec の修正後に全数を再実行。組み込みカタログは変更した action だけに絞れない) | 1062 (全数) | 609 | 57.3 %。新しい ghost `op` の mutant 289 個 (うち 113 個 killed) を除くと 773 個中 496 個 = 64.2 % (spec の修正前は 784 個中 65.1 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 | 265 (全数) | 239 | 90.2 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 840 個のうち 820 個を判定 | 820 | 643 | 78.4 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 840 個のうち 820 個を判定 | 820 | 699 | 85.2 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` は変異後のモデルの invariant、`trans`、reachable、`leadsTo` を
 検査する。deadlock は警告にとどまるので、ステップを無効にする mutant を殺せるのは
@@ -262,7 +265,29 @@ worker 1 つの variant (深さ 8) で判定する。段階 B は生き残りを
 killed 3)。最終表 (`round3/merged-final.json`、`results/mutation/combine.py` が作る)
 は、現在のカタログの各 mutant について最新の有効な判定を取る: 第 3 回、なければ
 再実行、なければ初回 (カタログをまたいだ mutant の対応は、持ち主、演算子、元の行、
-新しい行で取る)。43 件が第 3 回、131 件が再実行、646 件が初回から来る。
+新しい行で取る)。
+
+**第 4 回と第 5 回: 生き残りの分類の監査。** さらなるレビューで、liveness のみと
+分類した生き残りが禁じられた振る舞いを足しうることがわかった (m693 / m695 は失敗 1、
+2 回で `done6` を立て、S6 が早く終わる。m170 / m179 は idle や absent の worker に
+作業の CAN を出す)。liveness のみ (110)、深さ (8)、環境の部分集合 (19)、隠れ (1)、
+部分集合 (1) の生き残りをすべて監査し直し、振る舞いを足す場合が示した不足の安全性の
+性質を足した: `P_can_issued` は準備のできた session を求める。`P_issue_ready`、
+`P_issued_ends_turn`、`P_turn_end` は出すすべての action を扱う。`P_s6_complete` /
+`P_s6_reported_after_three` は S6 が worker をあきらめる前に失敗 3 回を求め、
+`P_s6_fresh` は S2 が回数をリセットすることを求める。`P_resume_idle`、
+`P_absent_keeps_last`、`P_s7_consumes_rpend`。第 4 回は生き残り 177 個すべてを
+作り直した worker 1 つの variant 6 つで再判定した (variant の実行 427 回): 53 個が
+killed。続いて off と S6 の variant に、古い S6 のカウンタ (前の day start で REPORT
+された `tries = 3` の worker) と作業中に crash した worker を持つ開始状態を与え、
+第 5 回はそれらの variant が届く生き残り 42 個を再判定した: さらに 3 個 killed (S2 が
+`tries` / `done6` をリセットしない、resume が `turn` をリセットしない)。177 個の
+うち 56 個が死に、残り 121 個はそれぞれ根拠つきで分類し直した
+(`results/mutation/lcclass2.py`)。以前の liveness のみ 110 個のうち、36 個が死に、
+31 個は liveness のみのまま (すべて `fair` の削除だけ)、27 個が部分集合、3 個が環境の
+部分集合、3 個が等価、2 個が包含になった。最終表は第 5 回から 42 件、第 4 回から 135
+件、第 3 回から 36 件、再実行から 105 件、初回から 502 件を取る
+(`round5/merged-final.json`。第 4、5 回の variant は `round5/`)。
 
 **生き残りの説明** (mutant ごとの一覧は生出力):
 
@@ -287,19 +312,18 @@ killed 3)。最終表 (`round3/merged-final.json`、`results/mutation/combine.py
   判断、学習済みの rule など)。足踏み 2 (Jev の Mid と closed set 外の LLM の回答
   が同じ手順に戻る。部分集合で、公平性のもとでは進む)。`set_jev` の guard の変更 4
   (`jev_on` は rule store が外れたときだけ読むので、他の手順で変えても等価)。
-- `lifecycle.fsl` (177、最終表): liveness のみ 110 (fair の削除、またはステップの
-  無効化 / 停滞。lifecycle の mutation の判定には `leadsTo` を入れていない。約 800
-  個には遅すぎるため。同じステップは深さ上限つきの `leadsTo` 実行が扱う。`s7` が
-  `rpend` を残す、`e1` / `s2` が `nt` / `tries` / `done6` を古いまま残す、を含む)、
-  環境の部分集合 19、ghost のみ 13、等価または ghost 4 (`e2_notify` の書き込み。
-  `sr` があれば停止済みの worker に 2 回 notify できないので `nt` は冗長)、init
-  到達可能 8、`P_last_recorded` / `P_handoff_region` が殺す 7 (それを判定した初回の
-  後に追加)、欠陥 D1 に関係 6 (resume 後に古い最後の action が残る)、等価 5、共有
-  定義 2 (`stopk()` を `P_adapter_stop` も読んでいた。この性質は今は生の変数を
-  使う)、隠れ 1 (E4 -> off は orchestrator の死の辺でもある)、部分集合 1、小さな穴 1
-  (resume した session の adapter state を述べる性質がない)。初回の判定はその回の
-  variant と性質を使ったので、それらの mutant については kill rate は現在のモデルに
-  対する下限。
+- `lifecycle.fsl` (121、最終表。それぞれの根拠は
+  `results/mutation/lifecycle-mutation-summary.txt`): liveness のみ 31 (`fair` を
+  外すだけで遷移は足さない)、部分集合 29 (guard が厳しくなる、証明済みの invariant の
+  もとで満たせなくなる、またはステップが効果を失って停滞する。できることが減るだけ)、
+  環境の部分集合 21 (fair にならない環境 action、または次の context や handoff の
+  項目のような自由な選択を制限する)、ghost のみ 17、等価 12 (証明済みの invariant
+  から論じる。例: `sr` があれば `nt` は冗長、E3 では idle の active な worker はすでに
+  STOP <k> を持つ)、init 到達可能 6、包含 4 (足した遷移は、ghost を除き同じ状態で
+  `orch_dies` や `done` によりすでにある)、許容 1 (resume 後に古い最後の action が残る。
+  E3 は STOP の種類を見て、レコードの実体は見ない)。spec が禁じる遷移を足す生き残りは
+  ない。以前の回の判定はその回の variant と性質を使ったので、それらの mutant については
+  kill rate は下限。
 
 ## 既知の制限と抽象化
 

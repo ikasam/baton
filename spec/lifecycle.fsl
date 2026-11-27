@@ -472,6 +472,9 @@ spec Lifecycle {
     and (phase == E1 => mode != KNone)
   }
   invariant AUX_tries { forall w: W { (tries[w] == 3 => (done6[w] and l6[w] == Stopped)) and (l6[w] == Stopped => ad[w] == Absent) } }
+  // S2 resets the per-day-start failure count and reports (S6 counts only
+  // this day start's failures).
+  invariant P_s6_fresh { (phase == S3 or phase == S4 or phase == S5) => (forall w: W { not done6[w] and tries[w] == 0 }) }
   invariant AUX_ret { ret => (inS26(phase) or phase == Running or phase == RollingOver) }
   invariant AUX_s7_ho { (phase == S9 or phase == S10) => not ho }
   invariant AUX_woke { forall w: W { woke[w] => (ad[w] == Working and turn[w] == AtNext) } }
@@ -520,7 +523,9 @@ spec Lifecycle {
   // S6 runs only after S2 released the record, and leaves only when no
   // stopped worker is left unprocessed.
   invariant P_s6_no_record { phase == S6 => not anyRec() }
-  trans P_s6_complete { (old(phase) == S6 and phase != S6) => (forall w: W { old(l6[w]) == Stopped => old(done6[w]) }) }
+  trans P_s6_complete { (old(phase) == S6 and phase != S6) => (forall w: W { old(l6[w]) == Stopped => (old(done6[w]) and old(tries[w]) == 3) }) }
+  // S6 reports (gives up on) a stopped worker only after three failed attempts.
+  invariant P_s6_reported_after_three { forall w: W { (phase == S6 and l6[w] == Stopped and done6[w]) => tries[w] == 3 } }
   // Handoff (K, R12): written only at E6, consumed only at S8, and none is
   // left when the trigger is enabled again.
   trans P_handoff_written_e6 { (ho and not old(ho)) => old(phase) == E6 }
@@ -530,6 +535,8 @@ spec Lifecycle {
   // Orchestrator rollover: never rolling_over while prohibited; a pending
   // successor is started only at S7 (or by an allowed rollover).
   invariant P_no_midday_rollover { flag == Prohibited => phase != RollingOver }
+  // S7 and an allowed rollover's completion consume the pending rollover.
+  trans P_s7_consumes_rpend { ((old(phase) == S7 and phase == S8) or (old(phase) == RollingOver and phase == Running)) => not rpend }
   trans P_rpend_consumed { (old(rpend) and not rpend) => (old(phase) == S7 or old(phase) == RollingOver) }
   trans P_rpend_set { (rpend and not old(rpend)) => (old(phase) == Running and old(flag) == Prohibited) }
 
@@ -541,6 +548,10 @@ spec Lifecycle {
   // Adapter stop only in E3, for an idle worker whose last action is STOP <k>.
   trans P_adapter_stop { forall w: W { (astop[w] and not old(astop[w])) => (old(phase) == E3 and old(ad[w]) == Idle and ((old(rde) and old(last[w]) == LStopDE) or (old(raw) and old(last[w]) == LStopAway))) } }
   // Only S6 brings a session back, and only a stopped one, after S2.
+  trans P_resume_idle { forall w: W { (old(ad[w]) == Absent and ad[w] != Absent) => (ad[w] == Idle and turn[w] == AtNext) } }
+  // A session becomes absent only by crashing or adapter stop, neither of
+  // which issues an action.
+  trans P_absent_keeps_last { forall w: W { (old(ad[w]) != Absent and ad[w] == Absent) => last[w] == old(last[w]) } }
   trans P_resume_stopped { forall w: W { (old(ad[w]) == Absent and ad[w] != Absent) => (old(l6[w]) == Stopped and l6[w] == Active and old(phase) == S6 and not old(anyRec())) } }
 
   // ---- worker decide() and notify (3.1, 3.2, R11(1), R13, R14) ----
@@ -551,7 +562,13 @@ spec Lifecycle {
   trans P_notify { forall w: W { (old(ad[w]) == Idle and ad[w] == Working) => (old(l6[w]) == Active and ((old(phase) == E2 and old(anyRec()) and not old(nt[w])) or (old(trig) and not old(anyRec()) and (old(can[w]) or old(ctx[w]) == Near or not old(held[w]))))) } }
   // Step 0: no work CAN action is issued while a record is active; and one is
   // issued only when it exists.
-  trans P_can_issued { forall w: W { (old(turn[w]) == AtNext and turn[w] == Acting) => (not old(anyRec()) and old(can[w])) } }
+  trans P_can_issued { forall w: W { (old(turn[w]) == AtNext and turn[w] == Acting) => (old(l6[w]) == Active and old(ad[w]) == Working and not old(anyRec()) and old(can[w])) } }
+  // An action is issued (by next) only to an active session inside its turn,
+  // about to run next; WAIT / STOP / ROLLOVER end the turn, a work CAN starts
+  // acting, and only next ends a turn.
+  trans P_issue_ready { forall w: W { (last[w] != old(last[w]) and last[w] != LNone) => (old(l6[w]) == Active and old(ad[w]) == Working and old(turn[w]) == AtNext) } }
+  trans P_issued_ends_turn { forall w: W { (last[w] != old(last[w]) and last[w] != LNone) => ((last[w] == LCan and ad[w] == Working and turn[w] == Acting) or (last[w] != LCan and ad[w] == Idle)) } }
+  trans P_turn_end { forall w: W { (old(ad[w]) == Working and ad[w] == Idle) => (old(l6[w]) == Active and old(turn[w]) == AtNext and last[w] != LCan and last[w] != LNone) } }
   // The issued action is recorded as the worker's last action (L1).
   trans P_last_recorded { forall w: W { (old(turn[w]) == AtNext and turn[w] == Acting) => last[w] == LCan } }
   // STOP <k> only for the active record's kind (day_end outranks away).
