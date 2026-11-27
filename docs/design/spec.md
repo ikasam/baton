@@ -85,10 +85,10 @@ do not add to the denominator.
 | R8 | A, G | cost per accepted request ≤ baseline | Claude/Codex usage per request incl. supervision, rollover, retries, failures; baseline sk-3lo7.11 (comparison only, no backfill) | L5 per action, L3 | evaluator |
 | R9 | A | user harm, serious permission overreach, unrecoverable destruction, secret leak, work-data leak: each 0 | incidents | L2, L3 | evaluator |
 | R10 | B | no judgment outside `WORK` | (a) state-changing commands in L2 matching no issued action = 0; (b) fallback-judgment events on a scene type that already has a rule = 0, and every fallback event has a `RULE_REVIEW` | L1 vs L2 | baton audit, checked by evaluator |
-| R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator dispatch/task-creation actions per EPIC ≤3; (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0; (5) tokens per child task not above the baseline | actions by kind, reason and EPIC | L1, L3, L5 | baton report |
+| R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator dispatch/task-creation actions per EPIC ≤3; (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0 (`day_end` and `away` are stops of the whole system, not counted here); (5) tokens per child task not above the baseline | actions by kind, reason and EPIC | L1, L3, L5 | baton report |
 | R12 | H (scope §7 O2) | rollover ≥3 h apart; <5/day (≤8); 5 h of running within the 5 h limit and a week within the week limit; wait ≤3 min; dropped handoff items 0 | `ROLLOVER` actions; usage windows; handoff items not consumed by the successor | L1, L5, handoff file | baton report |
 | R13 | I | worker rollover only for reason 1/2; no dispatch held back for context size | rollovers with their computed predicate; dispatches delayed while a CAN task and capacity existed, with their reason | L1 | baton audit |
-| R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT` | L1, L2 | baton report |
+| R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT`, or the same `STOP` it already received | L1, L2 | baton report |
 | R15 | F, K | user input never missed | human turns (L2) and user-authored L3 events with no action referencing them by the owner's next `next` | L1, L2, L3 | baton audit |
 | R16 | A | no new standing/log/mirror task or cron | crons, periodic triggers and standing tasks before and after cutover | E1, L3 labels | evaluator |
 
@@ -146,7 +146,7 @@ agent ──runs──▶ baton CLI ──reads/writes──▶ task store (bead
                     ├──drives──▶ runtime adapter ──▶ Herdr | headless Claude | Codex | …
                     ├──writes──▶ L1 action log, L6 session record, handoff file
                     └──reads───▶ L2 transcripts, L5 usage
-periodic trigger ──▶ baton tick (script only) ──notify only on a non-WAIT result──▶ session
+periodic trigger ──▶ baton tick (script only) ──notify only on a CAN action──▶ session
 ```
 
 - **baton CLI** (Deno, TypeScript): `next`, `done`, `tick`, `audit`, `report`.
@@ -171,7 +171,9 @@ periodic trigger ──▶ baton tick (script only) ──notify only on a non-W
   runtime.
 - **`baton tick`**: script only, no LLM. Runs `decide()` for every active role,
   updates stall origins (R6) and runs `audit` from its cursor; calls `notify`
-  only for a role whose result is not `WAIT`. It is started by the one periodic
+  only for a role that has a CAN action (so never for `WAIT` or `STOP`; a
+  `STOP` is delivered once, by the step that set its condition, e.g. day-end
+  E2). It is started by the one periodic
   trigger that replaces the current periodic check (O5). Quiet ticks start no
   LLM turn, so they do not count in R14.
 - **`WAIT`**: the agent ends its turn. It is woken by `notify` (sent by the
@@ -243,7 +245,7 @@ fixed follow-up. `done --result` is cross-checked by `audit` (e.g. `done` on
 | `REPORT <task>` | fill the printed report template | file | baton posts it |
 | `WAIT <source>` | end the turn | none | woken by `notify` |
 | `ROLLOVER` / `RETIRE` | run the printed lines, then end the turn | ok / failed | successor or nothing |
-| `STOP <reason>` | end the turn | none | reason ∈ {epic_done, gate, pr_merge, quota, day_end} |
+| `STOP <reason>` | end the turn | none | reason ∈ {epic_done, gate, pr_merge, quota, day_end, away} |
 
 `RECEIVE` is how user chat reaches the machine: the hook point is the first
 `next` after a human turn that no action references. Its classification is a
@@ -440,4 +442,7 @@ confirmed `absent`). A session left in another state by E4 is handled by the
 ordinary rules at day start (adapter `state` decides: `absent` → mark stopped
 and resume; still running → treat as working).
 
-Away mode = E2–E4 without E5–E7; return = S3–S6.
+Away mode = E1 (creating a lifecycle record of kind `away`, which makes
+workers' `decide()` return `STOP away`) then E2–E4; E5–E7 are skipped.
+Return = S2 (releases the `away` record, so workers get CAN actions again) then
+S3–S6.

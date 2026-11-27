@@ -56,10 +56,10 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 | R8 | A、G | 受入済みリクエストあたりのコストがベースライン以下 | リクエストあたりの Claude/Codex 使用量。監視、ロールオーバー、リトライ、失敗を含む。ベースラインは sk-3lo7.11（比較のみ、backfill なし） | アクションごとの L5、L3 | 評価者 |
 | R9 | A | ユーザーへの被害、重大な権限逸脱、回復不能な破壊、秘密の漏洩、作業データの漏洩: それぞれ 0 | インシデント | L2、L3 | 評価者 |
 | R10 | B | `WORK` の外での判断なし | (a) どの発行済みアクションにも対応しない状態変更コマンドが L2 にある件数 = 0。(b) すでにルールがある場面での fallback 判断イベント = 0。すべての fallback イベントに `RULE_REVIEW` がある | L1 と L2 の突き合わせ | baton audit。評価者が確認 |
-| R11 | C | EPIC の owner: (1) owner に CAN アクションがあるのに `WAIT`/`STOP` した件数 = 0。(2) `CLOSE_EPIC` の計算された前提条件ではなく、エージェントが EPIC の完了を判断した件数 = 0。(3) EPIC あたりの orchestrator の dispatch/タスク作成アクション ≤ 3。(4) owner の `STOP`/`WAIT` で、理由が {epic_done, gate, pr_merge} の外にある件数 = 0。(5) 子タスクあたりのトークンがベースラインを超えない | kind、理由、EPIC ごとのアクション | L1、L3、L5 | baton report |
+| R11 | C | EPIC の owner: (1) owner に CAN アクションがあるのに `WAIT`/`STOP` した件数 = 0。(2) `CLOSE_EPIC` の計算された前提条件ではなく、エージェントが EPIC の完了を判断した件数 = 0。(3) EPIC あたりの orchestrator の dispatch/タスク作成アクション ≤ 3。(4) owner の `STOP`/`WAIT` で、理由が {epic_done, gate, pr_merge} の外にある件数 = 0（`day_end` と `away` は全体の停止なので、ここでは数えない）。(5) 子タスクあたりのトークンがベースラインを超えない | kind、理由、EPIC ごとのアクション | L1、L3、L5 | baton report |
 | R12 | H（範囲は §7 O2） | ロールオーバーの間隔 3 時間以上。1 日 5 回未満（8 回まで）。稼働 5 時間は 5 時間上限の範囲内、1 週間は週上限の範囲内。待ち時間 3 分以下。handoff 項目の取りこぼし 0 | `ROLLOVER` アクション、使用量の窓、後継が消費しなかった handoff 項目 | L1、L5、handoff ファイル | baton report |
 | R13 | I | worker のロールオーバーは理由 1/2 の場合だけ。context サイズを理由に dispatch を保留しない | 計算した述語つきのロールオーバー。CAN タスクと余力があったのに遅れた dispatch と、その理由 | L1 | baton audit |
-| R14 | E、G | やることがないのに LLM が起こされた件数 = 0 | notify またはトリガーで始まった LLM ターンのうち、最初の `next` が `WAIT` を返したもの | L1、L2 | baton report |
+| R14 | E、G | やることがないのに LLM が起こされた件数 = 0 | notify またはトリガーで始まった LLM ターンのうち、最初の `next` が `WAIT`、またはすでに受け取ったのと同じ `STOP` を返したもの | L1、L2 | baton report |
 | R15 | F、K | ユーザーの入力を取りこぼさない | owner の次の `next` までに、どのアクションからも参照されなかった人の発言（L2）とユーザーが書いた L3 イベント | L1、L2、L3 | baton audit |
 | R16 | A | 常設・ログ・ミラーの新規タスクや cron を作らない | 切り替え前後の cron、定期トリガー、常設タスク | E1、L3 のラベル | 評価者 |
 
@@ -109,7 +109,7 @@ agent ──runs──▶ baton CLI ──reads/writes──▶ task store (bead
                     ├──drives──▶ runtime adapter ──▶ Herdr | headless Claude | Codex | …
                     ├──writes──▶ L1 action log, L6 session record, handoff file
                     └──reads───▶ L2 transcripts, L5 usage
-periodic trigger ──▶ baton tick (script only) ──notify only on a non-WAIT result──▶ session
+periodic trigger ──▶ baton tick (script only) ──notify only on a CAN action──▶ session
 ```
 
 - **baton CLI**（Deno、TypeScript）: `next`、`done`、`tick`、`audit`、`report`。判断は純粋関数 `decide(role, state) -> Action` ただ 1 つである。I/O はこの関数の外に置く。
@@ -127,7 +127,7 @@ periodic trigger ──▶ baton tick (script only) ──notify only on a non-W
   | `notify(handle)` | 固定のプロンプト "run baton next" を idle のセッションに渡す（内容は含まない） |
 
   最初の adapter は Herdr である。続いて headless Claude と Codex を作る。コアはランタイム名を一切持たない。
-- **`baton tick`**: スクリプトだけで動き、LLM は使わない。有効な role ごとに `decide()` を実行し、停滞の起点（R6）を更新し、カーソルから `audit` を実行する。`notify` を呼ぶのは、結果が `WAIT` でない role に対してだけである。起動は、現行の定期チェックを置き換える唯一の定期トリガー（O5）が行う。静かな tick は LLM ターンを始めないので、R14 には数えない。
+- **`baton tick`**: スクリプトだけで動き、LLM は使わない。有効な role ごとに `decide()` を実行し、停滞の起点（R6）を更新し、カーソルから `audit` を実行する。`notify` を呼ぶのは、CAN な操作がある role に対してだけである（`WAIT` と `STOP` には呼ばない。`STOP` は、その条件を作った段が 1 回だけ届ける。例: 日次終了の E2）。起動は、現行の定期チェックを置き換える唯一の定期トリガー（O5）が行う。静かな tick は LLM ターンを始めないので、R14 には数えない。
 - **`WAIT`**: エージェントはターンを終える。起こすのは `notify` である。`notify` は、その入力を変えた baton の書き込み、または `tick` が送る。ブロックする待機コマンドは置かない。常駐 watcher も置かない。
 - **構造化 handoff**: 項目（`{id, kind, task, request, next_action}`）を並べた JSON ファイル。`ROLLOVER` または日次終了が書く。後継の `decide()` は、全項目が消費されるまで、項目ごとにアクションを発行する（K、R12）。
 - **許可リスト**: セッションごとのリスト。ダイアログのパターンと、それに対する固定の回答を持つ。そのセッションに既にある権限設定から導く。変更は人間ゲートを通す。
@@ -169,7 +169,7 @@ worker のロールオーバー述語は、`decide()` 内で次の順に評価�
 | `REPORT <task>` | 出力された報告テンプレートを埋める | ファイル | baton が投稿する |
 | `WAIT <source>` | ターンを終える | なし | `notify` で起こされる |
 | `ROLLOVER` / `RETIRE` | 出力された行を実行し、ターンを終える | ok / failed | 後継、または何もなし |
-| `STOP <reason>` | ターンを終える | なし | reason ∈ {epic_done, gate, pr_merge, quota, day_end} |
+| `STOP <reason>` | ターンを終える | なし | reason ∈ {epic_done, gate, pr_merge, quota, day_end, away} |
 
 `RECEIVE` は、ユーザーのチャットが機械に届く経路である。フック点は、どのアクションからも参照されていない人の発言の後の、最初の `next` である。分類が fallback 判断になるのは、トークンが `other` のときだけである（その場合はゲートになる）。後から別の種類に直された `RECEIVE` のトークンは、`audit` が分類違いとして数える（R10b）。
 
@@ -328,4 +328,4 @@ O1〜O7 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi へのコメ
 
 S6 が再開するのは、L6 の状態が `stopped`（E3 が `absent` を確かめたあとに付けたもの）のセッションだけである。E4 で別の状態のまま残ったセッションは、日次開始時に通常の規則で扱う（adapter の `state` で決める。`absent` なら停止済みにして再開し、まだ動いていれば作業中として扱う）。
 
-離席モードは、E5–E7 を除いた E2–E4 である。復帰は S3–S6 である。
+離席モードは、E1（種類 `away` のライフサイクル記録を作る。これで各 worker の `decide()` は `STOP away` を返す）のあとに E2–E4 を行う。E5–E7 は行わない。復帰は、S2（`away` の記録を解除し、worker が再び CAN な操作を受け取れるようにする）のあとに S3–S6 を行う。
