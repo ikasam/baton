@@ -161,6 +161,7 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_adapter_stop: adapter stop は E3 で、STOP <k> を受けた idle の worker にだけ | 付録 A E3 | proved |
 | P_resume_stopped: resume するのは S6 だけ、stopped の session だけ、S2 の後。P_resume_idle: resume した session は idle で next の直前 | 付録 A S6、3.1 resume | proved |
 | P_absent_keeps_last: session が absent になる (crash、adapter stop) とき action は出ない | 付録 A E3 | proved |
+| ghost `lop` / `low` (各ステップが実行した操作とその worker。L1 の記録に相当) に対する操作の契約: P_op_tick_notify、P_op_e2_notify (notify は active で idle の session にだけ。tick は actionable でレコードがないときだけ。E2 は 1 回だけで、このレコードの STOP <k> の後は出さない)、P_op_adapter_stop、P_op_resume、P_op_mark、P_op_issue、P_op_issue_kind、P_op_done、P_op_env_crash、P_op_begin、P_op_recorded (各ステップは操作を記録する)、P_step_table (day start / day end の各ステップは自分の phase から付録 A が示す phase に移る。phase 内の操作は phase を変えない) | 付録 A、3.1 notify / stop / resume、3.2 | proved |
 | P_notify: notify は idle の worker にだけ。E2 はレコードのもとで worker ごとに 1 回、tick は actionable のときだけ (生の入力で判定) | 3.1 tick、actionable、notify、E2 | proved |
 | P_can_issued: 手順 0 (レコードがあれば作業の CAN action を出さない)、CAN は存在するときだけ、かつ active で作業中かつ next の直前の session にだけ | 3.2 手順 0、1 | proved |
 | P_issue_ready、P_issued_ends_turn、P_turn_end: action を出すのは、ターン中で next の直前の active な session にだけ。WAIT / STOP / ROLLOVER はターンを終え、作業の CAN は作業を始め、ターンを終えるのは next だけ | 3.2、3.3 | proved |
@@ -212,7 +213,7 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 | `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10 (spec の修正後に全数を再実行。組み込みカタログは変更した action だけに絞れない) | 1062 (全数) | 609 | 57.3 %。新しい ghost `op` の mutant 289 個 (うち 113 個 killed) を除くと 773 個中 496 個 = 64.2 % (spec の修正前は 784 個中 65.1 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 | 265 (全数) | 239 | 90.2 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 840 個のうち 820 個を判定 | 820 | 699 | 85.2 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 1013 個 (操作の ghost の前は 840 個) のうち 991 個を判定 | 991 | 880 | 88.8 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` は変異後のモデルの invariant、`trans`、reachable、`leadsTo` を
 検査する。deadlock は警告にとどまるので、ステップを無効にする mutant を殺せるのは
@@ -289,6 +290,24 @@ killed。続いて off と S6 の variant に、古い S6 のカウンタ (前�
 件、第 3 回から 36 件、再実行から 105 件、初回から 502 件を取る
 (`round5/merged-final.json`。第 4、5 回の variant は `round5/`)。
 
+**第 6 回と第 7 回: 操作を明示的な出来事として扱う。** レビューで、状態の変化に
+対して書いた性質は、その変化を起こさない操作を見逃すことがわかった: m394 は E2 に
+作業中の session へ notify させた (Idle -> Working の変化がないので `P_notify` が
+効かない)。summary はそれを `done` に包含されるとしていた。今は各 action が、実行
+した操作とその worker を ghost `lop` / `low` に記録し (L1 と同じ)、各操作の前提と
+効果をその ghost に対して述べる (上の操作の契約の行)。day start / day end の
+ステップ表も含む。ghost `astop` は外した (`lop == OE3Stop` に置き換え)。カタログを
+作り直した (`round6/catalog4.json`、1013 個。42 値の `lop` の enum は `Phase` と
+同様に、前後と `ONone` に抽出)。第 6 回は fair 以外の生き残り 110 個と、新しいか
+未判定の 175 個を、各 action に届く variant と、より安い深さ 6 の running の
+variant (`run-w1-d6`。E2 の notify に届くように) で再判定した: 133 個 killed。
+`P_op_recorded` とステップ表の phase 内の規則を足した後、第 7 回は生き残った `lop` の
+mutant 49 個を再判定した: 49 個すべて killed。最終表 (`round7/merged-final.json`)
+は第 7 回から 49 件、第 6 回から 205 件、第 5 回から 21 件、第 4 回から 74 件、第 3 回
+から 36 件、再実行から 105 件、初回から 501 件を取る。前回根拠つきで分類した生き残り
+121 個のうち、20 個が今は死ぬ (包含 4 個すべて、等価としていた `done` の 4 個、部分
+集合 11 個、環境の部分集合 1 個)。3 個は `astop` とともに消えた。
+
 **生き残りの説明** (mutant ごとの一覧は生出力):
 
 - `task.fsl` (453、spec の修正と `op` の ghost の後): `results/mutation/explain.py` で分類。生き残りごとに変異後の
@@ -312,18 +331,18 @@ killed。続いて off と S6 の variant に、古い S6 のカウンタ (前�
   判断、学習済みの rule など)。足踏み 2 (Jev の Mid と closed set 外の LLM の回答
   が同じ手順に戻る。部分集合で、公平性のもとでは進む)。`set_jev` の guard の変更 4
   (`jev_on` は rule store が外れたときだけ読むので、他の手順で変えても等価)。
-- `lifecycle.fsl` (121、最終表。それぞれの根拠は
+- `lifecycle.fsl` (111、最終表。それぞれの根拠は
   `results/mutation/lifecycle-mutation-summary.txt`): liveness のみ 31 (`fair` を
-  外すだけで遷移は足さない)、部分集合 29 (guard が厳しくなる、証明済みの invariant の
-  もとで満たせなくなる、またはステップが効果を失って停滞する。できることが減るだけ)、
-  環境の部分集合 21 (fair にならない環境 action、または次の context や handoff の
-  項目のような自由な選択を制限する)、ghost のみ 17、等価 12 (証明済みの invariant
-  から論じる。例: `sr` があれば `nt` は冗長、E3 では idle の active な worker はすでに
-  STOP <k> を持つ)、init 到達可能 6、包含 4 (足した遷移は、ghost を除き同じ状態で
-  `orch_dies` や `done` によりすでにある)、許容 1 (resume 後に古い最後の action が残る。
-  E3 は STOP の種類を見て、レコードの実体は見ない)。spec が禁じる遷移を足す生き残りは
-  ない。以前の回の判定はその回の variant と性質を使ったので、それらの mutant については
-  kill rate は下限。
+  外すだけで遷移は足さない)、ghost のみ 27 (`woke`、`chg`、`de_done`、`low` の
+  書き込み。どれも guard は読まない: `woke` / `chg` は R14 の性質だけ、`de_done` は
+  reachable だけ、`low` は操作の契約だけが読み、worker 1 つでは常に 0)、環境の部分
+  集合 20 (fair にならない環境 action や自由な選択を制限する)、部分集合 18 (guard が
+  厳しくなる、または証明済みの invariant のもとで満たせなくなる。ステップ表により、
+  停滞したステップが何もしない操作として通ることはもうない)、等価 8 (証明済みの
+  invariant から論じる)、init 到達可能 6、許容 1 (resume 後に古い最後の action が
+  残る。E3 は STOP の種類を見る)。述べた契約の外の操作をする生き残りはない。以前の回の
+  判定はその回の variant と性質を使ったので、それらの mutant については kill rate は
+  下限。
 
 ## 既知の制限と抽象化
 
@@ -357,7 +376,7 @@ killed。続いて off と S6 の variant に、古い S6 のカウンタ (前�
   モデルの `defer`、`undefer`、`drop` もそれに合わせて変えた。lifecycle の `sr`
   は、L1 が STOP ごとに記録するレコード id を表す。
 - ghost 変数 (task の `act`、`gone`、`rc`、`op`、routing の `by`、`tok`、request の
-  `received`、lifecycle の `astop`、`woke`、`chg`、`to4`、`de_done`、`ret_done`)
+  `received`、lifecycle の `lop`、`low`、`woke`、`chg`、`to4`、`de_done`、`ret_done`)
   はどの guard も読まない。`AUX_*` の invariant は帰納法の補助で、spec の性質では
   ない。
 

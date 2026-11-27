@@ -1,6 +1,6 @@
 # lifecycle mutation summary: final table (combine.py), every survivor justified (lcclass2.py)
-catalog 840, judged 820, killed 699, survived 121, not judged 20, kill rate 85.2 %
-survivor classes: {"init-reachable": 6, "ghost-only": 17, "subset": 29, "equivalent": 12, "env-subset": 21, "subsumed": 4, "liveness-only": 31, "allowed": 1}
+catalog 1013, judged 991, killed 880, survived 111, not judged 22, kill rate 88.8 %
+survivor classes: {"init-reachable": 6, "ghost-only": 27, "subset": 18, "equivalent": 8, "env-subset": 20, "liveness-only": 31, "allowed": 1}
 
 m1	init	init_enum_swap:Running->S10	phase = Running -> phase = S10	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
 m4	init	init_enum_swap:KNone->KDayEnd	mode = KNone -> mode = KDayEnd	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
@@ -8,120 +8,110 @@ m5	init	init_enum_swap:KNone->KAway	mode = KNone -> mode = KAway	init-reachable:
 m6	init	init_bool_flip	ret = false -> ret = true	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
 m9	init	init_enum_swap:Prohibited->Allowed	flag = Prohibited -> flag = Allowed	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
 m10	init	init_bool_flip	rpend = false -> rpend = true	init-reachable: the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)
-m33	init	init_bool_flip	de_done = false -> de_done = true	ghost-only: initial value of a ghost
-m34	init	init_bool_flip	ret_done = false -> ret_done = true	ghost-only: initial value of a ghost
-m68	def:actionable	enum_swap:DCan->DRoll	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DRoll or dec(w) == DRoll	subset: tick notifies for fewer decide() results (only ROLLOVER or only work CAN)
-m72	def:actionable	enum_swap:DRoll->DCan	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DCan or dec(w) == DCan	subset: tick notifies for fewer decide() results (only ROLLOVER or only work CAN)
-m77	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde or last[w] == LStopDE) or (raw and last[w] == LStopAway)	equivalent: in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop
-m78	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde and last[w] == LStopDE) or (raw or last[w] == LStopAway)	equivalent: in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop
-m94	env	assignment_remove	ctx[w] = x -> 	env-subset: the environment no longer changes ctx
-m102	crash	requires_remove	requires ad[w] != Absent -> 	equivalent: crashing an absent session changes only woke, which is already false (AUX_woke)
-m105	crash	enum_swap:Absent->Idle	requires ad[w] != Absent -> requires ad[w] != Idle	env-subset: crash restricted to fewer adapter states
-m120	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 and phase == E3 or phase == E4 or phase == E5 or phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m122	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 and phase == E5 or phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m123	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 and phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m124	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m126	orch_dies	enum_swap:E2->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E3 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m128	orch_dies	enum_swap:E3->E2	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E2 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m129	orch_dies	enum_swap:E3->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E4 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m131	orch_dies	enum_swap:E4->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E3 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m132	orch_dies	enum_swap:E4->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E5 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m134	orch_dies	enum_swap:E5->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E4 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m135	orch_dies	enum_swap:E5->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E6 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m137	orch_dies	enum_swap:E6->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E5	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m138	orch_dies	enum_swap:E6->E7	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E7	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m140	orch_dies	enum_swap:E7->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
-m141	orch_dies	enum_swap:E7->E8	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	subsumed: orch_dies in E8 has the same state effect as e8 (de_done is a ghost)
-m147	tick_notify	fair_remove	fair action tick_notify(w: W) { -> action tick_notify(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m163	tick_notify	assignment_remove	turn[w] = AtNext -> 	equivalent: an idle worker's turn is always AtNext already
-m165	tick_notify	assignment_remove	woke[w] = true -> 	ghost-only: writes only a ghost variable
-m166	tick_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only: writes only a ghost variable
-m167	tick_notify	assignment_remove	chg[w] = false -> 	ghost-only: writes only a ghost variable
-m168	tick_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only: writes only a ghost variable
-m169	next_can	fair_remove	fair action next_can(w: W) { -> action next_can(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m198	next_wait	fair_remove	fair action next_wait(w: W) { -> action next_wait(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m228	next_stop	fair_remove	fair action next_stop(w: W) { -> action next_stop(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m249	next_stop	enum_swap:DStopAway->DStopDE	requires dec(w) == DStopDE or dec(w) == DStopAway -> requires dec(w) == DStopDE or dec(w) == DStopDE	subset: STOP away is never issued: the away shutdown stalls until the timeout
-m276	next_roll	fair_remove	fair action next_roll(w: W) { -> action next_roll(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m304	next_roll	assignment_remove	ctx[w] = Unknown -> 	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
-m305	next_roll	enum_swap:Unknown->Far	ctx[w] = Unknown -> ctx[w] = Far	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
-m306	next_roll	enum_swap:Unknown->Near	ctx[w] = Unknown -> ctx[w] = Near	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
-m309	done	fair_remove	fair action done(w: W) { -> action done(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m310	done	requires_remove	requires ad[w] == Working and turn[w] == Acting -> 	equivalent: done outside Working/Acting only sets turn = AtNext on an absent worker (overwritten by resume) or is a no-op
-m314	done	andor_swap	requires ad[w] == Working and turn[w] == Acting -> requires ad[w] == Working or turn[w] == Acting	equivalent: as the requires removal: no observable change
-m351	begin_away	assignment_remove	ret = false -> 	equivalent: ret is read only at S6 and every path to S6 sets it
-m353	e1	fair_remove	fair action e1() { -> action e1() {	liveness-only: only a fairness assumption is removed; no transition is added
-m372	e1	assignment_remove	nt[w] = false -> 	subset: a stale nt only suppresses E2's notify of that worker (fewer notifies; the shutdown waits for the timeout)
-m374	e1	assignment_remove	chg[w] = true -> 	ghost-only: writes only a ghost variable
-m375	e1	bool_flip	chg[w] = true -> chg[w] = false	ghost-only: writes only a ghost variable
-m378	e2_notify	fair_remove	fair action e2_notify(w: W) { -> action e2_notify(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m383	e2_notify	enum_swap:E2->E3	requires phase == E2 -> requires phase == E3	subset: in E3 every idle active worker already has sr (it reached STOP under this record), so the moved notify is never enabled
-m387	e2_notify	eq_flip	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] != Active and ad[w] == Idle and not nt[w]	subset: a stopped worker is absent (P_stopped_absent), so the guard is unsatisfiable
-m391	e2_notify	not_remove	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Active and ad[w] == Idle and nt[w]	subset: notify only already-notified workers: fewer notifies
-m392	e2_notify	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Stopped and ad[w] == Idle and not nt[w]	subset: a stopped worker is absent, so the guard is unsatisfiable
-m394	e2_notify	enum_swap:Idle->Working	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Active and ad[w] == Working and not nt[w]	subsumed: notifying a working worker only sets turn = AtNext (what done does for an acting worker) plus the ghosts nt / woke / chg
-m398	e2_notify	assignment_remove	nt[w] = true -> 	equivalent: sr already keeps a worker that got STOP from a second notify, so nt is redundant
-m399	e2_notify	bool_flip	nt[w] = true -> nt[w] = false	equivalent: sr already keeps a worker that got STOP from a second notify, so nt is redundant
-m403	e2_notify	assignment_remove	turn[w] = AtNext -> 	equivalent: an idle worker's turn is always AtNext already
-m405	e2_notify	assignment_remove	woke[w] = true -> 	ghost-only: writes only a ghost variable
-m406	e2_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only: writes only a ghost variable
-m407	e2_notify	assignment_remove	chg[w] = false -> 	ghost-only: writes only a ghost variable
-m408	e2_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only: writes only a ghost variable
-m409	e2_done	fair_remove	fair action e2_done() { -> action e2_done() {	liveness-only: only a fairness assumption is removed; no transition is added
-m420	e2_done	andor_swap	requires forall w: W { ad[w] != Idle or nt[w] or sr[w] } -> requires forall w: W { ad[w] != Idle or nt[w] and sr[w] }	subset: E2 waits for a stricter condition: fewer transitions
-m427	e3_mark	fair_remove	fair action e3_mark(w: W) { -> action e3_mark(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m444	e3_stop	fair_remove	fair action e3_stop(w: W) { -> action e3_stop(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m450	e3_stop	enum_swap:E3->Running	requires phase == E3 -> requires phase == Running	subset: stopk needs a record, which never exists in running: never enabled
-m453	e3_stop	eq_flip	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] != Active and ad[w] == Idle and stopk(w)	subset: a stopped worker is absent, so an idle stopped worker does not exist: never enabled
-m457	e3_stop	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] == Stopped and ad[w] == Idle and stopk(w)	subset: as above: never enabled
-m460	e3_stop	assignment_remove	ad[w] = Absent -> 	subset: adapter stop has no effect on the adapter: E3 stalls until the timeout
-m461	e3_stop	enum_swap:Absent->Idle	ad[w] = Absent -> ad[w] = Idle	subset: adapter stop has no effect on the adapter: E3 stalls until the timeout
-m463	e3_stop	assignment_remove	astop[w] = true -> 	ghost-only: writes only a ghost variable
-m464	e3_stop	bool_flip	astop[w] = true -> astop[w] = false	ghost-only: writes only a ghost variable
-m465	e3_complete	fair_remove	fair action e3_complete() { -> action e3_complete() {	liveness-only: only a fairness assumption is removed; no transition is added
-m499	e4	fair_remove	fair action e4() { -> action e4() {	liveness-only: only a fairness assumption is removed; no transition is added
-m511	e4	enum_swap:Away->Off	phase = if mode == KAway then Away else E5 -> phase = if mode == KAway then Off else E5	subsumed: E4 -> off with the same state already happens through orch_dies
-m516	e5	fair_remove	fair action e5() { -> action e5() {	liveness-only: only a fairness assumption is removed; no transition is added
-m521	e5	enum_swap:E5->E6	requires phase == E5 -> requires phase == E6	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m523	e5	assignment_remove	phase = E6 -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m524	e5	enum_swap:E6->E5	phase = E6 -> phase = E5	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m527	e6	fair_remove	fair action e6(items: Bool) { -> action e6(items: Bool) {	liveness-only: only a fairness assumption is removed; no transition is added
-m532	e6	enum_swap:E6->E7	requires phase == E6 -> requires phase == E7	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m538	e6	assignment_remove	ho = ho or items -> 	env-subset: items is a free choice: writing no handoff is already possible
-m539	e6	andor_swap	ho = ho or items -> ho = ho and items	env-subset: items is a free choice: writing no handoff is already possible
-m540	e7	fair_remove	fair action e7() { -> action e7() {	liveness-only: only a fairness assumption is removed; no transition is added
-m545	e7	enum_swap:E7->E8	requires phase == E7 -> requires phase == E8	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m555	e8	fair_remove	fair action e8() { -> action e8() {	liveness-only: only a fairness assumption is removed; no transition is added
-m560	e8	enum_swap:E8->E7	requires phase == E8 -> requires phase == E7	subsumed: E7 -> off with the same state already happens through orch_dies (de_done is a ghost)
-m562	e8	assignment_remove	phase = Off -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m566	e8	assignment_remove	de_done = true -> 	ghost-only: writes only a ghost variable
-m567	e8	bool_flip	de_done = true -> de_done = false	ghost-only: writes only a ghost variable
-m573	start	enum_swap:Off->S1	requires phase == Off -> requires phase == S1	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m574	start	assignment_remove	phase = S1 -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m575	start	enum_swap:S1->Off	phase = S1 -> phase = Off	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m578	start	assignment_remove	ret = false -> 	equivalent: ret is read only at S6 and every path to S6 sets it
-m592	s1	fair_remove	fair action s1() { -> action s1() {	liveness-only: only a fairness assumption is removed; no transition is added
-m598	s1	enum_swap:S1->S2	requires phase == S1 -> requires phase == S2	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m599	s1	assignment_remove	phase = S2 -> 	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m601	s1	enum_swap:S2->S1	phase = S2 -> phase = S1	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
-m603	s2	fair_remove	fair action s2() { -> action s2() {	liveness-only: only a fairness assumption is removed; no transition is added
-m626	s3	fair_remove	fair action s3() { -> action s3() {	liveness-only: only a fairness assumption is removed; no transition is added
-m637	s4	fair_remove	fair action s4() { -> action s4() {	liveness-only: only a fairness assumption is removed; no transition is added
-m648	s5	fair_remove	fair action s5() { -> action s5() {	liveness-only: only a fairness assumption is removed; no transition is added
-m659	s6_resume	fair_remove	fair action s6_resume(w: W, ok: Bool) { -> action s6_resume(w: W, ok: Bool) {	liveness-only: only a fairness assumption is removed; no transition is added
-m682	s6_resume	assignment_remove	last[w] = if ok then LNone else last[w] -> 	allowed: a stale last action survives a resume; E3 checks the STOP's kind, not its record instance, so the spec allows treating it as STOP <k> (and the worker is idle anyway)
-m688	s6_resume	assignment_remove	astop[w] = if ok then false else astop[w] -> 	ghost-only: writes only a ghost variable
-m697	s6_reconcile	fair_remove	fair action s6_reconcile(w: W) { -> action s6_reconcile(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
-m721	s6_done	fair_remove	fair action s6_done() { -> action s6_done() {	liveness-only: only a fairness assumption is removed; no transition is added
-m737	s6_done	enum_swap:Absent->Working	requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad -> requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad	subset: s6_done waits for a stricter condition
-m746	s7	fair_remove	fair action s7() { -> action s7() {	liveness-only: only a fairness assumption is removed; no transition is added
-m759	s8_item	fair_remove	fair action s8_item() { -> action s8_item() {	liveness-only: only a fairness assumption is removed; no transition is added
-m766	s8_item	requires_remove	requires ho -> 	equivalent: consuming a handoff item when there is none changes nothing
-m770	s8_done	fair_remove	fair action s8_done() { -> action s8_done() {	liveness-only: only a fairness assumption is removed; no transition is added
-m784	s9	fair_remove	fair action s9() { -> action s9() {	liveness-only: only a fairness assumption is removed; no transition is added
-m798	s10	fair_remove	fair action s10() { -> action s10() {	liveness-only: only a fairness assumption is removed; no transition is added
-m829	orch_rollover_done	fair_remove	fair action orch_rollover_done() { -> action orch_rollover_done() {	liveness-only: only a fairness assumption is removed; no transition is added
-m835	orch_rollover_done	assignment_remove	phase = Running -> 	subset: the rollover never completes: a stall
-m836	orch_rollover_done	enum_swap:Running->RollingOver	phase = Running -> phase = RollingOver	subset: the rollover never completes: a stall
+m32	init	init_bool_flip	de_done = false -> de_done = true	ghost-only: initial value of a ghost
+m33	init	init_bool_flip	ret_done = false -> ret_done = true	ghost-only: initial value of a ghost
+m70	def:actionable	enum_swap:DCan->DRoll	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DRoll or dec(w) == DRoll	subset: tick notifies for fewer decide() results (only ROLLOVER or only work CAN)
+m74	def:actionable	enum_swap:DRoll->DCan	def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll -> def actionable(w: W) = dec(w) == DCan or dec(w) == DCan	subset: tick notifies for fewer decide() results (only ROLLOVER or only work CAN)
+m79	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde or last[w] == LStopDE) or (raw and last[w] == LStopAway)	equivalent: in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop
+m80	def:stopk	andor_swap	def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway) -> def stopk(w: W) = (rde and last[w] == LStopDE) or (raw or last[w] == LStopAway)	equivalent: in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop
+m96	env	assignment_remove	ctx[w] = x -> 	env-subset: the environment no longer changes ctx
+m107	env	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m108	crash	requires_remove	requires ad[w] != Absent -> 	equivalent: crashing an absent session changes only woke, which is already false (AUX_woke)
+m122	crash	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m131	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 and phase == E3 or phase == E4 or phase == E5 or phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m133	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 and phase == E5 or phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m134	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 and phase == E	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m135	orch_dies	andor_swap	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m137	orch_dies	enum_swap:E2->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E3 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m139	orch_dies	enum_swap:E3->E2	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E2 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m140	orch_dies	enum_swap:E3->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E4 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m142	orch_dies	enum_swap:E4->E3	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E3 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m143	orch_dies	enum_swap:E4->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E5 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m145	orch_dies	enum_swap:E5->E4	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E4 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m146	orch_dies	enum_swap:E5->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E6 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m148	orch_dies	enum_swap:E6->E5	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E5	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m149	orch_dies	enum_swap:E6->E7	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E7	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m151	orch_dies	enum_swap:E7->E6	requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 -> requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6	env-subset: restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire
+m162	tick_notify	fair_remove	fair action tick_notify(w: W) { -> action tick_notify(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m178	tick_notify	assignment_remove	turn[w] = AtNext -> 	equivalent: an idle worker's turn is always AtNext already
+m180	tick_notify	assignment_remove	woke[w] = true -> 	ghost-only: writes only a ghost variable
+m181	tick_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only: writes only a ghost variable
+m182	tick_notify	assignment_remove	chg[w] = false -> 	ghost-only: writes only a ghost variable
+m183	tick_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only: writes only a ghost variable
+m188	tick_notify	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m189	next_can	fair_remove	fair action next_can(w: W) { -> action next_can(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m222	next_can	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m223	next_wait	fair_remove	fair action next_wait(w: W) { -> action next_wait(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m257	next_wait	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m258	next_stop	fair_remove	fair action next_stop(w: W) { -> action next_stop(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m279	next_stop	enum_swap:DStopAway->DStopDE	requires dec(w) == DStopDE or dec(w) == DStopAway -> requires dec(w) == DStopDE or dec(w) == DStopDE	subset: STOP away is never issued: the away shutdown stalls until the timeout
+m310	next_stop	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m311	next_roll	fair_remove	fair action next_roll(w: W) { -> action next_roll(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m339	next_roll	assignment_remove	ctx[w] = Unknown -> 	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
+m340	next_roll	enum_swap:Unknown->Far	ctx[w] = Unknown -> ctx[w] = Far	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
+m341	next_roll	enum_swap:Unknown->Near	ctx[w] = Unknown -> ctx[w] = Near	env-subset: the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway
+m348	next_roll	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m349	done	fair_remove	fair action done(w: W) { -> action done(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m364	done	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m400	begin_away	assignment_remove	ret = false -> 	equivalent: ret is read only at S6 and every path to S6 sets it
+m406	e1	fair_remove	fair action e1() { -> action e1() {	liveness-only: only a fairness assumption is removed; no transition is added
+m425	e1	assignment_remove	nt[w] = false -> 	subset: a stale nt only suppresses E2's notify of that worker (fewer notifies; the shutdown waits for the timeout)
+m427	e1	assignment_remove	chg[w] = true -> 	ghost-only: writes only a ghost variable
+m428	e1	bool_flip	chg[w] = true -> chg[w] = false	ghost-only: writes only a ghost variable
+m435	e2_notify	fair_remove	fair action e2_notify(w: W) { -> action e2_notify(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m440	e2_notify	enum_swap:E2->E3	requires phase == E2 -> requires phase == E3	subset: in E3 every idle active worker already has sr (it reached STOP under this record), so the moved notify is never enabled
+m444	e2_notify	eq_flip	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] != Active and ad[w] == Idle and not nt[w]	subset: a stopped worker is absent (P_stopped_absent), so the guard is unsatisfiable
+m448	e2_notify	not_remove	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Active and ad[w] == Idle and nt[w]	subset: notify only already-notified workers: fewer notifies
+m449	e2_notify	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and not nt[w] -> requires l6[w] == Stopped and ad[w] == Idle and not nt[w]	subset: a stopped worker is absent, so the guard is unsatisfiable
+m460	e2_notify	assignment_remove	turn[w] = AtNext -> 	equivalent: an idle worker's turn is always AtNext already
+m462	e2_notify	assignment_remove	woke[w] = true -> 	ghost-only: writes only a ghost variable
+m463	e2_notify	bool_flip	woke[w] = true -> woke[w] = false	ghost-only: writes only a ghost variable
+m464	e2_notify	assignment_remove	chg[w] = false -> 	ghost-only: writes only a ghost variable
+m465	e2_notify	bool_flip	chg[w] = false -> chg[w] = true	ghost-only: writes only a ghost variable
+m470	e2_notify	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m471	e2_done	fair_remove	fair action e2_done() { -> action e2_done() {	liveness-only: only a fairness assumption is removed; no transition is added
+m482	e2_done	andor_swap	requires forall w: W { ad[w] != Idle or nt[w] or sr[w] } -> requires forall w: W { ad[w] != Idle or nt[w] and sr[w] }	subset: E2 waits for a stricter condition: fewer transitions
+m493	e3_mark	fair_remove	fair action e3_mark(w: W) { -> action e3_mark(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m514	e3_mark	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m515	e3_stop	fair_remove	fair action e3_stop(w: W) { -> action e3_stop(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m521	e3_stop	enum_swap:E3->Running	requires phase == E3 -> requires phase == Running	subset: stopk needs a record, which never exists in running: never enabled
+m524	e3_stop	eq_flip	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] != Active and ad[w] == Idle and stopk(w)	subset: a stopped worker is absent, so an idle stopped worker does not exist: never enabled
+m528	e3_stop	enum_swap:Active->Stopped	requires l6[w] == Active and ad[w] == Idle and stopk(w) -> requires l6[w] == Stopped and ad[w] == Idle and stopk(w)	subset: as above: never enabled
+m538	e3_stop	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m539	e3_complete	fair_remove	fair action e3_complete() { -> action e3_complete() {	liveness-only: only a fairness assumption is removed; no transition is added
+m581	e4	fair_remove	fair action e4() { -> action e4() {	liveness-only: only a fairness assumption is removed; no transition is added
+m602	e5	fair_remove	fair action e5() { -> action e5() {	liveness-only: only a fairness assumption is removed; no transition is added
+m607	e5	enum_swap:E5->E6	requires phase == E5 -> requires phase == E6	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m617	e6	fair_remove	fair action e6(items: Bool) { -> action e6(items: Bool) {	liveness-only: only a fairness assumption is removed; no transition is added
+m622	e6	enum_swap:E6->E7	requires phase == E6 -> requires phase == E7	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m628	e6	assignment_remove	ho = ho or items -> 	env-subset: items is a free choice: writing no handoff is already possible
+m629	e6	andor_swap	ho = ho or items -> ho = ho and items	env-subset: items is a free choice: writing no handoff is already possible
+m634	e7	fair_remove	fair action e7() { -> action e7() {	liveness-only: only a fairness assumption is removed; no transition is added
+m639	e7	enum_swap:E7->E8	requires phase == E7 -> requires phase == E8	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m653	e8	fair_remove	fair action e8() { -> action e8() {	liveness-only: only a fairness assumption is removed; no transition is added
+m664	e8	assignment_remove	de_done = true -> 	ghost-only: writes only a ghost variable
+m665	e8	bool_flip	de_done = true -> de_done = false	ghost-only: writes only a ghost variable
+m675	start	enum_swap:Off->S1	requires phase == Off -> requires phase == S1	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m680	start	assignment_remove	ret = false -> 	equivalent: ret is read only at S6 and every path to S6 sets it
+m702	s1	fair_remove	fair action s1() { -> action s1() {	liveness-only: only a fairness assumption is removed; no transition is added
+m708	s1	enum_swap:S1->S2	requires phase == S1 -> requires phase == S2	subset: the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change
+m717	s2	fair_remove	fair action s2() { -> action s2() {	liveness-only: only a fairness assumption is removed; no transition is added
+m744	s3	fair_remove	fair action s3() { -> action s3() {	liveness-only: only a fairness assumption is removed; no transition is added
+m759	s4	fair_remove	fair action s4() { -> action s4() {	liveness-only: only a fairness assumption is removed; no transition is added
+m774	s5	fair_remove	fair action s5() { -> action s5() {	liveness-only: only a fairness assumption is removed; no transition is added
+m789	s6_resume	fair_remove	fair action s6_resume(w: W, ok: Bool) { -> action s6_resume(w: W, ok: Bool) {	liveness-only: only a fairness assumption is removed; no transition is added
+m812	s6_resume	assignment_remove	last[w] = if ok then LNone else last[w] -> 	allowed: a stale last action survives a resume; E3 checks the STOP's kind, not its record instance, so the spec allows treating it as STOP <k> (and the worker is idle anyway)
+m829	s6_resume	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m830	s6_reconcile	fair_remove	fair action s6_reconcile(w: W) { -> action s6_reconcile(w: W) {	liveness-only: only a fairness assumption is removed; no transition is added
+m858	s6_reconcile	assignment_remove	low = w -> 	ghost-only: low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker
+m859	s6_done	fair_remove	fair action s6_done() { -> action s6_done() {	liveness-only: only a fairness assumption is removed; no transition is added
+m875	s6_done	enum_swap:Absent->Working	requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad -> requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad	subset: s6_done waits for a stricter condition
+m888	s7	fair_remove	fair action s7() { -> action s7() {	liveness-only: only a fairness assumption is removed; no transition is added
+m905	s8_item	fair_remove	fair action s8_item() { -> action s8_item() {	liveness-only: only a fairness assumption is removed; no transition is added
+m912	s8_item	requires_remove	requires ho -> 	equivalent: consuming a handoff item when there is none changes nothing
+m920	s8_done	fair_remove	fair action s8_done() { -> action s8_done() {	liveness-only: only a fairness assumption is removed; no transition is added
+m938	s9	fair_remove	fair action s9() { -> action s9() {	liveness-only: only a fairness assumption is removed; no transition is added
+m956	s10	fair_remove	fair action s10() { -> action s10() {	liveness-only: only a fairness assumption is removed; no transition is added
+m999	orch_rollover_done	fair_remove	fair action orch_rollover_done() { -> action orch_rollover_done() {	liveness-only: only a fairness assumption is removed; no transition is added
 
-# not judged (ids): m12(init) m13(init) m14(init) m15(init) m16(init) m17(init) m18(init) m19(init) m20(init) m21(init) m22(init) m23(init) m24(init) m25(init) m26(init) m27(init) m28(init) m29(init) m30(init) m31(init)
+# not judged (ids): m12(init) m13(init) m14(init) m15(init) m16(init) m17(init) m18(init) m19(init) m20(init) m21(init) m22(init) m23(init) m24(init) m25(init) m26(init) m27(init) m28(init) m29(init) m30(init) m34(init) m35(init) m36(init)

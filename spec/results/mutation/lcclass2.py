@@ -17,9 +17,10 @@ from collections import Counter
 final, catf, out = sys.argv[1:4]
 d = json.load(open(final))
 cat = {m["id"]: m for m in json.load(open(catf))}
-GHOSTS = ("woke[", "chg[", "astop[", "de_done", "ret_done", "to4")
+GHOSTS = ("woke[", "chg[", "de_done", "ret_done", "to4")
 
 RULES = [
+    (None, "assignment_remove", "low = w", "ghost-only", "low (the worker of the recorded operation) is read by no guard, only by the operation contracts; in the one-worker variants it is always 0, so the contracts still check the right worker"),
     # (owner, op prefix, old-line fragment or None, class, argument)
     ("def:actionable", "enum_swap", None, "subset", "tick notifies for fewer decide() results (only ROLLOVER or only work CAN)"),
     ("def:stopk", "andor_swap", None, "equivalent", "in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop"),
@@ -38,7 +39,6 @@ RULES = [
     ("e2_notify", "eq_flip", "l6[w] == Active", "subset", "a stopped worker is absent (P_stopped_absent), so the guard is unsatisfiable"),
     ("e2_notify", "enum_swap:Active->Stopped", None, "subset", "a stopped worker is absent, so the guard is unsatisfiable"),
     ("e2_notify", "not_remove", None, "subset", "notify only already-notified workers: fewer notifies"),
-    ("e2_notify", "enum_swap:Idle->Working", None, "subsumed", "notifying a working worker only sets turn = AtNext (what done does for an acting worker) plus the ghosts nt / woke / chg"),
     ("e2_notify", None, "nt[w] = true", "equivalent", "sr already keeps a worker that got STOP from a second notify, so nt is redundant"),
     ("e2_notify", "assignment_remove", "turn[w] = AtNext", "equivalent", "an idle worker's turn is always AtNext already"),
     ("e2_done", "andor_swap", None, "subset", "E2 waits for a stricter condition: fewer transitions"),
@@ -64,7 +64,7 @@ def classify(m):
             return "ghost-only", "initial value of a ghost"
         return "init-reachable", "the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)"
     for o, p, frag, c, why in RULES:
-        if o == owner and (p is None or op.startswith(p)) and (frag is None or frag in old):
+        if (o is None or o == owner) and (p is None or op.startswith(p)) and (frag is None or frag in old):
             return c, why
     if any(g in old for g in GHOSTS):
         return "ghost-only", "writes only a ghost variable"

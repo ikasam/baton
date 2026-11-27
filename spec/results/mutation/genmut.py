@@ -50,6 +50,12 @@ def swaps_for(tok):
         alts = {ms[(i - 1) % len(ms)], ms[(i + 1) % len(ms)], "Running"}
         alts.discard(tok)
         return sorted(alts)
+    if e == "LOp":
+        # the operation ghost (42 members): neighbours in declaration order and ONone
+        i = ms.index(tok)
+        alts = {ms[(i - 1) % len(ms)], ms[(i + 1) % len(ms)], "ONone"}
+        alts.discard(tok)
+        return sorted(alts)
     return [m for m in ms if m != tok]
 
 def region_lines(lines):

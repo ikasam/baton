@@ -162,6 +162,7 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_adapter_stop: adapter stop only in E3 for an idle worker with STOP <k> | Appendix A E3 | proved |
 | P_resume_stopped: only S6 resumes, only stopped sessions, after S2; P_resume_idle: a resumed session is idle and about to run next | Appendix A S6, 3.1 resume | proved |
 | P_absent_keeps_last: a session becomes absent (crash, adapter stop) without an action being issued | Appendix A E3 | proved |
+| Operation contracts on the ghost `lop` / `low` (the operation each step performed and its worker, as L1 records it): P_op_tick_notify, P_op_e2_notify (notify only to an active idle session; tick only when actionable and no record; E2 once and not after STOP <k> of this record), P_op_adapter_stop, P_op_resume, P_op_mark, P_op_issue, P_op_issue_kind, P_op_done, P_op_env_crash, P_op_begin, P_op_recorded (every step records its operation), P_step_table (every day start / day end step moves from its own phase to the phase Appendix A gives; in-phase operations keep the phase) | Appendix A, 3.1 notify / stop / resume, 3.2 | proved |
 | P_notify: notify only to idle workers; E2 once per worker under a record, tick only when actionable (raw inputs) | 3.1 tick, actionable, notify; E2 | proved |
 | P_can_issued: step 0 (no work CAN action under a record), CAN only when one exists, and only to an active session that is working and about to run next | 3.2 step 0, 1 | proved |
 | P_issue_ready, P_issued_ends_turn, P_turn_end: any action is issued only to an active session inside its turn at next; WAIT / STOP / ROLLOVER end the turn, a work CAN starts acting, and only next ends a turn | 3.2, 3.3 | proved |
@@ -216,7 +217,7 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 | `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10 (re-run in full after the spec fixes: the builtin catalog cannot be limited to the changed actions) | 1062 (all) | 609 | 57.3 %; without the 289 mutants of the new `op` ghost (113 of them killed): 496 of 773 = 64.2 % (before the spec fixes 65.1 % of 784; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 | 265 (all) | 239 | 90.2 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | external catalog (below), 840 mutants covering every action and every definition guards read; 820 judged | 820 | 699 | 85.2 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | external catalog (below), 1013 mutants (840 before the operation ghost) covering every action and every definition guards read; 991 judged | 991 | 880 | 88.8 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` checks invariants, `trans`, reachables and `leadsTo` of the
 mutated model; deadlocks are only warnings, so a mutant that disables a step
@@ -305,6 +306,28 @@ from round 5, 135 from round 4, 36 from round 3, 105 from the re-run and 502
 from the first run (`round5/merged-final.json`; the variants of rounds 4-5 are
 in `round5/`).
 
+**Rounds 6 and 7: operations as explicit events.** A review showed that a
+property stated on a state change misses an operation that does not make
+that change: m394 let E2 notify a working session (no Idle -> Working change,
+so `P_notify` did not apply) and the summary had called it subsumed by
+`done`. Every action now records the operation it performed and its worker
+in the ghost `lop` / `low` (as L1 does), and each operation's precondition
+and effect are stated on that ghost (the operation-contract row above),
+including a step table for the day start / day end steps. The ghost
+`astop` was dropped (replaced by `lop == OE3Stop`). The catalog was
+regenerated (`round6/catalog4.json`, 1013 mutants; the 42-value `lop` enum
+is sampled like `Phase`: its neighbours and `ONone`). Round 6 re-judged the
+110 non-fair survivors and the 175 mutants that are new or never judged,
+on the variants each action reaches plus a cheaper depth-6 running variant
+(`run-w1-d6`, so that E2 notifies are reached): 133 killed. After adding
+`P_op_recorded` and the in-phase rule of the step table, round 7 re-judged
+the 49 surviving `lop` mutants: all 49 killed. The final table
+(`round7/merged-final.json`) takes 49 judgments from round 7, 205 from
+round 6, 21 from round 5, 74 from round 4, 36 from round 3, 105 from the
+re-run and 501 from the first run. Of the 121 survivors justified in the
+previous round, 20 now die (all 4 subsumed, the 4 `done` mutants called
+equivalent, 11 subset, 1 env-subset) and 3 disappeared with `astop`.
+
 **Survivors, explained** (per mutant in the raw files):
 
 - `task.fsl` (453, after the spec fixes and the `op` ghost), classified by `results/mutation/explain.py`: each survivor
@@ -341,20 +364,20 @@ in `round5/`).
   subset that fairness still lets progress); 4 `set_jev` guard changes
   (`jev_on` is read only when the rule store misses, so changing it in other
   steps is equivalent).
-- `lifecycle.fsl` (121, final table; each with its argument in
+- `lifecycle.fsl` (111, final table; each with its argument in
   `results/mutation/lifecycle-mutation-summary.txt`): 31 liveness-only (only a
-  `fair` is removed; no transition is added), 29 subset (a guard becomes
-  stricter or unsatisfiable under a proved invariant, or a step loses its
-  effect and stalls; the mutant can only do less), 21 env-subset (restricts a
-  never-fair environment action, or a free choice such as the next context
-  or the handoff's items), 17 ghost-only, 12 equivalent (argued from proved
-  invariants, e.g. `sr` makes `nt` redundant; in E3 every idle active worker
-  already has STOP <k>), 6 init-reachable, 4 subsumed (the added transition
-  already exists through `orch_dies` or `done` with the same state, ghosts
-  aside), 1 allowed (a stale last action after a resume: E3 checks the STOP's
-  kind, not its record instance). No survivor adds a transition the spec
-  forbids. Judgments taken from earlier rounds used that round's variants and
-  properties, so for those mutants the kill rate is a lower bound.
+  `fair` is removed; no transition is added), 27 ghost-only (writes of
+  `woke`, `chg`, `de_done` and `low`; none of them is read by a guard: `woke`
+  / `chg` feed only the R14 property, `de_done` only reachables, `low` only
+  the operation contracts and is always 0 with one worker), 20 env-subset
+  (restricts a never-fair environment action or a free choice), 18 subset (a
+  guard becomes stricter or unsatisfiable under a proved invariant; with the
+  step table, a stalled step can no longer pass as a no-op), 8 equivalent
+  (argued from proved invariants), 6 init-reachable, 1 allowed (a stale last
+  action after a resume; E3 checks the STOP's kind). No survivor performs an
+  operation outside its stated contract. Judgments taken from earlier rounds
+  used that round's variants and properties, so for those mutants the kill
+  rate is a lower bound.
 
 ## Known limits and abstractions
 
@@ -390,7 +413,7 @@ in `round5/`).
   changed to match. `sr` (lifecycle) stands for the record id L1 stores
   with each STOP.
 - Ghost variables (`act`, `gone`, `rc`, `op` in task; `by`, `tok` in routing;
-  `received` in request; `astop`, `woke`, `chg`, `to4`, `de_done`,
+  `received` in request; `lop`, `low`, `woke`, `chg`, `to4`, `de_done`,
   `ret_done` in lifecycle) are never read by a guard. `AUX_*` invariants are
   induction helpers, not spec properties.
 

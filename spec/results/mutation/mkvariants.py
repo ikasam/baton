@@ -20,16 +20,16 @@ def worker_block(ws):
     return "\n".join(lines)
 
 def W(l6="Active", ad="Idle", turn="AtNext", last="LNone", can="false", held="false", ctx="Unknown",
-      nt="false", tries="0", done6="false", astop="false", woke="false", chg="false", sr="false"):
+      nt="false", tries="0", done6="false", woke="false", chg="false", sr="false"):
     return dict(l6=l6, ad=ad, turn=turn, last=last, can=can, held=held, ctx=ctx, nt=nt, tries=tries,
-                done6=done6, astop=astop, woke=woke, chg=chg, sr=sr)
+                done6=done6, woke=woke, chg=chg, sr=sr)
 
 def init_block(comment, g, ws):
     body = "\n".join("    %s = %s" % kv for kv in g.items())
     return "  init {\n    // %s\n%s\n%s\n  }" % (comment, body, worker_block(ws))
 
 G_RUN = dict(phase="Running", rde="false", raw="false", mode="KNone", ret="false", trig="true", coll="true",
-             flag="Prohibited", rpend="false", ho="false", to4="false", de_done="false", ret_done="false")
+             flag="Prohibited", rpend="false", ho="false", to4="false", de_done="false", ret_done="false", lop="ONone", low="0")
 INITS = {
     "run": ("variant init: running, workers idle (= the main model's init)", G_RUN, [W(), W()]),
     "e3w": ("variant init: E3 of a day end, the worker still working (begin_day_end, e1, e2_done)",
@@ -37,23 +37,23 @@ INITS = {
             [W(ad="Working", turn="Acting", last="LCan", chg="true"), W(ad="Working", turn="Acting", last="LCan", chg="true")]),
     "e5": ("variant init: E5 of a day end, workers stopped by E3",
            dict(G_RUN, phase="E5", rde="true", mode="KDayEnd"),
-           [W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", astop="true", sr="true")] * 2),
+           [W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", sr="true")] * 2),
     "off": ("variant init: off after a day end (E1-E8 completed); worker 0 was reported by the previous day start after three failed resumes and stayed stopped (stale tries / done6 until S2)",
             dict(G_RUN, phase="Off", rde="true", mode="KDayEnd", trig="false", coll="false", rpend="true", ho="true", de_done="true"),
-            [W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", astop="true", tries="3", done6="true"),
-             W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", astop="true", sr="true")]),
+            [W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", tries="3", done6="true"),
+             W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", sr="true")]),
     "s6": ("variant init: S6 of a day start after an E3 timeout; the worker left by E4 has died since, in the middle of an action",
            dict(G_RUN, phase="S6", mode="KDayEnd", trig="false", coll="false", rpend="true", ho="true", to4="true", de_done="true"),
-           [W(ad="Absent", turn="Acting", last="LCan", nt="true", chg="true"), W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", astop="true", chg="true")]),
+           [W(ad="Absent", turn="Acting", last="LCan", nt="true", chg="true"), W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", chg="true")]),
     "away": ("variant init: away, workers stopped by E3",
              dict(G_RUN, phase="Away", raw="true", mode="KAway"),
-             [W(l6="Stopped", ad="Absent", last="LStopAway", nt="true", astop="true", sr="true")] * 2),
+             [W(l6="Stopped", ad="Absent", last="LStopAway", nt="true", sr="true")] * 2),
     "e2": ("variant init: E2 of a day end, workers idle and not yet notified (begin_day_end, e1)",
            dict(G_RUN, phase="E2", rde="true", mode="KDayEnd"),
            [W(chg="true"), W(chg="true")]),
     "s6b": ("variant init: S6 of a day start, both workers stopped by E3",
             dict(G_RUN, phase="S6", mode="KDayEnd", trig="false", coll="false", de_done="true"),
-            [W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", astop="true", chg="true")] * 2),
+            [W(l6="Stopped", ad="Absent", last="LStopDE", nt="true", chg="true")] * 2),
 }
 
 def make(name, workers, drop_kinds, keep_reach, extra_drop=()):
