@@ -20,16 +20,16 @@ def worker_block(ws):
     return "\n".join(lines)
 
 def W(l6="Active", ad="Idle", turn="AtNext", last="LNone", can="false", held="false", ctx="Unknown",
-      nt="false", tries="0", done6="false", woke="false", chg="false", sr="false"):
+      nt="false", tries="0", done6="false", woke="false", chg="false", sr="false", rok="true"):
     return dict(l6=l6, ad=ad, turn=turn, last=last, can=can, held=held, ctx=ctx, nt=nt, tries=tries,
-                done6=done6, woke=woke, chg=chg, sr=sr)
+                done6=done6, woke=woke, chg=chg, sr=sr, rok=rok)
 
 def init_block(comment, g, ws):
     body = "\n".join("    %s = %s" % kv for kv in g.items())
     return "  init {\n    // %s\n%s\n%s\n  }" % (comment, body, worker_block(ws))
 
 G_RUN = dict(phase="Running", rde="false", raw="false", mode="KNone", ret="false", trig="true", coll="true",
-             flag="Prohibited", rpend="false", ho="false", to4="false", de_done="false", ret_done="false", lop="ONone", low="0")
+             flag="Prohibited", rpend="false", ho="false", to4="false", de_done="false", ret_done="false", lop="ONone", low="0", items="false")
 INITS = {
     "run": ("variant init: running, workers idle (= the main model's init)", G_RUN, [W(), W()]),
     "e3w": ("variant init: E3 of a day end, the worker still working (begin_day_end, e1, e2_done)",

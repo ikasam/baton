@@ -734,8 +734,8 @@
         "column": 5
       },
       "target": "handoff requires #3 Open->Blocked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -759,7 +759,7 @@
       },
       "target": "handoff requires #3 Open->Closed",
       "status": "killed",
-      "killed_by": "E1_reopen_fresh",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -975,7 +975,7 @@
       },
       "target": "handoff assignment Hooked->Blocked",
       "status": "killed",
-      "killed_by": "E6_new_worker_holder_active",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -999,7 +999,7 @@
       },
       "target": "handoff assignment Hooked->Closed",
       "status": "killed",
-      "killed_by": "E6_new_worker_holder_active",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -1118,8 +1118,8 @@
         "column": 5
       },
       "target": "handoff assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -1142,8 +1142,8 @@
         "column": 5
       },
       "target": "handoff assignment OHandoff->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -1154,8 +1154,8 @@
         "column": 5
       },
       "target": "handoff assignment OHandoff->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -1190,8 +1190,8 @@
         "column": 5
       },
       "target": "handoff assignment OHandoff->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -1214,8 +1214,8 @@
         "column": 5
       },
       "target": "handoff assignment OHandoff->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -1250,8 +1250,8 @@
         "column": 5
       },
       "target": "handoff assignment OHandoff->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -1263,7 +1263,7 @@
       },
       "target": "handoff assignment OHandoff->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -1286,8 +1286,8 @@
         "column": 5
       },
       "target": "handoff assignment OHandoff->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -1298,8 +1298,8 @@
         "column": 5
       },
       "target": "handoff assignment OHandoff->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -1442,8 +1442,8 @@
         "column": 5
       },
       "target": "give_user requires #2",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -1742,8 +1742,8 @@
         "column": 5
       },
       "target": "give_user assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -1766,8 +1766,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -1778,8 +1778,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -1814,8 +1814,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -1838,8 +1838,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -1874,8 +1874,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -1887,7 +1887,7 @@
       },
       "target": "give_user assignment OGiveUser->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -1898,8 +1898,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -1910,8 +1910,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -1922,8 +1922,8 @@
         "column": 5
       },
       "target": "give_user assignment OGiveUser->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -2475,7 +2475,7 @@
       },
       "target": "start assignment InProgress->Blocked",
       "status": "killed",
-      "killed_by": "E3_started_origin",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -2630,8 +2630,8 @@
         "column": 5
       },
       "target": "start assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -2654,8 +2654,8 @@
         "column": 5
       },
       "target": "start assignment OStart->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -2666,8 +2666,8 @@
         "column": 5
       },
       "target": "start assignment OStart->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -2702,8 +2702,8 @@
         "column": 5
       },
       "target": "start assignment OStart->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -2726,8 +2726,8 @@
         "column": 5
       },
       "target": "start assignment OStart->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -2762,8 +2762,8 @@
         "column": 5
       },
       "target": "start assignment OStart->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -2775,7 +2775,7 @@
       },
       "target": "start assignment OStart->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -2786,8 +2786,8 @@
         "column": 5
       },
       "target": "start assignment OStart->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -2798,8 +2798,8 @@
         "column": 5
       },
       "target": "start assignment OStart->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -2810,8 +2810,8 @@
         "column": 5
       },
       "target": "start assignment OStart->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -3231,7 +3231,7 @@
       },
       "target": "ask_user assignment",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -3254,8 +3254,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -3266,8 +3266,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -3278,8 +3278,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -3302,8 +3302,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -3326,8 +3326,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -3362,8 +3362,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -3375,7 +3375,7 @@
       },
       "target": "ask_user assignment OAskUser->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -3386,8 +3386,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -3398,8 +3398,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -3410,8 +3410,8 @@
         "column": 5
       },
       "target": "ask_user assignment OAskUser->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -3770,8 +3770,8 @@
         "column": 5
       },
       "target": "block assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -3794,8 +3794,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -3806,8 +3806,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -3818,8 +3818,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -3842,8 +3842,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -3866,8 +3866,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -3902,8 +3902,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -3915,7 +3915,7 @@
       },
       "target": "block assignment OBlock->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -3926,8 +3926,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -3938,8 +3938,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -3950,8 +3950,8 @@
         "column": 5
       },
       "target": "block assignment OBlock->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -3998,8 +3998,8 @@
         "column": 5
       },
       "target": "blockers_close requires #1",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -4011,7 +4011,7 @@
       },
       "target": "blockers_close requires #1",
       "status": "killed",
-      "killed_by": "R_unblock_window",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -4023,7 +4023,7 @@
       },
       "target": "blockers_close assignment",
       "status": "killed",
-      "killed_by": "R_unblock_window",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -4094,8 +4094,8 @@
         "column": 5
       },
       "target": "blockers_close assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -4118,8 +4118,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -4130,8 +4130,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -4142,8 +4142,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -4190,8 +4190,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -4226,8 +4226,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -4239,7 +4239,7 @@
       },
       "target": "blockers_close assignment OBlockersClose->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -4250,8 +4250,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -4262,8 +4262,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -4274,8 +4274,8 @@
         "column": 5
       },
       "target": "blockers_close assignment OBlockersClose->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -4790,8 +4790,8 @@
         "column": 5
       },
       "target": "unblock assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -4814,8 +4814,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -4826,8 +4826,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -4838,8 +4838,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -4874,8 +4874,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -4886,8 +4886,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -4922,8 +4922,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -4935,7 +4935,7 @@
       },
       "target": "unblock assignment OUnblock->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -4946,8 +4946,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -4958,8 +4958,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -4970,8 +4970,8 @@
         "column": 5
       },
       "target": "unblock assignment OUnblock->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -5055,7 +5055,7 @@
       },
       "target": "release requires #2",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5067,7 +5067,7 @@
       },
       "target": "release requires #2",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5079,7 +5079,7 @@
       },
       "target": "release requires #2",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5091,7 +5091,7 @@
       },
       "target": "release requires #2 Hooked->Open",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5115,7 +5115,7 @@
       },
       "target": "release requires #2 Hooked->Blocked",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5127,7 +5127,7 @@
       },
       "target": "release requires #2 Hooked->Deferred",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5138,8 +5138,8 @@
         "column": 5
       },
       "target": "release requires #2 Hooked->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5151,7 +5151,7 @@
       },
       "target": "release requires #2",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5163,7 +5163,7 @@
       },
       "target": "release requires #2 InProgress->Open",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5187,7 +5187,7 @@
       },
       "target": "release requires #2 InProgress->Blocked",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5199,7 +5199,7 @@
       },
       "target": "release requires #2 InProgress->Deferred",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5210,8 +5210,8 @@
         "column": 5
       },
       "target": "release requires #2 InProgress->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5222,8 +5222,8 @@
         "column": 5
       },
       "target": "release requires #2",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5282,8 +5282,8 @@
         "column": 5
       },
       "target": "release requires #2 Open->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5294,8 +5294,8 @@
         "column": 5
       },
       "target": "release requires #2",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5354,8 +5354,8 @@
         "column": 5
       },
       "target": "release requires #2 Deferred->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5366,8 +5366,8 @@
         "column": 5
       },
       "target": "release requires #2",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5426,8 +5426,8 @@
         "column": 5
       },
       "target": "release requires #2 Blocked->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5714,8 +5714,8 @@
         "column": 5
       },
       "target": "release assignment Open->Blocked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5762,8 +5762,8 @@
         "column": 5
       },
       "target": "release assignment NoOne->User",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5810,8 +5810,8 @@
         "column": 5
       },
       "target": "release assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5822,8 +5822,8 @@
         "column": 5
       },
       "target": "release assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5834,8 +5834,8 @@
         "column": 5
       },
       "target": "release assignment Blocked->Open",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5846,8 +5846,8 @@
         "column": 5
       },
       "target": "release assignment Blocked->Hooked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5858,8 +5858,8 @@
         "column": 5
       },
       "target": "release assignment Blocked->InProgress",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5870,8 +5870,8 @@
         "column": 5
       },
       "target": "release assignment Blocked->Deferred",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5882,8 +5882,8 @@
         "column": 5
       },
       "target": "release assignment Blocked->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -5906,8 +5906,8 @@
         "column": 5
       },
       "target": "release assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -5930,8 +5930,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -5942,8 +5942,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -5954,8 +5954,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -5990,8 +5990,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -6038,8 +6038,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -6050,8 +6050,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OUndefer",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -6062,8 +6062,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -6074,8 +6074,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -6086,8 +6086,8 @@
         "column": 5
       },
       "target": "release assignment ORelease->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -6651,7 +6651,7 @@
       },
       "target": "takeback assignment",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -6675,7 +6675,7 @@
       },
       "target": "takeback assignment OTakeback->OHandoff",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -6687,7 +6687,7 @@
       },
       "target": "takeback assignment OTakeback->OGiveUser",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -6699,7 +6699,7 @@
       },
       "target": "takeback assignment OTakeback->OStart",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -6735,7 +6735,7 @@
       },
       "target": "takeback assignment OTakeback->OBlockersClose",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -6759,7 +6759,7 @@
       },
       "target": "takeback assignment OTakeback->ORelease",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -6783,7 +6783,7 @@
       },
       "target": "takeback assignment OTakeback->OWake",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -6795,7 +6795,7 @@
       },
       "target": "takeback assignment OTakeback->OUndefer",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -6819,7 +6819,7 @@
       },
       "target": "takeback assignment OTakeback->ODrop",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -6831,7 +6831,7 @@
       },
       "target": "takeback assignment OTakeback->OReopen",
       "status": "killed",
-      "killed_by": "R_takeback_gone",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -7179,7 +7179,7 @@
       },
       "target": "defer assignment",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -7203,7 +7203,7 @@
       },
       "target": "defer assignment ODefer->OHandoff",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -7215,7 +7215,7 @@
       },
       "target": "defer assignment ODefer->OGiveUser",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -7227,7 +7227,7 @@
       },
       "target": "defer assignment ODefer->OStart",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -7263,7 +7263,7 @@
       },
       "target": "defer assignment ODefer->OBlockersClose",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -7287,7 +7287,7 @@
       },
       "target": "defer assignment ODefer->ORelease",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -7311,7 +7311,7 @@
       },
       "target": "defer assignment ODefer->OWake",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -7323,7 +7323,7 @@
       },
       "target": "defer assignment ODefer->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -7335,7 +7335,7 @@
       },
       "target": "defer assignment ODefer->OClose",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -7347,7 +7347,7 @@
       },
       "target": "defer assignment ODefer->ODrop",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -7359,7 +7359,7 @@
       },
       "target": "defer assignment ODefer->OReopen",
       "status": "killed",
-      "killed_by": "R_orch_dates_worker_task",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -7682,8 +7682,8 @@
         "column": 5
       },
       "target": "wake assignment Open->Blocked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -7862,8 +7862,8 @@
         "column": 5
       },
       "target": "wake assignment Open->Blocked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -7887,7 +7887,7 @@
       },
       "target": "wake assignment Open->Closed",
       "status": "killed",
-      "killed_by": "I3",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -8114,8 +8114,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -8126,8 +8126,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -8138,8 +8138,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -8174,8 +8174,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -8198,8 +8198,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -8246,8 +8246,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -8258,8 +8258,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -8270,8 +8270,8 @@
         "column": 5
       },
       "target": "wake assignment OWake->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -8355,7 +8355,7 @@
       },
       "target": "undefer requires #2",
       "status": "killed",
-      "killed_by": "E1_reopen_fresh",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8367,7 +8367,7 @@
       },
       "target": "undefer requires #2",
       "status": "killed",
-      "killed_by": "E1_reopen_fresh",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8379,7 +8379,7 @@
       },
       "target": "undefer requires #2",
       "status": "killed",
-      "killed_by": "E1_reopen_fresh",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8390,8 +8390,8 @@
         "column": 5
       },
       "target": "undefer requires #2 Deferred->Open",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8402,8 +8402,8 @@
         "column": 5
       },
       "target": "undefer requires #2 Deferred->Hooked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8414,8 +8414,8 @@
         "column": 5
       },
       "target": "undefer requires #2 Deferred->InProgress",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8427,7 +8427,7 @@
       },
       "target": "undefer requires #2 Deferred->Blocked",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8439,7 +8439,7 @@
       },
       "target": "undefer requires #2 Deferred->Closed",
       "status": "killed",
-      "killed_by": "E1_reopen_fresh",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8451,7 +8451,7 @@
       },
       "target": "undefer requires #2",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8487,7 +8487,7 @@
       },
       "target": "undefer requires #2 Open->Blocked",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8522,8 +8522,8 @@
         "column": 5
       },
       "target": "undefer requires #2",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8534,8 +8534,8 @@
         "column": 5
       },
       "target": "undefer requires #2 NoOne->User",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8546,8 +8546,8 @@
         "column": 5
       },
       "target": "undefer requires #2 NoOne->AgentA",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8558,8 +8558,8 @@
         "column": 5
       },
       "target": "undefer requires #2 NoOne->AgentB",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8570,8 +8570,8 @@
         "column": 5
       },
       "target": "undefer requires #2 NoOne->Orch",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8966,8 +8966,8 @@
         "column": 5
       },
       "target": "undefer assignment Open->Blocked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -8991,7 +8991,7 @@
       },
       "target": "undefer assignment Open->Closed",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -9218,8 +9218,8 @@
         "column": 5
       },
       "target": "undefer assignment NoOne->User",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -9351,7 +9351,7 @@
       },
       "target": "undefer assignment",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -9375,7 +9375,7 @@
       },
       "target": "undefer assignment OUndefer->OHandoff",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -9387,7 +9387,7 @@
       },
       "target": "undefer assignment OUndefer->OGiveUser",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -9399,7 +9399,7 @@
       },
       "target": "undefer assignment OUndefer->OStart",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -9435,7 +9435,7 @@
       },
       "target": "undefer assignment OUndefer->OBlockersClose",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -9459,7 +9459,7 @@
       },
       "target": "undefer assignment OUndefer->ORelease",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -9495,7 +9495,7 @@
       },
       "target": "undefer assignment OUndefer->OWake",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -9507,7 +9507,7 @@
       },
       "target": "undefer assignment OUndefer->OClose",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -9519,7 +9519,7 @@
       },
       "target": "undefer assignment OUndefer->ODrop",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -9531,7 +9531,7 @@
       },
       "target": "undefer assignment OUndefer->OReopen",
       "status": "killed",
-      "killed_by": "R_worker_undefers",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -10094,8 +10094,8 @@
         "column": 5
       },
       "target": "close requires #4",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10107,7 +10107,7 @@
       },
       "target": "close requires #4",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10118,8 +10118,8 @@
         "column": 5
       },
       "target": "close requires #4",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10142,8 +10142,8 @@
         "column": 5
       },
       "target": "close requires #4 User->AgentA",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10154,8 +10154,8 @@
         "column": 5
       },
       "target": "close requires #4 User->AgentB",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10178,8 +10178,8 @@
         "column": 5
       },
       "target": "close requires #4",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10202,8 +10202,8 @@
         "column": 5
       },
       "target": "close requires #4 User->AgentA",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10214,8 +10214,8 @@
         "column": 5
       },
       "target": "close requires #4 User->AgentB",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10238,8 +10238,8 @@
         "column": 5
       },
       "target": "close requires #4",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10274,8 +10274,8 @@
         "column": 5
       },
       "target": "close requires #4 Orch->AgentA",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10286,8 +10286,8 @@
         "column": 5
       },
       "target": "close requires #4 Orch->AgentB",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10575,7 +10575,7 @@
       },
       "target": "close assignment",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -10599,7 +10599,7 @@
       },
       "target": "close assignment OClose->OHandoff",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -10611,7 +10611,7 @@
       },
       "target": "close assignment OClose->OGiveUser",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -10623,7 +10623,7 @@
       },
       "target": "close assignment OClose->OStart",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -10659,7 +10659,7 @@
       },
       "target": "close assignment OClose->OBlockersClose",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -10683,7 +10683,7 @@
       },
       "target": "close assignment OClose->ORelease",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -10719,7 +10719,7 @@
       },
       "target": "close assignment OClose->OWake",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -10731,7 +10731,7 @@
       },
       "target": "close assignment OClose->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -10743,7 +10743,7 @@
       },
       "target": "close assignment OClose->ODrop",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -10755,7 +10755,7 @@
       },
       "target": "close assignment OClose->OReopen",
       "status": "killed",
-      "killed_by": "R_user_closes",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -10922,8 +10922,8 @@
         "column": 5
       },
       "target": "drop requires #3",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -10934,8 +10934,8 @@
         "column": 5
       },
       "target": "drop requires #3",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -10946,8 +10946,8 @@
         "column": 5
       },
       "target": "drop requires #3",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11006,8 +11006,8 @@
         "column": 5
       },
       "target": "drop requires #3 Open->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11018,8 +11018,8 @@
         "column": 5
       },
       "target": "drop requires #3",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11078,8 +11078,8 @@
         "column": 5
       },
       "target": "drop requires #3 Hooked->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11090,8 +11090,8 @@
         "column": 5
       },
       "target": "drop requires #3",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11150,8 +11150,8 @@
         "column": 5
       },
       "target": "drop requires #3 Blocked->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11162,8 +11162,8 @@
         "column": 5
       },
       "target": "drop requires #3",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11222,8 +11222,8 @@
         "column": 5
       },
       "target": "drop requires #3 Deferred->Closed",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11235,7 +11235,7 @@
       },
       "target": "drop requires #4",
       "status": "killed",
-      "killed_by": "A5_close_live_worker",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11247,7 +11247,7 @@
       },
       "target": "drop requires #4",
       "status": "killed",
-      "killed_by": "A5_close_live_worker",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -11475,7 +11475,7 @@
       },
       "target": "drop assignment",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -11499,7 +11499,7 @@
       },
       "target": "drop assignment ODrop->OHandoff",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -11511,7 +11511,7 @@
       },
       "target": "drop assignment ODrop->OGiveUser",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -11523,7 +11523,7 @@
       },
       "target": "drop assignment ODrop->OStart",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -11559,7 +11559,7 @@
       },
       "target": "drop assignment ODrop->OBlockersClose",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -11583,7 +11583,7 @@
       },
       "target": "drop assignment ODrop->ORelease",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -11619,7 +11619,7 @@
       },
       "target": "drop assignment ODrop->OWake",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -11631,7 +11631,7 @@
       },
       "target": "drop assignment ODrop->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -11643,7 +11643,7 @@
       },
       "target": "drop assignment ODrop->OClose",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -11655,7 +11655,7 @@
       },
       "target": "drop assignment ODrop->OReopen",
       "status": "killed",
-      "killed_by": "R_worker_drops_own",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -11967,7 +11967,7 @@
       },
       "target": "reopen assignment NoOne->User",
       "status": "killed",
-      "killed_by": "E1_reopen_fresh",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -12015,7 +12015,7 @@
       },
       "target": "reopen assignment",
       "status": "killed",
-      "killed_by": "E1_reopen_fresh",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -12038,8 +12038,8 @@
         "column": 5
       },
       "target": "reopen assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -12135,7 +12135,7 @@
       },
       "target": "reopen assignment",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -12159,7 +12159,7 @@
       },
       "target": "reopen assignment OReopen->OHandoff",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -12171,7 +12171,7 @@
       },
       "target": "reopen assignment OReopen->OGiveUser",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -12183,7 +12183,7 @@
       },
       "target": "reopen assignment OReopen->OStart",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -12219,7 +12219,7 @@
       },
       "target": "reopen assignment OReopen->OBlockersClose",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -12243,7 +12243,7 @@
       },
       "target": "reopen assignment OReopen->ORelease",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -12279,7 +12279,7 @@
       },
       "target": "reopen assignment OReopen->OWake",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -12291,7 +12291,7 @@
       },
       "target": "reopen assignment OReopen->OUndefer",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -12303,7 +12303,7 @@
       },
       "target": "reopen assignment OReopen->OClose",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -12315,7 +12315,7 @@
       },
       "target": "reopen assignment OReopen->ODrop",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -12327,7 +12327,7 @@
       },
       "target": "reopen assignment OReopen->OMarkUserFeedback",
       "status": "killed",
-      "killed_by": "R_user_reopens",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12362,8 +12362,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12374,8 +12374,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12386,8 +12386,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12398,8 +12398,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1 Closed->Open",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12410,8 +12410,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1 Closed->Hooked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12422,8 +12422,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1 Closed->InProgress",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12434,8 +12434,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1 Closed->Blocked",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12446,8 +12446,8 @@
         "column": 5
       },
       "target": "mark_user_feedback requires #1 Closed->Deferred",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_mark_feedback",
       "requirement": null,
       "source": "builtin"
     },
@@ -12530,8 +12530,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -12554,8 +12554,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OHandoff",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_handoff",
       "requirement": null,
       "source": "builtin"
     },
@@ -12566,8 +12566,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OGiveUser",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_give_user",
       "requirement": null,
       "source": "builtin"
     },
@@ -12578,8 +12578,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OStart",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_start",
       "requirement": null,
       "source": "builtin"
     },
@@ -12614,8 +12614,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OBlockersClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_blockers_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -12638,8 +12638,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->ORelease",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_release",
       "requirement": null,
       "source": "builtin"
     },
@@ -12674,8 +12674,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OWake",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_wake",
       "requirement": null,
       "source": "builtin"
     },
@@ -12687,7 +12687,7 @@
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OUndefer",
       "status": "killed",
-      "killed_by": "U1_undefer_restores",
+      "killed_by": "C_undefer",
       "requirement": null,
       "source": "builtin"
     },
@@ -12698,8 +12698,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OClose",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_close",
       "requirement": null,
       "source": "builtin"
     },
@@ -12710,8 +12710,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->ODrop",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_drop",
       "requirement": null,
       "source": "builtin"
     },
@@ -12722,8 +12722,8 @@
         "column": 5
       },
       "target": "mark_user_feedback assignment OMarkUserFeedback->OReopen",
-      "status": "survived",
-      "killed_by": null,
+      "status": "killed",
+      "killed_by": "C_reopen",
       "requirement": null,
       "source": "builtin"
     },
@@ -12754,17 +12754,17 @@
   ],
   "summary": {
     "total": 1062,
-    "killed": 609,
-    "survived": 453,
+    "killed": 762,
+    "survived": 300,
     "invalid": 0,
-    "kill_rate": 0.5734,
+    "kill_rate": 0.7175,
     "by_source": {
       "builtin": {
         "total": 1062,
-        "killed": 609,
-        "survived": 453,
+        "killed": 762,
+        "survived": 300,
         "invalid": 0,
-        "kill_rate": 0.5734
+        "kill_rate": 0.7175
       },
       "external": {
         "total": 0,
@@ -12782,4 +12782,4 @@
 }
 
 # exit code: 0
-# wall time: 1526.6 s
+# wall time: 1386.9 s

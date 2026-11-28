@@ -378,6 +378,27 @@ spec Task {
   // A11 needs-reply is set only when a task is given to the user.
   trans A11_needs_reply_origin { (needs_reply and not old(needs_reply)) => (act == NoOne and assignee == User) }
 
+  // ---- operation contracts (the reference wrapper's operations, stated on
+  // the executed operation op, so another path to the same state cannot
+  // stand in for a wrong one) ----
+  trans C_handoff { op == OHandoff => (old(status) == Open and (old(assignee) == NoOne or old(assignee) == User) and status == Hooked) }
+  trans C_give_user { op == OGiveUser => (old(status) == Open and old(assignee) == NoOne and assignee == User) }
+  trans C_start { op == OStart => ((old(status) == Open or old(status) == Hooked) and (old(assignee) == act or old(assignee) == NoOne) and status == InProgress) }
+  trans C_blockers_close { op == OBlockersClose => (old(open_blocker) and not open_blocker) }
+  // Close finished work: a worker closes only work it started (or a task of
+  // the user); drop only work that was not started; neither on a closed task.
+  trans C_close { op == OClose => (old(status) != Closed and (act == User or act == Orch or old(started) or old(assignee) == User)) }
+  trans C_drop { op == ODrop => ((old(status) == Open or old(status) == Hooked or old(status) == Blocked or old(status) == Deferred) and not old(started)) }
+  trans C_mark_feedback { op == OMarkUserFeedback => old(status) != Closed }
+  // Release: an agent-held, not closed task goes back to the queue; blocked
+  // and deferred keep their status; the start record survives only on a
+  // blocked task.
+  trans C_release { op == ORelease => (old(status) != Closed and isAgent(old(assignee)) and assignee == NoOne and status == (if old(status) == Blocked or old(status) == Deferred then old(status) else Open) and started == (old(status) == Blocked and old(started))) }
+  // Wake / undefer restore the status the task had before it was parked.
+  trans C_wake { op == OWake => (old(status) == Deferred and old(snoozed) and not snoozed and status == (if old(wake_to) != NoOne then Open else if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)) }
+  trans C_undefer { op == OUndefer => ((old(status) == Deferred or (old(status) == Open and old(wake_to) != NoOne)) and (old(wake_to) == NoOne => (assignee == old(assignee) and started == old(started) and status == (if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)))) }
+  trans C_reopen { op == OReopen => (old(status) == Closed and status == Open and assignee == NoOne and not started and not confirm_asked) }
+
   // ---- status edges and start record ----
 
   // E1 a closed task only reopens, as open, unassigned and not started.

@@ -140,6 +140,8 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | D_rule_writer: rule store に書くのは RULE_REVIEW だけ | 3.1 decision rule store | proved |
 | L_review_done | R5 | proved (ranking) |
 | L_routed: 判断は決まるか gate で待つ | R6 | bounded 12 |
+| D_op_rule_hit、D_op_rule_miss、D_op_check、D_op_jev (Mid -> LLM、Yes / No は決める)、D_op_llm (closed set 内の回答は決め RULE_REVIEW が続く。set 外の回答は gate へ行き、LLM には戻らない)、D_op_gate、D_op_review (結果が「rule」のときだけ rule を保存する)、D_op_scene、D_op_set_jev、D_op_set_allow、D_op_input、D_op_else、D_op_recorded、D_inputs_by_env: 各手順の結果を、実行した操作 `rop` とその入力に対して述べる | 3.5 | proved |
+| R_llm_escalates、R_jev_passes_on、R_review_no_rule | 3.5 | witnessed @3-5 |
 | R_by_rule、R_by_allow、R_by_jev、R_by_llm、R_by_human、R_free_text_answer、R_approval_gate_open、R_learned_both、R_jev_off_llm | 3.5 | witnessed @3-8 |
 
 ### lifecycle.fsl
@@ -192,12 +194,17 @@ fslc は `leadsTo P ~> Q` を、`fair action` と宣言した action の弱公�
 - request: `plan`、`start_work`、`replan` (baton が出す) が fair。agent の作業
   (`submit`、`wait_human`) と人 (`accept`、`reject`、`resume_work`) は fair でない。
   fair にならない `elsewhere` action が時間の経過を表すので、公平性が実際に効く。
-- routing: baton が実行する段の各手順と `rule_review` が fair。場面の到着、人の
-  gate への回答、`set_jev`、`set_allow`、`elsewhere` は fair でない。
+- routing: baton が実行する段の各手順と `rule_review` が fair。ただしスケジュール
+  だけ (action に引数はない)。その入力 (Jev の score `jscore`、LLM の回答 `lans`、
+  review の結果 `rvw`) は fair にならない `judge_input` が決める状態なので、どの
+  結果もいずれ来るとは仮定しない。場面の到着、人の gate への回答、`set_jev`、
+  `set_allow`、`elsewhere` は fair でない。
 - lifecycle: tick の notify、worker の `next` / `done`、day start と day end の
   各ステップ、adapter stop (`e3_stop`: adapter stop がいずれ成功すると仮定)、
-  (worker, ok) ごとの adapter resume (worker はいずれ resume されるか、3 回の失敗
-  の後に REPORT される)、allowed での rollover の完了が fair。fair にしないもの:
+  worker ごとの adapter resume (スケジュールだけ。成功するかは fair にならない
+  `env_answers` が決める状態 `rok[w]`。adapter の答えが何であれ、worker は resume
+  されるか 3 回の失敗の後に REPORT される)、E6 (未完了の項目があるかは同じく
+  `env_answers` が決める状態 `items`)、allowed での rollover の完了が fair。fair にしないもの:
   `env` (task store の入力)、`crash`、`orch_dies`、`e3_timeout`、`start`、
   `begin_day_end`、`begin_away`、`begin_return`、`set_flag`、`orch_threshold`。
 
@@ -210,9 +217,9 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 
 | モデル | カタログと抽出したもの | 判定 | killed | kill rate | 生出力 |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10 (spec の修正後に全数を再実行。組み込みカタログは変更した action だけに絞れない) | 1062 (全数) | 609 | 57.3 %。新しい ghost `op` の mutant 289 個 (うち 113 個 killed) を除くと 773 個中 496 個 = 64.2 % (spec の修正前は 784 個中 65.1 %、初版 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10。操作の契約 C_* を足した後 | 1062 (全数) | 762 | 71.8 % (契約の前は 57.3 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
-| `routing.fsl` | 組み込み、全数、深さ 10 | 265 (全数) | 239 | 90.2 % | `results/routing-mutate.txt` |
+| `routing.fsl` | 組み込み、全数、深さ 10 (結果の契約の後) | 442 (全数) | 404 | 91.4 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 1013 個 (操作の ghost の前は 840 個) のうち 991 個を判定 | 991 | 880 | 88.8 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` は変異後のモデルの invariant、`trans`、reachable、`leadsTo` を
@@ -327,10 +334,13 @@ mutant 49 個を再判定した: 49 個すべて killed。最終表 (`round7/mer
 - `request.fsl` (13): 境界のみ 8 (型の範囲)、固定フィールドの初期値 2 と
   `receive` でのその書き込みの削除 2 (値は自由な選択で、重要なのは不変性。
   `Q_fixed_fields` が検査する)、ghost の init 1 (`received`)。
-- `routing.fsl` (26): 境界のみ 2。init 18 (変異後の初期状態が到達可能: 進行中の
-  判断、学習済みの rule など)。足踏み 2 (Jev の Mid と closed set 外の LLM の回答
-  が同じ手順に戻る。部分集合で、公平性のもとでは進む)。`set_jev` の guard の変更 4
-  (`jev_on` は rule store が外れたときだけ読むので、他の手順で変えても等価)。
+- `routing.fsl` (38、結果の契約の後): 境界のみ 2。init 34 (変異後の初期状態が到達
+  可能な状態か、ghost `by`、`tok`、`rop`、または `judge_input` が任意の値にできる
+  入力 `jscore` / `lans` / `rvw` を設定するもの)。`RSetAllow` / `RJudgeInput` と記録
+  された `elsewhere` のステップ 2 (等価: `elsewhere` は何も変えず、それらの操作の
+  契約もそれを許す)。レビューの 2 つの mutant (closed set 外の LLM の回答で LLM を
+  やり直す、Jev の Mid で Jev をやり直す) は今は `D_op_llm` / `D_op_jev` で死ぬ。
+  結果の公平性に頼っていた以前の根拠は取り下げた。
 - `lifecycle.fsl` (111、最終表。それぞれの根拠は
   `results/mutation/lifecycle-mutation-summary.txt`): liveness のみ 31 (`fair` を
   外すだけで遷移は足さない)、ghost のみ 27 (`woke`、`chg`、`de_done`、`low` の
@@ -379,6 +389,46 @@ mutant 49 個を再判定した: 49 個すべて killed。最終表 (`round7/mer
   `received`、lifecycle の `lop`、`low`、`woke`、`chg`、`to4`、`de_done`、`ret_done`)
   はどの guard も読まない。`AUX_*` の invariant は帰納法の補助で、spec の性質では
   ない。
+
+## 直近の回の状況と残りの作業
+
+直近の回 (結果に対する公平性のレビュー) は使用量の区切りで止めた。その回で済んだ
+もの:
+
+- routing: 段の結果を環境の入力 (`jscore`、`lans`、`rvw`) にし、各手順の結果を
+  実行した操作に対する性質 (`D_op_*`) にした。公平性はスケジュールだけを扱う。
+  check、induction、深さ上限つき verify は通る (`results/routing-*.txt`)。routing
+  の mutation を再実行した (`results/routing-mutate.txt`、上の行)。
+- task: 操作の契約 `C_handoff`、`C_give_user`、`C_start`、`C_blockers_close`、
+  `C_close`、`C_drop`、`C_mark_feedback`、`C_release`、`C_wake`、`C_undefer`、
+  `C_reopen` (参照 wrapper の各操作を `op` に対して述べる)。check、induction、
+  深さ上限つき verify、組み込みカタログ全数の mutation を再実行した (71.8 %)。
+- lifecycle: resume の結果 (`rok[w]`) と handoff の項目 (`items`) を、fair に
+  ならない `env_answers` が決める環境の状態にした。`s6_resume` と `e6` はスケジュール
+  としてだけ fair。契約 `P_op_resume` (結果)、`P_op_e6`、`P_answers_by_env` を
+  足した。check、induction、深さ 32 は通り、公平性が変わった liveness の実行
+  (running、off、away、旧 E3 の確認) を作り直した variant で再実行した。
+
+まだ済んでいないもの (次の session):
+
+1. task: `results/task-mutation-survivors.txt` は前回の task の実行 (453 個) の
+   生き残りを分類したもので、今回 (300 個) のものではない。`results/task-mutate.txt`
+   に対して ghost `act,gone,rc,op` で `results/mutation/explain.py` を再実行し、
+   「上位集合」の分類を下の 2 つの問いで見直す。「mutation」の task の説明はまだ
+   前回の実行を述べている。
+2. lifecycle: 最終の mutation 表 (`round7/merged-final.json`、88.8 %) は
+   `env_answers` / `rok` / `items` の前のモデルで判定した。変更した action
+   (`s6_resume`、`e6`、`env`、新しい `env_answers`。作り直したカタログで新しい
+   mutant 37 個) は再判定していない。`results/mutation/lcmut.py probe` で variant を
+   作り直し、その id を off / S6 / away / E5 / 深さ 6 の running の variant で判定
+   し (`lcmut.py` に段階 P を定義済み)、`combine.py` で統合し、`lcclass2.py` で
+   分類し直す。
+3. 4 モデルすべての生き残りを、レビューの 2 つの問いで見直す: (a) 根拠が、誤った
+   結果を公平性や liveness で言い逃れていないか、(b) mutant が、spec が禁じる操作を
+   するか、禁じる次のステップに届くか。routing は済み (段の結果の mutant はすべて
+   死ぬ)、task は一部 (操作の契約)。残りは task の残りの生き残り、request の生き
+   残り (13 個。境界 / init / ghost のみで、残る見込み)、手順 2 の後の lifecycle の
+   生き残り。
 
 ## 欠陥
 

@@ -30,7 +30,7 @@ spec Lifecycle {
   enum Last { LNone, LCan, LWait, LStopDE, LStopAway, LRoll }   // last action issued to the worker
   enum Dec { DStopDE, DStopAway, DCan, DRoll, DWait }           // decide() result
   // The executed operation (ghost, L1), and the worker it acted on.
-  enum LOp { ONone, OEnv, OCrash, OOrchDies, OTickNotify, ONextCan, ONextWait, ONextStop, ONextRoll, ODone, OBeginDayEnd, OBeginAway, OE1, OE2Notify, OE2Done, OE3Mark, OE3Stop, OE3Complete, OE3Timeout, OE4, OE5, OE6, OE7, OE8, OStart, OBeginReturn, OS1, OS2, OS3, OS4, OS5, OS6Resume, OS6Reconcile, OS6Done, OS7, OS8Item, OS8Done, OS9, OS10, OSetFlag, OOrchThreshold, OOrchRolloverDone }
+  enum LOp { ONone, OEnvAnswers, OEnv, OCrash, OOrchDies, OTickNotify, ONextCan, ONextWait, ONextStop, ONextRoll, ODone, OBeginDayEnd, OBeginAway, OE1, OE2Notify, OE2Done, OE3Mark, OE3Stop, OE3Complete, OE3Timeout, OE4, OE5, OE6, OE7, OE8, OStart, OBeginReturn, OS1, OS2, OS3, OS4, OS5, OS6Resume, OS6Reconcile, OS6Done, OS7, OS8Item, OS8Done, OS9, OS10, OSetFlag, OOrchThreshold, OOrchRolloverDone }
 
   state {
     phase: Phase,
@@ -62,7 +62,10 @@ spec Lifecycle {
     // ghosts for reachability witnesses only
     to4: Bool,                // the E3 timeout path to E4 was taken
     de_done: Bool,            // a normal day end finished (E8)
-    ret_done: Bool            // a return reached running
+    ret_done: Bool,           // a return reached running
+    // environment answers (never fair)
+    rok: Map<W, Bool>,        // the next adapter resume of the worker succeeds
+    items: Bool               // the day end has open items for the handoff
   }
 
   init {
@@ -95,6 +98,8 @@ spec Lifecycle {
     to4 = false
     de_done = false
     ret_done = false
+    forall w: W { rok[w] = true }
+    items = false
     lop = ONone
     low = 0
   }
@@ -164,6 +169,15 @@ spec Lifecycle {
     requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7
     phase = Off
     lop = OOrchDies
+  }
+
+  // The adapter's answer to the next resume, and whether open items exist,
+  // change at any time (never fair: no answer is assumed to come eventually).
+  action env_answers(w: W, r: Bool, it: Bool) {
+    rok[w] = r
+    items = it
+    lop = OEnvAnswers
+    low = w
   }
 
   // ---- worker turn (fair: baton's tick and the agent's `next` / `done`) ----
@@ -335,7 +349,9 @@ spec Lifecycle {
   }
 
   // E6: write the structured handoff (all open items).
-  fair action e6(items: Bool) {
+  // Fair = baton runs the step; whether there are open items is the
+  // environment's (items).
+  fair action e6() {
     requires phase == E6
     phase = E7
     ho = ho or items
@@ -415,17 +431,18 @@ spec Lifecycle {
   }
 
   // S6: adapter resume for a stopped worker. ok -> next worker; failed x3 ->
-  // REPORT, next worker. Fair per (w, ok): a worker is eventually resumed or
-  // reported.
-  fair action s6_resume(w: W, ok: Bool) {
+  // REPORT, next worker. Fair per worker = baton runs the attempt; whether it
+  // succeeds is the environment's (rok[w]): a worker is eventually resumed or
+  // reported after three failures, whatever the adapter answers.
+  fair action s6_resume(w: W) {
     requires phase == S6
     requires l6[w] == Stopped and not done6[w]
-    l6[w] = if ok then Active else Stopped
-    ad[w] = if ok then Idle else Absent
+    l6[w] = if rok[w] then Active else Stopped
+    ad[w] = if rok[w] then Idle else Absent
     turn[w] = AtNext
-    last[w] = if ok then LNone else last[w]
-    tries[w] = if ok then tries[w] else tries[w] + 1
-    done6[w] = ok or tries[w] + 1 == 3
+    last[w] = if rok[w] then LNone else last[w]
+    tries[w] = if rok[w] then tries[w] else tries[w] + 1
+    done6[w] = rok[w] or tries[w] + 1 == 3
     lop = OS6Resume
     low = w
   }
@@ -612,7 +629,7 @@ spec Lifecycle {
   // STOP <k> of the active record's kind; it confirms absent.
   trans P_op_adapter_stop { forall w: W { (lop == OE3Stop and low == w) => (old(phase) == E3 and old(l6[w]) == Active and old(ad[w]) == Idle and ((old(rde) and old(last[w]) == LStopDE) or (old(raw) and old(last[w]) == LStopAway)) and ad[w] == Absent) } }
   // Resume: only in S6, for a stopped worker S6 has not finished with.
-  trans P_op_resume { forall w: W { (lop == OS6Resume and low == w) => (old(phase) == S6 and old(l6[w]) == Stopped and not old(done6[w]) and not old(anyRec())) } }
+  trans P_op_resume { forall w: W { (lop == OS6Resume and low == w) => (old(phase) == S6 and old(l6[w]) == Stopped and not old(done6[w]) and not old(anyRec()) and (old(rok[w]) => (l6[w] == Active and ad[w] == Idle)) and (not old(rok[w]) => (l6[w] == Stopped and tries[w] == old(tries[w]) + 1))) } }
   // Mark stopped: only for an active session the adapter reports absent.
   trans P_op_mark { forall w: W { ((lop == OE3Mark or lop == OS6Reconcile) and low == w) => (old(l6[w]) == Active and old(ad[w]) == Absent and l6[w] == Stopped) } }
   // Issue (next) and done: only inside the worker's turn, at the right point.
@@ -641,11 +658,15 @@ spec Lifecycle {
     and (o == OS10 => (p == S10 and q == Running))
     and (o == OOrchThreshold => (p == Running and q == (if fl == Allowed then RollingOver else Running)))
     and (o == OOrchRolloverDone => (p == RollingOver and q == Running))
-    and ((o == OEnv or o == OCrash or o == OTickNotify or o == ONextCan or o == ONextWait or o == ONextStop or o == ONextRoll
+    and ((o == OEnvAnswers or o == OEnv or o == OCrash or o == OTickNotify or o == ONextCan or o == ONextWait or o == ONextStop or o == ONextRoll
           or o == ODone or o == OE2Notify or o == OE3Mark or o == OE3Stop or o == OS6Resume or o == OS6Reconcile or o == OSetFlag) => p == q)
   // Every step records the operation it performed (L1 logs every action).
   trans P_op_recorded { lop != ONone }
   // Environment and orchestrator operations change only what they own.
+  // E6 writes the open items into the handoff; the environment's answers
+  // change only by env_answers.
+  trans P_op_e6 { lop == OE6 => ho == (old(ho) or old(items)) }
+  trans P_answers_by_env { ((exists w: W { rok[w] != old(rok[w]) }) or items != old(items)) => lop == OEnvAnswers }
   trans P_op_env_crash { (lop == OEnv => (forall w: W { ad[w] == old(ad[w]) })) and (lop == OCrash => (forall w: W { can[w] == old(can[w]) and held[w] == old(held[w]) and ctx[w] == old(ctx[w]) })) }
   trans P_op_begin { (lop == OBeginDayEnd => mode == KDayEnd) and (lop == OBeginAway => mode == KAway) and (lop == OSetFlag => (rpend == old(rpend) and phase == old(phase))) }
   trans P_step_table { stepok(lop, old(phase), phase, old(mode), old(ret), old(flag)) }

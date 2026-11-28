@@ -16,6 +16,8 @@ spec Routing {
   enum Step { Idle, RuleStep, CheckStep, JevStep, LlmStep, GateStep }
   enum Score { Yes, No, Mid }
   enum Answer { Token, FreeText }
+  // The ladder operation a step performed (ghost, as L1 logs it).
+  enum ROp { RNone, RScene, RRuleHit, RRuleMiss, RCheck, RJev, RLlm, RGate, RReview, RSetJev, RSetAllow, RJudgeInput, RElse }
 
   state {
     step: Step,
@@ -26,9 +28,14 @@ spec Routing {
     jev_on: Bool,           // Jev enabled for this profile (off for the work profile unless approved)
     rr: Bool,               // a RULE_REVIEW is pending
     rr_key: Key,            // the key the pending RULE_REVIEW is about
+    // judgment inputs, chosen by the environment (never by fairness)
+    jscore: Score,          // Jev's score for the current scene
+    lans: Bool,             // the LLM's answer is inside the closed answer set
+    rvw: Bool,              // the RULE_REVIEW result is "rule" (else "no rule")
     // ghosts
     by: Step,               // the step that made the last decision (Idle = none yet)
-    tok: Bool               // the last gate answer was a fixed answer token
+    tok: Bool,              // the last gate answer was a fixed answer token
+    rop: ROp                // the operation that produced this state
   }
 
   init {
@@ -42,6 +49,10 @@ spec Routing {
     rr_key = 0
     by = Idle
     tok = false
+    jscore = Mid
+    lans = true
+    rvw = true
+    rop = RNone
   }
 
   // A decision that the code does not settle arrives. Not while a RULE_REVIEW
@@ -52,6 +63,7 @@ spec Routing {
     step = RuleStep
     kind = k
     key = kk
+    rop = RScene
   }
 
   // Step 1: the rule store (exact key).
@@ -60,6 +72,7 @@ spec Routing {
     requires rule[key]
     step = Idle
     by = RuleStep
+    rop = RRuleHit
   }
 
   // No active rule: approvals go to the allow list / computed precondition,
@@ -72,6 +85,7 @@ spec Routing {
            else if kind == Irreversible then GateStep
            else if kind == LowRisk and jev_on then JevStep
            else LlmStep
+    rop = RRuleMiss
   }
 
   // Approval: allow-list match or computed precondition decides, else gate.
@@ -79,23 +93,28 @@ spec Routing {
     requires step == CheckStep
     step = if allow[key] then Idle else GateStep
     by = if allow[key] then CheckStep else by
+    rop = RCheck
   }
 
   // Step 2: Jev decides yes / no beyond its thresholds, passes on in between.
-  fair action jev(s: Score) {
+  // Fair = baton runs the step; the score is the environment's (jscore).
+  fair action jev() {
     requires step == JevStep
-    step = if s == Mid then LlmStep else Idle
-    by = if s == Mid then by else JevStep
+    step = if jscore == Mid then LlmStep else Idle
+    by = if jscore == Mid then by else JevStep
+    rop = RJev
   }
 
   // Step 3: LLM judgment (WORK kind judge). An answer inside the closed set
   // decides and is always followed by RULE_REVIEW; outside it -> gate.
-  fair action llm(inset: Bool) {
+  // Fair = baton runs the step; the answer is the environment's (lans).
+  fair action llm() {
     requires step == LlmStep
-    step = if inset then Idle else GateStep
-    by = if inset then LlmStep else by
-    rr = inset
+    step = if lans then Idle else GateStep
+    by = if lans then LlmStep else by
+    rr = lans
     rr_key = key
+    rop = RLlm
   }
 
   // Step 4: the human answers the gate. A fixed token decides. Free text on an
@@ -109,29 +128,44 @@ spec Routing {
     tok = a == Token
     rr = not (a == FreeText and kind == Approval)
     rr_key = key
+    rop = RGate
   }
 
-  // RULE_REVIEW: rule / no-rule. The only writer of the rule store.
-  fair action rule_review(write: Bool) {
+  // RULE_REVIEW: rule / no-rule (the result rvw is the environment's). The
+  // only writer of the rule store.
+  fair action rule_review() {
     requires rr
-    rule[rr_key] = rule[rr_key] or write
+    rule[rr_key] = rule[rr_key] or rvw
     rr = false
+    rop = RReview
+  }
+
+  // The judgment inputs change (Jev's score, the LLM's answer, the review
+  // result). Never fair: no outcome is assumed to come eventually.
+  action judge_input(s: Score, a: Bool, w: Bool) {
+    jscore = s
+    lans = a
+    rvw = w
+    rop = RJudgeInput
   }
 
   // A human changes whether Jev is enabled (between decisions).
   action set_jev(on: Bool) {
     requires step == Idle
     jev_on = on
+    rop = RSetJev
   }
 
   // The allow list changes (itself a human gate, outside this decision).
   action set_allow(k: Key, v: Bool) {
     allow[k] = v
+    rop = RSetAllow
   }
 
   // Time passes (other roles act). Never fair; it makes the fairness of the
   // ladder steps matter for the leadsTo properties.
   action elsewhere() {
+    rop = RElse
   }
 
   // ---- ladder safety ----
@@ -173,9 +207,35 @@ spec Routing {
   // The rule store is written only by a RULE_REVIEW result.
   trans D_rule_writer { forall k: Key { rule[k] != old(rule[k]) => (old(rr) and not rr and old(rr_key) == k) } }
 
+  // ---- outcome of each ladder step, on the executed operation and its input ----
+  trans D_op_rule_hit { rop == RRuleHit => (old(step) == RuleStep and old(rule[key]) and step == Idle and by == RuleStep) }
+  trans D_op_rule_miss { rop == RRuleMiss => (old(step) == RuleStep and not old(rule[key]) and step == (if kind == Approval then CheckStep else if kind == Irreversible then GateStep else if kind == LowRisk and old(jev_on) then JevStep else LlmStep)) }
+  trans D_op_check { rop == RCheck => (old(step) == CheckStep and step == (if old(allow[key]) then Idle else GateStep)) }
+  // Jev: Mid passes on to the LLM; Yes / No decide.
+  trans D_op_jev { rop == RJev => (old(step) == JevStep and ((old(jscore) == Mid and step == LlmStep) or (old(jscore) != Mid and step == Idle and by == JevStep))) }
+  // LLM: an answer inside the closed set decides (and RULE_REVIEW follows); an
+  // answer outside it goes to the human gate, never back to the LLM.
+  trans D_op_llm { rop == RLlm => (old(step) == LlmStep and ((old(lans) and step == Idle and by == LlmStep and rr) or (not old(lans) and step == GateStep))) }
+  // Gate: a token decides; free text keeps an approval gate open and is
+  // recorded as the answer on any other gate.
+  trans D_op_gate { rop == RGate => (old(step) == GateStep and ((tok and step == Idle) or (not tok and old(kind) == Approval and step == GateStep) or (not tok and old(kind) != Approval and step == Idle))) }
+  // RULE_REVIEW stores a rule exactly when its result is "rule".
+  trans D_op_review { rop == RReview => (old(rr) and not rr and (forall k: Key { rule[k] == (old(rule[k]) or (k == old(rr_key) and old(rvw))) })) }
+  // The other operations change only what they own.
+  trans D_op_scene { rop == RScene => (old(step) == Idle and not old(rr) and step == RuleStep and rr == old(rr) and by == old(by)) }
+  trans D_op_set_jev { rop == RSetJev => (old(step) == Idle and step == old(step) and kind == old(kind) and key == old(key) and rr == old(rr) and by == old(by) and (forall k: Key { rule[k] == old(rule[k]) and allow[k] == old(allow[k]) })) }
+  trans D_op_set_allow { rop == RSetAllow => (step == old(step) and jev_on == old(jev_on) and rr == old(rr) and by == old(by) and (forall k: Key { rule[k] == old(rule[k]) })) }
+  trans D_op_input { rop == RJudgeInput => (step == old(step) and jev_on == old(jev_on) and rr == old(rr) and by == old(by) and (forall k: Key { rule[k] == old(rule[k]) and allow[k] == old(allow[k]) })) }
+  trans D_op_else { rop == RElse => (step == old(step) and kind == old(kind) and key == old(key) and jev_on == old(jev_on) and rr == old(rr) and by == old(by) and jscore == old(jscore) and lans == old(lans) and rvw == old(rvw) and (forall k: Key { rule[k] == old(rule[k]) and allow[k] == old(allow[k]) })) }
+  // Every step records its operation; the inputs change only by judge_input.
+  trans D_op_recorded { rop != RNone }
+  trans D_inputs_by_env { (jscore != old(jscore) or lans != old(lans) or rvw != old(rvw)) => rop == RJudgeInput }
+
   // ---- progress (fairness: every ladder step baton runs and RULE_REVIEW are
-  // fair; the human's gate answer and the arrival of scenes are not) ----
-  leadsTo L_review_done { rr ~> not rr decreases 1 helpful rule_review(true) }
+  // fair, as scheduling only; their inputs (Jev's score, the LLM's answer,
+  // the review result), the human's gate answer and the arrival of scenes are
+  // environment choices and never fair) ----
+  leadsTo L_review_done { rr ~> not rr decreases 1 helpful rule_review() }
   leadsTo L_routed { step == RuleStep ~> (step == Idle or step == GateStep) }
 
   reachable R_by_rule { by == RuleStep }
@@ -186,5 +246,8 @@ spec Routing {
   reachable R_free_text_answer { by == GateStep and not tok }
   reachable R_approval_gate_open { kind == Approval and step == GateStep }
   reachable R_learned_both { rule[0] and rule[1] }
+  reachable R_llm_escalates { rop == RLlm and step == GateStep }
+  reachable R_jev_passes_on { rop == RJev and step == LlmStep }
+  reachable R_review_no_rule { rop == RReview and not rule[0] and not rule[1] }
   reachable R_jev_off_llm { not jev_on and kind == LowRisk and step == LlmStep }
 }

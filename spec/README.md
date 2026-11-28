@@ -141,6 +141,8 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | D_rule_writer: the rule store is written only by RULE_REVIEW | 3.1 decision rule store | proved |
 | L_review_done | R5 | proved (ranked) |
 | L_routed: a decision is settled or waits at the gate | R6 | bounded 12 |
+| D_op_rule_hit, D_op_rule_miss, D_op_check, D_op_jev (Mid -> LLM; Yes / No decide), D_op_llm (in-set answer decides and RULE_REVIEW follows; out-of-set answer -> gate, never back to the LLM), D_op_gate, D_op_review (a rule is stored exactly when the result is "rule"), D_op_scene, D_op_set_jev, D_op_set_allow, D_op_input, D_op_else, D_op_recorded, D_inputs_by_env: each step's outcome stated on the executed operation `rop` and its input | 3.5 | proved |
+| R_llm_escalates, R_jev_passes_on, R_review_no_rule | 3.5 | witnessed @3-5 |
 | R_by_rule, R_by_allow, R_by_jev, R_by_llm, R_by_human, R_free_text_answer, R_approval_gate_open, R_learned_both, R_jev_off_llm | 3.5 | witnessed @3-8 |
 
 ### lifecycle.fsl
@@ -194,13 +196,19 @@ runs up to the stated depth. Fairness assumptions, per model:
   agent's work (`submit`, `wait_human`) and the human (`accept`, `reject`,
   `resume_work`) are not; a never-fair `elsewhere` action stands for time
   passing, so fairness actually matters.
-- routing: every ladder step baton runs and `rule_review` are fair; scene
-  arrival, the human gate answer, `set_jev`, `set_allow` and `elsewhere` are
-  not.
+- routing: every ladder step baton runs and `rule_review` are fair, as
+  scheduling only (the actions have no parameters). Their inputs (Jev's score
+  `jscore`, the LLM's answer `lans`, the review result `rvw`) are state set by
+  the never-fair `judge_input`, so no outcome is ever assumed to come
+  eventually. Scene arrival, the human gate answer, `set_jev`, `set_allow` and
+  `elsewhere` are not fair.
 - lifecycle: tick's notify, the worker's `next` / `done`, every day start and
   day end step, adapter stop (`e3_stop`: assumes adapter stop eventually
-  succeeds), adapter resume per (worker, ok) (a worker is eventually resumed or
-  reported after 3 failures), and the allowed rollover's completion are fair.
+  succeeds), adapter resume per worker (scheduling only: whether it succeeds is
+  the state `rok[w]` set by the never-fair `env_answers`; a worker is resumed or
+  reported after 3 failures whatever the adapter answers), E6 (whether open
+  items exist is the state `items`, also set by `env_answers`), and the allowed
+  rollover's completion are fair.
   Never fair: `env` (task-store inputs), `crash`, `orch_dies`, `e3_timeout`,
   `start`, `begin_day_end`, `begin_away`, `begin_return`, `set_flag`,
   `orch_threshold`.
@@ -214,9 +222,9 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 
 | Model | Catalog and what was sampled | Judged | Killed | Kill rate | Raw |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10 (re-run in full after the spec fixes: the builtin catalog cannot be limited to the changed actions) | 1062 (all) | 609 | 57.3 %; without the 289 mutants of the new `op` ghost (113 of them killed): 496 of 773 = 64.2 % (before the spec fixes 65.1 % of 784; first version 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10, after adding the operation contracts C_* | 1062 (all) | 762 | 71.8 % (before the contracts 57.3 %; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
-| `routing.fsl` | builtin, all, depth 10 | 265 (all) | 239 | 90.2 % | `results/routing-mutate.txt` |
+| `routing.fsl` | builtin, all, depth 10 (after the outcome contracts) | 442 (all) | 404 | 91.4 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | external catalog (below), 1013 mutants (840 before the operation ghost) covering every action and every definition guards read; 991 judged | 991 | 880 | 88.8 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` checks invariants, `trans`, reachables and `leadsTo` of the
@@ -358,12 +366,15 @@ equivalent, 11 subset, 1 env-subset) and 3 disappeared with `astop`.
   fields and 2 removals of their write in `receive` (the value is a free
   choice; only constancy matters, checked by `Q_fixed_fields`), 1 ghost init
   (`received`).
-- `routing.fsl` (26): 2 bound-only; 18 init (the mutated initial state is
-  reachable: a decision in progress, a learned rule, ...); 2 stutters (Jev's
-  Mid result and an out-of-set LLM answer loop back to the same step: a
-  subset that fairness still lets progress); 4 `set_jev` guard changes
-  (`jev_on` is read only when the rule store misses, so changing it in other
-  steps is equivalent).
+- `routing.fsl` (38, after the outcome contracts): 2 bound-only; 34 init (the
+  mutated initial state is a reachable state, or sets a ghost: `by`, `tok`,
+  `rop`, or an input `jscore` / `lans` / `rvw` that `judge_input` can set to any
+  value); 2 `elsewhere` steps recorded as `RSetAllow` / `RJudgeInput`
+  (equivalent: `elsewhere` changes nothing, which those operations' contracts
+  also allow). The two mutants of the review (an out-of-set LLM answer
+  retrying the LLM, a Jev Mid score retrying Jev) now die by `D_op_llm` /
+  `D_op_jev`; their old justification relied on fairness of the outcome and
+  is withdrawn.
 - `lifecycle.fsl` (111, final table; each with its argument in
   `results/mutation/lifecycle-mutation-summary.txt`): 31 liveness-only (only a
   `fair` is removed; no transition is added), 27 ghost-only (writes of
@@ -416,6 +427,51 @@ equivalent, 11 subset, 1 env-subset) and 3 disappeared with `astop`.
   `received` in request; `lop`, `low`, `woke`, `chg`, `to4`, `de_done`,
   `ret_done` in lifecycle) are never read by a guard. `AUX_*` invariants are
   induction helpers, not spec properties.
+
+## Status of the last round and remaining work
+
+The last round (a review of fairness on outcomes) was stopped at a usage
+checkpoint. Done in that round:
+
+- routing: the ladder outcomes are environment inputs (`jscore`, `lans`,
+  `rvw`) and every step's outcome is a property on the executed operation
+  (`D_op_*`); fairness covers scheduling only. check, induction and bounded
+  verify pass (`results/routing-*.txt`); the routing mutation was re-run
+  (`results/routing-mutate.txt`; row above).
+- task: operation contracts `C_handoff`, `C_give_user`, `C_start`,
+  `C_blockers_close`, `C_close`, `C_drop`, `C_mark_feedback`, `C_release`,
+  `C_wake`, `C_undefer`, `C_reopen` (each operation of the reference wrapper
+  stated on `op`). check, induction, bounded verify and the full builtin
+  mutation were re-run (71.8 %).
+- lifecycle: the resume outcome (`rok[w]`) and the handoff items (`items`)
+  became environment state set by the never-fair `env_answers`, so `s6_resume`
+  and `e6` are fair as scheduling only; contracts `P_op_resume` (outcome),
+  `P_op_e6` and `P_answers_by_env` were added. check, induction and depth 32
+  pass, and the liveness runs whose fairness changed (running, off, away, and
+  the old-E3 sanity run) were re-run on regenerated variants.
+
+Not done yet (next session):
+
+1. task: `results/task-mutation-survivors.txt` classifies the survivors of the
+   previous task run (453), not of the current one (300). Re-run
+   `results/mutation/explain.py` on `results/task-mutate.txt` with ghosts
+   `act,gone,rc,op`, then review the superset class with the two sweep
+   questions below; the task explanation in Mutation still describes the
+   previous run.
+2. lifecycle: the final mutation table (`round7/merged-final.json`, 88.8 %)
+   was judged on the model before `env_answers` / `rok` / `items`. The changed
+   actions (`s6_resume`, `e6`, `env`, the new `env_answers`: 37 new mutants in a
+   regenerated catalog) were not re-judged: rebuild the variants with
+   `results/mutation/lcmut.py probe`, judge those ids on the off / S6 / away /
+   E5 / depth-6 running variants (stage P is defined in `lcmut.py`), merge with
+   `combine.py` and re-classify with `lcclass2.py`.
+3. sweep of all four models' survivors with the two questions from the
+   review: (a) does the justification rely on fairness or liveness to excuse
+   a wrong outcome, (b) does the mutant perform an operation or reach a next
+   step the spec forbids. Done for routing (all ladder-outcome mutants now die)
+   and partly for task (operation contracts); still to do for the
+   remaining task survivors, the request survivors (13, bound / init / ghost
+   only, expected to stand), and the lifecycle survivors after step 2.
 
 ## Defects
 
