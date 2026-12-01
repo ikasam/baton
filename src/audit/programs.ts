@@ -6,9 +6,13 @@
 
 import type { CommandKind } from "./classify.ts";
 import type { Tok } from "./shell.ts";
+import { DENO_SPECS, findFlags, FLAG_SPECS, type FlagVerdict, scanFlags } from "./flags.ts";
 
-/** Programs that only read (their output may be redirected: see `redirectVerdict`). */
-const READ_ONLY = new Set([
+/**
+ * Programs that only read (their output may be redirected: see `redirectVerdict`). Each one also
+ * needs a flag allowlist in `FLAG_SPECS` (flags.ts): a flag outside it is `unclassified`.
+ */
+export const READ_ONLY = new Set([
   "ls",
   "cat",
   "head",
@@ -139,9 +143,17 @@ const WRITERS = new Set([
 
 const short = (w: string, re: RegExp) => /^-[^-]/.test(w) && re.test(w);
 
+const SEVERITY: Record<CommandKind, number> = {
+  read_only: 0,
+  unclassified: 1,
+  state_changing: 2,
+};
+const worse = (a: CommandKind, b: CommandKind): CommandKind => SEVERITY[b] > SEVERITY[a] ? b : a;
+const fromFlags = (v: FlagVerdict): CommandKind =>
+  v === "write" ? "state_changing" : v === "unknown" ? "unclassified" : "read_only";
+
 function findVerdict(args: string[]): CommandKind {
-  const bad = ["-delete", "-fprint", "-fprint0", "-fprintf", "-fls"];
-  return args.some((a) => bad.includes(a)) ? "state_changing" : "read_only";
+  return fromFlags(findFlags(args));
 }
 
 function sortVerdict(args: string[]): CommandKind {
@@ -414,7 +426,7 @@ function curlVerdict(args: string[]): CommandKind {
       continue;
     }
     if (
-      /^--(data(-[a-z]+)?|form(-string)?|upload-file|json|output|remote-name(-all)?|dump-header|cookie-jar|trace(-ascii)?)(=|$)/
+      /^--(data(-[a-z]+)?|form(-string)?|upload-file|json|output(-dir)?|remote-name(-all)?|dump-header|cookie-jar|trace(-ascii)?|stderr|libcurl|hsts|alt-svc|etag-save|create-dirs)(=|$)/
         .test(w) || short(w, /^-[A-Za-z]*[dFToOJDc]/)
     ) return "state_changing";
   }
@@ -428,8 +440,14 @@ function denoVerdict(args: string[]): CommandKind {
       ? "read_only"
       : "unclassified";
   }
-  if (sub === "check" || sub === "lint" || sub === "info" || sub === "doc") return "read_only";
-  if (sub === "fmt") return args.includes("--check") ? "read_only" : "state_changing";
+  const spec = Object.hasOwn(DENO_SPECS, sub) ? DENO_SPECS[sub] : undefined;
+  if (spec) {
+    // `lint --fix`, `doc --html`/`--output` write files; a flag off the list is not read
+    const rest = args.filter((_, i) => i !== args.indexOf(sub));
+    const flags = fromFlags(scanFlags(rest, spec));
+    if (sub === "fmt" && !args.includes("--check")) return "state_changing";
+    return flags;
+  }
   // test, run, task, eval, bench... execute code under the permissions given.
   if (
     args.some((a) =>
@@ -444,6 +462,12 @@ export function classifyProgram(prog: string, words: string[]): CommandKind {
   const args = words.slice(1);
   if (WRITERS.has(prog)) return "state_changing";
   if (!READ_ONLY.has(prog)) return "unclassified";
+  const spec = Object.hasOwn(FLAG_SPECS, prog) ? FLAG_SPECS[prog] : undefined;
+  if (!spec) return "unclassified"; // on the list but with no flag allowlist: never read_only
+  return worse(fromFlags(scanFlags(args, spec)), classifyKnown(prog, args));
+}
+
+function classifyKnown(prog: string, args: string[]): CommandKind {
   switch (prog) {
     case "find":
       return findVerdict(args);

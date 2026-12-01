@@ -3,6 +3,8 @@
 // off the head of a segment. It never decides what a command does (classify.ts does); what it
 // cannot read it reports (`unparsed`, `unparsed` peel), and the caller counts that `unclassified`.
 
+import { type FlagSpec, flagStep } from "./flags.ts";
+
 /**
  * `$((...))` starting at `i`: the index just after its closing `))`, or -1 when the text there is
  * not an arithmetic expansion (`$( (a) | (b) )` is a command substitution).
@@ -588,39 +590,64 @@ export function dropRedirections(words: Tok[]): Tok[] {
 // ---- wrappers ----------------------------------------------------------------
 
 interface WrapperSpec {
-  /** Options that take the next word as their value. */
-  value: ReadonlySet<string>;
+  /**
+   * The wrapper's own options. A flag outside it makes the wrapper itself `unclassified`; a flag
+   * that writes a file (`time -o FILE`, `-a`) makes it `state_changing` (the payload is
+   * classified on its own either way).
+   */
+  flags: FlagSpec;
   /** Positional words that follow the options (`timeout DURATION`). */
   positional?: number;
 }
-const none: ReadonlySet<string> = new Set();
 const WRAPPERS: Record<string, WrapperSpec> = {
-  nohup: { value: none },
-  setsid: { value: none },
-  command: { value: none },
-  builtin: { value: none },
-  exec: { value: new Set(["-a"]) },
-  time: { value: new Set(["-f", "-o", "--format", "--output"]) },
-  nice: { value: new Set(["-n", "--adjustment"]) },
+  nohup: { flags: {} },
+  setsid: { flags: { s: "cfw", l: "ctty fork wait" } },
+  command: { flags: { s: "p" } },
+  builtin: { flags: {} },
+  exec: { flags: { s: "cl", v: "a" } },
+  // GNU time: -o/--output FILE and -a/--append write a file of the wrapper's own. `-f FORMAT` is a
+  // format, not a file. (BSD: -l -h -p.)
+  time: {
+    flags: {
+      s: "pvlhVq",
+      v: "f",
+      w: "o",
+      wn: "a",
+      l: "portability verbose quiet",
+      lv: "format",
+      lw: "output",
+      lwn: "append",
+    },
+  },
+  nice: { flags: { v: "n", num: true, lv: "adjustment" } },
   ionice: {
-    value: new Set([
-      "-c",
-      "-n",
-      "-p",
-      "-P",
-      "-u",
-      "-g",
-      "--class",
-      "--classdata",
-      "--pid",
-      "--pgid",
-      "--uid",
-    ]),
+    flags: {
+      s: "t",
+      v: "cnpPug",
+      l: "ignore",
+      lv: "class classdata pid pgid uid",
+    },
   },
   // sudo/doas/su are not wrappers: their payload is unclassified (see OPAQUE in classify.ts).
-  env: { value: new Set(["-u", "-C", "--unset", "--chdir"]) },
-  timeout: { value: new Set(["-s", "-k", "--signal", "--kill-after"]), positional: 1 },
-  stdbuf: { value: new Set(["-i", "-o", "-e", "--input", "--output", "--error"]) },
+  env: {
+    flags: {
+      s: "i0v",
+      v: "uCP",
+      l: "ignore-environment null debug",
+      lv: "unset chdir argv0",
+    },
+  },
+  timeout: {
+    flags: {
+      s: "v",
+      v: "sk",
+      l: "foreground preserve-status verbose",
+      lv: "signal kill-after",
+    },
+    positional: 1,
+  },
+  // stdbuf -i/-o/-e take a buffering MODE, not a file
+  stdbuf: { flags: { v: "ioe", lv: "input output error" } },
 };
 
 const basename = (w: string) => w.split("/").pop() ?? "";
@@ -637,6 +664,12 @@ export interface Peeled {
    * an already running process (`-p`/`--pid`/`-P`/`-u`/`-g`).
    */
   bare?: { words: string[]; lookup: boolean; targets: boolean };
+  /**
+   * What the peeled wrappers do on their own, apart from the payload: `time -o FILE` writes a file
+   * (`state_changing`), an option the wrapper's allowlist does not know is `unclassified`. The
+   * caller classifies each as a segment of its own next to the payload's.
+   */
+  owned: { words: string[]; kind: "state_changing" | "unclassified" }[];
 }
 
 /** Options of a wrapper that act on an already running process instead of starting a command. */
@@ -647,11 +680,13 @@ const TARGET_OPTS: Record<string, RegExp> = {
 /**
  * Drop what precedes the program: variable assignments, shell keywords (`do`, `then`, `!`, `{`...)
  * and wrapper programs with their options (`env`, `timeout 60`, `xargs -n1`, `nohup`, `time`...).
+ * Each wrapper's own options are checked against its allowlist (`owned`).
  */
 export function peel(words: string[]): Peeled {
   let i = 0;
   let wrapAt = -1;
   let targets = false;
+  const owned: Peeled["owned"] = [];
   while (i < words.length) {
     const w = words[i];
     if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(w) || KEYWORDS.has(w)) {
@@ -663,12 +698,17 @@ export function peel(words: string[]): Peeled {
     if (!spec) break;
     wrapAt = i;
     targets = false;
+    let own: "state_changing" | "unclassified" | undefined;
     i++;
     while (i < words.length) {
       const x = words[i];
       if (x === "--") {
         i++;
         break;
+      }
+      if (base === "env" && x === "-") {
+        i++; // legacy `env - cmd` (= -i)
+        continue;
       }
       if (!x.startsWith("-") || x === "-") break;
       if ((base === "command" || base === "builtin") && /^-[vV]/.test(x)) {
@@ -677,15 +717,19 @@ export function peel(words: string[]): Peeled {
           words: [],
           unparsed: false,
           bare: { words: words.slice(wrapAt), lookup: true, targets: false },
+          owned,
         };
       }
       if (base === "env" && (x.startsWith("-S") || x.startsWith("--split-string"))) {
-        return { words: [], unparsed: true };
+        return { words: [], unparsed: true, owned };
       }
       if (TARGET_OPTS[base]?.test(x)) targets = true;
-      i++;
-      if (spec.value.has(x)) i++;
+      const st = flagStep(words, i, spec.flags);
+      if (st.verdict === "write") own = "state_changing";
+      else if (st.verdict === "unknown" && own === undefined) own = "unclassified";
+      i = Math.max(st.next, i + 1);
     }
+    if (own) owned.push({ words: words.slice(wrapAt, Math.min(i, words.length)), kind: own });
     i += spec.positional ?? 0;
   }
   if (wrapAt >= 0 && i >= words.length) {
@@ -693,7 +737,8 @@ export function peel(words: string[]): Peeled {
       words: [],
       unparsed: false,
       bare: { words: words.slice(wrapAt), lookup: false, targets },
+      owned,
     };
   }
-  return { words: words.slice(i), unparsed: false };
+  return { words: words.slice(i), unparsed: false, owned };
 }

@@ -27,7 +27,16 @@ export interface Segment {
    */
   redirect?: "state_changing" | "unclassified";
 }
-import { dropRedirections, KEYWORDS, peel, type Tok, tokenize, tokenizeFull } from "./shell.ts";
+import {
+  dropRedirections,
+  KEYWORDS,
+  peel,
+  type Peeled,
+  type Tok,
+  tokenize,
+  tokenizeFull,
+} from "./shell.ts";
+import { type FlagSpec, scanFlags } from "./flags.ts";
 import { bdVerdict, classifyGh, classifyGhApi, GIT_FAMILIES, herdrVerdict } from "./families.ts";
 import { classifyProgram, redirectVerdict } from "./programs.ts";
 
@@ -454,6 +463,27 @@ const XARGS_VALUE: ReadonlySet<string> = new Set([
   "--arg-file",
 ]);
 
+/** `xargs` own options (none writes a file); anything else leaves the segment unclassified. */
+const XARGS_FLAGS: FlagSpec = {
+  s: "0prtxoi",
+  v: "nILPdEsaJ",
+  l: "null interactive no-run-if-empty verbose exit open-tty show-limits",
+  lv: "max-args max-lines max-procs delimiter eof max-chars arg-file replace process-slot-var",
+};
+
+/** `watch`/`entr` own options (none writes a file). */
+const REPEATER_FLAGS: Record<string, FlagSpec> = {
+  watch: {
+    s: "bcdeghpqtxrwm",
+    v: "nd",
+    l: "beep color no-color errexit chgexit equexit exec precise no-title no-wrap no-rerun " +
+      "differences cumulative",
+    lv: "interval",
+  },
+  repeat: {},
+  entr: { s: "acdnprsxzH" },
+};
+
 /** Programs whose extra stdin arguments cannot change what they do. */
 const XARGS_SAFE: ReadonlySet<string> = new Set([
   "echo",
@@ -501,9 +531,22 @@ function repeaterPayload(prog: string, toks: Tok[], words: string[]): Tok[] | un
   return rest.length === 0 ? undefined : rest;
 }
 
+/**
+ * A wrapper's own effect next to its payload's: `time -o FILE` writes FILE (`state_changing`), an
+ * option off the wrapper's allowlist is `unclassified`. The payload is classified as before.
+ */
 function expandCore(raw: Tok[], depth: number): Segment[] {
   const noRedir = dropRedirections(raw);
   const p = peel(noRedir.map((t) => t.text));
+  const own: Segment[] = p.owned.map((o) => ({
+    words: o.words,
+    normalized: normalizeWords(o.words),
+    cls: { kind: o.kind, category: "other", program: (o.words[0] ?? "").split("/").pop() ?? "" },
+  }));
+  return [...own, ...expandPayload(depth, noRedir, p)];
+}
+
+function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {
   if (p.unparsed) return [opaque("env")];
   if (p.bare) {
     // A wrapper with no payload is itself the command: never dropped. One that acts on a running
@@ -560,6 +603,7 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
       i += XARGS_VALUE.has(x) ? 2 : 1;
     }
     const payload = words.slice(i);
+    if (scanFlags(words.slice(1, i), XARGS_FLAGS) !== "ok") return [opaque("xargs")];
     if (payload.length === 0) return [];
     if (/[$`]/.test(payload[0])) return [opaque("xargs")];
     const base = payload[0].split("/").pop() ?? "";
@@ -588,7 +632,8 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
     const shellMode = (prog === "watch" && !execMode) ||
       (prog === "entr" && flags.some((f) => /^-[a-zA-Z]*s/.test(f)));
     const body = shellMode ? inner(payloadText(rest), depth + 1) : expand(rest, depth + 1);
-    return body.map(repeated);
+    const mine = scanFlags(flags, REPEATER_FLAGS[prog]) === "ok" ? [] : [opaque(prog)];
+    return [...mine, ...body.map(repeated)];
   }
   const out: Segment[] = [];
   if (prog === "find") {
