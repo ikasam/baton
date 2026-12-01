@@ -7,8 +7,6 @@
 import type { ActionKind } from "../core/actions.ts";
 import type { GateClosedEvent } from "../core/review.ts";
 import { writeAll } from "./write_all.ts";
-import { ruleKey, type Scene } from "../rules/key.ts";
-import type { Rule, RuleStore } from "../rules/store.ts";
 
 export type Clock = () => Date;
 
@@ -326,27 +324,4 @@ export class ActionLog {
     }
     return open;
   }
-}
-
-/**
- * Look a scene up in the rule store and ALWAYS append the `precedent` event, hit or miss. A
- * malformed store throws before anything is logged (fail closed); a failed append throws and the
- * caller retries (the lookup is a pure read, so a retry is safe).
- */
-export async function lookupLogged(
-  store: Pick<RuleStore, "lookup">,
-  log: Pick<ActionLog, "precedent">,
-  q: { session: string; action: string | null; kindName: string; scene: Scene },
-): Promise<{ key: string; key_text: string; hit: boolean; rule?: Rule }> {
-  const { key, key_text } = await ruleKey(q.kindName, q.scene);
-  const rule = await store.lookup(key);
-  await log.precedent({
-    session: q.session,
-    action: q.action,
-    key,
-    kind: q.kindName,
-    hit: rule !== undefined,
-    ...(rule ? { rule: rule.id } : {}),
-  });
-  return { key, key_text, hit: rule !== undefined, rule };
 }

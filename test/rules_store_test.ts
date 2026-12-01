@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertRejects } from "./deps.ts";
 import { type RuleInput, RuleStore } from "../src/rules/store.ts";
-import { ActionLog, lookupLogged } from "../src/log/actions.ts";
+import { ActionLog } from "../src/log/actions.ts";
+import { lookupLogged } from "../src/rules/lookup.ts";
 import { ruleKey } from "../src/rules/key.ts";
 import { tempDir } from "./scratch_db.ts";
 

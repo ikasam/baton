@@ -20,11 +20,18 @@ import { decide, decideOrchestrator, type WorkerView } from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
 import { newRequestCommand } from "../request/receive.ts";
 import { RequestStore } from "../request/store.ts";
-import { OTHER_HANDLED, pendingOther } from "../request/other.ts";
+import {
+  OTHER_HANDLED,
+  pendingOther,
+  RULE_SETTLED_SHOWN,
+  unshownRuleSettled,
+} from "../request/other.ts";
+import { acquireDirLock, type LockOptions } from "../log/lock.ts";
 import {
   type AskFacts,
   findAsk,
   type FlowOutcome,
+  type GateLock,
   type GatePort,
   gatesEverOpened,
   handleAskDone,
@@ -77,6 +84,8 @@ export interface CliContext {
   makeStore(opts: { beadsDir: string; session: string }): TaskStore;
   /** The gate store (ASK, the user's answer, RULE_REVIEW); default `GateStore`, injected by tests. */
   makeGateStore?(opts: { beadsDir: string; session: string }): GatePort;
+  /** Options of the gate lock (`<state dir>/locks/gate.lock`): poll count and sleep, for tests. */
+  gateLock?: Partial<Omit<LockOptions, "dir" | "what">>;
   /**
    * The runtime adapter factory (create/send/state/notify), injected so tests use a fake. It
    * serves `dispatch`, the notify after a write and (when `makeNotifier` is absent) `tick`.
@@ -516,6 +525,7 @@ async function cmdNext(
   let input: unknown;
   let refs: string[] | undefined;
   let usageNote: string | undefined;
+  const ruleLines: string[] = [];
   let askId: string | undefined;
   if (role === "orchestrator") {
     const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true);
@@ -523,6 +533,12 @@ async function cmdNext(
     input = d.input;
     refs = d.refs;
     askId = d.askId;
+    // A turn a rule settled is never dropped silently: say so once (dedupe on the handled exec).
+    const settled = unshownRuleSettled(await log.events(), session);
+    for (const t of settled) {
+      ruleLines.push(`turn ${t.turn} settled by rule ${t.rule}: ${t.outcome}`);
+      await log.exec({ id: null, session, command: `${RULE_SETTLED_SHOWN} ${t.turn}`, ok: true });
+    }
     // The usage reading is reported on every orchestrator `next`; `unknown` is never silent.
     if (d.view) {
       usageNote = describeUsage(d.view.usage);
@@ -565,7 +581,7 @@ async function cmdNext(
         kind: reopen.kind,
         open: reopen,
       });
-      print(ctx, dirs, reopen, true, usageNote);
+      print(ctx, dirs, reopen, true, joinNotes(usageNote, ruleLines));
       return 0;
     }
     if (reopen.kind === "DISPATCH") await log.done(reopen.id, "superseded");
@@ -595,7 +611,7 @@ async function cmdNext(
     open: isTurnEnd(action) ? undefined : (await log.actions()).get(id),
   });
   const { type: _t, ...record } = rec;
-  print(ctx, dirs, record, false, usageNote);
+  print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines));
   return 0;
 }
 
@@ -629,6 +645,14 @@ function gatePortFor(ctx: CliContext, dirs: Dirs, session: string): GatePort {
     ? ctx.makeGateStore({ beadsDir, session })
     : new GateStore({ beadsDir, session, clock: ctx.clock });
 }
+
+/** The ONE lock that serializes every gate writer: ASK done, the user's answer, RULE_REVIEW done. */
+const gateLockFor = (ctx: CliContext, dirs: Dirs): GateLock => () =>
+  acquireDirLock({
+    ...ctx.gateLock,
+    dir: `${dirs.stateDir}/locks/gate.lock`,
+    what: "the gate lock",
+  });
 
 const rulesFor = (ctx: CliContext, dirs: Dirs) =>
   new RuleStore(`${dirs.stateDir}/rules.json`, { now: ctx.clock });
@@ -929,6 +953,11 @@ async function cmdOtherHandled(
   return 0;
 }
 
+const joinNotes = (note: string | undefined, lines: string[]): string | undefined => {
+  const all = [...(note ? [note] : []), ...lines];
+  return all.length ? all.join("\n") : undefined;
+};
+
 const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
 
 function detailOf(a: Action): string | undefined {
@@ -1147,9 +1176,9 @@ async function cmdDone(
     const readFile = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
     const gates = gatePortFor(ctx, dirs, a.session);
     const out: FlowOutcome = a.kind === "ASK"
-      ? await handleAskDone({ log, gates, readFile }, a, file)
+      ? await handleAskDone({ log, gates, readFile, lock: gateLockFor(ctx, dirs) }, a, file)
       : await handleRuleReviewDone(
-        { log, gates, rules: rulesFor(ctx, dirs), readFile },
+        { log, gates, rules: rulesFor(ctx, dirs), readFile, lock: gateLockFor(ctx, dirs) },
         a,
         result,
         file,
@@ -1178,6 +1207,7 @@ async function cmdDone(
           }),
         readFile: ctx.readFile ?? ((p) => Deno.readTextFile(p)),
         gates: (session) => gatePortFor(ctx, dirs, session),
+        lock: gateLockFor(ctx, dirs),
       },
       a,
       result,

@@ -6,7 +6,8 @@ import { assert, assertEquals } from "./deps.ts";
 import { ActionLog, type LogEvent } from "../src/log/actions.ts";
 import { pendingReview } from "../src/core/review.ts";
 import { SessionRegistry } from "../src/log/sessions.ts";
-import { handleAskDone, handleRuleReviewDone } from "../src/request/gate_flow.ts";
+import { type GatePort, handleAskDone, handleRuleReviewDone } from "../src/request/gate_flow.ts";
+import { acquireDirLock } from "../src/log/lock.ts";
 import { releaseAway, writeLifecycleStop } from "../src/request/lifecycle_write.ts";
 import { ruleKey } from "../src/rules/key.ts";
 import { RuleStore } from "../src/rules/store.ts";
@@ -28,12 +29,11 @@ const REVIEW_FILE = JSON.stringify({
   reason: "the user chose A",
 });
 
-async function setup() {
+async function setup(gates: FakeGates = new FakeGates()) {
   const stateDir = await tempDir();
   const registry = new SessionRegistry(`${stateDir}/sessions.json`);
   const runtime = new FakeRuntime(registry);
   const fake = new FakeStore();
-  const gates = new FakeGates();
   const h = harness({
     stateDir,
     beadsDir: "/beads",
@@ -41,6 +41,7 @@ async function setup() {
     runtime,
   });
   h.ctx.makeGateStore = () => gates;
+  h.ctx.gateLock = { pollMs: 2, polls: 2000 };
   const log = new ActionLog(`${stateDir}/actions.jsonl`, () => new Date(Date.UTC(2026, 11, 3)));
   const next = async () => {
     const r = await h.cli("next", "--as", "orchestrator", "--session", "o1");
@@ -178,10 +179,18 @@ Deno.test("the whole flow: other -> miss -> ASK -> gate -> answer -> RULE_REVIEW
       e.type === "exec" && e.command === "receive_other_handled t3"
     );
     assertEquals(handled.length, 1);
-    assert(handled[0].type === "exec" && handled[0].detail === rules[0].id);
+    assert(
+      handled[0].type === "exec" &&
+        handled[0].detail === JSON.stringify({ rule: rules[0].id, outcome: rules[0].outcome }),
+    );
+    // the rule outcome is shown, once, without issuing an action
+    const line = `turn t3 settled by rule ${rules[0].id}: ${rules[0].outcome}`;
+    const shown = after.lines.join("\n").split("\n");
+    assertEquals(shown.filter((l) => l === line).length, 1, after.lines.join("\n"));
     assertEquals(pendingReview(await s.events()), []);
-    // once settled, it is not looked up again
-    await s.next();
+    // once settled, it is not looked up again, and the line is not printed again
+    const nextAgain = await s.next();
+    assertEquals(nextAgain.lines.join("\n").includes("settled by rule"), false);
     assertEquals((await s.kinds("precedent")).length, 2);
   } finally {
     await s.cleanup();
@@ -606,4 +615,204 @@ Deno.test("the tick (notify path) is read-only: no precedent logged, no gate_clo
   } finally {
     await s.cleanup();
   }
+});
+
+// ---- stage 3: lock, an ASK whose own gate was closed outside, review order, layering ----------
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** postReview that checks, yields, then adds: the check-then-add of the real store. */
+class SlowGates extends FakeGates {
+  override async postReview(id: string, text: string) {
+    const r = this.recs.get(id)!;
+    const had = r.comments.includes(text);
+    await sleep(15);
+    if (!had) r.comments.push(text);
+    return { ok: true as const, view: (await this.get(id))!, posted: !had };
+  }
+}
+
+Deno.test("two concurrent `done <ASK> filled` make exactly one gate and both finish", async () => {
+  const s = await setup();
+  try {
+    await otherTurn(s, "t1", 0, "h1");
+    const ask = await s.next();
+    const f = await s.file("ask.json", ASK_FILE);
+    const [r1, r2] = await Promise.all([
+      s.done(ask.p.id, "filled", "--file", f),
+      s.done(ask.p.id, "filled", "--file", f),
+    ]);
+    assertEquals([r1.code, r2.code], [0, 0], [...r1.errs, ...r2.errs].join("\n"));
+    assertEquals(s.gates.creates, 1, "one gate for one ASK");
+    assertEquals(s.gates.recs.size, 1);
+    assertEquals((await s.log.actions()).get(ask.p.id)?.result, "filled");
+    const execs = (await s.events()).filter((e) => e.type === "exec" && e.id === ask.p.id);
+    assertEquals(execs.length, 2, "one `gate open` and one handled record");
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("a gate lock that cannot be taken writes nothing and says so", async () => {
+  const s = await setup();
+  try {
+    await otherTurn(s, "t1", 0, "h1");
+    const ask = await s.next();
+    const f = await s.file("ask.json", ASK_FILE);
+    // a live holder (this very process) that never releases
+    const release = await acquireDirLock({
+      dir: `${s.stateDir}/locks/gate.lock`,
+      what: "test holder",
+    });
+    s.h.ctx.gateLock = { pollMs: 1, polls: 3 };
+    try {
+      const d = await s.done(ask.p.id, "filled", "--file", f);
+      assertEquals(d.code, 1);
+      assert(d.errs.join("\n").includes("gate lock could not be taken"), d.errs.join("\n"));
+      assertEquals(s.gates.creates, 0);
+      assertEquals((await s.log.actions()).get(ask.p.id)?.done_at, undefined);
+    } finally {
+      await release();
+    }
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("two concurrent RULE_REVIEW done post the review once and write the rule once", async () => {
+  const slow = new SlowGates();
+  const s = await setup(slow);
+  try {
+    const { gate } = await openGate(s);
+    await answerTurn(s, gate, "t2", 5, "A");
+    const rr = await s.next();
+    const rf = await s.file("review.json", REVIEW_FILE);
+    const [r1, r2] = await Promise.all([
+      s.done(rr.p.id, "rule", "--file", rf),
+      s.done(rr.p.id, "rule", "--file", rf),
+    ]);
+    assertEquals(
+      [r1.code, r2.code].filter((c) => c === 0).length >= 1,
+      true,
+      [...r1.errs, ...r2.errs].join("\n"),
+    ); // the loser is superseded or a no-op
+    assertEquals(slow.reviews(gate).length, 1, "one review comment");
+    assertEquals((await s.rules.list()).length, 1);
+    // the same race without the lock posts twice: the test does exercise the window
+    const text = "baton RULE_REVIEW probe";
+    const posts = await Promise.all([slow.postReview(gate, text), slow.postReview(gate, text)]);
+    assertEquals(posts.filter((p) => p.posted).length, 2);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("an ASK whose gate was created, then closed outside baton, still completes and creates no second gate", async () => {
+  const s = await setup();
+  try {
+    // an earlier gate was opened (so closures are synced); the one under test is the second
+    await openGate(s, "t0", 0, "h0");
+    await otherTurn(s, "t1", 1, "h1");
+    const ask = await s.next();
+    const a = (await s.log.actions()).get(ask.p.id)!;
+    const f = await s.file("ask.json", ASK_FILE);
+    const flaky = new FlakyLog(
+      `${s.stateDir}/actions.jsonl`,
+      () => new Date(Date.UTC(2026, 11, 3)),
+    );
+    flaky.failExec = 1; // crash after the gate was created, before `gate open` and handled
+    let threw = false;
+    try {
+      await handleAskDone(
+        { log: flaky, gates: s.gates, readFile: (p) => Deno.readTextFile(p) },
+        a,
+        f,
+      );
+    } catch {
+      threw = true;
+    }
+    assert(threw);
+    assertEquals(s.gates.creates, 2);
+    s.gates.externalClose("g-2"); // the user `bd close`d it
+    // next syncs gate_closed: a review is pending, the ASK is still open
+    const rr = await s.next();
+    assertEquals(rr.p.kind, "RULE_REVIEW");
+    assertEquals((await s.log.actions()).get(ask.p.id)?.done_at, undefined);
+    // the retry completes the missing records, creates nothing, closes the action
+    const d = await s.done(ask.p.id, "filled", "--file", f);
+    assertEquals(d.code, 0, d.errs.join("\n"));
+    assertEquals(s.gates.creates, 2, "never a second gate for the ASK");
+    assertEquals((await s.log.actions()).get(ask.p.id)?.result, "filled");
+    const execs = (await s.events()).filter((e) => e.type === "exec" && e.id === ask.p.id);
+    assertEquals(execs.map((e) => e.type === "exec" && e.command), [
+      "gate open g-2",
+      "receive_other_handled t1",
+    ]);
+    // the turn is settled, and the review of that closure is separate and still pending
+    assertEquals((await s.next()).p.kind, "RULE_REVIEW");
+    const rd = await s.done(rr.p.id, "no_rule");
+    assertEquals(rd.code, 0, rd.errs.join("\n"));
+    assertEquals((await s.next()).p.kind, "WAIT");
+    // and a repeat of the finished done changes nothing
+    assertEquals(
+      (await s.done(ask.p.id, "filled", "--file", f)).lines[0].startsWith("already"),
+      true,
+    );
+    assertEquals(s.gates.creates, 2);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("RULE_REVIEW checks key, rule store and premise before posting: a refusal writes nothing, the retry posts once", async () => {
+  const s = await setup();
+  try {
+    const { gate } = await openGate(s);
+    await answerTurn(s, gate, "t2", 5, "A");
+    const rr = await s.next();
+    const rf = await s.file("review.json", REVIEW_FILE);
+    // a malformed rules.json: refused before any comment
+    await Deno.writeTextFile(`${s.stateDir}/rules.json`, "garbage");
+    const bad = await s.done(rr.p.id, "rule", "--file", rf);
+    assertEquals(bad.code, 1);
+    assert(bad.errs.join("\n").includes("rule store cannot be read"), bad.errs.join("\n"));
+    assertEquals(s.gates.reviews(gate).length, 0, "nothing posted");
+    assertEquals(pendingReview(await s.events()).length, 1);
+    await Deno.remove(`${s.stateDir}/rules.json`);
+    // a gate with no usable key: refused before any comment
+    const keyless: GatePort = {
+      open: (i) => s.gates.open(i),
+      get: async (id) => ({ ...(await s.gates.get(id))!, key: "" }),
+      list: () => s.gates.list(),
+      answer: (i, t, a) => s.gates.answer(i, t, a),
+      postAccepted: (i) => s.gates.postAccepted(i),
+      postReview: (i, t) => s.gates.postReview(i, t),
+    };
+    const a = (await s.log.actions()).get(rr.p.id)!;
+    const out = await handleRuleReviewDone(
+      { log: s.log, gates: keyless, rules: s.rules, readFile: (p) => Deno.readTextFile(p) },
+      a,
+      "rule",
+      rf,
+    );
+    assert(!out.ok && out.error.includes("no usable key"));
+    assertEquals(s.gates.reviews(gate).length, 0, "nothing posted");
+    // the advised retry posts the one comment and writes the rule
+    const ok = await s.done(rr.p.id, "rule", "--file", rf);
+    assertEquals(ok.code, 0, ok.errs.join("\n"));
+    assertEquals(s.gates.reviews(gate).length, 1);
+    assertEquals((await s.rules.list()).length, 1);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("layering: src/log imports nothing from src/rules (lookupLogged lives in src/rules)", async () => {
+  for await (const e of Deno.readDir("src/log")) {
+    if (!e.isFile || !e.name.endsWith(".ts")) continue;
+    const text = await Deno.readTextFile(`src/log/${e.name}`);
+    assert(!/from\s+"\.\.\/rules\//.test(text), `src/log/${e.name} imports src/rules`);
+  }
+  const mod = await import("../src/rules/lookup.ts");
+  assertEquals(typeof mod.lookupLogged, "function");
 });

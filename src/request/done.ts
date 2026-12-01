@@ -10,7 +10,7 @@
 //   other           `receive_other`: the next `next` settles it by precedent or issues an ASK
 
 import type { ActionLog, ActionRecord } from "../log/actions.ts";
-import { type GatePort, receiveAnswer } from "./gate_flow.ts";
+import { type GateLock, type GatePort, receiveAnswer } from "./gate_flow.ts";
 import { parseNewRequestFile, parseReceiveToken } from "./receive.ts";
 import { releaseAway, writeLifecycleStop } from "./lifecycle_write.ts";
 import type { RequestStore } from "./store.ts";
@@ -23,6 +23,8 @@ export interface ReceiveDoneDeps {
   readFile(path: string): Promise<string>;
   /** Opens the gate store (needs a beads dir); only called for `answer:<gate>`. */
   gates?(session: string): GatePort;
+  /** The one gate lock: held around the answer (src/request/gate_flow.ts). */
+  lock?: GateLock;
 }
 
 export type ReceiveDoneOutcome =
@@ -115,7 +117,7 @@ export async function handleReceiveDone(
         // the RULE_REVIEW, so a refused answer must leave none).
         if (!deps.gates) return { ok: false, error: "answer:<gate> needs a beads dir" };
         const out = await receiveAnswer(
-          { log, gates: deps.gates(a.session) },
+          { log, gates: deps.gates(a.session), lock: deps.lock },
           a,
           token.gate,
           inline.answer,

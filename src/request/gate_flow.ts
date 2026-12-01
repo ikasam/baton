@@ -11,7 +11,7 @@
 //   handleRuleReviewDone  `baton done <RULE_REVIEW> --result rule|no_rule [--file F]`: post, write rule
 
 import type { ActionLog, ActionRecord, LogEvent } from "../log/actions.ts";
-import { lookupLogged } from "../log/actions.ts";
+import { lookupLogged } from "../rules/lookup.ts";
 import { blocksNewDecision, pendingReview } from "../core/review.ts";
 import type { GateStore } from "../gate/store.ts";
 import { forbiddenReason, parseGateFile } from "../gate/template.ts";
@@ -91,6 +91,7 @@ export async function findAsk(
       const askId = deps.write && !hitNow ? deps.newId() : undefined;
       let hit = hitNow;
       let ruleId: string | undefined;
+      let outcomeOfRule: string | undefined;
       if (deps.write) {
         const r = await lookupLogged(deps.rules, deps.log, {
           session: deps.session,
@@ -100,6 +101,7 @@ export async function findAsk(
         });
         hit = r.hit;
         ruleId = r.rule?.id;
+        outcomeOfRule = r.rule?.outcome;
       }
       if (hit) {
         if (deps.write) {
@@ -108,7 +110,7 @@ export async function findAsk(
             session: deps.session,
             command: `${OTHER_HANDLED} ${p.turn}`,
             ok: true,
-            detail: ruleId,
+            detail: JSON.stringify({ rule: ruleId, outcome: outcomeOfRule }),
           });
         }
         continue;
@@ -179,6 +181,33 @@ export type FlowOutcome =
 
 const fail = (error: string, supersede = false): FlowOutcome => ({ ok: false, error, supersede });
 
+/** Takes the ONE gate lock (`<state dir>/locks/gate.lock`); the result releases it. */
+export type GateLock = () => Promise<() => Promise<void>>;
+
+/**
+ * Run `fn` holding the gate lock, so a re-check and the write after it are atomic with respect to
+ * the other gate writers (two `done filled` of one ASK, two reviews). A lock that cannot be taken
+ * writes nothing and says so.
+ */
+async function underGateLock(
+  lock: GateLock | undefined,
+  fn: () => Promise<FlowOutcome>,
+): Promise<FlowOutcome> {
+  if (!lock) return await fn();
+  let release: () => Promise<void>;
+  try {
+    release = await lock();
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    return fail(`the gate lock could not be taken (${m}); nothing was written, retry`);
+  }
+  try {
+    return await fn();
+  } finally {
+    await release().catch(() => {});
+  }
+}
+
 /** An exec event of this action with this command already exists (a retry must not repeat it). */
 const hasExec = (events: readonly LogEvent[], id: string, prefix: string): boolean =>
   events.some((e) => e.type === "exec" && e.id === id && e.command.startsWith(prefix));
@@ -189,16 +218,28 @@ export interface AskDoneDeps {
   log: ActionLog;
   gates: GatePort;
   readFile(path: string): Promise<string>;
+  /** The one gate lock (see `GateLock`); absent in a single-process caller. */
+  lock?: GateLock;
 }
 
 /**
- * `done <ASK> --result filled --file F`. Premises re-checked now: the turn is still unresolved (or
- * this very action already resolved it: a retry), and no review is pending (no new ladder decision
- * starts then). The lifecycle stop does not block it: the ASK was issued before. The gate is
- * created per ASK action id (a retry returns the same gate), then logged, then the turn is
- * recorded as handled; the caller closes the action last.
+ * `done <ASK> --result filled --file F`, under the gate lock. An ASK whose OWN gate (created by
+ * `ASK:<this id>`, valid or closed outside baton) exists only completes the missing records
+ * (`gate open`, handled) and never creates a second gate: that is the retry of a crash after the
+ * create. Otherwise the premises are re-checked now: the turn is still unresolved and no review is
+ * pending (no new ladder decision starts then); the lifecycle stop does not block it. The gate is
+ * created per ASK action id, then logged, then the turn is recorded as handled; the caller closes
+ * the action last.
  */
-export async function handleAskDone(
+export function handleAskDone(
+  deps: AskDoneDeps,
+  a: ActionRecord,
+  file: string | undefined,
+): Promise<FlowOutcome> {
+  return underGateLock(deps.lock, () => askDone(deps, a, file));
+}
+
+async function askDone(
   deps: AskDoneDeps,
   a: ActionRecord,
   file: string | undefined,
@@ -206,6 +247,15 @@ export async function handleAskDone(
   const facts = (a.input as { ask?: AskFacts } | null)?.ask;
   const turn = a.detail;
   if (!facts || !turn) return fail("this ASK carries no facts; the action stays open");
+  const mine = (await deps.gates.list()).filter((g) => g.createdBy === `ASK:${a.id}`);
+  if (mine.length > 1) {
+    return fail(`ASK ${a.id} already has ${mine.length} gate tasks; nothing created`);
+  }
+  if (mine.length === 1) {
+    const g = mine[0];
+    await completeAsk(deps.log, a, turn, g.id);
+    return { ok: true, messages: [`gate ${g.id} already exists for the user`] };
+  }
   const events = await deps.log.events();
   const own = hasExec(events, a.id, `${OTHER_HANDLED} `);
   if (!own && !pendingOther(events).some((p) => p.turn === turn)) {
@@ -225,12 +275,26 @@ export async function handleAskDone(
   const out = await deps.gates.open({ action: a.id, template: parsed.template });
   if (!out.ok) return fail(out.reason);
   const gate = out.view.id;
-  const now = await deps.log.events();
+  await completeAsk(deps.log, a, turn, gate);
+  return {
+    ok: true,
+    messages: [`gate ${gate} ${out.created ? "created" : "already exists"} for the user`],
+  };
+}
+
+/** Write the records of an ASK whose gate exists that are still missing (never twice). */
+async function completeAsk(
+  log: ActionLog,
+  a: ActionRecord,
+  turn: string,
+  gate: string,
+): Promise<void> {
+  const now = await log.events();
   if (!hasExec(now, a.id, "gate open ")) {
-    await deps.log.exec({ id: a.id, session: a.session, command: `gate open ${gate}`, ok: true });
+    await log.exec({ id: a.id, session: a.session, command: `gate open ${gate}`, ok: true });
   }
   if (!hasExec(now, a.id, `${OTHER_HANDLED} `)) {
-    await deps.log.exec({
+    await log.exec({
       id: a.id,
       session: a.session,
       command: `${OTHER_HANDLED} ${turn}`,
@@ -238,10 +302,6 @@ export async function handleAskDone(
       detail: `gate:${gate}`,
     });
   }
-  return {
-    ok: true,
-    messages: [`gate ${gate} ${out.created ? "created" : "already exists"} for the user`],
-  };
 }
 
 // ---- the user's answer (RECEIVE answer:<gate>) ---------------------------------------------------
@@ -252,7 +312,16 @@ export async function handleAskDone(
  * Either way the RECEIVE is refused and stays open (it is the agent's to reclassify), and no
  * reference is recorded, so no review is raised for a gate that was not answered.
  */
-export async function receiveAnswer(
+export function receiveAnswer(
+  deps: { log: ActionLog; gates: GatePort; lock?: GateLock },
+  a: ActionRecord,
+  gateId: string,
+  token: string | undefined,
+): Promise<FlowOutcome> {
+  return underGateLock(deps.lock, () => answerUnderLock(deps, a, gateId, token));
+}
+
+async function answerUnderLock(
   deps: { log: ActionLog; gates: GatePort },
   a: ActionRecord,
   gateId: string,
@@ -384,15 +453,29 @@ export interface ReviewDoneDeps {
   gates: GatePort;
   rules: Pick<RuleStore, "lookup" | "addRule">;
   readFile(path: string): Promise<string>;
+  /** The one gate lock (see `GateLock`); absent in a single-process caller. */
+  lock?: GateLock;
 }
 
 /**
- * `done <RULE_REVIEW> --result rule|no_rule [--file F]`: the review is still pending (else the
- * action is superseded), the file is valid, the review is posted once on the gate task, and for
- * `rule` the rule store is written through `addRule` with this action's id (the only writer; a
- * retry writes nothing twice). The caller closes the action last.
+ * `done <RULE_REVIEW> --result rule|no_rule [--file F]`, under the gate lock: the review is still
+ * pending (else the action is superseded), the file is valid, and for `rule` the gate has a usable
+ * key and the rule store is readable. ALL of that is checked BEFORE anything is posted, so a
+ * refused result writes nothing and the advised retry posts the one comment. Then the review is
+ * posted once on the gate task and, for `rule`, the rule store is written through `addRule` with
+ * this action's id (the only writer; a retry writes nothing twice). The caller closes the action
+ * last.
  */
-export async function handleRuleReviewDone(
+export function handleRuleReviewDone(
+  deps: ReviewDoneDeps,
+  a: ActionRecord,
+  result: string,
+  file: string | undefined,
+): Promise<FlowOutcome> {
+  return underGateLock(deps.lock, () => reviewDone(deps, a, result, file));
+}
+
+async function reviewDone(
   deps: ReviewDoneDeps,
   a: ActionRecord,
   result: string,
@@ -414,6 +497,18 @@ export async function handleRuleReviewDone(
   if (!parsed.ok) return fail(parsed.error);
   const view = await deps.gates.get(gate);
   if (!view) return fail(`gate ${gate} not found`);
+  let existing: Awaited<ReturnType<ReviewDoneDeps["rules"]["lookup"]>>;
+  if (result === "rule") {
+    if (!view.template || view.key === "") {
+      return fail(`gate ${gate} has no usable key; report no_rule`);
+    }
+    try {
+      existing = await deps.rules.lookup(view.key);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      return fail(`the rule store cannot be read (${m}); nothing was posted, retry later`);
+    }
+  }
   const posted = await deps.gates.postReview(
     gate,
     reviewComment(a.id, gate, result, parsed.value),
@@ -421,14 +516,10 @@ export async function handleRuleReviewDone(
   if (!posted.ok) return fail(posted.reason);
   let ruleId: string | undefined;
   if (result === "rule") {
-    if (!view.template || view.key === "") {
-      return fail(`gate ${gate} has no usable key; report no_rule`);
-    }
     const v = parsed.value as ReviewFile;
-    const existing = await deps.rules.lookup(view.key);
     const rule = await deps.rules.addRule({
       key: view.key,
-      key_text: view.template.key_text,
+      key_text: view.template!.key_text,
       kind: view.kind,
       condition: v.condition,
       scope: v.scope,
