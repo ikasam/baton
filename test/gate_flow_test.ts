@@ -112,17 +112,17 @@ Deno.test("the whole flow: other -> miss -> ASK -> gate -> answer -> RULE_REVIEW
     // precedent miss: an ASK, with the lookup logged (R4)
     const ask = await s.next();
     assertEquals(ask.p.kind, "ASK");
-    assertEquals(ask.p.accepts, ["filled"]);
+    assertEquals(ask.p.accepts, ["filled", "precedent_hit"]);
     assertEquals(ask.p.detail, "t1");
     const prec = await s.kinds("precedent");
     assertEquals(prec.length, 1);
     assert(prec[0].type === "precedent" && !prec[0].hit && prec[0].kind === "receive_other");
     assert(prec[0].type === "precedent" && prec[0].action === ask.p.id, "lookup names the ASK");
     assert(ask.lines.some((l) => l.includes("Write a JSON file")), ask.lines.join("\n"));
-    // the open ASK is re-printed, not looked up again
+    // the open ASK is re-printed after a fresh (logged) lookup that misses again
     const again = await s.next();
     assertEquals(again.p.id, ask.p.id);
-    assertEquals((await s.kinds("precedent")).length, 1);
+    assertEquals((await s.kinds("precedent")).length, 2);
 
     const f = await s.file("ask.json", ASK_FILE);
     const d = await s.done(ask.p.id, "filled", "--file", f);
@@ -173,8 +173,9 @@ Deno.test("the whole flow: other -> miss -> ASK -> gate -> answer -> RULE_REVIEW
     assertEquals(after.p.kind, "WAIT");
     assertEquals(s.gates.creates, 1, "no second gate");
     const prec2 = await s.kinds("precedent");
-    assertEquals(prec2.length, 2);
-    assert(prec2[1].type === "precedent" && prec2[1].hit && prec2[1].rule === rules[0].id);
+    // ask next, the re-offer, the lookup of `done filled`, and this hit
+    assertEquals(prec2.length, 4);
+    assert(prec2[3].type === "precedent" && prec2[3].hit && prec2[3].rule === rules[0].id);
     const handled = (await s.events()).filter((e) =>
       e.type === "exec" && e.command === "receive_other_handled t3"
     );
@@ -191,7 +192,7 @@ Deno.test("the whole flow: other -> miss -> ASK -> gate -> answer -> RULE_REVIEW
     // once settled, it is not looked up again, and the line is not printed again
     const nextAgain = await s.next();
     assertEquals(nextAgain.lines.join("\n").includes("settled by rule"), false);
-    assertEquals((await s.kinds("precedent")).length, 2);
+    assertEquals((await s.kinds("precedent")).length, 4);
   } finally {
     await s.cleanup();
   }
@@ -351,7 +352,11 @@ Deno.test("RULE_REVIEW preempts DISPATCH but not RECEIVE or the stop; no second 
     // the stop outranks the review
     await writeLifecycleStop(s.stateDir, "away");
     assertEquals((await s.next()).p.kind, "STOP");
-    assertEquals((await s.kinds("precedent")).length, 1, "no new lookup while a review is pending");
+    assertEquals(
+      (await s.kinds("precedent")).length,
+      2,
+      "no new lookup while a review is pending (the ASK's next and its done)",
+    );
     assertEquals(
       [...(await s.log.actions()).values()].filter((a) => a.kind === "ASK").length,
       1,
@@ -383,7 +388,7 @@ Deno.test("an open ASK never blocks RECEIVE; it is re-offered after; done is ref
     await s.done(recv.p.id, "comment:t-1");
     const back = await s.next();
     assertEquals(back.p.id, ask.p.id, "the same ASK again, not a new one");
-    assertEquals((await s.kinds("precedent")).length, 1);
+    assertEquals((await s.kinds("precedent")).length, 2, "the re-offer looked the key up again");
     // a review becomes due (an unrelated gate closed outside baton) while the ASK is open
     const o = await s.gates.open({
       action: "ASK-old",
@@ -481,7 +486,12 @@ Deno.test("crash windows: gate created but the L1 append failed; rule written bu
       () => new Date(Date.UTC(2026, 11, 3)),
     );
     flaky.failExec = 1;
-    const deps = { log: flaky, gates: s.gates, readFile: (p: string) => Deno.readTextFile(p) };
+    const deps = {
+      log: flaky,
+      gates: s.gates,
+      rules: s.rules,
+      readFile: (p: string) => Deno.readTextFile(p),
+    };
     let threw = false;
     try {
       await handleAskDone(deps, a, f);
@@ -724,7 +734,7 @@ Deno.test("an ASK whose gate was created, then closed outside baton, still compl
     let threw = false;
     try {
       await handleAskDone(
-        { log: flaky, gates: s.gates, readFile: (p) => Deno.readTextFile(p) },
+        { log: flaky, gates: s.gates, rules: s.rules, readFile: (p) => Deno.readTextFile(p) },
         a,
         f,
       );
@@ -802,6 +812,344 @@ Deno.test("RULE_REVIEW checks key, rule store and premise before posting: a refu
     assertEquals(ok.code, 0, ok.errs.join("\n"));
     assertEquals(s.gates.reviews(gate).length, 1);
     assertEquals((await s.rules.list()).length, 1);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+// ---- PR 8 round 1: a rule written while an ASK is open; a review that is committed first -------
+
+/** A rule for the `other` scene of text hash `hash`, written the way a RULE_REVIEW would. */
+async function addOtherRule(s: S, hash: string, by = "rr-x") {
+  const k = await ruleKey("receive_other", { text_hash: hash });
+  return await s.rules.addRule({
+    key: k.key,
+    key_text: k.key_text,
+    kind: "receive_other",
+    condition: "same text",
+    scope: "receive",
+    exceptions: "none",
+    outcome: "treat it as a feature request",
+    source: "gate",
+  }, by);
+}
+
+const handledOf = async (s: S, turn: string) =>
+  (await s.events()).filter((e) =>
+    e.type === "exec" && e.command === `receive_other_handled ${turn}`
+  );
+
+Deno.test("an open ASK is re-checked against the rule store in `next`: a hit settles the turn once and closes the ASK", async () => {
+  const s = await setup();
+  try {
+    await otherTurn(s, "t1", 0, "h1");
+    const ask = await s.next();
+    assertEquals(ask.p.kind, "ASK");
+    const rule = await addOtherRule(s, "h1");
+    const n = await s.next();
+    assertEquals(n.p.kind, "WAIT");
+    assertEquals(s.gates.creates, 0, "no gate for a settled decision");
+    const rec = (await s.log.actions()).get(ask.p.id)!;
+    assertEquals(rec.result, "precedent_hit");
+    const prec = (await s.kinds("precedent")).at(-1)!;
+    assert(prec.type === "precedent" && prec.hit && prec.rule === rule.id);
+    assert(prec.type === "precedent" && prec.action === ask.p.id);
+    const line = `turn t1 settled by rule ${rule.id}: ${rule.outcome}`;
+    assertEquals(
+      n.lines.join("\n").split("\n").filter((l) => l === line).length,
+      1,
+      n.lines.join("\n"),
+    );
+    const h = await handledOf(s, "t1");
+    assertEquals(h.length, 1);
+    assert(
+      h[0].type === "exec" &&
+        h[0].detail === JSON.stringify({ rule: rule.id, outcome: rule.outcome }),
+    );
+    // nothing is settled or printed twice
+    const again = await s.next();
+    assertEquals(again.lines.join("\n").includes("settled by rule"), false);
+    assertEquals((await handledOf(s, "t1")).length, 1);
+    // the late `done filled` of the closed ASK is a no-op, not an error
+    const f = await s.file("ask.json", ASK_FILE);
+    const late = await s.done(ask.p.id, "filled", "--file", f);
+    assertEquals(late.code, 0, late.errs.join("\n"));
+    assertEquals(s.gates.creates, 0);
+    // the agent cannot report the baton-only result itself
+    assertEquals((await s.done(ask.p.id, "precedent_hit")).code, 0, "already recorded");
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("done <ASK> re-checks the precedent under the lock before creating a gate; a crash before the close is completed", async () => {
+  const s = await setup();
+  try {
+    await otherTurn(s, "t1", 0, "h1");
+    const ask = await s.next();
+    const f = await s.file("ask.json", ASK_FILE);
+    const rule = await addOtherRule(s, "h1");
+    // the agent cannot name the baton-only result
+    const direct = await s.done(ask.p.id, "precedent_hit");
+    assertEquals(direct.code, 1);
+    // a crash after the settlement, before the close
+    class FlakyDone extends ActionLog {
+      fail = true;
+      override async done(id: string, result: string): Promise<void> {
+        if (this.fail) {
+          this.fail = false;
+          throw new Error("append failed");
+        }
+        await super.done(id, result);
+      }
+    }
+    const flaky = new FlakyDone(
+      `${s.stateDir}/actions.jsonl`,
+      () => new Date(Date.UTC(2026, 11, 3)),
+    );
+    const a = (await s.log.actions()).get(ask.p.id)!;
+    let threw = false;
+    try {
+      await handleAskDone(
+        {
+          log: flaky,
+          gates: s.gates,
+          rules: s.rules,
+          readFile: (p) => Deno.readTextFile(p),
+        },
+        a,
+        f,
+      );
+    } catch {
+      threw = true;
+    }
+    assert(threw);
+    assertEquals(s.gates.creates, 0);
+    assertEquals((await handledOf(s, "t1")).length, 1);
+    assertEquals((await s.log.actions()).get(ask.p.id)?.done_at, undefined);
+    // the retry closes it with the baton result and settles nothing again
+    const ok = await s.done(ask.p.id, "filled", "--file", f);
+    assertEquals(ok.code, 0, ok.errs.join("\n"));
+    assertEquals((await s.log.actions()).get(ask.p.id)?.result, "precedent_hit");
+    assertEquals((await handledOf(s, "t1")).length, 1);
+    assertEquals(s.gates.creates, 0);
+    const prec = (await s.kinds("precedent")).filter((e) =>
+      e.type === "precedent" && e.action === ask.p.id
+    );
+    assert(
+      prec.length >= 1 && prec.some((e) => e.type === "precedent" && e.hit && e.rule === rule.id),
+    );
+    // `next` prints the settlement once
+    const n = await s.next();
+    const line = `turn t1 settled by rule ${rule.id}: ${rule.outcome}`;
+    assertEquals(
+      n.lines.join("\n").split("\n").filter((l) => l === line).length,
+      1,
+      n.lines.join("\n"),
+    );
+    assertEquals((await s.next()).lines.join("\n").includes("settled by rule"), false);
+    // a repeat of the finished done
+    const rep = await s.done(ask.p.id, "filled", "--file", f);
+    assertEquals(rep.code, 0);
+    assert(rep.lines[0].startsWith("already recorded"));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("two concurrent `done <ASK> filled` on a settled decision create no gate and settle once", async () => {
+  const s = await setup();
+  try {
+    await otherTurn(s, "t1", 0, "h1");
+    const ask = await s.next();
+    const f = await s.file("ask.json", ASK_FILE);
+    await addOtherRule(s, "h1");
+    const [r1, r2] = await Promise.all([
+      s.done(ask.p.id, "filled", "--file", f),
+      s.done(ask.p.id, "filled", "--file", f),
+    ]);
+    assertEquals([r1.code, r2.code], [0, 0], [...r1.errs, ...r2.errs].join("\n"));
+    assertEquals(s.gates.creates, 0);
+    assertEquals((await handledOf(s, "t1")).length, 1);
+    assertEquals((await s.log.actions()).get(ask.p.id)?.result, "precedent_hit");
+    assertEquals(
+      (await s.events()).filter((e) => e.type === "done" && e.id === ask.p.id).length,
+      1,
+      "closed once",
+    );
+  } finally {
+    await s.cleanup();
+  }
+});
+
+/** A pending gate review: returns the RULE_REVIEW action, ready for `done`. */
+async function reviewReady(s: S) {
+  const { gate } = await openGate(s);
+  await answerTurn(s, gate, "t2", 5, "A");
+  const rr = await s.next();
+  assertEquals(rr.p.kind, "RULE_REVIEW");
+  return { gate, rr, action: (await s.log.actions()).get(rr.p.id)! };
+}
+
+const intents = async (s: S, id: string) =>
+  (await s.events()).filter((e) =>
+    e.type === "exec" && e.id === id && e.command.startsWith("rule_review ")
+  );
+
+Deno.test("RULE_REVIEW crash before the comment: the intent is recorded, a conflicting retry is refused, the same retry completes", async () => {
+  const s = await setup();
+  try {
+    const { gate, rr, action } = await reviewReady(s);
+    const rf = await s.file("review.json", REVIEW_FILE);
+    const boom: GatePort = {
+      open: (i) => s.gates.open(i),
+      get: (id) => s.gates.get(id),
+      list: () => s.gates.list(),
+      answer: (i, t, a) => s.gates.answer(i, t, a),
+      postAccepted: (i) => s.gates.postAccepted(i),
+      postReview: () => Promise.reject(new Error("bd down")),
+    };
+    let threw = false;
+    try {
+      await handleRuleReviewDone(
+        { log: s.log, gates: boom, rules: s.rules, readFile: (p) => Deno.readTextFile(p) },
+        action,
+        "rule",
+        rf,
+      );
+    } catch {
+      threw = true;
+    }
+    assert(threw);
+    const [intent] = await intents(s, rr.p.id);
+    assert(intent.type === "exec");
+    const hash = intent.command.split(" ")[3];
+    assert(/^[0-9a-f]{64}$/.test(hash), intent.command);
+    assertEquals(intent.command.split(" ").slice(0, 3), ["rule_review", rr.p.id, "rule"]);
+    assertEquals(s.gates.reviews(gate).length, 0);
+    assertEquals((await s.rules.list()).length, 0);
+    // no_rule: refused, names the committed result and hash, nothing posted or written
+    const nr = await s.done(rr.p.id, "no_rule");
+    assertEquals(nr.code, 1);
+    assert(
+      nr.errs.join("\n").includes("committed as rule") && nr.errs.join("\n").includes(hash),
+      nr.errs.join("\n"),
+    );
+    // an edited file: refused the same way
+    const edited = await s.file(
+      "edited.json",
+      JSON.stringify({ ...JSON.parse(REVIEW_FILE), outcome: "ignore it" }),
+    );
+    const ed = await s.done(rr.p.id, "rule", "--file", edited);
+    assertEquals(ed.code, 1);
+    assert(ed.errs.join("\n").includes(hash), ed.errs.join("\n"));
+    assertEquals(s.gates.reviews(gate).length, 0);
+    assertEquals((await s.rules.list()).length, 0);
+    assertEquals((await intents(s, rr.p.id)).length, 1, "a refusal records nothing");
+    // the identical retry completes the missing pieces once
+    const ok = await s.done(rr.p.id, "rule", "--file", rf);
+    assertEquals(ok.code, 0, ok.errs.join("\n"));
+    assertEquals(s.gates.reviews(gate).length, 1);
+    assertEquals((await s.rules.list()).length, 1);
+    assertEquals((await intents(s, rr.p.id)).length, 1);
+    assertEquals(pendingReview(await s.events()), []);
+    assertEquals((await s.log.actions()).get(rr.p.id)?.result, "rule");
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("RULE_REVIEW crash after the rule, before the close: no_rule and an edited file are refused, the same retry closes", async () => {
+  const s = await setup();
+  try {
+    const { gate, rr, action } = await reviewReady(s);
+    const rf = await s.file("review.json", REVIEW_FILE);
+    const first = await handleRuleReviewDone(
+      { log: s.log, gates: s.gates, rules: s.rules, readFile: (p) => Deno.readTextFile(p) },
+      action,
+      "rule",
+      rf,
+    );
+    assert(first.ok);
+    // the process died here: the action is open, the rule and the comment exist
+    const before = await s.rules.list();
+    assertEquals(before.length, 1);
+    const nr = await s.done(rr.p.id, "no_rule");
+    assertEquals(nr.code, 1);
+    assert(nr.errs.join("\n").includes("committed as rule"), nr.errs.join("\n"));
+    const edited = await s.file(
+      "edited.json",
+      JSON.stringify({ ...JSON.parse(REVIEW_FILE), reason: "changed my mind" }),
+    );
+    const ed = await s.done(rr.p.id, "rule", "--file", edited);
+    assertEquals(ed.code, 1);
+    assertEquals(s.gates.reviews(gate).length, 1, "no second review comment");
+    assertEquals(await s.rules.list(), before, "the rule is untouched");
+    assertEquals((await s.rules.lookup(before[0].key))?.status, "active");
+    assertEquals((await s.log.actions()).get(rr.p.id)?.done_at, undefined);
+    const ok = await s.done(rr.p.id, "rule", "--file", rf);
+    assertEquals(ok.code, 0, ok.errs.join("\n"));
+    assertEquals(s.gates.reviews(gate).length, 1);
+    assertEquals((await s.rules.list()).length, 1);
+    assertEquals((await intents(s, rr.p.id)).length, 1);
+    assertEquals(pendingReview(await s.events()), []);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("RULE_REVIEW: a rule of this action with no intent record (older crash window) counts as committed `rule`", async () => {
+  const s = await setup();
+  try {
+    const { gate, rr } = await reviewReady(s);
+    const g = (await s.gates.get(gate))!;
+    await s.rules.addRule({
+      key: g.key,
+      key_text: g.template!.key_text,
+      kind: g.kind,
+      condition: JSON.parse(REVIEW_FILE).condition,
+      scope: JSON.parse(REVIEW_FILE).scope,
+      exceptions: JSON.parse(REVIEW_FILE).exceptions,
+      outcome: JSON.parse(REVIEW_FILE).outcome,
+      source: "gate",
+    }, rr.p.id);
+    assertEquals((await intents(s, rr.p.id)).length, 0);
+    const nr = await s.done(rr.p.id, "no_rule");
+    assertEquals(nr.code, 1);
+    assert(nr.errs.join("\n").includes("committed as rule"), nr.errs.join("\n"));
+    const edited = await s.file(
+      "edited.json",
+      JSON.stringify({ ...JSON.parse(REVIEW_FILE), outcome: "ignore it" }),
+    );
+    assertEquals((await s.done(rr.p.id, "rule", "--file", edited)).code, 1);
+    assertEquals(s.gates.reviews(gate).length, 0, "nothing posted by a refusal");
+    assertEquals((await intents(s, rr.p.id)).length, 0);
+    const rf = await s.file("review.json", REVIEW_FILE);
+    const ok = await s.done(rr.p.id, "rule", "--file", rf);
+    assertEquals(ok.code, 0, ok.errs.join("\n"));
+    assertEquals(s.gates.reviews(gate).length, 1);
+    assertEquals((await s.rules.list()).length, 1);
+    assertEquals((await intents(s, rr.p.id)).length, 1);
+    assertEquals(pendingReview(await s.events()), []);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("two concurrent RULE_REVIEW done with different results: one commits, the other is refused", async () => {
+  const s = await setup(new SlowGates());
+  try {
+    const { gate, rr } = await reviewReady(s);
+    const rf = await s.file("review.json", REVIEW_FILE);
+    const [r1, r2] = await Promise.all([
+      s.done(rr.p.id, "rule", "--file", rf),
+      s.done(rr.p.id, "no_rule"),
+    ]);
+    assertEquals([r1.code, r2.code].filter((c) => c === 0).length, 1);
+    assertEquals(s.gates.reviews(gate).length, 1);
+    assertEquals((await intents(s, rr.p.id)).length, 1);
+    const result = (await s.log.actions()).get(rr.p.id)?.result;
+    assertEquals((await s.rules.list()).length, result === "rule" ? 1 : 0);
   } finally {
     await s.cleanup();
   }

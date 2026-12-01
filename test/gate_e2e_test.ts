@@ -122,9 +122,11 @@ Deno.test({
       assertEquals(after.p.kind, "WAIT");
       assertEquals((await gates.list()).length, 1, "no second gate");
       const lookups = (await log.events()).filter((e) => e.type === "precedent");
-      assertEquals(lookups.length, 2);
+      // the ASK's next, the re-check of `done filled` (both misses), and this hit
+      assertEquals(lookups.length, 3);
       assert(lookups[0].type === "precedent" && !lookups[0].hit);
-      assert(lookups[1].type === "precedent" && lookups[1].hit);
+      assert(lookups[1].type === "precedent" && !lookups[1].hit);
+      assert(lookups[2].type === "precedent" && lookups[2].hit);
       assertEquals(pendingReview(await log.events()), []);
 
       // 6. the report rows read the records: R4 and R5 are pass

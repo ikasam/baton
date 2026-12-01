@@ -36,6 +36,7 @@ import {
   gatesEverOpened,
   handleAskDone,
   handleRuleReviewDone,
+  PRECEDENT_HIT,
   syncGateClosures,
 } from "../request/gate_flow.ts";
 import { GateStore } from "../gate/store.ts";
@@ -585,7 +586,10 @@ async function cmdNext(
       return 0;
     }
     if (reopen.kind === "DISPATCH") await log.done(reopen.id, "superseded");
-    else await closeStaleGateAction(log, reopen);
+    else if (!(await log.actions()).get(reopen.id)?.done_at) {
+      // (an ASK the decision just settled by a rule is already closed)
+      await closeStaleGateAction(log, reopen);
+    }
   }
   const id = action.kind === "ASK" && askId ? askId : ctx.newId();
   const rec = await log.issue({
@@ -600,7 +604,9 @@ async function cmdNext(
     kind: action.kind,
     detail: detailOf(action),
     commands: action.commands,
-    accepts: action.accepts,
+    // An ASK also accepts `precedent_hit`: the result baton records when a rule settled the turn
+    // while the ASK was open (the agent reports `filled`; baton closes it with this one).
+    accepts: action.kind === "ASK" ? [...action.accepts, PRECEDENT_HIT] : action.accepts,
     input,
     refs,
   });
@@ -1146,8 +1152,10 @@ async function cmdDone(
     return 1;
   }
   if (a.done_at) {
-    if (a.result === result) {
-      ctx.out(`already recorded: ${id} = ${result}`);
+    if (
+      a.result === result || (a.kind === "ASK" && a.result === PRECEDENT_HIT && result === "filled")
+    ) {
+      ctx.out(`already recorded: ${id} = ${a.result}`);
       return 0;
     }
     ctx.err(`baton: action ${id} was already reported as "${a.result}"`);
@@ -1160,6 +1168,13 @@ async function cmdDone(
     return 1;
   }
 
+  if (a.kind === "ASK" && result === PRECEDENT_HIT) {
+    ctx.err(
+      `baton: ${PRECEDENT_HIT} is recorded by baton when a rule settles the turn; ` +
+        "report the ASK with --result filled --file <json>",
+    );
+    return 1;
+  }
   const takesFile = a.kind === "RECEIVE" || a.kind === "ASK" || a.kind === "RULE_REVIEW";
   if (
     (file !== undefined && !takesFile) ||
@@ -1176,7 +1191,11 @@ async function cmdDone(
     const readFile = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
     const gates = gatePortFor(ctx, dirs, a.session);
     const out: FlowOutcome = a.kind === "ASK"
-      ? await handleAskDone({ log, gates, readFile, lock: gateLockFor(ctx, dirs) }, a, file)
+      ? await handleAskDone(
+        { log, gates, rules: rulesFor(ctx, dirs), readFile, lock: gateLockFor(ctx, dirs) },
+        a,
+        file,
+      )
       : await handleRuleReviewDone(
         { log, gates, rules: rulesFor(ctx, dirs), readFile, lock: gateLockFor(ctx, dirs) },
         a,
@@ -1193,6 +1212,11 @@ async function cmdDone(
       return 1;
     }
     for (const m of out.messages) ctx.out(m);
+    if (out.closeAs) {
+      // The handler closed the action under the gate lock (a rule settled the turn).
+      ctx.out(`recorded: ${id} = ${out.closeAs}`);
+      return 0;
+    }
   }
   if (a.kind === "RECEIVE") {
     const out = await handleReceiveDone(

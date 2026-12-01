@@ -16,7 +16,7 @@ import { blocksNewDecision, pendingReview } from "../core/review.ts";
 import type { GateStore } from "../gate/store.ts";
 import { forbiddenReason, parseGateFile } from "../gate/template.ts";
 import { ruleKey, type Scene } from "../rules/key.ts";
-import type { RuleStore } from "../rules/store.ts";
+import type { Rule, RuleStore } from "../rules/store.ts";
 import { OTHER_HANDLED, pendingOther } from "./other.ts";
 
 /** What the flow needs of the gate store (the real one is `GateStore`; tests inject a fake). */
@@ -64,6 +64,58 @@ export interface FindAskDeps {
   newId(): string;
 }
 
+/**
+ * The result an ASK is closed with when the rule store settled its turn (a rule appeared while the
+ * ASK was open). Written by baton only; it is one of the ASK's accepted results.
+ */
+export const PRECEDENT_HIT = "precedent_hit";
+
+/** The turn was already recorded handled (by any path): a settlement is never written twice. */
+const turnHandled = (events: readonly LogEvent[], turn: string): boolean =>
+  events.some((e) => e.type === "exec" && e.ok && e.command === `${OTHER_HANDLED} ${turn}`);
+
+/** The rule that settled `turn` (the handled exec carries `{rule, outcome}`), if one did. */
+function ruleSettlement(
+  events: readonly LogEvent[],
+  turn: string,
+): { rule: string; outcome: string } | undefined {
+  for (const e of events) {
+    if (
+      e.type !== "exec" || !e.ok || e.id !== null || e.command !== `${OTHER_HANDLED} ${turn}` ||
+      !e.detail
+    ) continue;
+    try {
+      const d = JSON.parse(e.detail) as { rule?: unknown; outcome?: unknown };
+      if (typeof d.rule === "string" && typeof d.outcome === "string") {
+        return { rule: d.rule, outcome: d.outcome };
+      }
+    } catch { /* a gate:<id> detail */ }
+  }
+  return undefined;
+}
+
+/** Record `turn` as settled by a rule once (no write when it is already handled). */
+async function settleByRule(
+  log: ActionLog,
+  session: string,
+  turn: string,
+  rule: { id: string; outcome: string } | undefined,
+): Promise<void> {
+  if (turnHandled(await log.events(), turn)) return;
+  await log.exec({
+    id: null,
+    session,
+    command: `${OTHER_HANDLED} ${turn}`,
+    ok: true,
+    detail: JSON.stringify({ rule: rule?.id, outcome: rule?.outcome }),
+  });
+}
+
+/** Close an action unless it is already closed (a retry never closes twice). */
+async function closeOnce(log: ActionLog, id: string, result: string): Promise<void> {
+  if (!(await log.actions()).get(id)?.done_at) await log.done(id, result);
+}
+
 const byAt = (a: { at: string; turn: string }, b: { at: string; turn: string }) =>
   a.at < b.at ? -1 : a.at > b.at ? 1 : a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0;
 
@@ -81,8 +133,34 @@ export async function findAsk(
     const asks = [...deps.actions.values()].filter((a) => a.kind === "ASK" && a.detail === p.turn);
     const open = asks.find((a) => !a.done_at);
     const stored = (open?.input as { ask?: AskFacts } | null | undefined)?.ask;
-    if (open && stored) return { found: { facts: stored, open } };
-    if (asks.some((a) => a.result === "filled")) continue; // resolved; the handled exec is on its way
+    if (open && stored) {
+      // An open ASK is not re-offered on trust: the rule store is consulted again, because a gate
+      // of the same key may have been answered and reviewed since it was issued (R4). A HIT settles
+      // the turn as a fresh hit does and closes the ASK; a MISS re-offers it.
+      const ot = deps.turns.get(p.turn);
+      const oh = ot?.text_hash ?? stored.text_hash ?? undefined;
+      const oscene: Scene = oh ? { text_hash: oh } : { turn: p.turn };
+      try {
+        if (!deps.write) {
+          const k = await ruleKey(stored.kind, oscene);
+          if ((await deps.rules.lookup(k.key)) !== undefined) continue;
+          return { found: { facts: stored, open } };
+        }
+        const r = await lookupLogged(deps.rules, deps.log, {
+          session: deps.session,
+          action: open.id,
+          kindName: stored.kind,
+          scene: oscene,
+        });
+        if (!r.hit) return { found: { facts: stored, open } };
+        await settleByRule(deps.log, deps.session, p.turn, r.rule);
+        await closeOnce(deps.log, open.id, PRECEDENT_HIT);
+        continue;
+      } catch (e) {
+        return { unavailable: e instanceof Error ? e.message : String(e) };
+      }
+    }
+    if (asks.some((a) => a.result === "filled" || a.result === PRECEDENT_HIT)) continue; // resolved
     const t = deps.turns.get(p.turn);
     const scene: Scene = t?.text_hash ? { text_hash: t.text_hash } : { turn: p.turn };
     try {
@@ -105,12 +183,9 @@ export async function findAsk(
       }
       if (hit) {
         if (deps.write) {
-          await deps.log.exec({
-            id: null,
-            session: deps.session,
-            command: `${OTHER_HANDLED} ${p.turn}`,
-            ok: true,
-            detail: JSON.stringify({ rule: ruleId, outcome: outcomeOfRule }),
+          await settleByRule(deps.log, deps.session, p.turn, {
+            id: ruleId!,
+            outcome: outcomeOfRule!,
           });
         }
         continue;
@@ -217,6 +292,8 @@ const hasExec = (events: readonly LogEvent[], id: string, prefix: string): boole
 export interface AskDoneDeps {
   log: ActionLog;
   gates: GatePort;
+  /** The rule store: the precedent is re-checked before a gate is created. */
+  rules: Pick<RuleStore, "lookup">;
   readFile(path: string): Promise<string>;
   /** The one gate lock (see `GateLock`); absent in a single-process caller. */
   lock?: GateLock;
@@ -227,7 +304,9 @@ export interface AskDoneDeps {
  * `ASK:<this id>`, valid or closed outside baton) exists only completes the missing records
  * (`gate open`, handled) and never creates a second gate: that is the retry of a crash after the
  * create. Otherwise the premises are re-checked now: the turn is still unresolved and no review is
- * pending (no new ladder decision starts then); the lifecycle stop does not block it. The gate is
+ * pending (no new ladder decision starts then); the lifecycle stop does not block it. The rule
+ * store is looked up again (logged) before any gate: a HIT settles the turn, creates no gate and
+ * closes the action with `precedent_hit` (`closeAs`; closed here, under the lock). The gate is
  * created per ASK action id, then logged, then the turn is recorded as handled; the caller closes
  * the action last.
  */
@@ -257,12 +336,53 @@ async function askDone(
     return { ok: true, messages: [`gate ${g.id} already exists for the user`] };
   }
   const events = await deps.log.events();
+  // A retry of a settlement by rule: the turn is already recorded, only the close can be missing.
+  const settled = ruleSettlement(events, turn);
+  if (settled) {
+    await closeOnce(deps.log, a.id, PRECEDENT_HIT);
+    return {
+      ok: true,
+      closeAs: PRECEDENT_HIT,
+      messages: [
+        `turn ${turn} settled by rule ${settled.rule}: ${settled.outcome}; no gate created`,
+      ],
+    };
+  }
   const own = hasExec(events, a.id, `${OTHER_HANDLED} `);
   if (!own && !pendingOther(events).some((p) => p.turn === turn)) {
     return fail(`turn ${turn} is already resolved; nothing to ask`, true);
   }
   if (!own && blocksNewDecision(events, a.session)) {
     return fail("a RULE_REVIEW is pending: run `baton next` and finish it first");
+  }
+  if (!own) {
+    // The premise of an ASK is that no rule decides the turn: a rule may have been written since
+    // the ASK was issued (another gate of the same key was answered and reviewed). Looked up now,
+    // under the lock, before any gate exists; a HIT creates no gate (R4).
+    const scene: Scene = facts.text_hash ? { text_hash: facts.text_hash } : { turn };
+    let r: Awaited<ReturnType<typeof lookupLogged>>;
+    try {
+      r = await lookupLogged(deps.rules, deps.log, {
+        session: a.session,
+        action: a.id,
+        kindName: facts.kind,
+        scene,
+      });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      return fail(`the rule store cannot be read (${m}); no gate was created, retry later`);
+    }
+    if (r.hit) {
+      await settleByRule(deps.log, a.session, turn, r.rule);
+      await closeOnce(deps.log, a.id, PRECEDENT_HIT);
+      return {
+        ok: true,
+        closeAs: PRECEDENT_HIT,
+        messages: [
+          `turn ${turn} settled by rule ${r.rule!.id}: ${r.rule!.outcome}; no gate created`,
+        ],
+      };
+    }
   }
   if (file === undefined) return fail("ASK needs --file <gate json>");
   const parsed = await parseGateFile(await deps.readFile(file), {
@@ -448,10 +568,46 @@ export function reviewComment(
   return lines.join("\n");
 }
 
+const REVIEW_FIELDS = ["condition", "scope", "exceptions", "outcome", "reason"] as const;
+
+/**
+ * sha256 hex of the canonical payload of a review: its fields in a fixed order. `ruleFields` hashes
+ * only the four fields a stored rule keeps (the reason is not stored with the rule).
+ */
+async function reviewPayloadHash(
+  _result: string,
+  v: Partial<ReviewFile>,
+  ruleFields = false,
+): Promise<string> {
+  const keys = ruleFields ? REVIEW_FIELDS.filter((k) => k !== "reason") : REVIEW_FIELDS;
+  const canon = JSON.stringify(keys.filter((k) => v[k] !== undefined).map((k) => [k, v[k]]));
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+interface Commitment {
+  result: string;
+  /** Absent only for a record of the older shape (`rule_review <gate> <result>`). */
+  hash?: string;
+  /** Set when there is no intent record but the rule store holds this action's rule. */
+  legacy?: Rule;
+}
+
+/** The intent exec of an action: `rule_review <action id> <result> <payload hash>`. */
+function findIntent(events: readonly LogEvent[], id: string): Commitment | undefined {
+  for (const e of events) {
+    if (e.type !== "exec" || e.id !== id || !e.command.startsWith("rule_review ")) continue;
+    const t = e.command.split(" ");
+    if (t.length === 4 && t[1] === id) return { result: t[2], hash: t[3] };
+    if (t.length === 3) return { result: t[2] };
+  }
+  return undefined;
+}
+
 export interface ReviewDoneDeps {
   log: ActionLog;
   gates: GatePort;
-  rules: Pick<RuleStore, "lookup" | "addRule">;
+  rules: Pick<RuleStore, "lookup" | "addRule" | "list">;
   readFile(path: string): Promise<string>;
   /** The one gate lock (see `GateLock`); absent in a single-process caller. */
   lock?: GateLock;
@@ -509,6 +665,58 @@ async function reviewDone(
       return fail(`the rule store cannot be read (${m}); nothing was posted, retry later`);
     }
   }
+  // The commitment of this action: what an earlier attempt already decided (its intent record, or
+  // a rule it wrote before the intent was recorded). A retry may only complete it, never change it.
+  const hash = await reviewPayloadHash(result, parsed.value);
+  const intent = findIntent(events, a.id);
+  let committed = intent;
+  if (!committed) {
+    let mine: Rule | undefined;
+    try {
+      mine = (await deps.rules.list()).find((r) => r.created_by === a.id);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      return fail(`the rule store cannot be read (${m}); nothing was posted, retry later`);
+    }
+    if (mine) {
+      committed = {
+        result: "rule",
+        hash: await reviewPayloadHash("rule", {
+          condition: mine.condition,
+          scope: mine.scope,
+          exceptions: mine.exceptions,
+          outcome: mine.outcome,
+        }, true),
+        legacy: mine,
+      };
+    }
+  }
+  if (committed) {
+    const same = committed.result === result &&
+      (committed.hash === undefined ? true : committed.legacy
+        ? result === "rule" &&
+          (await reviewPayloadHash("rule", parsed.value, true)) === committed.hash
+        : committed.hash === hash);
+    if (!same) {
+      return fail(
+        `RULE_REVIEW ${a.id} is already committed as ${committed.result}` +
+          `${committed.hash ? ` with payload hash ${committed.hash}` : ""}; this retry ` +
+          `(${result}, payload hash ${hash}) differs. Nothing was written or posted: repeat the ` +
+          `committed result with the same file`,
+      );
+    }
+  }
+  if (!intent) {
+    // The intent comes FIRST, before the comment and the rule: a crash after any later write
+    // leaves a record that fixes what the retry may do.
+    await deps.log.exec({
+      id: a.id,
+      session: a.session,
+      command: `rule_review ${a.id} ${result} ${hash}`,
+      ok: true,
+      detail: gate,
+    });
+  }
   const posted = await deps.gates.postReview(
     gate,
     reviewComment(a.id, gate, result, parsed.value),
@@ -529,15 +737,6 @@ async function reviewDone(
       ...(existing && existing.id !== `rule:${a.id}` ? { supersedes: existing.id } : {}),
     }, a.id);
     ruleId = rule.id;
-  }
-  if (!hasExec(events, a.id, "rule_review ")) {
-    await deps.log.exec({
-      id: a.id,
-      session: a.session,
-      command: `rule_review ${gate} ${result}`,
-      ok: true,
-      detail: ruleId,
-    });
   }
   return {
     ok: true,
