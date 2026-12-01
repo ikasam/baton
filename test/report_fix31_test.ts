@@ -46,7 +46,8 @@ const base = (over: Partial<ReportInput> = {}): ReportInput => ({
   audit: [],
   requests: undefined,
   telemetry: undefined,
-  sessions: [],
+  // the registry must be known: an empty one means no session is known to have been audited
+  sessions: [{ id: "o1", telemetryId: "o1" }],
   ticksObserved: 0,
   supplied: { l3UserEventsObserved: true },
   ...over,

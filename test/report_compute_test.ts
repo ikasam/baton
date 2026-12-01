@@ -33,7 +33,7 @@ const base = (over: Partial<ReportInput> = {}): ReportInput => ({
   audit: [],
   requests: undefined,
   telemetry: undefined,
-  sessions: [],
+  sessions: [{ id: "o1", telemetryId: "o1" }], // a known registry: audit coverage is judged on it
   ticksObserved: 0,
   supplied: {},
   ...over,
