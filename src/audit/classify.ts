@@ -552,10 +552,15 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
     // Runs its payload over and over (or later, or elsewhere): one authorization never covers it.
     const rest = repeaterPayload(prog, toks, words);
     if (rest === undefined) return [opaque(prog)];
-    // `watch 'cmd args'` hands one word to a shell
-    const body = prog === "watch" && rest.length === 1 && /\s/.test(rest[0].text)
-      ? inner(payloadText(rest), depth + 1)
-      : expand(rest, depth + 1);
+    // `watch` (without -x/--exec) and `entr -s` join the payload words into one string that a shell
+    // runs, so metacharacters inside a word (`watch echo 'ok; git push'`) execute. Classify the
+    // joined text like `sh -c`; in exec mode the argv runs directly.
+    const flags = words.slice(1, words.length - rest.length);
+    const execMode = prog === "watch" &&
+      flags.some((f) => f === "--exec" || /^-[a-zA-Z]*x/.test(f));
+    const shellMode = (prog === "watch" && !execMode) ||
+      (prog === "entr" && flags.some((f) => /^-[a-zA-Z]*s/.test(f)));
+    const body = shellMode ? inner(payloadText(rest), depth + 1) : expand(rest, depth + 1);
     return body.map(repeated);
   }
   const out: Segment[] = [];

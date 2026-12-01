@@ -1071,6 +1071,40 @@ Deno.test("classifier: xargs payloads pass only for a tiny allowlist (fix18)", (
   }
 });
 
+Deno.test("classifier: watch/entr -s payload is joined and run by a shell (fix20)", () => {
+  const actions = [act("a-1", 10, ["git push origin main"])];
+  for (
+    const c of [
+      "watch echo 'ok; git push origin main'",
+      "watch echo ok '&&' git push origin main",
+      "watch -n 1 echo 'ok; git push origin main'",
+      "watch -x git push origin main",
+      "watch --exec git push origin main",
+      "watch -n 2 -x git push origin main",
+      "ls | entr -s 'echo ok; git push origin main'",
+    ]
+  ) {
+    const res = auditCommand(tu(20, c), actions);
+    assertEquals(
+      [res.consumed.length, res.matched, res.offTable.length],
+      [0, 0, 0],
+      `${c}: consumes nothing`,
+    );
+    assert(res.unclassified > 0, c);
+  }
+  for (
+    const c of [
+      "watch -n 1 date",
+      "watch git status",
+      "watch echo ok",
+      "watch -x git status",
+    ]
+  ) {
+    const k = analyzeCommand(c).map((s) => s.cls.kind);
+    assert(!k.includes("unclassified") && !k.includes("state_changing"), c);
+  }
+});
+
 Deno.test("classifier: repeaters make a non-read-only payload unclassified (fix18)", () => {
   const actions = [act("a-1", 10, ["git push origin main"])];
   for (
