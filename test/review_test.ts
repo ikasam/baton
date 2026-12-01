@@ -60,7 +60,15 @@ Deno.test("review: a judge done is pending until its RULE_REVIEW is done", () =>
 Deno.test("review: a gate answer (receive_ref or close event) is pending; both for one gate count once", () => {
   const ev: ReviewEvent[] = [answer("g1", "o1", 1)];
   assertEquals(pendingReview(ev).map((p) => p.ref), ["gate:g1"]);
-  ev.push({ type: "gate_closed", gate: "g1", session: "o1", at: at(2) });
+  ev.push({
+    type: "gate_closed",
+    gate: "g1",
+    session: "o1",
+    token: "A",
+    actor: "user",
+    source: "baton",
+    at: at(2),
+  });
   assertEquals(pendingReview(ev).length, 1);
   ev.push(issued("rr", "o1", 3, "RULE_REVIEW", "gate:g1"), done("rr", 4));
   assertEquals(pendingReview(ev), []);

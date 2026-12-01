@@ -349,6 +349,28 @@ export class GateStore {
     return { ok: true, view: after, posted };
   }
 
+  /**
+   * RULE_REVIEW: post `text` (the review of the gate's decision, R5) as ONE comment on the gate
+   * task, found by its exact text so a retry never posts twice. Allowed on a gate baton created
+   * (label `gate`, `gate_created_by` ASK) even when it reads invalid only because it was closed
+   * outside baton: the review of an externally closed gate must still be recordable. Nothing else
+   * about the gate is written.
+   */
+  async postReview(id: string, text: string): Promise<GateOutcome & { posted?: boolean }> {
+    if (typeof text !== "string" || text.trim() === "") {
+      return { ok: false, reason: "a review comment needs text" };
+    }
+    const issue = await this.#issue(id);
+    if (!issue) return { ok: false, reason: `gate ${id} not found` };
+    if (
+      !issue.labels.includes(LABEL_GATE) || !/^ASK:.+/.test(String(issue.metadata[META_CREATED_BY]))
+    ) {
+      return { ok: false, reason: `${id} is not a gate baton created; nothing written` };
+    }
+    const posted = await this.#commentOnce(id, text);
+    return { ok: true, view: await this.#toView(issue), posted };
+  }
+
   /** Beads issue -> gate view; never throws on a malformed task, it reports `problems`. */
   async #toView(issue: BeadsIssue): Promise<GateView> {
     return await toGateView(issue, this.#id);

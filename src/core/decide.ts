@@ -36,12 +36,23 @@ export interface OrchestratorView {
   lifecycleStop?: StopReason;
   /** The dispatch queue, workers, usage and policy; absent = nothing to dispatch. */
   dispatch?: DispatchView;
+  /** The gate whose decision awaits RULE_REVIEW (src/core/review.ts): the gate id. */
+  review?: { gate: string };
+  /**
+   * The `other` turn that needs an ASK (a precedent miss, or an ASK already issued and still
+   * open). Absent while a review is pending: no new ladder decision starts then.
+   */
+  ask?: { turn: string };
+  /** The first open gate (it waits for the user): the WAIT source when nothing else is actionable. */
+  openGate?: string;
 }
 
 /**
- * Orchestrator order, as far as this build goes: RECEIVE for the first human turn that no action
- * references (spec §3.3 hook point, before the stop); then the lifecycle stop; then DISPATCH
- * (or the WAIT that says why work is held back); otherwise WAIT.
+ * Orchestrator order: RECEIVE for the first human turn that no action references (spec §3.3 hook
+ * point, before the stop); then the lifecycle stop; then RULE_REVIEW of a decided gate; then ASK
+ * for an `other` turn (a ladder decision: never while a review is pending, which the caller
+ * enforces by not passing `ask`); then DISPATCH (or the WAIT that says why work is held back);
+ * otherwise WAIT, naming the open gate when one waits for the user.
  */
 export function decideOrchestrator(view: OrchestratorView): Action {
   // Orchestrator only: RECEIVE precedes the stop (spec §3.3 hook point), or the user's `return`
@@ -51,9 +62,25 @@ export function decideOrchestrator(view: OrchestratorView): Action {
   if (view.lifecycleStop) {
     return { kind: "STOP", reason: view.lifecycleStop, commands: [], accepts: ["none"] };
   }
+  if (view.review) {
+    return {
+      kind: "RULE_REVIEW",
+      target: view.review.gate,
+      commands: [],
+      accepts: ["rule", "no_rule"],
+    };
+  }
+  if (view.ask) {
+    return { kind: "ASK", target: view.ask.turn, commands: [], accepts: ["filled"] };
+  }
   const dispatch = view.dispatch ? decideDispatch(view.dispatch) : null;
   if (dispatch) return dispatch;
-  return { kind: "WAIT", source: "none", commands: [], accepts: ["none"] };
+  return {
+    kind: "WAIT",
+    source: view.openGate ? `gate:${view.openGate}` : "none",
+    commands: [],
+    accepts: ["none"],
+  };
 }
 
 const byId = (a: TaskView, b: TaskView) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

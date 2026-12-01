@@ -4,11 +4,13 @@
 //
 //   new_request     create the request task (state Received) with criteria and due fixed
 //   away | day_end  write the lifecycle record;  return: release an `away` record
-//   answer:<gate>   only the reference (`receive_ref`); the gate flow is child 6
+//   answer:<gate>   needs --answer <token>: the gate is closed with it (src/request/gate_flow.ts),
+//                   then `gate_closed` and the reference (`receive_ref`) raise the RULE_REVIEW
 //   comment:<task>  only the reference (`receive_ref`)
-//   other           `receive_other`: an ASK is not implemented in this build (never silent)
+//   other           `receive_other`: the next `next` settles it by precedent or issues an ASK
 
 import type { ActionLog, ActionRecord } from "../log/actions.ts";
+import { type GatePort, receiveAnswer } from "./gate_flow.ts";
 import { parseNewRequestFile, parseReceiveToken } from "./receive.ts";
 import { releaseAway, writeLifecycleStop } from "./lifecycle_write.ts";
 import type { RequestStore } from "./store.ts";
@@ -19,6 +21,8 @@ export interface ReceiveDoneDeps {
   /** Opens the request store (needs a beads dir); only called for `new_request`. */
   requestStore(session: string): RequestStore;
   readFile(path: string): Promise<string>;
+  /** Opens the gate store (needs a beads dir); only called for `answer:<gate>`. */
+  gates?(session: string): GatePort;
 }
 
 export type ReceiveDoneOutcome =
@@ -30,13 +34,16 @@ export async function handleReceiveDone(
   a: ActionRecord,
   result: string,
   file: string | undefined,
-  inline: { criteria?: string; due?: string } = {},
+  inline: { criteria?: string; due?: string; answer?: string } = {},
 ): Promise<ReceiveDoneOutcome> {
   const token = parseReceiveToken(result);
   if (!token) return { ok: false, error: `not a RECEIVE result: ${result}` };
   const turn = a.refs?.[0] ?? a.task ?? "";
   if (token.kind !== "new_request" && file !== undefined) {
     return { ok: false, error: "--file is only for new_request" };
+  }
+  if (token.kind !== "answer" && inline.answer !== undefined) {
+    return { ok: false, error: "--answer is only for answer:<gate>" };
   }
   const hasInline = inline.criteria !== undefined || inline.due !== undefined;
   if (token.kind !== "new_request" && hasInline) {
@@ -103,21 +110,41 @@ export async function handleReceiveDone(
     }
     case "answer":
     case "comment": {
-      await log.receiveRef({
-        action: a.id,
-        session: a.session,
-        turn,
-        ref_kind: token.kind,
-        target: token.kind === "answer" ? token.gate : token.task,
-      });
+      if (token.kind === "answer") {
+        // The user's answer closes the gate FIRST; only then is the reference written (it raises
+        // the RULE_REVIEW, so a refused answer must leave none).
+        if (!deps.gates) return { ok: false, error: "answer:<gate> needs a beads dir" };
+        const out = await receiveAnswer(
+          { log, gates: deps.gates(a.session) },
+          a,
+          token.gate,
+          inline.answer,
+        );
+        if (!out.ok) return { ok: false, error: out.error };
+        messages.push(...out.messages);
+      }
+      const refd = (await log.events()).some((e) => e.type === "receive_ref" && e.action === a.id);
+      if (!refd) {
+        await log.receiveRef({
+          action: a.id,
+          session: a.session,
+          turn,
+          ref_kind: token.kind,
+          target: token.kind === "answer" ? token.gate : token.task,
+        });
+      }
       messages.push(`recorded the reference of the turn (${token.kind})`);
       break;
     }
     case "other": {
-      await log.receiveOther({ action: a.id, session: a.session, turn });
-      warn.push(
-        "ASK is not implemented in this build (the gate template arrives with child 6): " +
-          "the turn is recorded as `receive_other` and stays unresolved",
+      // Once per action: a retry after a partial failure does not record the turn twice.
+      const seenOther = (await log.events()).some(
+        (e) => e.type === "receive_other" && e.action === a.id,
+      );
+      if (!seenOther) await log.receiveOther({ action: a.id, session: a.session, turn });
+      messages.push(
+        "the turn is recorded as `receive_other`: the next `baton next` settles it by precedent " +
+          "or issues an ASK",
       );
       break;
     }

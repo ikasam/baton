@@ -174,6 +174,26 @@ Deno.test("audit: baton other-handled and report are not off-table; redirects an
   assertEquals(auditCommand(tu(5, "baton frobnicate"), []).offTable.length, 1);
 });
 
+Deno.test("audit: the gate flow adds no baton subcommand; its `baton done` lines are self-matched", () => {
+  // ASK, RULE_REVIEW and the user's answer all go through `done` (already in BATON_SELF)
+  for (
+    const line of [
+      "baton done a-1 --result filled --file /tmp/ask.json --state-dir /s --beads-dir /b",
+      "baton done a-2 --result rule --file /tmp/review.json",
+      "baton done a-3 --result no_rule",
+      "baton done a-4 --result answer:g-1 --answer A",
+    ]
+  ) {
+    const r = auditCommand(tu(5, line), []);
+    assertEquals([r.offTable.length, r.matched], [0, 1], line);
+  }
+  // a redirect is still off-table
+  assertEquals(
+    auditCommand(tu(5, "baton done a-4 --result answer:g-1 --answer A > f"), []).offTable.length,
+    1,
+  );
+});
+
 Deno.test("audit: an off-table bd update or git push is flagged", () => {
   const actions = [act("a-1", 10, ["baton task start t-1 --session w1"])];
   const r = auditCommand(tu(20, "bd update t-1 --status closed && git push origin x"), actions);

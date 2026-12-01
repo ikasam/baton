@@ -178,6 +178,25 @@ export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | u
   };
 }
 
+/**
+ * The part of the orchestrator's L1 input snapshot that comes from gate state (R14 compares it):
+ * the open gates, the reviews pending and the `other` turn awaiting an ASK. Changes when a gate
+ * opens or closes or a review becomes due, so such a wake is not an empty one. `open`: undefined
+ * = never read (no gate was ever opened), null = the task store could not be read. Undefined when
+ * there is nothing gate-related (the snapshot of a session without gates is unchanged).
+ */
+export function gateInput(g: {
+  open?: string[] | null;
+  review: string[];
+  ask: string | null;
+}): unknown {
+  const open = g.open === null ? null : [...(g.open ?? [])].sort();
+  if (open !== null && open.length === 0 && g.review.length === 0 && g.ask === null) {
+    return undefined;
+  }
+  return { open, review: [...g.review].sort(), ask: g.ask };
+}
+
 /** The part of the orchestrator's L1 input snapshot that comes from dispatch (R14 compares it). */
 export function dispatchInput(view: DispatchView | undefined): unknown {
   if (!view) return null;

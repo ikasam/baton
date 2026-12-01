@@ -5,6 +5,7 @@
 // need no wall-clock timing.
 
 import type { ActionKind } from "../core/actions.ts";
+import type { GateClosedEvent } from "../core/review.ts";
 import { writeAll } from "./write_all.ts";
 import { ruleKey, type Scene } from "../rules/key.ts";
 import type { Rule, RuleStore } from "../rules/store.ts";
@@ -146,6 +147,7 @@ export interface PrecedentEvent {
 }
 
 export type LogEvent =
+  | GateClosedEvent
   | IssuedEvent
   | StartedEvent
   | DoneEvent
@@ -251,6 +253,11 @@ export class ActionLog {
 
   async precedent(e: Omit<PrecedentEvent, "type" | "at">): Promise<void> {
     await this.#append({ type: "precedent", ...e, at: this.now() });
+  }
+
+  /** A gate closed (by baton's answer or outside baton); R5 reads these. */
+  async gateClosed(e: Omit<GateClosedEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "gate_closed", ...e, at: this.now() });
   }
 
   async events(): Promise<LogEvent[]> {

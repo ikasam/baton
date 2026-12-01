@@ -8,15 +8,23 @@
 
 import type { IssuedEvent, LogEvent } from "../log/actions.ts";
 
-/** A gate closed by the user's answer (written by the gate store when the later child wires it). */
+/**
+ * A gate closed: by the user's answer through baton (`source: baton`, the answer token and actor),
+ * or outside baton (`source: external`, a `bd close`: the token is `unknown`). One per gate id.
+ * `session` is the orchestrator session that issued the gate's ASK (it owns the review).
+ */
 export interface GateClosedEvent {
   type: "gate_closed";
   gate: string;
   session: string;
+  token: string;
+  actor: string;
   at: string;
+  source: "baton" | "external";
 }
 
-export type ReviewEvent = LogEvent | GateClosedEvent;
+/** `gate_closed` is a member of LogEvent (src/log/actions.ts); kept as an alias for callers. */
+export type ReviewEvent = LogEvent;
 
 export interface PendingReview {
   /** `gate:<gate id>` or `judge:<WORK action id>`; a RULE_REVIEW names it in its `detail`. */

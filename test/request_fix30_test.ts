@@ -5,7 +5,7 @@ import { assert, assertEquals } from "./deps.ts";
 import { AuditStore } from "../src/audit/audit.ts";
 import { type CliContext, run } from "../src/cli/main.ts";
 import { decide } from "../src/core/decide.ts";
-import type { LogEvent } from "../src/log/actions.ts";
+import { ActionLog, type LogEvent } from "../src/log/actions.ts";
 import { readLifecycleStop } from "../src/log/lifecycle.ts";
 import { isRfc3339, safeTitle } from "../src/request/fields.ts";
 import { pendingOther } from "../src/request/other.ts";
@@ -101,27 +101,26 @@ Deno.test("worker order is unchanged: a stop is first and no RECEIVE exists for 
   assertEquals(stop.kind, "STOP");
 });
 
-Deno.test("other: re-offered as a pending ASK marker in every next until handled", async () => {
+Deno.test("other: an ASK is issued (no marker), re-printed while open, and closed once the turn is handled", async () => {
   const h = await harness();
   try {
     await h.turn("t1", 0);
     const a = await h.next();
     await h.done(a.id, "other");
-    for (let i = 0; i < 2; i++) {
-      const n = await h.next();
-      assert(n.head.startsWith("ACTION WAIT"), n.head);
-      assert(h.out.some((l) => l.startsWith("PENDING ASK turn t1")), h.out.join("\n"));
-      // the printed resolution command carries the resolved state dir, so it runs as shown
-      assert(
-        h.out.some((l) =>
-          l.startsWith("PENDING ASK turn t1") && l.includes(`--state-dir '${h.stateDir}'`)
-        ),
-        h.out.join("\n"),
-      );
-    }
+    // a precedent miss: the ASK itself, the same one again while open, never the old marker
+    const n = await h.next();
+    assert(n.head.startsWith("ACTION ASK t1"), n.head);
+    assert(!h.out.some((l) => l.startsWith("PENDING ASK")), h.out.join("\n"));
+    assertEquals((await h.next()).id, n.id);
+    // a hand-written handled record still resolves the turn; the open ASK is then superseded
     assertEquals(await h.cli("other-handled", "t1", "--session", "o1"), 0, h.err.join());
-    await h.next();
-    assert(!h.out.some((l) => l.startsWith("PENDING ASK")));
+    const w = await h.next();
+    assert(w.head.startsWith("ACTION WAIT"), w.head);
+    assertEquals(
+      (await new ActionLog(`${h.stateDir}/actions.jsonl`, () => new Date()).actions()).get(n.id)
+        ?.result,
+      "superseded",
+    );
     // handled twice / unknown turn is refused
     assertEquals(await h.cli("other-handled", "t1", "--session", "o1"), 1);
   } finally {

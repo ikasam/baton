@@ -1,10 +1,12 @@
-// `other` turns (spec §3.3): a human turn no known token fits needs an ASK. The gate template is
-// child 6; until then the turn is re-offered as a pending ASK marker in every orchestrator `next`
-// until it is resolved, so it is never silently dropped.
+// `other` turns (spec §3.3): a human turn no known token fits needs an ASK. `next --as
+// orchestrator` looks the turn up in the rule store: a hit records it as handled (no gate), a miss
+// issues an ASK (src/request/gate_flow.ts). A turn is never silently dropped: it stays pending
+// until resolved.
 //
 // Resolved when a later reference exists (a `receive_ref` answer/comment for the same turn, or a
 // non-`other` `receive_class` of it) or an explicit handled record: an `exec` event whose command
-// is `receive_other_handled <turn>` (written by `baton other-handled`).
+// is `receive_other_handled <turn>` (written by a precedent hit, by the ASK `done`, or by
+// `baton other-handled`).
 
 import type { LogEvent } from "../log/actions.ts";
 

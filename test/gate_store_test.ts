@@ -249,6 +249,39 @@ Deno.test({
 });
 
 Deno.test({
+  name:
+    "gate store: postReview posts one review comment, also on a gate closed outside baton; a foreign gate is refused",
+  ignore: !!skip,
+  fn: () =>
+    withDb(async (beadsDir, db) => {
+      const s = store(beadsDir);
+      const g = await s.open({ action: "a-1", template: await sampleTemplate() });
+      assert(g.ok);
+      const id = g.view.id;
+      const text = "baton RULE_REVIEW r-1 (gate x): no_rule\nreason: one-off";
+      const first = await s.postReview(id, text);
+      assert(first.ok && first.posted === true);
+      const second = await s.postReview(id, text);
+      assert(second.ok && second.posted === false);
+      assertEquals(await comments(db, id), [text]);
+      // the user runs `bd close`: the gate reads invalid, but its review is still recordable
+      await bd(db, "close", id, "--force");
+      const text2 = "baton RULE_REVIEW r-2 (gate x): no_rule";
+      const after = await s.postReview(id, text2);
+      assert(after.ok && after.posted === true && !after.view.valid);
+      assertEquals((await comments(db, id)).length, 2);
+      // a task baton did not create is never written; empty text is refused
+      const out = JSON.parse(
+        await bd(db, "create", "-t", "task", "-l", "gate", "--title=raw gate"),
+      );
+      const raw = (Array.isArray(out) ? out[0] : out).id as string;
+      assert(!(await s.postReview(raw, text)).ok);
+      assertEquals(await comments(db, raw), []);
+      assert(!(await s.postReview(id, "  ")).ok);
+    }),
+});
+
+Deno.test({
   name: "gate store: crash windows complete on retry without a second gate or comment",
   ignore: !!skip,
   fn: () =>
