@@ -424,6 +424,42 @@ Deno.test("notify retry: not repeated when the notify led to a started action", 
   }
 });
 
+Deno.test("stall: a start inferred from transcript activity is remembered by the closure (no reopen, no retry)", async () => {
+  const r = await rig();
+  try {
+    r.deps.notifyRetryMs = 10 * 60_000;
+    await runTick(r.deps); // notify + stall open
+    r.set.now = T0 + 60_000;
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      task: "t-1",
+      kind: "RUN",
+      commands: ["baton task start t-1 --session w1"],
+      accepts: ["ok"],
+      input: {},
+    });
+    r.set.activity = new Date(T0 + 90_000).toISOString();
+    r.set.now = T0 + 2 * 60_000;
+    const t1 = await runTick(r.deps);
+    assertEquals(t1.stallsClosed, ["w1"]);
+    // Later ticks: the activity is no longer found (shortened or rotated transcript), the action
+    // still has no started event, and the retry window has passed.
+    r.set.activity = null;
+    for (const min of [5, 30, 60]) {
+      r.set.now = T0 + min * 60_000;
+      const t = await runTick(r.deps);
+      assertEquals([t.stallsOpened, t.stallsClosed, t.notified], [[], [], []], `minute ${min}`);
+    }
+    const all = await stalls(r.log);
+    assertEquals(all.map((s) => s.phase), ["open", "close"]);
+    assertEquals((await deliveries(r.log)).length, 1);
+  } finally {
+    await r.clean();
+  }
+});
+
 // ---- `baton next`: same premise check, and it records stalls too -------------------
 
 function cliRig(tasks: () => TaskView[]) {

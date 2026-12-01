@@ -612,3 +612,97 @@ Deno.test("runAudit: a missing transcript is reported, a shrunken one is read ag
     await r.clean();
   }
 });
+
+// ---- replay safety and queued provenance across cursor boundaries ------------------
+
+const bashId = (id: string, s: number, command: string) =>
+  JSON.stringify({
+    type: "assistant",
+    timestamp: at(s),
+    isSidechain: false,
+    message: {
+      role: "assistant",
+      content: [{ type: "tool_use", id, name: "Bash", input: { command } }],
+    },
+  });
+const queued = (s: number, prompt: string) =>
+  JSON.stringify({
+    type: "attachment",
+    timestamp: at(s),
+    attachment: { type: "queued_command", prompt, commandMode: "prompt" },
+  });
+
+Deno.test("runAudit: a replayed transcript (cursor lost after the records were appended) flags nothing new", async () => {
+  const r = await auditRig();
+  try {
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      kind: "RUN",
+      commands: ["bd close t-1"],
+      accepts: ["ok"],
+      input: {},
+    });
+    await Deno.writeTextFile(
+      r.transcript,
+      [bashId("tu-1", 5, "bd close t-1"), bashId("tu-2", 6, "git push origin x")].join("\n") + "\n",
+    );
+    const a = await runAudit(r.deps());
+    assertEquals([a.newOffTable, a.matchedCommands], [1, 1]);
+    // crash between the append and the cursor save: the cursor is gone, the file is read again
+    await Deno.remove(r.store.cursorPath);
+    const b = await runAudit(r.deps());
+    assertEquals([b.newOffTable, b.matchedCommands], [0, 0], "no allowance consumed twice");
+    const recs = await r.store.records();
+    assertEquals(recs.filter((x) => x.type === "offtable").length, 1);
+    assertEquals(recs.filter((x) => x.type === "command_match").length, 1);
+    const raw = await Deno.readTextFile(r.store.logPath);
+    assert(!raw.includes("tu-1") && !raw.includes("tu-2"), "only the hash of the id is stored");
+    assertEquals(recs.filter((x) => x.type === "tool_audited").length, 2);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("runAudit: a queued prompt matched to a delivery, then its user line in a later run, is one delivered prompt", async () => {
+  const r = await auditRig();
+  try {
+    await r.log.delivery({
+      id: "d-1",
+      session: "w1",
+      channel: "notify",
+      text_hash: await textHash("run baton next"),
+      delivered_at: at(10),
+    });
+    await Deno.writeTextFile(r.transcript, queued(11, "run baton next") + "\n");
+    const a = await runAudit(r.deps());
+    assertEquals([a.deliveriesMatched, a.newHumanTurns], [1, 0]);
+    await Deno.writeTextFile(r.transcript, user(12, "run baton next") + "\n", { append: true });
+    const b = await runAudit(r.deps());
+    assertEquals([b.deliveriesMatched, b.newHumanTurns], [0, 0], "the queued copy is not human");
+    // a second user line with the same text is a new turn: the copy was consumed once
+    await Deno.writeTextFile(r.transcript, user(13, "run baton next") + "\n", { append: true });
+    const c = await runAudit(r.deps());
+    assertEquals(c.newHumanTurns, 1);
+    const raw = await Deno.readTextFile(r.store.logPath);
+    assert(!raw.includes("run baton next"));
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("runAudit: a human prompt queued, then its user line in a later run, counts once", async () => {
+  const r = await auditRig();
+  try {
+    await Deno.writeTextFile(r.transcript, queued(20, "do something else") + "\n");
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 1);
+    await Deno.writeTextFile(r.transcript, user(21, "do something else") + "\n", { append: true });
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 0);
+    // replay of everything (cursor lost): nothing is counted again
+    await Deno.remove(r.store.cursorPath);
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 0);
+  } finally {
+    await r.clean();
+  }
+});

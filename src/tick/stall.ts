@@ -39,6 +39,14 @@ export function openStall(events: LogEvent[], session: string): StallEvent | und
   return cur;
 }
 
+/** Whether a stall of the session was closed because this action started. */
+export function closedAsStarted(events: LogEvent[], session: string, action: string): boolean {
+  return events.some((e) =>
+    e.type === "stall" && e.session === session && e.phase === "close" &&
+    e.resolved === "started" && e.action === action
+  );
+}
+
 /**
  * Close an open stall that an action has resolved (its `started_at`, or the first transcript
  * event after its issue) or, when `can` is false and no action resolved it, that went away on
@@ -53,7 +61,11 @@ export async function closeStalls(
 ): Promise<boolean> {
   let openIsStarted = !!open?.started_at;
   const cur = openStall(c.events, session);
-  if (!cur) return openIsStarted;
+  if (!cur) {
+    // A start inferred from transcript activity is not in the action's own events: the stall
+    // closure that recorded it is the memory, so the action never reads as unstarted again.
+    return openIsStarted || (!!open && closedAsStarted(c.events, session, open.id));
+  }
   const cand = c.mine
     // A superseded action never ran: it cannot be what resolved the stall.
     .filter((a) =>
@@ -123,7 +135,8 @@ export async function updateStall(
   c: StallCtx,
   can: boolean,
   open: ActionRecord | undefined,
-): Promise<void> {
+): Promise<boolean> {
   const started = await closeStalls(deps, session, c, can, open);
   await openStallIfNeeded(deps, session, c, can, started, open);
+  return started;
 }

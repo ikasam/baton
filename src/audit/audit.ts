@@ -45,6 +45,31 @@ export type AuditRecord =
   }
   | { type: "delivery_match"; key: string; delivery: string; session: string; turn_at: string }
   | {
+    /** A Bash tool occurrence already audited; `id_hash` is the hash of its tool_use id. */
+    type: "tool_audited";
+    key: string;
+    session: string;
+    id_hash: string;
+    at: string;
+  }
+  | {
+    /** A queued prompt that was counted (matched to `delivery`, or human); hash only. */
+    type: "queued_turn";
+    key: string;
+    session: string;
+    at: string;
+    text_hash: string;
+    delivery?: string;
+  }
+  | {
+    /** The later user line that was recognized as the copy of queued turn `queued`. */
+    type: "queued_copy";
+    key: string;
+    session: string;
+    queued: string;
+    turn_at: string;
+  }
+  | {
     type: "audit_run";
     key: string;
     at: string;
@@ -378,6 +403,14 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     }
   }
 
+  const seenTools = new Set<string>();
+  for (const r of prior) {
+    if (r.type === "tool_audited") seenTools.add(`${r.session}|${r.id_hash}`);
+  }
+  const consumedQueued = new Set<string>();
+  for (const r of prior) if (r.type === "queued_copy") consumedQueued.add(r.queued);
+  const deliveryHash = new Map(deliveries.map((d) => [d.id, d.text_hash]));
+
   for (const s of deps.sessions) {
     if (!s.transcript) {
       summary.missing.push(s.id);
@@ -405,6 +438,21 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     let matched = 0;
     let unclassified = 0;
     for (const tu of r.toolUses) {
+      // Replay safety: an occurrence audited before (crash between append and cursor save, or a
+      // shortened file read again) is skipped before it can consume an allowance or be classified.
+      if (tu.id !== undefined && tu.command !== undefined) {
+        const idHash = await textHash(`tool_use:${tu.id}`);
+        const sk = `${s.id}|${idHash}`;
+        if (seenTools.has(sk)) continue;
+        seenTools.add(sk);
+        records.push({
+          type: "tool_audited",
+          key: `tu:${s.id}:${idHash}`,
+          session: s.id,
+          id_hash: idHash,
+          at: tu.at,
+        });
+      }
       const c = auditCommand(tu, mine, { ...deps.match, used });
       matched += c.matched;
       unclassified += c.unclassified;
@@ -433,8 +481,50 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         });
       }
     }
+    const allHashed: HashedTurn[] = [];
+    for (const t of r.turns) allHashed.push({ ...t, hash: await textHash(t.text) });
+    // Turns already accounted for by an earlier run: a replayed read must not count them again,
+    // and a user line that is the copy of a queued prompt counted earlier is not a new turn.
+    const mineQueued = prior.filter((p): p is Extract<AuditRecord, { type: "queued_turn" }> =>
+      p.type === "queued_turn" && p.session === s.id
+    );
+    const seenTurns = new Set<string>();
+    for (const p of prior) {
+      if (p.type === "delivery_match" && p.session === s.id) {
+        const h = deliveryHash.get(p.delivery);
+        if (h) seenTurns.add(`${p.turn_at}|${h}`);
+      } else if (p.type === "queued_turn" && p.session === s.id) {
+        seenTurns.add(`${p.at}|${p.text_hash}`);
+      } else if (p.type === "queued_copy" && p.session === s.id) {
+        const q = mineQueued.find((m) => m.key === p.queued);
+        if (q) seenTurns.add(`${p.turn_at}|${q.text_hash}`);
+      }
+    }
     const hashed: HashedTurn[] = [];
-    for (const t of r.turns) hashed.push({ ...t, hash: await textHash(t.text) });
+    for (const t of [...allHashed].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+      if (t.harness === null) {
+        if (seenTurns.has(`${t.at}|${t.hash}`)) continue;
+        if (t.source === "user") {
+          const q = mineQueued.find((m) =>
+            !consumedQueued.has(m.key) && m.text_hash === t.hash &&
+            Date.parse(m.at) <= Date.parse(t.at) &&
+            Date.parse(t.at) - Date.parse(m.at) <= QUEUE_DEDUPE_MS
+          );
+          if (q) {
+            consumedQueued.add(q.key);
+            records.push({
+              type: "queued_copy",
+              key: `qc:${q.key}`,
+              session: s.id,
+              queued: q.key,
+              turn_at: t.at,
+            });
+            continue;
+          }
+        }
+      }
+      hashed.push(t);
+    }
     const prov = matchProvenance(
       hashed,
       deliveries.filter((d) => d.session === s.id),
@@ -448,6 +538,27 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         delivery: m.delivery,
         session: s.id,
         turn_at: m.turn.at,
+      });
+    }
+    for (const m of prov.matched) {
+      if (m.turn.source !== "queued_command") continue;
+      records.push({
+        type: "queued_turn",
+        key: keyOf("q", m.turn.at, m.turn.hash),
+        session: s.id,
+        at: m.turn.at,
+        text_hash: m.turn.hash,
+        delivery: m.delivery,
+      });
+    }
+    for (const t of prov.human) {
+      if (t.source !== "queued_command") continue;
+      records.push({
+        type: "queued_turn",
+        key: keyOf("q", t.at, t.hash),
+        session: s.id,
+        at: t.at,
+        text_hash: t.hash,
       });
     }
     summary.deliveriesMatched += prov.matched.length;

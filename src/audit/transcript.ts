@@ -17,6 +17,8 @@
 export interface ToolUse {
   at: string;
   tool: string;
+  /** The `tool_use` block id: stable across replays of the same transcript line. */
+  id?: string;
   /** Bash command text; undefined for other tools. */
   command?: string;
 }
@@ -97,6 +99,7 @@ export function parseObject(o: Obj, out: ParsedLines): void {
       if (!isObj(b) || b.type !== "tool_use" || typeof b.name !== "string") continue;
       const input = isObj(b.input) ? b.input : {};
       const tu: ToolUse = { at, tool: b.name };
+      if (typeof b.id === "string" && b.id !== "") tu.id = b.id;
       if (b.name === "Bash" && typeof input.command === "string") tu.command = input.command;
       out.toolUses.push(tu);
     }

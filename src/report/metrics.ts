@@ -205,8 +205,14 @@ export function r10NoJudgment(
   const last = runs.at(-1);
   const missing = last?.type === "audit_run" ? last.missing : [];
   let unclassified = 0;
+  let malformed = 0;
   for (const r of runs) {
-    if (r.type === "audit_run") { for (const s of r.sessions) unclassified += s.unclassified; }
+    if (r.type === "audit_run") {
+      for (const s of r.sessions) {
+        unclassified += s.unclassified;
+        malformed += s.malformed ?? 0;
+      }
+    }
   }
   const audited = last?.type === "audit_run" ? last.sessions.length : 0;
   let a: Verdict = "pass";
@@ -225,6 +231,9 @@ export function r10NoJudgment(
   } else if (unclassified > 0) {
     a = "unknown";
     reasons.push(`${unclassified} command(s) the classifier could not read (unclassified)`);
+  } else if (malformed > 0) {
+    a = "unknown";
+    reasons.push(`${malformed} malformed transcript line(s): a command may have gone unseen`);
   }
 
   const issued = events.filter((e): e is IssuedEvent => e.type === "issued");

@@ -1,4 +1,4 @@
-import { assertEquals } from "./deps.ts";
+import { assert, assertEquals } from "./deps.ts";
 import type { AuditRecord } from "../src/audit/audit.ts";
 import type { DeliveryEvent, IssuedEvent, LogEvent, StallEvent } from "../src/log/actions.ts";
 import {
@@ -188,6 +188,18 @@ const off = (k: string): AuditRecord => ({
   category: "git",
   program: "git",
   command: "0".repeat(64),
+});
+
+Deno.test("R10 (a): malformed transcript lines make it unknown, never pass; off-table stays fail", () => {
+  const ev: LogEvent[] = [issued("a", "w1", 1)];
+  const bad = (n: number) => [{ ...audited(), malformed: n }];
+  const r = r10NoJudgment([run([], bad(1))], ev);
+  assertEquals(r.status, "unknown");
+  assert(r.reasons.some((x) => x.includes("malformed")));
+  // an earlier run's malformed lines still count
+  assertEquals(r10NoJudgment([run([], bad(2)), run()], ev).status, "unknown");
+  assertEquals(r10NoJudgment([run([], bad(0))], ev).status, "pass");
+  assertEquals(r10NoJudgment([run([], bad(1)), off("o1")], ev).status, "fail");
 });
 
 Deno.test("R10 (a) table", () => {

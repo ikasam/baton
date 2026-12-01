@@ -225,7 +225,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
   const actionable = d.kind !== "WAIT" && d.kind !== "STOP";
   const can = !CAN_NOT.has(d.kind);
 
-  await updateStall(
+  const started = await updateStall(
     deps,
     session,
     {
@@ -274,10 +274,10 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
       e.type === "delivery" && e.session === session && e.channel === "notify" &&
       e.decision_key === key
     ).length;
-    const unanswered = !!openStall(c.events, session) ||
+    const unanswered = !started && (!!openStall(c.events, session) ||
       !mine.some((a) =>
         ms(a.issued_at) > ms(last.delivered_at)
-      );
+      ));
     const due = ms(c.at) - ms(last.delivered_at) >= (deps.notifyRetryMs ?? NOTIFY_RETRY_MS);
     if (!(due && unanswered && sent <= (deps.maxNotifyRetries ?? NOTIFY_MAX_RETRIES))) {
       return { session, decision: d.label, state, outcome: "already_notified" };
