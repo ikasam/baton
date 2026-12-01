@@ -6,7 +6,7 @@
 import { textHash } from "../audit/hash.ts";
 import type { SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
-import type { TaskStore } from "../store/port.ts";
+import type { DispatchTask, TaskStore } from "../store/port.ts";
 import { epicOf, ineligibleReason, validId } from "./decide.ts";
 import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
 import { dispatchCommand, epicDetail, readDispatchTask, readPolicy } from "./view.ts";
@@ -80,10 +80,22 @@ export async function runDispatch(
   const info = await readDispatchTask(store, a.task);
   if (!info) return fail(`dispatch: task ${a.task} not found`);
 
-  // Idempotent retry: a task already handed to that session is a no-op success.
+  // Idempotent retry: a task already handed to that session. The handoff is never applied twice,
+  // but a handoff that was applied and then lost a later write (the L1 exec, L6, the notify) is
+  // completed: exactly the missing pieces are written. A fully recorded dispatch is a no-op.
   if (info.assignee === a.to && info.status !== "Closed" && info.status !== "Open") {
-    out.push(`ok: ${a.task} is already handed to ${a.to}; nothing to do`);
-    return { code: 0, out, err };
+    const events = await deps.log.events();
+    const execDone = events.some((e) =>
+      e.type === "exec" && e.ok && e.session === a.to && e.command === dispatchCommand(a.task, a.to)
+    );
+    const l6 = await deps.registry.get(a.to);
+    const l6Done = !l6 || l6.state === "working";
+    if (!execDone || !l6Done) {
+      out.push(`ok: ${a.task} is already handed to ${a.to}; completing the missing records`);
+    } else {
+      out.push(`ok: ${a.task} is already handed to ${a.to}; nothing to do`);
+    }
+    return await finishDispatch(deps, a, info, out, err, execDone);
   }
   const why = ineligibleReason(info);
   if (why) {
@@ -250,22 +262,50 @@ export async function runDispatch(
     );
   }
 
-  // (c) L6 and L1.
+  out.push(`ok: ${a.task} is now ${outcome.view.state.status}, held by ${a.to}`);
+  return await finishDispatch(deps, a, info, out, err, false);
+}
+
+/**
+ * The bookkeeping after the handoff, in a crash-recoverable order: (c1) the L1 `dispatch` exec
+ * (what the EPIC window counts), (c2) L6 -> working, (d) the notify. A failure of (c1) or (c2)
+ * stops here with a non-zero code: re-running the same line takes the idempotent path and
+ * completes what is missing. `execDone` skips (c1) when it is already recorded; the notify is
+ * deduplicated by its decision key, so a retry never sends it twice.
+ */
+async function finishDispatch(
+  deps: RunDispatchDeps,
+  a: RunDispatchArgs,
+  info: DispatchTask,
+  out: string[],
+  err: string[],
+  execDone: boolean,
+): Promise<RunDispatchResult> {
   const epic = epicOf(info);
+  const retry = `the handoff of ${a.task} is applied; re-run the same line to finish the records`;
+  if (!execDone) {
+    try {
+      await deps.log.exec({
+        id: deps.underAction?.id ?? null,
+        session: a.to,
+        command: dispatchCommand(a.task, a.to),
+        ok: true,
+        detail: epic ? epicDetail(epic) : undefined,
+      });
+    } catch (e) {
+      err.push(`baton: dispatch: recording the dispatch of ${a.task} failed: ${msg(e)}; ${retry}`);
+      return { code: 1, out, err };
+    }
+  }
   try {
     const rec = await deps.registry.get(a.to);
-    if (rec) await deps.registry.upsert({ ...rec, role: "worker", state: "working" });
+    if (rec && rec.state !== "working") {
+      await deps.registry.upsert({ ...rec, role: "worker", state: "working" });
+    }
   } catch (e) {
-    err.push(`baton: warning: L6 update for ${a.to} failed: ${msg(e)}`);
+    err.push(`baton: dispatch: the L6 update for ${a.to} failed: ${msg(e)}; ${retry}`);
+    return { code: 1, out, err };
   }
-  await deps.log.exec({
-    id: deps.underAction?.id ?? null,
-    session: a.to,
-    command: dispatchCommand(a.task, a.to),
-    ok: true,
-    detail: epic ? epicDetail(epic) : undefined,
-  });
-  out.push(`ok: ${a.task} is now ${outcome.view.state.status}, held by ${a.to}`);
 
   // (d) notify, best-effort: a failed notify is logged and left for the next tick.
   try {

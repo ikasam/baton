@@ -688,6 +688,13 @@ function affectedDeps(
     sessions: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
     makeStore: (s) => storeFor(ctx, dirs, s),
     readStop: () => readLifecycleStop(dirs.stateDir),
+    activityAfter: async (s, since) => {
+      const rec = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list())
+        .find((r) => r.id === s);
+      return rec
+        ? await firstActivityAfter(transcriptPathFor(rec, claudeDir(ctx, claude)), since)
+        : null;
+    },
     orchestratorDecision: async (s) => {
       const d = await orchestratorDecisionFor(
         ctx,

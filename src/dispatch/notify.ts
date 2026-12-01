@@ -14,6 +14,7 @@ import { NOTIFY_PROMPT, type RuntimeAdapter } from "../runtime/port.ts";
 import type { StopReason } from "../core/actions.ts";
 import type { TaskStore } from "../store/port.ts";
 import { openActionHolds } from "../tick/premise.ts";
+import { CAN_NOT, isTurnEndKind, updateStall } from "../tick/stall.ts";
 import { NOTIFY_MAX_RETRIES, NOTIFY_RETRY_MS, snapshot } from "../tick/tick.ts";
 
 export interface NotifyDeps {
@@ -35,6 +36,8 @@ export type NotifyOutcome =
 /** What the owner would be told to pull: the decision, its idempotence key and input snapshot. */
 export interface OwnerDecision {
   actionable: boolean;
+  /** The decision's kind, when the computation knows it (the orchestrator's stall bookkeeping). */
+  kind?: string;
   label: string;
   key: string;
   input: unknown;
@@ -191,6 +194,7 @@ export async function orchestratorOwnerDecision(
     [...(await log.actions()).values()].filter((x) => x.session === session && x.done_at).length;
   return {
     actionable,
+    kind: a.kind,
     label: a.kind === "DISPATCH" ? `DISPATCH ${a.target}` : a.kind,
     key: await textHash(`${fingerprint}|done=${done}`),
     input,
@@ -201,6 +205,8 @@ export interface AffectedDeps extends NotifyDeps, WorkerDecisionDeps {
   sessions: { list(): Promise<SessionRecord[]> };
   /** The orchestrator's `next` decision and input snapshot for a session (cached audit). */
   orchestratorDecision(session: string): Promise<{ action: Action; input: unknown }>;
+  /** Earliest transcript activity of the session after `since` (R6 stall closure); default none. */
+  activityAfter?(session: string, since: string): Promise<string | null>;
 }
 
 export interface AffectedResult {
@@ -273,6 +279,25 @@ export async function notifyAffected(
   return out;
 }
 
+/**
+ * Close what an answered action resolved and open a stall for an unanswered CAN action. The stall
+ * is open at most once per open action (`openStall`), and `next` closes it the same way. Best
+ * effort: bookkeeping never stops the notify.
+ */
+async function orchestratorStall(deps: AffectedDeps, session: string, kind: string) {
+  try {
+    const mine = [...(await deps.log.actions()).values()].filter((a) => a.session === session);
+    const open = [...mine].reverse().find((a) => !a.done_at && !isTurnEndKind(a.kind));
+    await updateStall(
+      { log: deps.log, activityAfter: deps.activityAfter ?? (() => Promise.resolve(null)) },
+      session,
+      { at: deps.clock().toISOString(), events: await deps.log.events(), mine },
+      !CAN_NOT.has(kind),
+      open,
+    );
+  } catch { /* the notify must not depend on the bookkeeping */ }
+}
+
 /** `baton tick`'s orchestrator pass: notify each registered orchestrator whose decision is DISPATCH. */
 export async function notifyOrchestrators(deps: AffectedDeps): Promise<AffectedResult[]> {
   const out: AffectedResult[] = [];
@@ -280,6 +305,9 @@ export async function notifyOrchestrators(deps: AffectedDeps): Promise<AffectedR
     if (rec.role !== "orchestrator" || isGone(rec)) continue;
     try {
       const d = await orchestratorOwnerDecision(deps.log, rec.id, deps.orchestratorDecision);
+      // R6: the orchestrator is not a tick worker, so this pass records its stall origin with the
+      // same shared bookkeeping (a CAN action, DISPATCH or RECEIVE, not yet executing).
+      await orchestratorStall(deps, rec.id, d.kind ?? "WAIT");
       const r = await notifySession(deps, rec, d, false);
       out.push({
         session: rec.id,
