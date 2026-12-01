@@ -13,9 +13,15 @@ import { acceptsResult, type Action, isTurnEnd, RESULT_BLOCKED_PREFIX } from "..
 import { decide, type WorkerView } from "../core/decide.ts";
 import { ActionLog, type ActionRecord, type Clock } from "../log/actions.ts";
 import { readLifecycleStop } from "../log/lifecycle.ts";
-import { defaultStateDir } from "../log/sessions.ts";
+import { defaultStateDir, SessionRegistry } from "../log/sessions.ts";
 import { BeadsStore } from "../store/beads.ts";
 import type { TaskStore } from "../store/port.ts";
+import { AuditStore, firstActivityAfter, runAudit } from "../audit/audit.ts";
+import { transcriptPathFor } from "../audit/transcript.ts";
+import { FileTickState } from "../tick/state.ts";
+import { openActionHolds } from "../tick/premise.ts";
+import { CAN_NOT, closeStalls, updateStall } from "../tick/stall.ts";
+import { type Notifier, runTick } from "../tick/tick.ts";
 
 export interface CliContext {
   out(line: string): void;
@@ -25,6 +31,8 @@ export interface CliContext {
   clock: Clock;
   newId(): string;
   makeStore(opts: { beadsDir: string; session: string }): TaskStore;
+  /** The runtime adapter's notify/state; absent in a build without an adapter (then `tick` refuses). */
+  makeNotifier?(): Notifier;
 }
 
 export function realContext(): CliContext {
@@ -45,6 +53,8 @@ const USAGE = [
   "  baton next --as worker --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton done <action-id> --result <value> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
+  "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
+  "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
 ].join("\n");
 
 export async function run(argv: string[], ctx: CliContext): Promise<number> {
@@ -72,6 +82,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         result: { type: "string" },
         "beads-dir": { type: "string" },
         "state-dir": { type: "string" },
+        "claude-dir": { type: "string" },
       },
     });
   } catch (e) {
@@ -93,7 +104,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         throw new UsageError("next: --as worker is the only role in this build");
       }
       if (!values.session) throw new UsageError("next: --session is required");
-      return await cmdNext(ctx, dirs, values.session);
+      return await cmdNext(ctx, dirs, values.session, values["claude-dir"]);
     }
     case "done": {
       if (rest.length !== 1) throw new UsageError("done: exactly one action id");
@@ -108,9 +119,72 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
       if (!values.session) throw new UsageError("task: --session is required");
       return await cmdTask(ctx, dirs, op, id, values.session);
     }
+    case "tick":
+      return await cmdTick(ctx, dirs, values["claude-dir"]);
+    case "audit":
+      return await cmdAudit(ctx, dirs, values["claude-dir"]);
     default:
       throw new UsageError(cmd ? `unknown command: ${cmd}` : "no command");
   }
+}
+
+// ---- tick | audit (thin wrappers; the logic is in src/tick and src/audit) --------
+
+function claudeDir(ctx: CliContext, flag: string | undefined): string {
+  const dir = flag ?? ctx.env("CLAUDE_CONFIG_DIR");
+  if (dir) return dir;
+  const home = ctx.env("HOME");
+  if (!home) throw new Error("cannot locate the Claude config dir: pass --claude-dir");
+  return `${home}/.claude`;
+}
+
+async function auditDeps(ctx: CliContext, dirs: Dirs, claude: string | undefined) {
+  const log = logFor(ctx, dirs);
+  const configDir = claudeDir(ctx, claude);
+  const registry = new SessionRegistry(`${dirs.stateDir}/sessions.json`);
+  return {
+    clock: ctx.clock,
+    store: new AuditStore(dirs.stateDir),
+    sessions: (await registry.list()).map((r) => ({
+      id: r.id,
+      transcript: transcriptPathFor(r, configDir),
+    })),
+    events: () => log.events(),
+    actions: () => log.actions(),
+  };
+}
+
+async function cmdAudit(ctx: CliContext, dirs: Dirs, claude: string | undefined): Promise<number> {
+  ctx.out(JSON.stringify(await runAudit(await auditDeps(ctx, dirs, claude))));
+  return 0;
+}
+
+async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined): Promise<number> {
+  if (!ctx.makeNotifier) {
+    throw new Error("tick: this build has no runtime adapter to notify through");
+  }
+  const log = logFor(ctx, dirs);
+  const registry = new SessionRegistry(`${dirs.stateDir}/sessions.json`);
+  const sessions = await registry.list();
+  const configDir = claudeDir(ctx, claude);
+  const paths = new Map(sessions.map((r) => [r.id, transcriptPathFor(r, configDir)]));
+  const result = await runTick({
+    clock: ctx.clock,
+    newId: ctx.newId,
+    sessions: registry,
+    makeStore: (session) => storeFor(ctx, dirs, session),
+    readStop: () => readLifecycleStop(dirs.stateDir),
+    log,
+    notifier: ctx.makeNotifier(),
+    tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
+    activityAfter: (session, since) => {
+      const p = paths.get(session);
+      return p ? firstActivityAfter(p, since) : Promise.resolve(null);
+    },
+    audit: async () => runAudit(await auditDeps(ctx, dirs, claude)),
+  });
+  ctx.out(JSON.stringify(result));
+  return 0;
 }
 
 interface Dirs {
@@ -132,7 +206,50 @@ const logFor = (ctx: CliContext, dirs: Dirs) =>
 
 // ---- next ---------------------------------------------------------------
 
-async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<number> {
+/**
+ * R6 stall bookkeeping done by `next` as well as `tick` (spec §1): close the stall that an action
+ * already resolved, and open one for the CAN action being handed out, so a stall that ends before
+ * any tick ran is recorded. Best effort: it never fails `next`.
+ */
+async function nextStalls(
+  ctx: CliContext,
+  dirs: Dirs,
+  claude: string | undefined,
+  log: ActionLog,
+  session: string,
+  phase: "before" | "after",
+  decision: { kind: string; open?: ActionRecord },
+): Promise<void> {
+  try {
+    const sessions = await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list();
+    const rec = sessions.find((r) => r.id === session);
+    const path = rec ? transcriptPathFor(rec, claudeDir(ctx, claude)) : undefined;
+    const deps = {
+      log,
+      activityAfter: (_s: string, since: string) =>
+        path ? firstActivityAfter(path, since) : Promise.resolve(null),
+    };
+    const actions = await log.actions();
+    const c = {
+      at: ctx.clock().toISOString(),
+      events: await log.events(),
+      mine: [...actions.values()].filter((a) => a.session === session),
+    };
+    if (phase === "before") {
+      // Only closing: what is resolved by an action started since. Never clears or opens here.
+      await closeStalls(deps, session, c, true, undefined);
+    } else {
+      await updateStall(deps, session, c, !CAN_NOT.has(decision.kind), decision.open);
+    }
+  } catch { /* bookkeeping must not break `next` */ }
+}
+
+async function cmdNext(
+  ctx: CliContext,
+  dirs: Dirs,
+  session: string,
+  claude: string | undefined,
+): Promise<number> {
   const log = logFor(ctx, dirs);
 
   // A lifecycle stop (spec §3.2 step 0) comes before any action, so it also comes before
@@ -142,16 +259,15 @@ async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<nu
   let open = stop ? null : await log.openAction(session);
   // An open WORK is re-printed only while its premise holds: the task is still this session's
   // and in progress. If it was released, taken back, blocked or closed elsewhere, the action is
-  // closed as `superseded` (recorded in L1) so it cannot wedge `next` forever.
-  if (open && open.kind === "WORK") {
-    const t = await storeFor(ctx, dirs, session).getTask(open.task!);
-    const holds = !!t && t.state.status === "InProgress" && t.state.assignee === "AgentA";
-    if (!holds) {
-      await log.done(open.id, "superseded");
-      open = null;
-    }
+  // closed as `superseded` (recorded in L1) so it cannot wedge `next` forever. `tick` applies
+  // the same check (src/tick/premise.ts).
+  if (open && !(await openActionHolds(open, () => storeFor(ctx, dirs, session)))) {
+    await log.done(open.id, "superseded");
+    open = null;
   }
+  await nextStalls(ctx, dirs, claude, log, session, "before", { kind: "" });
   if (open && !isTurnEndKind(open.kind)) {
+    await nextStalls(ctx, dirs, claude, log, session, "after", { kind: open.kind, open });
     print(ctx, dirs, open, true);
     return 0;
   }
@@ -187,6 +303,10 @@ async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<nu
   });
   // A turn-ending action needs no `done`: it is closed at once so it never blocks the next call.
   if (isTurnEnd(action)) await log.done(id, "none");
+  await nextStalls(ctx, dirs, claude, log, session, "after", {
+    kind: action.kind,
+    open: isTurnEnd(action) ? undefined : (await log.actions()).get(id),
+  });
   const { type: _t, ...record } = rec;
   print(ctx, dirs, record, false);
   return 0;

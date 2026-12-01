@@ -1,0 +1,516 @@
+import { assert, assertEquals } from "./deps.ts";
+import { INIT, type Status } from "../src/core/task.ts";
+import type { TaskView } from "../src/core/decide.ts";
+import { ActionLog, type DeliveryEvent, type StallEvent } from "../src/log/actions.ts";
+import type { SessionRecord } from "../src/log/sessions.ts";
+import type { TaskStore } from "../src/store/port.ts";
+import { textHash } from "../src/audit/hash.ts";
+import { MemoryTickState } from "../src/tick/state.ts";
+import {
+  type Notifier,
+  NOTIFY_TEXT,
+  type NotifyResult,
+  runTick,
+  type RuntimeState,
+  type TickDeps,
+} from "../src/tick/tick.ts";
+import { type CliContext, run } from "../src/cli/main.ts";
+import { openActionHolds } from "../src/tick/premise.ts";
+import { tempDir } from "./scratch_db.ts";
+
+const T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+
+function task(id: string, status: Status): TaskView {
+  return {
+    id,
+    title: id,
+    state: { ...INIT, status, assignee: "AgentA", started: status === "InProgress" },
+    openBlockers: [],
+  };
+}
+
+const session = (id: string, over: Partial<SessionRecord> = {}): SessionRecord => ({
+  id,
+  runtime: "fake",
+  handle: `h-${id}`,
+  cwd: "/work",
+  env: {},
+  model: "m",
+  agent_definition: "worker",
+  role: "worker",
+  state: "working",
+  ...over,
+});
+
+interface Rig {
+  deps: TickDeps;
+  log: ActionLog;
+  calls: string[];
+  set: {
+    now: number;
+    state: RuntimeState;
+    notify: NotifyResult;
+    tasks: TaskView[];
+    activity: string | null;
+  };
+  clean(): Promise<void>;
+}
+
+async function rig(sessions: SessionRecord[] = [session("w1")]): Promise<Rig> {
+  const dir = await tempDir();
+  const set = {
+    now: T0,
+    state: "idle" as RuntimeState,
+    notify: "delivered" as NotifyResult,
+    tasks: [task("t-1", "Hooked")],
+    activity: null as string | null,
+  };
+  const clock = () => new Date(set.now);
+  const log = new ActionLog(`${dir}/actions.jsonl`, clock);
+  const calls: string[] = [];
+  let n = 0;
+  const notifier: Notifier = {
+    notify: (h) => {
+      calls.push(`notify:${h}`);
+      return Promise.resolve(set.notify);
+    },
+    state: (h) => {
+      calls.push(`state:${h}`);
+      return Promise.resolve(set.state);
+    },
+  };
+  const store: TaskStore = {
+    listSessionTasks: () => Promise.resolve(set.tasks),
+    getTask: (id) => Promise.resolve(set.tasks.find((t) => t.id === id) ?? null),
+    apply: () => Promise.reject(new Error("tick never writes the task store")),
+  };
+  const deps: TickDeps = {
+    clock,
+    newId: () => `d-${++n}`,
+    sessions: { list: () => Promise.resolve(sessions) },
+    makeStore: () => store,
+    readStop: () => Promise.resolve(undefined),
+    log,
+    notifier,
+    tickState: new MemoryTickState(),
+    activityAfter: () => Promise.resolve(set.activity),
+  };
+  return { deps, log, calls, set, clean: () => Deno.remove(dir, { recursive: true }) };
+}
+
+const deliveries = async (log: ActionLog) =>
+  (await log.events()).filter((e): e is DeliveryEvent => e.type === "delivery");
+const stalls = async (log: ActionLog) =>
+  (await log.events()).filter((e): e is StallEvent => e.type === "stall");
+
+Deno.test("tick notifies an idle session once per pending decision, with a delivery record", async () => {
+  const r = await rig();
+  try {
+    const t1 = await runTick(r.deps);
+    assertEquals(t1.notified, ["w1"]);
+    const [d] = await deliveries(r.log);
+    assertEquals(d.text_hash, await textHash(NOTIFY_TEXT));
+    assertEquals(d.channel, "notify");
+    assertEquals(d.delivered_at, new Date(T0).toISOString());
+    assert(d.input !== undefined);
+    // the same pending decision on the next tick: no second notify
+    r.set.now += 60_000;
+    const t2 = await runTick(r.deps);
+    assertEquals(t2.sessions[0].outcome, "already_notified");
+    assertEquals(r.calls.filter((c) => c.startsWith("notify")).length, 1);
+    assertEquals((await deliveries(r.log)).length, 1);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("a completed action changes the decision key, so the next decision notifies again", async () => {
+  const r = await rig();
+  try {
+    await runTick(r.deps);
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      task: "t-1",
+      kind: "RUN",
+      commands: ["baton task start t-1 --session w1"],
+      accepts: ["ok"],
+      input: {},
+    });
+    await r.log.done("a-1", "ok");
+    r.set.now += 60_000;
+    const t = await runTick(r.deps);
+    assertEquals(t.notified, ["w1"]);
+    assertEquals((await deliveries(r.log)).length, 2);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("tick never notifies for WAIT, and does not even read the state", async () => {
+  const r = await rig();
+  try {
+    r.set.tasks = [];
+    const t = await runTick(r.deps);
+    assertEquals(t.sessions[0].outcome, "not_actionable");
+    assertEquals(r.calls, []);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("tick never notifies for STOP (a lifecycle stop record)", async () => {
+  const r = await rig();
+  try {
+    r.deps.readStop = () => Promise.resolve("day_end");
+    const t = await runTick(r.deps);
+    assertEquals(t.sessions[0].decision, "STOP day_end");
+    assertEquals(t.notified, []);
+    assertEquals(r.calls, []);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("tick notifies only an idle session; busy_timeout leaves no delivery and retries", async () => {
+  const r = await rig();
+  try {
+    for (const s of ["working", "dialog", "starting", "absent", "exited"] as RuntimeState[]) {
+      r.set.state = s;
+      const t = await runTick(r.deps);
+      assertEquals(t.sessions[0].outcome, "not_idle", s);
+    }
+    assertEquals(r.calls.filter((c) => c.startsWith("notify")).length, 0);
+    r.set.state = "idle";
+    r.set.notify = "busy_timeout";
+    assertEquals((await runTick(r.deps)).sessions[0].outcome, "not_delivered");
+    assertEquals((await deliveries(r.log)).length, 0);
+    r.set.notify = "delivered";
+    assertEquals((await runTick(r.deps)).notified, ["w1"]);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("unknown state: nothing is sent; the third unknown tick in a row marks REPORT needed", async () => {
+  const r = await rig();
+  try {
+    r.set.state = "unknown";
+    const a = await runTick(r.deps);
+    const b = await runTick(r.deps);
+    const c = await runTick(r.deps);
+    assertEquals([a.needsReport.length, b.needsReport.length, c.needsReport.length], [0, 0, 1]);
+    assertEquals(c.needsReport[0], { session: "w1", reason: "state_unknown", ticks: 3 });
+    assertEquals(r.calls.filter((x) => x.startsWith("notify")).length, 0);
+    // a known state resets the count
+    r.set.state = "working";
+    await runTick(r.deps);
+    r.set.state = "unknown";
+    assertEquals((await runTick(r.deps)).needsReport, []);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("stopped, retired and non-worker sessions are skipped", async () => {
+  const r = await rig([
+    session("w1", { state: "stopped" }),
+    session("w2", { state: "retired" }),
+    session("o1", { role: "orchestrator" }),
+  ]);
+  try {
+    const t = await runTick(r.deps);
+    assertEquals(t.sessions, []);
+    assertEquals(r.calls, []);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("stall: origin is the first CAN instant, kept once, closed at the action's started_at", async () => {
+  const r = await rig();
+  try {
+    await runTick(r.deps);
+    r.set.now = T0 + 60_000;
+    const t2 = await runTick(r.deps);
+    assertEquals(t2.stallsOpened, [], "an open stall is not opened again");
+    const [open] = await stalls(r.log);
+    assertEquals([open.phase, open.since], ["open", new Date(T0).toISOString()]);
+
+    // the agent runs `next` (issue), then its first transcript event follows
+    r.set.now = T0 + 120_000;
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      task: "t-1",
+      kind: "RUN",
+      commands: ["baton task start t-1 --session w1"],
+      accepts: ["ok"],
+      input: {},
+    });
+    r.set.activity = new Date(T0 + 150_000).toISOString();
+    r.set.now = T0 + 300_000;
+    const t3 = await runTick(r.deps);
+    assertEquals(t3.stallsClosed, ["w1"]);
+    assertEquals(t3.stallsOpened, [], "the open action is now executing");
+    const all = await stalls(r.log);
+    assertEquals(all.length, 2);
+    assertEquals(all[1].phase, "close");
+    assertEquals(all[1].started_at, new Date(T0 + 150_000).toISOString());
+    assertEquals(all[1].since, new Date(T0).toISOString());
+    assertEquals(all[1].action, "a-1");
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("stall: no stall for WAIT; an unresolved one clears when the CAN action goes away", async () => {
+  const r = await rig();
+  try {
+    r.set.tasks = [];
+    assertEquals((await runTick(r.deps)).stallsOpened, []);
+    r.set.tasks = [task("t-1", "Hooked")];
+    assertEquals((await runTick(r.deps)).stallsOpened, ["w1"]);
+    r.set.tasks = [];
+    r.set.now += 60_000;
+    assertEquals((await runTick(r.deps)).stallsClosed, ["w1"]);
+    const last = (await stalls(r.log)).at(-1)!;
+    assertEquals([last.phase, last.resolved], ["close", "cleared"]);
+  } finally {
+    await r.clean();
+  }
+});
+
+const issueWork = (log: ActionLog, id = "a-1") =>
+  log.issue({
+    id,
+    role: "worker",
+    session: "w1",
+    task: "t-1",
+    kind: "WORK",
+    commands: [],
+    accepts: ["done", "blocked:<task>"],
+    input: {},
+  });
+
+Deno.test("tick: a stale open WORK (task no longer this session's, in progress) is not a decision: no notify, no stall", async () => {
+  const r = await rig();
+  try {
+    await issueWork(r.log);
+    // the task was blocked elsewhere meanwhile; nothing else to do: decide() says WAIT
+    r.set.tasks = [{ ...task("t-1", "Blocked"), openBlockers: ["t-9"] }];
+    const t = await runTick(r.deps);
+    assertEquals(t.sessions[0].outcome, "not_actionable");
+    assertEquals(t.notified, []);
+    assertEquals(t.stallsOpened, []);
+    assertEquals(r.calls, [], "the runtime state is not even read");
+    assertEquals((await stalls(r.log)).length, 0);
+    // the task is gone altogether
+    r.set.tasks = [];
+    const t2 = await runTick(r.deps);
+    assertEquals([t2.notified, t2.stallsOpened], [[], []]);
+    // tick itself never closes the WORK: that is `next`'s job
+    assertEquals((await r.log.openAction("w1"))?.id, "a-1");
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("openActionHolds: only a WORK is checked, and it holds only on this session's InProgress task", async () => {
+  const store = (t: TaskView | null): () => TaskStore => () => ({
+    listSessionTasks: () => Promise.resolve([]),
+    getTask: () => Promise.resolve(t),
+    apply: () => Promise.reject(new Error("unused")),
+  });
+  const work = { kind: "WORK" as const, task: "t-1" };
+  const mine = { ...task("t-1", "InProgress") };
+  const other = {
+    ...mine,
+    state: { ...INIT, status: "InProgress" as Status, assignee: "AgentB" as const, started: true },
+  };
+  assertEquals(await openActionHolds(work, store(mine)), true);
+  assertEquals(await openActionHolds(work, store(other)), false, "taken by another worker");
+  assertEquals(await openActionHolds(work, store(task("t-1", "Blocked"))), false);
+  assertEquals(await openActionHolds(work, store(task("t-1", "Closed"))), false);
+  assertEquals(await openActionHolds(work, store(null)), false, "task gone");
+  assertEquals(await openActionHolds({ kind: "WORK" }, store(mine)), false, "no task");
+  // other kinds never touch the store
+  const boom = () => {
+    throw new Error("store must not be built");
+  };
+  assertEquals(await openActionHolds({ kind: "RUN", task: "t-1" }, boom), true);
+});
+
+Deno.test("tick: a stale open WORK gives way to what decide() says now (and only that is notified)", async () => {
+  const r = await rig();
+  try {
+    await issueWork(r.log);
+    r.set.tasks = [task("t-1", "Hooked")]; // not started: next would supersede and print RUN
+    const t = await runTick(r.deps);
+    assertEquals(t.sessions[0].decision?.startsWith("RUN"), true, t.sessions[0].decision);
+    assertEquals(t.notified, ["w1"]);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("tick: an open WORK whose premise holds is the pending decision, notified once, stall from its issue", async () => {
+  const r = await rig();
+  try {
+    r.set.now = T0 - 30_000;
+    await issueWork(r.log);
+    r.set.now = T0;
+    r.set.tasks = [task("t-1", "InProgress")];
+    const t = await runTick(r.deps);
+    assertEquals([t.sessions[0].decision, t.notified, t.stallsOpened], ["WORK t-1", ["w1"], [
+      "w1",
+    ]]);
+    assertEquals((await stalls(r.log))[0].since, new Date(T0 - 30_000).toISOString());
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("notify retry: repeated after the window while unanswered, capped, never once the action started", async () => {
+  const r = await rig();
+  try {
+    r.deps.notifyRetryMs = 10 * 60_000;
+    r.deps.maxNotifyRetries = 2;
+    assertEquals((await runTick(r.deps)).notified, ["w1"]);
+    r.set.now = T0 + 9 * 60_000;
+    assertEquals((await runTick(r.deps)).sessions[0].outcome, "already_notified");
+    r.set.now = T0 + 10 * 60_000;
+    const t = await runTick(r.deps);
+    assertEquals([t.sessions[0].outcome, t.sessions[0].detail], ["notified", "retry 1"]);
+    // the window restarts at the retry
+    r.set.now = T0 + 15 * 60_000;
+    assertEquals((await runTick(r.deps)).sessions[0].outcome, "already_notified");
+    r.set.now = T0 + 20 * 60_000;
+    assertEquals((await runTick(r.deps)).sessions[0].detail, "retry 2");
+    // cap: two repeats, then no more
+    r.set.now = T0 + 40 * 60_000;
+    assertEquals((await runTick(r.deps)).sessions[0].outcome, "already_notified");
+    assertEquals((await deliveries(r.log)).length, 3);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("notify retry: not repeated when the notify led to a started action", async () => {
+  const r = await rig();
+  try {
+    await runTick(r.deps);
+    r.set.now = T0 + 60_000;
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      task: "t-1",
+      kind: "RUN",
+      commands: ["baton task start t-1 --session w1"],
+      accepts: ["ok"],
+      input: {},
+    });
+    r.set.activity = new Date(T0 + 90_000).toISOString();
+    r.set.now = T0 + 30 * 60_000;
+    const t = await runTick(r.deps);
+    assertEquals(t.stallsClosed, ["w1"]);
+    assertEquals(t.notified, []);
+    assertEquals((await deliveries(r.log)).length, 1);
+  } finally {
+    await r.clean();
+  }
+});
+
+// ---- `baton next`: same premise check, and it records stalls too -------------------
+
+function cliRig(tasks: () => TaskView[]) {
+  const dirP = tempDir();
+  let n = 0;
+  let now = T0;
+  const ctxFor = (): CliContext => ({
+    out: () => {},
+    err: () => {},
+    env: () => undefined,
+    clock: () => new Date(now),
+    newId: () => `n-${++n}`,
+    makeStore: () => ({
+      listSessionTasks: () => Promise.resolve(tasks()),
+      getTask: (id) => Promise.resolve(tasks().find((t) => t.id === id) ?? null),
+      apply: () => Promise.reject(new Error("unused")),
+    }),
+  });
+  return {
+    dirP,
+    tick: (ms: number) => now += ms,
+    next: async (dir: string) =>
+      await run(
+        [
+          "next",
+          "--as",
+          "worker",
+          "--session",
+          "w1",
+          "--beads-dir",
+          "/x/.beads",
+          "--state-dir",
+          dir,
+        ],
+        ctxFor(),
+      ),
+  };
+}
+
+Deno.test("next: a stale WORK is superseded (the shared premise check), and next records stalls", async () => {
+  let tasks: TaskView[] = [task("t-1", "Hooked")];
+  const c = cliRig(() => tasks);
+  const dir = await c.dirP;
+  try {
+    const log = new ActionLog(`${dir}/actions.jsonl`, () => new Date(T0));
+    // 1. first call: a CAN action (RUN) is issued and a stall opens at its issue, with no tick
+    assertEquals(await c.next(dir), 0);
+    let st = (await log.events()).filter((e): e is StallEvent => e.type === "stall");
+    assertEquals(st.map((s) => s.phase), ["open"]);
+    assertEquals(st[0].since, new Date(T0).toISOString());
+    // 2. the agent started it (started_at logged); the next call closes the stall as started
+    c.tick(120_000);
+    const first = [...(await log.actions()).values()][0];
+    await log.started(first.id);
+    await log.done(first.id, "ok");
+    tasks = [task("t-1", "InProgress")];
+    assertEquals(await c.next(dir), 0); // issues WORK
+    st = (await log.events()).filter((e): e is StallEvent => e.type === "stall");
+    assertEquals(st.map((s) => `${s.phase}:${s.resolved ?? ""}`), [
+      "open:",
+      "close:started",
+      "open:",
+    ]);
+    assertEquals(st[1].action, first.id);
+    // 3. the task is taken away: the open WORK is superseded, nothing is wedged
+    c.tick(60_000);
+    tasks = [];
+    assertEquals(await c.next(dir), 0);
+    const acts = [...(await log.actions()).values()];
+    const work = acts.find((a) => a.kind === "WORK")!;
+    assertEquals(work.result, "superseded");
+    assertEquals(acts.at(-1)!.kind, "WAIT");
+    st = (await log.events()).filter((e): e is StallEvent => e.type === "stall");
+    assertEquals(st.at(-1)!.resolved, "cleared", "the WAIT cleared the stall of the stale WORK");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("a failing audit is reported in the result and does not stop the tick", async () => {
+  const r = await rig();
+  try {
+    r.deps.audit = () => Promise.reject(new Error("boom"));
+    const t = await runTick(r.deps);
+    assertEquals(t.audit, { error: "boom" });
+    assertEquals(t.notified, ["w1"]);
+  } finally {
+    await r.clean();
+  }
+});

@@ -39,4 +39,21 @@ deno task test    # 単体、適合性、（任意で）beads を使うテスト
 場所は明示する: タスクストアは `--beads-dir` / `BATON_BEADS_DIR`、ログは `--state-dir` /
 `BATON_HOME`（既定 `$HOME/.local/state/baton`）。
 
+## tick と audit
+
+`baton tick` はスクリプトのみで動く（LLM を使わない）。worker セッションごとに、`next`
+が返すはずのアクションを求める。それが実行可能（`WAIT`/`STOP` 以外）で、セッションが `idle`
+のときだけ、判断 1 つにつき 1 回通知し、アクションログに `delivery`
+イベントを残す。あわせて停滞の起点（`stall` イベント、要件 R6）を記録し、続けて audit
+をカーソルから実行する。`notify`/`state` には実行環境アダプタが要る。アダプタの無いビルドでは `tick`
+は実行を拒否する。
+
+`baton audit` は各セッションの Claude Code
+のトランスクリプトをカーソル（`audit-cursor.json`）から読み、状態ディレクトリの `audit.jsonl`
+に追記する。記録するのは、人のターン（ハーネスの挿入でも、配信記録とテキストのハッシュで一致するものでもない
+user
+ターン）と、発行済みアクションのどれにも一致しない状態変更コマンド（R10a）。検出するだけで、何もブロックしない。`src/report/metrics.ts`
+に R3、R6、R10、R13、R14、R15 の純粋な計算がある。記録が足りないときは `unknown`
+を返し、合格とは数えない。
+
 英語版（正本）: [README.md](README.md)
