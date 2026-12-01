@@ -165,6 +165,53 @@ Deno.test("sessions.json is replaced atomically and keeps other sessions", async
   }
 });
 
+Deno.test("concurrent upserts of different ids (two instances, one file) keep both records", async () => {
+  const dir = await tempDir();
+  try {
+    const path = `${dir}/sessions.json`;
+    const fast = {
+      sleep: () => new Promise<void>((r) => setTimeout(r, 1)),
+      pollMs: 1,
+      polls: 5000,
+    };
+    for (let round = 0; round < 20; round++) {
+      const a = new SessionRegistry(path, fast);
+      const b = new SessionRegistry(path, fast);
+      await Promise.all([
+        a.upsert({ ...rec, id: `a${round}` }),
+        b.upsert({ ...rec, id: `b${round}` }),
+      ]);
+    }
+    const ids = (await new SessionRegistry(path).list()).map((r) => r.id);
+    assertEquals(ids.length, 40);
+    assertEquals([...Deno.readDirSync(dir)].map((e) => e.name), ["sessions.json"]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("registry lock: a live holder times out with a clear error; a dead one is taken over", async () => {
+  const dir = await tempDir();
+  try {
+    const path = `${dir}/sessions.json`;
+    Deno.mkdirSync(`${path}.lock`);
+    Deno.writeTextFileSync(`${path}.lock/owner`, JSON.stringify({ pid: 4242, token: "t" }));
+    const live = new SessionRegistry(path, {
+      isAlive: () => true,
+      polls: 3,
+      sleep: () => Promise.resolve(),
+    });
+    await assertRejects(() => live.upsert(rec), Error, "could not take the lock");
+    assertEquals(await live.list(), []);
+    const dead = new SessionRegistry(path, { isAlive: () => false });
+    await dead.upsert(rec);
+    assertEquals((await dead.list()).length, 1);
+    assertEquals([...Deno.readDirSync(dir)].map((e) => e.name), ["sessions.json"]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("a failing registry operation elsewhere leaves this file intact and no temp file", async () => {
   const dir = await tempDir();
   try {

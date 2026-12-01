@@ -1,0 +1,18 @@
+{
+  "id": "cli:pane:get",
+  "result": {
+    "pane": {
+      "agent_status": "unknown",
+      "cwd": "/work/repo",
+      "focused": false,
+      "foreground_cwd": "/work/repo",
+      "pane_id": "w1:pD9",
+      "revision": 0,
+      "scroll": { "max_offset_from_bottom": 0, "offset_from_bottom": 0, "viewport_rows": 78 },
+      "tab_id": "w1:tCK",
+      "terminal_id": "term_0000000000a",
+      "workspace_id": "w1"
+    },
+    "type": "pane_info"
+  }
+}

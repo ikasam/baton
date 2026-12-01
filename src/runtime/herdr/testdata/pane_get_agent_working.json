@@ -1,0 +1,28 @@
+{
+  "id": "cli:pane:get",
+  "result": {
+    "pane": {
+      "agent": "claude",
+      "agent_session": {
+        "agent": "claude",
+        "kind": "id",
+        "source": "herdr:claude",
+        "value": "00000000-0000-4000-8000-000000000001"
+      },
+      "agent_status": "working",
+      "cwd": "/work/repo",
+      "focused": false,
+      "foreground_cwd": "/work/repo",
+      "interactive_ready": true,
+      "name": "b-s1",
+      "pane_id": "w1:pD9",
+      "revision": 1,
+      "scroll": { "max_offset_from_bottom": 0, "offset_from_bottom": 0, "viewport_rows": 78 },
+      "tab_id": "w1:tCK",
+      "terminal_id": "term_0000000000a",
+      "terminal_title": "worker",
+      "workspace_id": "w1"
+    },
+    "type": "pane_info"
+  }
+}

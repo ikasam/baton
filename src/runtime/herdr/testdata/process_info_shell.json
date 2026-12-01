@@ -1,0 +1,21 @@
+{
+  "id": "cli:pane:process_info",
+  "result": {
+    "process_info": {
+      "foreground_process_group_id": 26409,
+      "foreground_processes": [
+        {
+          "argv": ["-zsh"],
+          "argv0": "zsh",
+          "cmdline": "-zsh",
+          "cwd": "/work/repo",
+          "name": "zsh",
+          "pid": 26409
+        }
+      ],
+      "pane_id": "w1:pD9",
+      "shell_pid": 26409
+    },
+    "type": "pane_process_info"
+  }
+}
