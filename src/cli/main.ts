@@ -449,8 +449,10 @@ async function cmdNext(
     open = null;
   }
   // An open DISPATCH is re-printed only while its task is still in the dispatch queue; once the
-  // handoff happened (or the task left the queue another way) it is superseded the same way.
-  if (open?.kind === "DISPATCH" && dirs.beadsDir) {
+  // handoff happened (or the task left the queue another way) it is superseded the same way. The
+  // orchestrator does this AFTER the decision (below: it is re-printed only when the decision
+  // selects the same DISPATCH, else superseded), so no task-store read comes before RECEIVE.
+  if (open?.kind === "DISPATCH" && role !== "orchestrator" && dirs.beadsDir) {
     const t = await readDispatchTask(storeFor(ctx, dirs, session), open.task ?? "");
     if (!t || ineligibleReason(t) !== undefined) {
       await log.done(open.id, "superseded");
