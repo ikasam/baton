@@ -1,0 +1,86 @@
+// `done` must be recoverable: if the store write happened but `done` was never logged
+// (crash), a retry logs the result instead of failing "already closed" forever.
+import { assert, assertEquals } from "./deps.ts";
+import { type CliContext, run } from "../src/cli/main.ts";
+import { ActionLog } from "../src/log/actions.ts";
+import { INIT, type TaskState } from "../src/core/task.ts";
+import type { ApplyOutcome, TaskStore, TaskView } from "../src/store/port.ts";
+import { tempDir } from "./scratch_db.ts";
+
+function fakeStore(state: Partial<TaskState>, openBlockers: string[], applied: string[]) {
+  const view: TaskView = { id: "t-1", title: "t", state: { ...INIT, ...state }, openBlockers };
+  const store: TaskStore = {
+    listSessionTasks: () => Promise.resolve([view]),
+    getTask: () => Promise.resolve(view),
+    apply: (_id, action): Promise<ApplyOutcome> => {
+      applied.push(action.name);
+      // the real store refuses to close an already closed task
+      return Promise.resolve({ ok: false, reason: "close: already closed" });
+    },
+  };
+  return store;
+}
+
+async function setup(store: TaskStore) {
+  const dir = await tempDir();
+  let tick = 0;
+  const ctx: CliContext = {
+    out: () => {},
+    err: () => {},
+    env: () => undefined,
+    clock: () => new Date(Date.UTC(2026, 0, 1, 0, 0, tick++)),
+    newId: () => "x",
+    makeStore: () => store,
+  };
+  const log = new ActionLog(`${dir}/actions.jsonl`, ctx.clock);
+  await log.issue({
+    id: "a-1",
+    role: "worker",
+    session: "w1",
+    kind: "WORK",
+    task: "t-1",
+    commands: [],
+    accepts: ["done", "blocked:<task>", "question"],
+    input: {},
+  });
+  const done = (result: string) =>
+    run(["done", "a-1", "--result", result, "--beads-dir", "/x/.beads", "--state-dir", dir], ctx);
+  return { dir, log, done };
+}
+
+Deno.test("done retry after a crash past the close: logs the result, does not re-apply", async () => {
+  const applied: string[] = [];
+  const { dir, log, done } = await setup(fakeStore({ status: "Closed" }, [], applied));
+  try {
+    assertEquals(await done("done"), 0);
+    assertEquals(applied, [], "the store must not be written again");
+    const a = (await log.actions()).get("a-1")!;
+    assertEquals([a.done_at !== undefined, a.result], [true, "done"]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("done retry after a crash past the block: logs the result, does not re-apply", async () => {
+  const applied: string[] = [];
+  const { dir, log, done } = await setup(fakeStore({ status: "Blocked" }, ["t-2"], applied));
+  try {
+    assertEquals(await done("blocked:t-2"), 0);
+    assertEquals(applied, []);
+    assertEquals((await log.actions()).get("a-1")?.result, "blocked:t-2");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("done is still refused when the store does not reflect the result", async () => {
+  const applied: string[] = [];
+  const { dir, log, done } = await setup(fakeStore({ status: "InProgress" }, [], applied));
+  try {
+    assertEquals(await done("done"), 1);
+    assertEquals(applied, ["close"]);
+    assert(!(await log.actions()).get("a-1")?.done_at);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});

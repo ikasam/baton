@@ -1,0 +1,86 @@
+// decide(): the one pure function that chooses the next action (spec §3.2,
+// worker order). No I/O, no clock: everything it needs is in the view.
+
+import type { Action, StopReason } from "./actions.ts";
+import type { TaskState } from "./task.ts";
+
+/** One task of the session, as the store reads it. */
+export interface TaskView {
+  id: string;
+  title: string;
+  state: TaskState;
+  /** Ids of blockers that are not closed. */
+  openBlockers: string[];
+}
+
+export interface WorkerView {
+  /** The acting session's name; used in printed command lines. */
+  session: string;
+  /** The session's own tasks (assignee = the session). */
+  tasks: TaskView[];
+  /** Active lifecycle stop record kind, if any (step 0). */
+  lifecycleStop?: StopReason;
+}
+
+export type Role = "worker";
+
+const byId = (a: TaskView, b: TaskView) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
+ * Worker order (spec §3.2): 0 lifecycle stop; 1 a CAN action; otherwise WAIT.
+ * Among CAN actions in_progress comes first (finish started work), then
+ * unblocking, then starting; ties by task id. Steps 2-3 (rollover) belong to
+ * child 8.
+ */
+export function decide(role: Role, view: WorkerView): Action {
+  if (role !== "worker") throw new Error(`unsupported role: ${role}`);
+
+  if (view.lifecycleStop) {
+    return { kind: "STOP", reason: view.lifecycleStop, commands: [], accepts: ["none"] };
+  }
+
+  const open = view.tasks.filter((t) => t.state.status !== "Closed").sort(byId);
+  const noBlocker = (t: TaskView) => t.openBlockers.length === 0 && !t.state.open_blocker;
+
+  const inProgress = open.find((t) => t.state.status === "InProgress" && noBlocker(t));
+  if (inProgress) {
+    return {
+      kind: "WORK",
+      task: inProgress.id,
+      commands: [],
+      accepts: ["done", "blocked:<task>", "question"],
+    };
+  }
+
+  const unblock = open.find((t) => t.state.status === "Blocked" && noBlocker(t));
+  if (unblock) {
+    return {
+      kind: "RUN",
+      task: unblock.id,
+      commands: [`baton task unblock ${unblock.id} --session ${view.session}`],
+      accepts: ["ok", "failed"],
+    };
+  }
+
+  const start = open.find((t) => t.state.status === "Hooked" && noBlocker(t));
+  if (start) {
+    return {
+      kind: "RUN",
+      task: start.id,
+      commands: [`baton task start ${start.id} --session ${view.session}`],
+      accepts: ["ok", "failed"],
+    };
+  }
+
+  // No CAN action. TODO(child 8): worker rollover predicate (steps 2-3) goes here.
+  const blocked = open.find((t) => t.openBlockers.length > 0);
+  if (blocked) {
+    return {
+      kind: "WAIT",
+      source: `task:${blocked.openBlockers[0]}`,
+      commands: [],
+      accepts: ["none"],
+    };
+  }
+  return { kind: "WAIT", source: "none", commands: [], accepts: ["none"] };
+}

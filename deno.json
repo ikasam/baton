@@ -1,0 +1,17 @@
+{
+  "imports": {
+    "@std/assert": "jsr:@std/assert@1.0.13"
+  },
+  "tasks": {
+    "check": "deno check src/cli/main.ts scripts/*.ts test/*.ts && deno lint && deno fmt --check",
+    "test": "deno run --allow-env=BATON_TEST_BEADS_ROOT --allow-run=deno scripts/test.ts",
+    "conformance:gen": "deno run --allow-read=. --allow-write=spec/results --allow-run=fslc scripts/gen_conformance.ts"
+  },
+  "fmt": {
+    "exclude": ["spec/", "docs/", ".scratch/"],
+    "lineWidth": 100
+  },
+  "lint": {
+    "exclude": ["spec/", ".scratch/"]
+  }
+}

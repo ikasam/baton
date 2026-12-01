@@ -1,0 +1,185 @@
+// L1 action log (spec §1): `actions.jsonl`, append-only, written only by the
+// baton CLI. One JSON object per line. A record is never rewritten: an action
+// is an `issued` event, later followed by `started`, `done` and `exec` events
+// that reference its id. The clock and the id source are injected, so tests
+// need no wall-clock timing.
+
+import type { ActionKind } from "../core/actions.ts";
+
+export type Clock = () => Date;
+
+/** Written (on its own line) right after an unterminated torn tail, when the next append finds one. */
+const TORN_MARKER = "torn_tail_terminated";
+
+export interface IssuedEvent {
+  type: "issued";
+  id: string;
+  role: string;
+  session: string;
+  task?: string;
+  request?: string;
+  kind: ActionKind;
+  /** The WAIT source or STOP reason, when the kind has one. */
+  detail?: string;
+  commands: string[];
+  accepts: string[];
+  /** Input snapshot (the view `decide()` saw); L4/L5 join in later children. */
+  input: unknown;
+  issued_at: string;
+}
+
+export interface StartedEvent {
+  type: "started";
+  id: string;
+  started_at: string;
+}
+
+export interface DoneEvent {
+  type: "done";
+  id: string;
+  done_at: string;
+  /** Agent-supplied value. */
+  result: string;
+}
+
+/** A state-changing command baton itself executed on behalf of an action. */
+export interface ExecEvent {
+  type: "exec";
+  /** The open action it ran under, if any. */
+  id: string | null;
+  session: string;
+  command: string;
+  at: string;
+  ok: boolean;
+  detail?: string;
+}
+
+export type LogEvent = IssuedEvent | StartedEvent | DoneEvent | ExecEvent;
+
+/** An action as folded from its events. */
+export interface ActionRecord extends Omit<IssuedEvent, "type"> {
+  started_at?: string;
+  done_at?: string;
+  result?: string;
+}
+
+export class ActionLog {
+  readonly #path: string;
+  readonly #clock: Clock;
+
+  constructor(path: string, clock: Clock) {
+    this.#path = path;
+    this.#clock = clock;
+  }
+
+  now(): string {
+    return this.#clock().toISOString();
+  }
+
+  async #append(ev: LogEvent): Promise<void> {
+    const dir = this.#path.slice(0, Math.max(this.#path.lastIndexOf("/"), 0));
+    if (dir) await Deno.mkdir(dir, { recursive: true });
+    // One write call of one whole line on an O_APPEND handle: lines never interleave.
+    const f = await Deno.open(this.#path, { append: true, read: true, create: true });
+    try {
+      // A crash mid-append can leave a tail without "\n". Appending straight after it would
+      // glue the new record onto the fragment. Terminate the fragment and mark it, in the same
+      // write as the new record, without touching any earlier byte (append-only is preserved).
+      let prefix = "";
+      const size = (await f.stat()).size;
+      if (size > 0) {
+        await f.seek(size - 1, Deno.SeekMode.Start);
+        const last = new Uint8Array(1);
+        await f.read(last);
+        if (last[0] !== 0x0a) prefix = "\n" + JSON.stringify({ type: TORN_MARKER }) + "\n";
+      }
+      await f.write(new TextEncoder().encode(prefix + JSON.stringify(ev) + "\n"));
+    } finally {
+      f.close();
+    }
+  }
+
+  async issue(a: Omit<IssuedEvent, "type" | "issued_at">): Promise<IssuedEvent> {
+    const ev: IssuedEvent = { type: "issued", ...a, issued_at: this.now() };
+    await this.#append(ev);
+    return ev;
+  }
+
+  async started(id: string): Promise<void> {
+    await this.#append({ type: "started", id, started_at: this.now() });
+  }
+
+  async done(id: string, result: string): Promise<void> {
+    await this.#append({ type: "done", id, done_at: this.now(), result });
+  }
+
+  async exec(e: Omit<ExecEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "exec", ...e, at: this.now() });
+  }
+
+  async events(): Promise<LogEvent[]> {
+    let text: string;
+    try {
+      text = await Deno.readTextFile(this.#path);
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) return [];
+      throw e;
+    }
+    const out: LogEvent[] = [];
+    const lines = text.split("\n");
+    let bad = 0; // 1-based number of a pending unparsable line, or 0
+    const corrupt = (n: number) => new Error(`corrupt action log line ${n} in ${this.#path}`);
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i] === "") continue;
+      let ev: { type?: string };
+      try {
+        ev = JSON.parse(lines[i]);
+      } catch {
+        // A torn last line (crash mid-append) is ignored; one anywhere else is corruption
+        // unless the next append terminated it with a torn-tail marker.
+        if (i === lines.length - 1) continue;
+        if (bad) throw corrupt(bad);
+        bad = i + 1;
+        continue;
+      }
+      if (ev.type === TORN_MARKER) {
+        if (!bad) throw new Error(`stray torn-tail marker at line ${i + 1} in ${this.#path}`);
+        bad = 0;
+        continue;
+      }
+      if (bad) throw corrupt(bad);
+      out.push(ev as LogEvent);
+    }
+    if (bad) throw corrupt(bad);
+    return out;
+  }
+
+  async actions(): Promise<Map<string, ActionRecord>> {
+    const m = new Map<string, ActionRecord>();
+    for (const ev of await this.events()) {
+      if (ev.type === "issued") {
+        const { type: _t, ...rest } = ev;
+        m.set(ev.id, rest);
+      } else if (ev.type === "started") {
+        const a = m.get(ev.id);
+        if (a && !a.started_at) a.started_at = ev.started_at;
+      } else if (ev.type === "done") {
+        const a = m.get(ev.id);
+        if (a && !a.done_at) {
+          a.done_at = ev.done_at;
+          a.result = ev.result;
+        }
+      }
+    }
+    return m;
+  }
+
+  /** The session's latest issued action that has not been reported done. */
+  async openAction(session: string): Promise<ActionRecord | null> {
+    let open: ActionRecord | null = null;
+    for (const a of (await this.actions()).values()) {
+      if (a.session === session && !a.done_at) open = a;
+    }
+    return open;
+  }
+}

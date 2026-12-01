@@ -1,0 +1,329 @@
+// baton CLI (spec §3.1): `next`, `done`, `task start|unblock`.
+//
+//   baton next --as worker --session <name>
+//   baton done <action-id> --result <value>
+//   baton task start|unblock <task-id> --session <name>
+//
+// Where things live is always explicit: --beads-dir / env BATON_BEADS_DIR for
+// the task store, --state-dir / env BATON_HOME (else $HOME/.local/state/baton)
+// for L1/L6. The shell's BEADS_DIR is never consulted.
+
+import { parseArgs } from "node:util";
+import { acceptsResult, type Action, isTurnEnd, RESULT_BLOCKED_PREFIX } from "../core/actions.ts";
+import { decide, type WorkerView } from "../core/decide.ts";
+import { ActionLog, type ActionRecord, type Clock } from "../log/actions.ts";
+import { readLifecycleStop } from "../log/lifecycle.ts";
+import { defaultStateDir } from "../log/sessions.ts";
+import { BeadsStore } from "../store/beads.ts";
+import type { TaskStore } from "../store/port.ts";
+
+export interface CliContext {
+  out(line: string): void;
+  err(line: string): void;
+  /** Environment lookup; only BATON_HOME, BATON_BEADS_DIR and HOME are ever asked for. */
+  env(name: string): string | undefined;
+  clock: Clock;
+  newId(): string;
+  makeStore(opts: { beadsDir: string; session: string }): TaskStore;
+}
+
+export function realContext(): CliContext {
+  return {
+    out: (l) => console.log(l),
+    err: (l) => console.error(l),
+    env: (n) => Deno.env.get(n),
+    clock: () => new Date(),
+    newId: () => `a-${crypto.randomUUID().slice(0, 8)}`,
+    makeStore: (o) => new BeadsStore(o),
+  };
+}
+
+class UsageError extends Error {}
+
+const USAGE = [
+  "usage:",
+  "  baton next --as worker --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
+  "  baton done <action-id> --result <value> [--beads-dir <dir>] [--state-dir <dir>]",
+  "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
+].join("\n");
+
+export async function run(argv: string[], ctx: CliContext): Promise<number> {
+  try {
+    return await dispatch(argv, ctx);
+  } catch (e) {
+    if (e instanceof UsageError) {
+      ctx.err(`baton: ${e.message}\n${USAGE}`);
+      return 2;
+    }
+    ctx.err(`baton: ${e instanceof Error ? e.message : String(e)}`);
+    return 1;
+  }
+}
+
+async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        as: { type: "string" },
+        session: { type: "string" },
+        result: { type: "string" },
+        "beads-dir": { type: "string" },
+        "state-dir": { type: "string" },
+      },
+    });
+  } catch (e) {
+    throw new UsageError((e as Error).message);
+  }
+  const { values, positionals } = parsed;
+  const [cmd, ...rest] = positionals;
+  const dirs = {
+    stateDir: values["state-dir"] ?? defaultStateDir(ctx.env),
+    beadsDir: values["beads-dir"] ?? ctx.env("BATON_BEADS_DIR"),
+  };
+  switch (cmd) {
+    case "next": {
+      if (values.as !== "worker") {
+        throw new UsageError("next: --as worker is the only role in this build");
+      }
+      if (!values.session) throw new UsageError("next: --session is required");
+      return await cmdNext(ctx, dirs, values.session);
+    }
+    case "done": {
+      if (rest.length !== 1) throw new UsageError("done: exactly one action id");
+      if (values.result === undefined) throw new UsageError("done: --result is required");
+      return await cmdDone(ctx, dirs, rest[0], values.result);
+    }
+    case "task": {
+      const [op, id] = rest;
+      if ((op !== "start" && op !== "unblock") || !id || rest.length !== 2) {
+        throw new UsageError("task: start|unblock <task-id>");
+      }
+      if (!values.session) throw new UsageError("task: --session is required");
+      return await cmdTask(ctx, dirs, op, id, values.session);
+    }
+    default:
+      throw new UsageError(cmd ? `unknown command: ${cmd}` : "no command");
+  }
+}
+
+interface Dirs {
+  stateDir: string;
+  beadsDir: string | undefined;
+}
+
+function storeFor(ctx: CliContext, dirs: Dirs, session: string): TaskStore {
+  if (!dirs.beadsDir) {
+    throw new Error(
+      "no beads dir: pass --beads-dir or set BATON_BEADS_DIR (BEADS_DIR is never used)",
+    );
+  }
+  return ctx.makeStore({ beadsDir: dirs.beadsDir, session });
+}
+
+const logFor = (ctx: CliContext, dirs: Dirs) =>
+  new ActionLog(`${dirs.stateDir}/actions.jsonl`, ctx.clock);
+
+// ---- next ---------------------------------------------------------------
+
+async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<number> {
+  const log = logFor(ctx, dirs);
+
+  // Idempotent while an action is open: print the same action again.
+  const open = await log.openAction(session);
+  if (open && !isTurnEndKind(open.kind)) {
+    print(ctx, open, true);
+    return 0;
+  }
+
+  const store = storeFor(ctx, dirs, session);
+  const view: WorkerView = {
+    session,
+    tasks: await store.listSessionTasks(),
+    lifecycleStop: await readLifecycleStop(dirs.stateDir),
+  };
+  const action = decide("worker", view);
+  const id = ctx.newId();
+  const rec = await log.issue({
+    id,
+    role: "worker",
+    session,
+    task: "task" in action ? action.task : undefined,
+    kind: action.kind,
+    detail: detailOf(action),
+    commands: action.commands,
+    accepts: action.accepts,
+    input: {
+      session,
+      lifecycle_stop: view.lifecycleStop ?? null,
+      tasks: view.tasks.map((t) => ({
+        id: t.id,
+        status: t.state.status,
+        assignee: t.state.assignee,
+        open_blockers: t.openBlockers,
+      })),
+    },
+  });
+  // A turn-ending action needs no `done`: it is closed at once so it never blocks the next call.
+  if (isTurnEnd(action)) await log.done(id, "none");
+  const { type: _t, ...record } = rec;
+  print(ctx, record, false);
+  return 0;
+}
+
+const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
+
+function detailOf(a: Action): string | undefined {
+  if (a.kind === "WAIT") return a.source;
+  if (a.kind === "STOP") return a.reason;
+  return undefined;
+}
+
+function print(ctx: CliContext, a: ActionRecord, reprint: boolean): void {
+  const head = a.task ? `${a.kind} ${a.task}` : a.detail ? `${a.kind} ${a.detail}` : a.kind;
+  ctx.out(`ACTION ${head}${reprint ? "  (still open: same action as before)" : ""}`);
+  switch (a.kind) {
+    case "RUN":
+      ctx.out("Run exactly these lines, then report:");
+      for (const c of a.commands) ctx.out(`  ${c}`);
+      break;
+    case "WORK":
+      ctx.out(
+        `Do the work of task ${a.task}. When finished, report one of: ${a.accepts.join(" | ")}`,
+      );
+      ctx.out(`  (blocked:<task> names the task you are waiting for)`);
+      break;
+    case "WAIT":
+      ctx.out(`End your turn. You will be woken by: ${a.detail}`);
+      break;
+    case "STOP":
+      ctx.out(`End your turn. Stop reason: ${a.detail}`);
+      break;
+    default:
+      ctx.out("(action kind not implemented in this build)");
+  }
+  const needsDone = !isTurnEndKind(a.kind);
+  if (needsDone) ctx.out(`Report with: baton done ${a.id} --result <${a.accepts.join("|")}>`);
+  ctx.out(JSON.stringify({
+    id: a.id,
+    kind: a.kind,
+    session: a.session,
+    task: a.task ?? null,
+    detail: a.detail ?? null,
+    commands: a.commands,
+    accepts: a.accepts,
+    done: needsDone ? `baton done ${a.id} --result <value>` : null,
+  }));
+}
+
+// ---- done ---------------------------------------------------------------
+
+async function cmdDone(ctx: CliContext, dirs: Dirs, id: string, result: string): Promise<number> {
+  const log = logFor(ctx, dirs);
+  const a = (await log.actions()).get(id);
+  if (!a) {
+    ctx.err(`baton: unknown action id ${id}`);
+    return 1;
+  }
+  if (a.done_at) {
+    if (a.result === result) {
+      ctx.out(`already recorded: ${id} = ${result}`);
+      return 0;
+    }
+    ctx.err(`baton: action ${id} was already reported as "${a.result}"`);
+    return 1;
+  }
+  if (!acceptsResult(a, result)) {
+    ctx.err(
+      `baton: result "${result}" is not accepted for ${a.kind}; accepted: ${a.accepts.join(" | ")}`,
+    );
+    return 1;
+  }
+
+  if (a.kind === "WORK") {
+    if (result === "question") {
+      ctx.err(
+        "baton: result `question` is not implemented yet (the gate flow arrives with child 6); " +
+          "the action stays open. Report done or blocked:<task>.",
+      );
+      return 2;
+    }
+    const store = storeFor(ctx, dirs, a.session);
+    const task = a.task!;
+    const blocker = result.slice(RESULT_BLOCKED_PREFIX.length);
+    // Recovery: a crash after the store write but before `done` was logged leaves the task
+    // already in the reported state. A retry must then only log, not re-apply (which would
+    // fail "already closed" forever).
+    const cur = await store.getTask(task);
+    const already = !!cur &&
+      (result === "done"
+        ? cur.state.status === "Closed"
+        : cur.state.status === "Blocked" && cur.openBlockers.includes(blocker));
+    if (!already) {
+      const out = result === "done"
+        ? await store.apply(task, {
+          name: "close",
+          params: { actor: "AgentA", holder_gone: false, recheck: false },
+        })
+        : await store.apply(task, { name: "block", params: { actor: "AgentA" } }, { blocker });
+      if (!out.ok) {
+        ctx.err(`baton: refused: ${out.reason}; the action stays open`);
+        return 1;
+      }
+    }
+    await log.exec({
+      id,
+      session: a.session,
+      command: result === "done" ? `close ${task}` : `block ${task} by ${blocker}`,
+      ok: true,
+      detail: already ? "recovered: the store already reflected the result" : undefined,
+    });
+  }
+  // RUN: the command already applied itself (`baton task ...`); WAIT/STOP: nothing to apply.
+  await log.done(id, result);
+  ctx.out(`recorded: ${id} = ${result}`);
+  return 0;
+}
+
+// ---- task start | unblock -------------------------------------------------
+
+async function cmdTask(
+  ctx: CliContext,
+  dirs: Dirs,
+  op: "start" | "unblock",
+  taskId: string,
+  session: string,
+): Promise<number> {
+  const log = logFor(ctx, dirs);
+  const store = storeFor(ctx, dirs, session);
+  const command = `baton task ${op} ${taskId} --session ${session}`;
+  const open = await log.openAction(session);
+  const underAction = open && open.kind === "RUN" && open.commands.includes(command) ? open : null;
+
+  const out = await store.apply(
+    taskId,
+    op === "start"
+      ? { name: "start", params: { actor: "AgentA" } }
+      : { name: "unblock", params: { actor: "AgentA" } },
+  );
+  await log.exec({
+    id: underAction?.id ?? null,
+    session,
+    command,
+    ok: out.ok,
+    detail: out.ok ? undefined : out.reason,
+  });
+  if (underAction && !underAction.started_at) await log.started(underAction.id);
+  if (!out.ok) {
+    ctx.err(`baton: refused: ${out.reason}`);
+    return 1;
+  }
+  ctx.out(`ok: ${taskId} is now ${out.view.state.status}`);
+  return 0;
+}
+
+if (import.meta.main) {
+  Deno.exit(await run(Deno.args, realContext()));
+}
