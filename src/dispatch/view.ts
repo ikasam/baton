@@ -6,7 +6,7 @@ import type { SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { TaskStore } from "../store/port.ts";
 import { ineligibleReason } from "./decide.ts";
-import { readUsage } from "./usage.ts";
+import { readUsage, throttle } from "./usage.ts";
 import {
   DEFAULT_DISPATCH_POLICY,
   type DispatchPolicy,
@@ -185,6 +185,16 @@ export function dispatchInput(view: DispatchView | undefined): unknown {
     eligible: view.queue.filter((t) => ineligibleReason(t) === undefined).map((t) => t.id).sort(),
     workers: view.workers.map((w) => [w.id, w.runtime, w.activeTasks]).sort(),
     usage: view.usage.known ? "known" : "unknown",
+    // The throttle verdict per eligible task, not the raw shares: a reading that crosses a
+    // threshold changes the decision (so a wake is not empty), while a drift inside the same
+    // verdict does not make every wake look like a change.
+    throttled: view.queue
+      .filter((t) =>
+        ineligibleReason(t) === undefined &&
+        throttle(view.usage, t, view.policy.fiveHourLimit).throttled
+      )
+      .map((t) => t.id)
+      .sort(),
     epics: view.epicDispatches,
   };
 }
