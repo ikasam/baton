@@ -92,6 +92,7 @@
     "P_shutdown_end",
     "P_s6_exit",
     "P_s6_complete",
+    "P_s6_reconciled",
     "P_handoff_written_e6",
     "P_handoff_consumed_s8",
     "P_handoff_before_s9",
@@ -413,7 +414,7 @@
       "message": "invariant 'P_s6_reported_after_three' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 601,
+        "line": 604,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -427,7 +428,7 @@
       "message": "invariant 'P_handoff_region' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 606,
+        "line": 609,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -441,7 +442,7 @@
       "message": "invariant 'P_stopped_absent' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 619,
+        "line": 622,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -455,7 +456,7 @@
       "message": "invariant 'P_stop_instance' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 724,
+        "line": 727,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -729,789 +730,795 @@
     }
   ],
   "cost": {
-    "elapsed_s": 8.232259459,
+    "elapsed_s": 8.335894167,
     "solver": {
-      "checks": 913,
-      "check_elapsed_s": 1.0683021619999995,
-      "conflicts": 5721,
-      "decisions": 34482,
-      "propagations": 1908891,
-      "memory_mb": 24.81
+      "checks": 920,
+      "check_elapsed_s": 1.056943463,
+      "conflicts": 5602,
+      "decisions": 36243,
+      "propagations": 1880223,
+      "memory_mb": 24.75
     },
     "properties": [
       {
         "kind": "action_coverage",
         "name": "begin_away",
         "checks": 1,
-        "elapsed_s": 3.334e-6
+        "elapsed_s": 3.209e-6
       },
       {
         "kind": "action_coverage",
         "name": "begin_day_end",
         "checks": 1,
-        "elapsed_s": 3.458e-6
+        "elapsed_s": 3.583e-6
       },
       {
         "kind": "action_coverage",
         "name": "begin_return",
         "checks": 4,
-        "elapsed_s": 0.004771583
+        "elapsed_s": 0.001976167
       },
       {
         "kind": "action_coverage",
         "name": "crash",
         "checks": 1,
-        "elapsed_s": 4.75e-6
+        "elapsed_s": 4.667e-6
       },
       {
         "kind": "action_coverage",
         "name": "done",
         "checks": 7,
-        "elapsed_s": 0.0038136660000000003
+        "elapsed_s": 0.003827376
       },
       {
         "kind": "action_coverage",
         "name": "e1",
         "checks": 2,
-        "elapsed_s": 0.000154208
+        "elapsed_s": 0.000152251
       },
       {
         "kind": "action_coverage",
         "name": "e2_done",
         "checks": 4,
-        "elapsed_s": 0.008135543
+        "elapsed_s": 0.012535
       },
       {
         "kind": "action_coverage",
         "name": "e2_notify",
         "checks": 5,
-        "elapsed_s": 0.000640667
+        "elapsed_s": 0.0006508750000000001
       },
       {
         "kind": "action_coverage",
         "name": "e3_complete",
         "checks": 4,
-        "elapsed_s": 0.001438459
+        "elapsed_s": 0.001674916
       },
       {
         "kind": "action_coverage",
         "name": "e3_mark",
         "checks": 8,
-        "elapsed_s": 0.006579834
+        "elapsed_s": 0.006176707
       },
       {
         "kind": "action_coverage",
         "name": "e3_stop",
         "checks": 8,
-        "elapsed_s": 0.0028093750000000002
+        "elapsed_s": 0.003352209
       },
       {
         "kind": "action_coverage",
         "name": "e3_timeout",
         "checks": 4,
-        "elapsed_s": 0.004482834
+        "elapsed_s": 0.0048880009999999995
       },
       {
         "kind": "action_coverage",
         "name": "e4",
         "checks": 4,
-        "elapsed_s": 0.0045671240000000005
+        "elapsed_s": 0.0049864570000000006
       },
       {
         "kind": "action_coverage",
         "name": "e5",
         "checks": 4,
-        "elapsed_s": 0.001446376
+        "elapsed_s": 0.001579709
       },
       {
         "kind": "action_coverage",
         "name": "e6",
         "checks": 4,
-        "elapsed_s": 0.001422834
+        "elapsed_s": 0.0015939180000000002
       },
       {
         "kind": "action_coverage",
         "name": "e7",
         "checks": 4,
-        "elapsed_s": 0.003596666
+        "elapsed_s": 0.004165458
       },
       {
         "kind": "action_coverage",
         "name": "e8",
         "checks": 4,
-        "elapsed_s": 0.004784459
+        "elapsed_s": 0.003847584
       },
       {
         "kind": "action_coverage",
         "name": "env",
         "checks": 1,
-        "elapsed_s": 0.000023792
+        "elapsed_s": 0.000034416
       },
       {
         "kind": "action_coverage",
         "name": "env_answers",
         "checks": 1,
-        "elapsed_s": 3.75e-6
+        "elapsed_s": 3.709e-6
       },
       {
         "kind": "action_coverage",
         "name": "next_can",
         "checks": 5,
-        "elapsed_s": 0.001094624
+        "elapsed_s": 0.002002625
       },
       {
         "kind": "action_coverage",
         "name": "next_roll",
         "checks": 3,
-        "elapsed_s": 0.000220042
+        "elapsed_s": 0.000211791
       },
       {
         "kind": "action_coverage",
         "name": "next_stop",
         "checks": 7,
-        "elapsed_s": 0.004577833
+        "elapsed_s": 0.006777417
       },
       {
         "kind": "action_coverage",
         "name": "next_wait",
         "checks": 5,
-        "elapsed_s": 0.000679875
+        "elapsed_s": 0.001345793
       },
       {
         "kind": "action_coverage",
         "name": "orch_dies",
         "checks": 3,
-        "elapsed_s": 0.001295041
+        "elapsed_s": 0.002687666
       },
       {
         "kind": "action_coverage",
         "name": "orch_rollover_done",
         "checks": 3,
-        "elapsed_s": 0.000815417
+        "elapsed_s": 0.0007369589999999999
       },
       {
         "kind": "action_coverage",
         "name": "orch_threshold",
         "checks": 1,
-        "elapsed_s": 3.166e-6
+        "elapsed_s": 3.25e-6
       },
       {
         "kind": "action_coverage",
         "name": "s1",
         "checks": 4,
-        "elapsed_s": 0.013147332
+        "elapsed_s": 0.009819124
       },
       {
         "kind": "action_coverage",
         "name": "s10",
         "checks": 4,
-        "elapsed_s": 0.008167124
+        "elapsed_s": 0.006464917
       },
       {
         "kind": "action_coverage",
         "name": "s2",
         "checks": 4,
-        "elapsed_s": 0.011599876
+        "elapsed_s": 0.009784666000000001
       },
       {
         "kind": "action_coverage",
         "name": "s3",
         "checks": 4,
-        "elapsed_s": 0.005194333000000001
+        "elapsed_s": 0.0063788329999999996
       },
       {
         "kind": "action_coverage",
         "name": "s4",
         "checks": 4,
-        "elapsed_s": 0.006206751
+        "elapsed_s": 0.005510458
       },
       {
         "kind": "action_coverage",
         "name": "s5",
         "checks": 4,
-        "elapsed_s": 0.00684196
+        "elapsed_s": 0.006286374
       },
       {
         "kind": "action_coverage",
         "name": "s6_done",
         "checks": 4,
-        "elapsed_s": 0.008925459
+        "elapsed_s": 0.007752749
       },
       {
         "kind": "action_coverage",
         "name": "s6_reconcile",
         "checks": 8,
-        "elapsed_s": 0.016300000000000002
+        "elapsed_s": 0.015262958
       },
       {
         "kind": "action_coverage",
         "name": "s6_resume",
         "checks": 8,
-        "elapsed_s": 0.003239418
+        "elapsed_s": 0.0033589170000000003
       },
       {
         "kind": "action_coverage",
         "name": "s7",
         "checks": 4,
-        "elapsed_s": 0.0070080839999999995
+        "elapsed_s": 0.005836709
       },
       {
         "kind": "action_coverage",
         "name": "s8_done",
         "checks": 4,
-        "elapsed_s": 0.006157040999999999
+        "elapsed_s": 0.007015875
       },
       {
         "kind": "action_coverage",
         "name": "s8_item",
         "checks": 4,
-        "elapsed_s": 0.000297375
+        "elapsed_s": 0.0002545
       },
       {
         "kind": "action_coverage",
         "name": "s9",
         "checks": 4,
-        "elapsed_s": 0.006394041
+        "elapsed_s": 0.007388123999999999
       },
       {
         "kind": "action_coverage",
         "name": "set_flag",
         "checks": 1,
-        "elapsed_s": 3.791e-6
+        "elapsed_s": 3.667e-6
       },
       {
         "kind": "action_coverage",
         "name": "start",
         "checks": 4,
-        "elapsed_s": 0.003898542
+        "elapsed_s": 0.005965542000000001
       },
       {
         "kind": "action_coverage",
         "name": "tick_notify",
         "checks": 1,
-        "elapsed_s": 3.458e-6
+        "elapsed_s": 3.5e-6
       },
       {
         "kind": "deadlock",
         "name": "deadlock",
         "checks": 4,
-        "elapsed_s": 7.749999999999999e-6
+        "elapsed_s": 4.542000000000001e-6
       },
       {
         "kind": "init",
         "name": "initial_state",
         "checks": 1,
-        "elapsed_s": 0.000949292
+        "elapsed_s": 0.001151125
       },
       {
         "kind": "invariant",
         "name": "AUX_idle_under_record",
         "checks": 5,
-        "elapsed_s": 0.013381208
+        "elapsed_s": 0.015123166
       },
       {
         "kind": "invariant",
         "name": "AUX_rec_none",
         "checks": 5,
-        "elapsed_s": 0.028441915999999998
+        "elapsed_s": 0.018458376
       },
       {
         "kind": "invariant",
         "name": "AUX_rec_shutdown",
         "checks": 5,
-        "elapsed_s": 0.01699525
+        "elapsed_s": 0.022052040999999998
       },
       {
         "kind": "invariant",
         "name": "AUX_ret",
         "checks": 5,
-        "elapsed_s": 0.005795667
+        "elapsed_s": 0.0068498330000000005
       },
       {
         "kind": "invariant",
         "name": "AUX_s7_ho",
         "checks": 5,
-        "elapsed_s": 0.003517459
+        "elapsed_s": 0.003249209
       },
       {
         "kind": "invariant",
         "name": "AUX_tries",
         "checks": 5,
-        "elapsed_s": 0.012079666999999999
+        "elapsed_s": 0.013035874
       },
       {
         "kind": "invariant",
         "name": "AUX_trig",
         "checks": 5,
-        "elapsed_s": 0.007893917
+        "elapsed_s": 0.007965709
       },
       {
         "kind": "invariant",
         "name": "AUX_woke",
         "checks": 5,
-        "elapsed_s": 0.019520915
+        "elapsed_s": 0.022543459
       },
       {
         "kind": "invariant",
         "name": "AUX_woke_unchanged",
         "checks": 5,
-        "elapsed_s": 0.015804043
+        "elapsed_s": 0.013268627
       },
       {
         "kind": "invariant",
         "name": "P_away_skips_e5",
         "checks": 5,
-        "elapsed_s": 0.022233417
+        "elapsed_s": 0.026104416999999998
       },
       {
         "kind": "invariant",
         "name": "P_away_state",
         "checks": 5,
-        "elapsed_s": 0.010922625
+        "elapsed_s": 0.009716083
       },
       {
         "kind": "invariant",
         "name": "P_collector_with_trigger",
         "checks": 5,
-        "elapsed_s": 0.001111459
+        "elapsed_s": 0.0012277920000000001
       },
       {
         "kind": "invariant",
         "name": "P_handoff_region",
         "checks": 5,
-        "elapsed_s": 0.005073333
+        "elapsed_s": 0.0037132090000000003
       },
       {
         "kind": "invariant",
         "name": "P_no_midday_rollover",
         "checks": 5,
-        "elapsed_s": 0.007335
+        "elapsed_s": 0.006944250000000001
       },
       {
         "kind": "invariant",
         "name": "P_one_record",
         "checks": 5,
-        "elapsed_s": 0.0015575010000000002
+        "elapsed_s": 0.001790876
       },
       {
         "kind": "invariant",
         "name": "P_running_no_record",
         "checks": 5,
-        "elapsed_s": 0.004098793
+        "elapsed_s": 0.0031325
       },
       {
         "kind": "invariant",
         "name": "P_s6_fresh",
         "checks": 5,
-        "elapsed_s": 0.019790248
+        "elapsed_s": 0.020005876
       },
       {
         "kind": "invariant",
         "name": "P_s6_no_record",
         "checks": 5,
-        "elapsed_s": 0.003759583
+        "elapsed_s": 0.0033260850000000003
       },
       {
         "kind": "invariant",
         "name": "P_s6_reported_after_three",
         "checks": 5,
-        "elapsed_s": 0.011075043
+        "elapsed_s": 0.00898475
       },
       {
         "kind": "invariant",
         "name": "P_stop_instance",
         "checks": 5,
-        "elapsed_s": 0.00737925
+        "elapsed_s": 0.008757209
       },
       {
         "kind": "invariant",
         "name": "P_stopped_absent",
         "checks": 5,
-        "elapsed_s": 0.002300835
+        "elapsed_s": 0.0021497070000000003
       },
       {
         "kind": "invariant",
         "name": "P_trig_running",
         "checks": 5,
-        "elapsed_s": 0.004820291
+        "elapsed_s": 0.004473875
       },
       {
         "kind": "partial_op",
         "name": "AUX_idle_under_record",
         "checks": 4,
-        "elapsed_s": 4.75e-6
+        "elapsed_s": 6.875e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_rec_none",
         "checks": 4,
-        "elapsed_s": 3.626e-6
+        "elapsed_s": 3.084e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_rec_shutdown",
         "checks": 4,
-        "elapsed_s": 5.374e-6
+        "elapsed_s": 5.916999999999999e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_ret",
         "checks": 4,
-        "elapsed_s": 8.876000000000001e-6
+        "elapsed_s": 6.791e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_s7_ho",
         "checks": 4,
-        "elapsed_s": 3.875e-6
+        "elapsed_s": 6.376e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_tries",
         "checks": 4,
-        "elapsed_s": 7.542e-6
+        "elapsed_s": 6e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_trig",
         "checks": 4,
-        "elapsed_s": 3.5000000000000004e-6
+        "elapsed_s": 3.25e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_woke",
         "checks": 4,
-        "elapsed_s": 3.6259999999999997e-6
+        "elapsed_s": 3.707e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_woke_unchanged",
         "checks": 4,
-        "elapsed_s": 5.916999999999999e-6
+        "elapsed_s": 7.5840000000000006e-6
       },
       {
         "kind": "partial_op",
         "name": "P_absent_keeps_last",
         "checks": 3,
-        "elapsed_s": 5.2500000000000006e-6
+        "elapsed_s": 3.292e-6
       },
       {
         "kind": "partial_op",
         "name": "P_answers_by_env",
         "checks": 3,
-        "elapsed_s": 6.208999999999999e-6
+        "elapsed_s": 5.5e-6
       },
       {
         "kind": "partial_op",
         "name": "P_away_skips_e5",
         "checks": 4,
-        "elapsed_s": 2.8330000000000002e-6
+        "elapsed_s": 2.791e-6
       },
       {
         "kind": "partial_op",
         "name": "P_away_state",
         "checks": 4,
-        "elapsed_s": 6.125e-6
+        "elapsed_s": 5.665e-6
       },
       {
         "kind": "partial_op",
         "name": "P_can_issued",
         "checks": 3,
-        "elapsed_s": 5.833e-6
+        "elapsed_s": 4.125e-6
       },
       {
         "kind": "partial_op",
         "name": "P_collector_with_trigger",
         "checks": 4,
-        "elapsed_s": 2.9580000000000003e-6
+        "elapsed_s": 2.792e-6
       },
       {
         "kind": "partial_op",
         "name": "P_e3_exit",
         "checks": 3,
-        "elapsed_s": 3.043e-6
+        "elapsed_s": 2.416e-6
       },
       {
         "kind": "partial_op",
         "name": "P_e3_timeout_only_unstopped",
         "checks": 3,
-        "elapsed_s": 4.375e-6
+        "elapsed_s": 2.2920000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_before_s9",
         "checks": 3,
-        "elapsed_s": 3e-6
+        "elapsed_s": 1.917e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_consumed_s8",
         "checks": 3,
-        "elapsed_s": 2.376e-6
+        "elapsed_s": 2.041e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_region",
         "checks": 4,
-        "elapsed_s": 6.249e-6
+        "elapsed_s": 2.9990000000000004e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_written_e6",
         "checks": 3,
-        "elapsed_s": 3.625e-6
+        "elapsed_s": 2.25e-6
       },
       {
         "kind": "partial_op",
         "name": "P_issue_ready",
         "checks": 3,
-        "elapsed_s": 4.042e-6
+        "elapsed_s": 5.834e-6
       },
       {
         "kind": "partial_op",
         "name": "P_issued_ends_turn",
         "checks": 3,
-        "elapsed_s": 2.833e-6
+        "elapsed_s": 3.001e-6
       },
       {
         "kind": "partial_op",
         "name": "P_last_recorded",
         "checks": 3,
-        "elapsed_s": 5.291e-6
+        "elapsed_s": 4.792e-6
       },
       {
         "kind": "partial_op",
         "name": "P_mark_stopped",
         "checks": 3,
-        "elapsed_s": 2.791e-6
+        "elapsed_s": 2.166e-6
       },
       {
         "kind": "partial_op",
         "name": "P_no_midday_rollover",
         "checks": 4,
-        "elapsed_s": 3.5829999999999994e-6
+        "elapsed_s": 2.7910000000000005e-6
       },
       {
         "kind": "partial_op",
         "name": "P_notify",
         "checks": 3,
-        "elapsed_s": 4e-6
+        "elapsed_s": 2.416e-6
       },
       {
         "kind": "partial_op",
         "name": "P_one_record",
         "checks": 4,
-        "elapsed_s": 5.249e-6
+        "elapsed_s": 4.1660000000000004e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_adapter_stop",
         "checks": 3,
-        "elapsed_s": 5.417e-6
+        "elapsed_s": 7.708e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_begin",
         "checks": 3,
-        "elapsed_s": 3.2500000000000002e-6
+        "elapsed_s": 3.125e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_done",
         "checks": 3,
-        "elapsed_s": 6.5000000000000004e-6
+        "elapsed_s": 6.917e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_e1",
         "checks": 3,
-        "elapsed_s": 6.375000000000001e-6
+        "elapsed_s": 5.583000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_e2_notify",
         "checks": 3,
-        "elapsed_s": 6.415999999999999e-6
+        "elapsed_s": 5.541e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_e6",
         "checks": 3,
-        "elapsed_s": 5.626e-6
+        "elapsed_s": 3.7499999999999997e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_env_answers",
         "checks": 3,
-        "elapsed_s": 6.042000000000001e-6
+        "elapsed_s": 4.9589999999999994e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_env_crash",
         "checks": 3,
-        "elapsed_s": 4.000000000000001e-6
+        "elapsed_s": 3.667e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_issue",
         "checks": 3,
-        "elapsed_s": 8.418e-6
+        "elapsed_s": 6.75e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_issue_kind",
         "checks": 3,
-        "elapsed_s": 5.416e-6
+        "elapsed_s": 4.916e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_mark",
         "checks": 3,
-        "elapsed_s": 7.458e-6
+        "elapsed_s": 5.5e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_recorded",
         "checks": 3,
-        "elapsed_s": 0.000011249
+        "elapsed_s": 3.834e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_resume",
         "checks": 3,
-        "elapsed_s": 0.000176916
+        "elapsed_s": 0.00016975
       },
       {
         "kind": "partial_op",
         "name": "P_op_roll_fresh",
         "checks": 3,
-        "elapsed_s": 7.209e-6
+        "elapsed_s": 4.75e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_tick_notify",
         "checks": 3,
-        "elapsed_s": 4.25e-6
+        "elapsed_s": 2.584e-6
       },
       {
         "kind": "partial_op",
         "name": "P_phase_edges",
         "checks": 3,
-        "elapsed_s": 3.2489999999999997e-6
+        "elapsed_s": 2.917e-6
       },
       {
         "kind": "partial_op",
         "name": "P_r14_no_empty_wake",
         "checks": 3,
-        "elapsed_s": 2.542e-6
+        "elapsed_s": 3e-6
       },
       {
         "kind": "partial_op",
         "name": "P_r14_no_repeat_stop",
         "checks": 3,
-        "elapsed_s": 2.3330000000000004e-6
+        "elapsed_s": 2.25e-6
       },
       {
         "kind": "partial_op",
         "name": "P_record_clear_s2",
         "checks": 3,
-        "elapsed_s": 4.376e-6
+        "elapsed_s": 2.6250000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "P_record_set_e1",
         "checks": 3,
-        "elapsed_s": 5.249e-6
+        "elapsed_s": 2.2920000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "P_resume_idle",
         "checks": 3,
-        "elapsed_s": 6.959000000000001e-6
+        "elapsed_s": 6.417e-6
       },
       {
         "kind": "partial_op",
         "name": "P_resume_stopped",
         "checks": 3,
-        "elapsed_s": 3.125e-6
+        "elapsed_s": 2.834e-6
       },
       {
         "kind": "partial_op",
         "name": "P_roll_reason",
         "checks": 3,
-        "elapsed_s": 2.541e-6
+        "elapsed_s": 2.666e-6
       },
       {
         "kind": "partial_op",
         "name": "P_rpend_consumed",
         "checks": 3,
-        "elapsed_s": 5.499e-6
+        "elapsed_s": 2.209e-6
       },
       {
         "kind": "partial_op",
         "name": "P_rpend_set",
         "checks": 3,
-        "elapsed_s": 2.458e-6
+        "elapsed_s": 1.9990000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "P_running_no_record",
         "checks": 4,
-        "elapsed_s": 3.206e-6
+        "elapsed_s": 3.084e-6
       },
       {
         "kind": "partial_op",
         "name": "P_s6_absent_again_counts",
         "checks": 3,
-        "elapsed_s": 0.00012795799999999998
+        "elapsed_s": 0.000133209
       },
       {
         "kind": "partial_op",
         "name": "P_s6_complete",
         "checks": 3,
-        "elapsed_s": 2.874e-6
+        "elapsed_s": 2.457e-6
       },
       {
         "kind": "partial_op",
         "name": "P_s6_exit",
         "checks": 3,
-        "elapsed_s": 2.5420000000000004e-6
+        "elapsed_s": 2.25e-6
       },
       {
         "kind": "partial_op",
         "name": "P_s6_fresh",
         "checks": 4,
-        "elapsed_s": 4.709e-6
+        "elapsed_s": 5.5e-6
       },
       {
         "kind": "partial_op",
         "name": "P_s6_no_record",
         "checks": 4,
-        "elapsed_s": 5.668e-6
+        "elapsed_s": 3.8740000000000005e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_reconciled",
+        "checks": 3,
+        "elapsed_s": 2.2080000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "P_s6_reported_after_three",
         "checks": 4,
-        "elapsed_s": 5.208e-6
+        "elapsed_s": 3.4590000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "P_s7_consumes_rpend",
         "checks": 3,
-        "elapsed_s": 2.0830000000000002e-6
+        "elapsed_s": 2e-6
       },
       {
         "kind": "partial_op",
         "name": "P_shutdown_end",
         "checks": 3,
-        "elapsed_s": 2.749e-6
+        "elapsed_s": 2.0830000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "P_step_table",
         "checks": 3,
-        "elapsed_s": 7.833000000000001e-6
+        "elapsed_s": 6.624e-6
       },
       {
         "kind": "partial_op",
@@ -1523,781 +1530,787 @@
         "kind": "partial_op",
         "name": "P_stop_kind",
         "checks": 3,
-        "elapsed_s": 3.625e-6
+        "elapsed_s": 3.959e-6
       },
       {
         "kind": "partial_op",
         "name": "P_stop_kind_away",
         "checks": 3,
-        "elapsed_s": 3.332e-6
+        "elapsed_s": 3.5000000000000004e-6
       },
       {
         "kind": "partial_op",
         "name": "P_stopped_absent",
         "checks": 4,
-        "elapsed_s": 4.29e-6
+        "elapsed_s": 3.832e-6
       },
       {
         "kind": "partial_op",
         "name": "P_trig_off_e7",
         "checks": 3,
-        "elapsed_s": 2.3759999999999998e-6
+        "elapsed_s": 2.0429999999999998e-6
       },
       {
         "kind": "partial_op",
         "name": "P_trig_on_s9",
         "checks": 3,
-        "elapsed_s": 4.4990000000000005e-6
+        "elapsed_s": 2.916e-6
       },
       {
         "kind": "partial_op",
         "name": "P_trig_running",
         "checks": 4,
-        "elapsed_s": 3.0420000000000003e-6
+        "elapsed_s": 2.833e-6
       },
       {
         "kind": "partial_op",
         "name": "P_turn_end",
         "checks": 3,
-        "elapsed_s": 2.5e-6
+        "elapsed_s": 2.625e-6
       },
       {
         "kind": "partial_op",
         "name": "P_wait_reason",
         "checks": 3,
-        "elapsed_s": 3.292e-6
+        "elapsed_s": 3.543e-6
       },
       {
         "kind": "partial_op",
         "name": "actions",
         "checks": 6,
-        "elapsed_s": 0.0008137089999999999
+        "elapsed_s": 0.000728085
       },
       {
         "kind": "trans",
         "name": "P_absent_keeps_last",
         "checks": 4,
-        "elapsed_s": 0.0038006249999999998
+        "elapsed_s": 0.002357374
       },
       {
         "kind": "trans",
         "name": "P_answers_by_env",
         "checks": 4,
-        "elapsed_s": 0.002492624
+        "elapsed_s": 0.0031841260000000002
       },
       {
         "kind": "trans",
         "name": "P_can_issued",
         "checks": 4,
-        "elapsed_s": 0.007062791
+        "elapsed_s": 0.005906584
       },
       {
         "kind": "trans",
         "name": "P_e3_exit",
         "checks": 4,
-        "elapsed_s": 0.0011826649999999998
+        "elapsed_s": 0.001081916
       },
       {
         "kind": "trans",
         "name": "P_e3_timeout_only_unstopped",
         "checks": 4,
-        "elapsed_s": 0.00042350000000000005
+        "elapsed_s": 0.000382791
       },
       {
         "kind": "trans",
         "name": "P_handoff_before_s9",
         "checks": 4,
-        "elapsed_s": 0.000109792
+        "elapsed_s": 0.000092541
       },
       {
         "kind": "trans",
         "name": "P_handoff_consumed_s8",
         "checks": 4,
-        "elapsed_s": 0.00008829000000000001
+        "elapsed_s": 0.00008025
       },
       {
         "kind": "trans",
         "name": "P_handoff_written_e6",
         "checks": 4,
-        "elapsed_s": 0.000270334
+        "elapsed_s": 0.00024199899999999998
       },
       {
         "kind": "trans",
         "name": "P_issue_ready",
         "checks": 4,
-        "elapsed_s": 0.005045043
+        "elapsed_s": 0.003699918
       },
       {
         "kind": "trans",
         "name": "P_issued_ends_turn",
         "checks": 4,
-        "elapsed_s": 0.0024009160000000003
+        "elapsed_s": 0.0022519999999999997
       },
       {
         "kind": "trans",
         "name": "P_last_recorded",
         "checks": 4,
-        "elapsed_s": 0.006773124
+        "elapsed_s": 0.0062899589999999995
       },
       {
         "kind": "trans",
         "name": "P_mark_stopped",
         "checks": 4,
-        "elapsed_s": 0.004754375
+        "elapsed_s": 0.004954083
       },
       {
         "kind": "trans",
         "name": "P_notify",
         "checks": 4,
-        "elapsed_s": 0.005040708
+        "elapsed_s": 0.004727207
       },
       {
         "kind": "trans",
         "name": "P_op_adapter_stop",
         "checks": 4,
-        "elapsed_s": 0.024108749999999998
+        "elapsed_s": 0.017665792
       },
       {
         "kind": "trans",
         "name": "P_op_begin",
         "checks": 4,
-        "elapsed_s": 0.026939540999999997
+        "elapsed_s": 0.026429750000000002
       },
       {
         "kind": "trans",
         "name": "P_op_done",
         "checks": 4,
-        "elapsed_s": 0.021016792
+        "elapsed_s": 0.017363
       },
       {
         "kind": "trans",
         "name": "P_op_e1",
         "checks": 4,
-        "elapsed_s": 0.017696417
+        "elapsed_s": 0.014920623999999999
       },
       {
         "kind": "trans",
         "name": "P_op_e2_notify",
         "checks": 4,
-        "elapsed_s": 0.023231166
+        "elapsed_s": 0.019241043
       },
       {
         "kind": "trans",
         "name": "P_op_e6",
         "checks": 4,
-        "elapsed_s": 0.017226126
+        "elapsed_s": 0.015866665999999998
       },
       {
         "kind": "trans",
         "name": "P_op_env_answers",
         "checks": 4,
-        "elapsed_s": 0.002705708
+        "elapsed_s": 0.0035701250000000004
       },
       {
         "kind": "trans",
         "name": "P_op_env_crash",
         "checks": 4,
-        "elapsed_s": 0.008606708
+        "elapsed_s": 0.009334793000000001
       },
       {
         "kind": "trans",
         "name": "P_op_issue",
         "checks": 4,
-        "elapsed_s": 0.043974918
+        "elapsed_s": 0.039778501
       },
       {
         "kind": "trans",
         "name": "P_op_issue_kind",
         "checks": 4,
-        "elapsed_s": 0.058868708
+        "elapsed_s": 0.03954975
       },
       {
         "kind": "trans",
         "name": "P_op_mark",
         "checks": 4,
-        "elapsed_s": 0.028725123999999998
+        "elapsed_s": 0.040979043
       },
       {
         "kind": "trans",
         "name": "P_op_recorded",
         "checks": 4,
-        "elapsed_s": 0.013980625
+        "elapsed_s": 0.015341917
       },
       {
         "kind": "trans",
         "name": "P_op_resume",
         "checks": 4,
-        "elapsed_s": 0.027687541
+        "elapsed_s": 0.020071334
       },
       {
         "kind": "trans",
         "name": "P_op_roll_fresh",
         "checks": 4,
-        "elapsed_s": 0.014679417
+        "elapsed_s": 0.014884417
       },
       {
         "kind": "trans",
         "name": "P_op_tick_notify",
         "checks": 4,
-        "elapsed_s": 0.018733416
+        "elapsed_s": 0.024480667
       },
       {
         "kind": "trans",
         "name": "P_phase_edges",
         "checks": 4,
-        "elapsed_s": 0.0072245009999999995
+        "elapsed_s": 0.005909833
       },
       {
         "kind": "trans",
         "name": "P_r14_no_empty_wake",
         "checks": 4,
-        "elapsed_s": 0.0017290839999999999
+        "elapsed_s": 0.001627624
       },
       {
         "kind": "trans",
         "name": "P_r14_no_repeat_stop",
         "checks": 4,
-        "elapsed_s": 0.0013192500000000001
+        "elapsed_s": 0.0016880000000000003
       },
       {
         "kind": "trans",
         "name": "P_record_clear_s2",
         "checks": 4,
-        "elapsed_s": 0.000672416
+        "elapsed_s": 0.000636001
       },
       {
         "kind": "trans",
         "name": "P_record_set_e1",
         "checks": 4,
-        "elapsed_s": 0.0031096659999999996
+        "elapsed_s": 0.002517167
       },
       {
         "kind": "trans",
         "name": "P_resume_idle",
         "checks": 4,
-        "elapsed_s": 0.009238666
+        "elapsed_s": 0.010469041
       },
       {
         "kind": "trans",
         "name": "P_resume_stopped",
         "checks": 4,
-        "elapsed_s": 0.003652166
+        "elapsed_s": 0.004396875
       },
       {
         "kind": "trans",
         "name": "P_roll_reason",
         "checks": 4,
-        "elapsed_s": 0.0032493749999999997
+        "elapsed_s": 0.003422792
       },
       {
         "kind": "trans",
         "name": "P_rpend_consumed",
         "checks": 4,
-        "elapsed_s": 0.000252292
+        "elapsed_s": 0.000226709
       },
       {
         "kind": "trans",
         "name": "P_rpend_set",
         "checks": 4,
-        "elapsed_s": 0.000618042
+        "elapsed_s": 0.000578084
       },
       {
         "kind": "trans",
         "name": "P_s6_absent_again_counts",
         "checks": 4,
-        "elapsed_s": 0.010525292
+        "elapsed_s": 0.006810875000000001
       },
       {
         "kind": "trans",
         "name": "P_s6_complete",
         "checks": 4,
-        "elapsed_s": 0.00167225
+        "elapsed_s": 0.000431208
       },
       {
         "kind": "trans",
         "name": "P_s6_exit",
         "checks": 4,
-        "elapsed_s": 0.001553834
+        "elapsed_s": 0.0018818320000000002
+      },
+      {
+        "kind": "trans",
+        "name": "P_s6_reconciled",
+        "checks": 4,
+        "elapsed_s": 0.000736583
       },
       {
         "kind": "trans",
         "name": "P_s7_consumes_rpend",
         "checks": 4,
-        "elapsed_s": 0.0050236249999999994
+        "elapsed_s": 0.004349541
       },
       {
         "kind": "trans",
         "name": "P_shutdown_end",
         "checks": 4,
-        "elapsed_s": 0.00147875
+        "elapsed_s": 0.00136075
       },
       {
         "kind": "trans",
         "name": "P_step_table",
         "checks": 4,
-        "elapsed_s": 0.058388875
+        "elapsed_s": 0.080952417
       },
       {
         "kind": "trans",
         "name": "P_stop_kind",
         "checks": 4,
-        "elapsed_s": 0.007867459
+        "elapsed_s": 0.005960706
       },
       {
         "kind": "trans",
         "name": "P_stop_kind_away",
         "checks": 4,
-        "elapsed_s": 0.004069125
+        "elapsed_s": 0.0034778760000000004
       },
       {
         "kind": "trans",
         "name": "P_trig_off_e7",
         "checks": 4,
-        "elapsed_s": 0.000350042
+        "elapsed_s": 0.00031900099999999996
       },
       {
         "kind": "trans",
         "name": "P_trig_on_s9",
         "checks": 4,
-        "elapsed_s": 0.00033829099999999995
+        "elapsed_s": 0.000385625
       },
       {
         "kind": "trans",
         "name": "P_turn_end",
         "checks": 4,
-        "elapsed_s": 0.009753958
+        "elapsed_s": 0.009705333
       },
       {
         "kind": "trans",
         "name": "P_wait_reason",
         "checks": 4,
-        "elapsed_s": 0.003749667
+        "elapsed_s": 0.0031197910000000002
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ad",
         "checks": 5,
-        "elapsed_s": 0.008681709
+        "elapsed_s": 0.010690999999999999
       },
       {
         "kind": "type_bound",
         "name": "_bounds_can",
         "checks": 4,
-        "elapsed_s": 6.791e-6
+        "elapsed_s": 3.6249999999999996e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_chg",
         "checks": 4,
-        "elapsed_s": 2.292e-6
+        "elapsed_s": 2.4989999999999997e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_coll",
         "checks": 4,
-        "elapsed_s": 2.333e-6
+        "elapsed_s": 2.5010000000000003e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ctx",
         "checks": 5,
-        "elapsed_s": 0.007900499
+        "elapsed_s": 0.0073153739999999995
       },
       {
         "kind": "type_bound",
         "name": "_bounds_de_done",
         "checks": 4,
-        "elapsed_s": 2.6660000000000004e-6
+        "elapsed_s": 2.375e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_done6",
         "checks": 4,
-        "elapsed_s": 3.9590000000000006e-6
+        "elapsed_s": 4.6669999999999995e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_flag",
         "checks": 5,
-        "elapsed_s": 0.001574333
+        "elapsed_s": 0.001822543
       },
       {
         "kind": "type_bound",
         "name": "_bounds_held",
         "checks": 4,
-        "elapsed_s": 2.9169999999999998e-6
+        "elapsed_s": 2.4999999999999998e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ho",
         "checks": 4,
-        "elapsed_s": 2.375e-6
+        "elapsed_s": 2.749e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_items",
         "checks": 4,
-        "elapsed_s": 2.334e-6
+        "elapsed_s": 2.29e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_l6",
         "checks": 5,
-        "elapsed_s": 0.005855750999999999
+        "elapsed_s": 0.007023708
       },
       {
         "kind": "type_bound",
         "name": "_bounds_last",
         "checks": 5,
-        "elapsed_s": 0.011108040999999999
+        "elapsed_s": 0.010802334
       },
       {
         "kind": "type_bound",
         "name": "_bounds_lop",
         "checks": 5,
-        "elapsed_s": 0.014350583
+        "elapsed_s": 0.019106042
       },
       {
         "kind": "type_bound",
         "name": "_bounds_low",
         "checks": 5,
-        "elapsed_s": 0.002508208
+        "elapsed_s": 0.003464792
       },
       {
         "kind": "type_bound",
         "name": "_bounds_mode",
         "checks": 5,
-        "elapsed_s": 0.002444291
+        "elapsed_s": 0.0036299179999999998
       },
       {
         "kind": "type_bound",
         "name": "_bounds_nt",
         "checks": 4,
-        "elapsed_s": 4.875e-6
+        "elapsed_s": 3.207e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_phase",
         "checks": 5,
-        "elapsed_s": 0.01367875
+        "elapsed_s": 0.013193832
       },
       {
         "kind": "type_bound",
         "name": "_bounds_raw",
         "checks": 4,
-        "elapsed_s": 2.834e-6
+        "elapsed_s": 2.876e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rde",
         "checks": 4,
-        "elapsed_s": 5.792e-6
+        "elapsed_s": 5.001e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ret",
         "checks": 4,
-        "elapsed_s": 3.3329999999999997e-6
+        "elapsed_s": 3.3339999999999998e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ret_done",
         "checks": 4,
-        "elapsed_s": 2.458e-6
+        "elapsed_s": 2.3329999999999995e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rok",
         "checks": 4,
-        "elapsed_s": 2.376e-6
+        "elapsed_s": 2.292e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rpend",
         "checks": 4,
-        "elapsed_s": 2.9169999999999998e-6
+        "elapsed_s": 4.541e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_sr",
         "checks": 4,
-        "elapsed_s": 2.667e-6
+        "elapsed_s": 2.2920000000000002e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_to4",
         "checks": 4,
-        "elapsed_s": 4.208e-6
+        "elapsed_s": 3.208e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_tries",
         "checks": 5,
-        "elapsed_s": 0.012696334
+        "elapsed_s": 0.009443501
       },
       {
         "kind": "type_bound",
         "name": "_bounds_trig",
         "checks": 4,
-        "elapsed_s": 2.4999999999999998e-6
+        "elapsed_s": 2.708e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_turn",
         "checks": 5,
-        "elapsed_s": 0.009467834
+        "elapsed_s": 0.008333708
       },
       {
         "kind": "type_bound",
         "name": "_bounds_woke",
         "checks": 4,
-        "elapsed_s": 2.71e-6
+        "elapsed_s": 2.6239999999999998e-6
       },
       {
         "kind": "vacuity",
         "name": "begin_away",
         "checks": 1,
-        "elapsed_s": 0.001196125
+        "elapsed_s": 0.001031541
       },
       {
         "kind": "vacuity",
         "name": "begin_day_end",
         "checks": 1,
-        "elapsed_s": 0.001014541
+        "elapsed_s": 0.001091833
       },
       {
         "kind": "vacuity",
         "name": "begin_return",
         "checks": 1,
-        "elapsed_s": 0.001195416
+        "elapsed_s": 0.000959666
       },
       {
         "kind": "vacuity",
         "name": "crash",
         "checks": 1,
-        "elapsed_s": 0.001375625
+        "elapsed_s": 0.001182917
       },
       {
         "kind": "vacuity",
         "name": "done",
         "checks": 1,
-        "elapsed_s": 0.001033042
+        "elapsed_s": 0.001223375
       },
       {
         "kind": "vacuity",
         "name": "e1",
         "checks": 1,
-        "elapsed_s": 0.001094292
+        "elapsed_s": 0.001026417
       },
       {
         "kind": "vacuity",
         "name": "e2_done",
         "checks": 2,
-        "elapsed_s": 0.001975917
+        "elapsed_s": 0.001991999
       },
       {
         "kind": "vacuity",
         "name": "e2_notify",
         "checks": 3,
-        "elapsed_s": 0.003031583
+        "elapsed_s": 0.0029795410000000005
       },
       {
         "kind": "vacuity",
         "name": "e3_complete",
         "checks": 2,
-        "elapsed_s": 0.00215
+        "elapsed_s": 0.002160001
       },
       {
         "kind": "vacuity",
         "name": "e3_mark",
         "checks": 2,
-        "elapsed_s": 0.001957999
+        "elapsed_s": 0.002572833
       },
       {
         "kind": "vacuity",
         "name": "e3_stop",
         "checks": 2,
-        "elapsed_s": 0.002477333
+        "elapsed_s": 0.002230042
       },
       {
         "kind": "vacuity",
         "name": "e3_timeout",
         "checks": 2,
-        "elapsed_s": 0.0021167089999999996
+        "elapsed_s": 0.002358583
       },
       {
         "kind": "vacuity",
         "name": "e4",
         "checks": 1,
-        "elapsed_s": 0.000968292
+        "elapsed_s": 0.001263375
       },
       {
         "kind": "vacuity",
         "name": "e5",
         "checks": 1,
-        "elapsed_s": 0.001008583
+        "elapsed_s": 0.001295292
       },
       {
         "kind": "vacuity",
         "name": "e6",
         "checks": 1,
-        "elapsed_s": 0.000973875
+        "elapsed_s": 0.001058333
       },
       {
         "kind": "vacuity",
         "name": "e7",
         "checks": 1,
-        "elapsed_s": 0.001088292
+        "elapsed_s": 0.000964375
       },
       {
         "kind": "vacuity",
         "name": "e8",
         "checks": 1,
-        "elapsed_s": 0.001775958
+        "elapsed_s": 0.000952959
       },
       {
         "kind": "vacuity",
         "name": "next_can",
         "checks": 2,
-        "elapsed_s": 0.002205667
+        "elapsed_s": 0.0025652089999999997
       },
       {
         "kind": "vacuity",
         "name": "next_roll",
         "checks": 2,
-        "elapsed_s": 0.0020400410000000003
+        "elapsed_s": 0.0022174589999999997
       },
       {
         "kind": "vacuity",
         "name": "next_stop",
         "checks": 2,
-        "elapsed_s": 0.002094375
+        "elapsed_s": 0.002381167
       },
       {
         "kind": "vacuity",
         "name": "next_wait",
         "checks": 2,
-        "elapsed_s": 0.0021397079999999997
+        "elapsed_s": 0.0025092919999999998
       },
       {
         "kind": "vacuity",
         "name": "orch_dies",
         "checks": 1,
-        "elapsed_s": 0.0013445
+        "elapsed_s": 0.001138542
       },
       {
         "kind": "vacuity",
         "name": "orch_rollover_done",
         "checks": 1,
-        "elapsed_s": 0.001183208
+        "elapsed_s": 0.001219583
       },
       {
         "kind": "vacuity",
         "name": "orch_threshold",
         "checks": 1,
-        "elapsed_s": 0.001185417
+        "elapsed_s": 0.001273916
       },
       {
         "kind": "vacuity",
         "name": "s1",
         "checks": 1,
-        "elapsed_s": 0.00115575
+        "elapsed_s": 0.001008375
       },
       {
         "kind": "vacuity",
         "name": "s10",
         "checks": 1,
-        "elapsed_s": 0.001077375
+        "elapsed_s": 0.00129275
       },
       {
         "kind": "vacuity",
         "name": "s2",
         "checks": 1,
-        "elapsed_s": 0.001047208
+        "elapsed_s": 0.000981125
       },
       {
         "kind": "vacuity",
         "name": "s3",
         "checks": 1,
-        "elapsed_s": 0.001046125
+        "elapsed_s": 0.000964333
       },
       {
         "kind": "vacuity",
         "name": "s4",
         "checks": 1,
-        "elapsed_s": 0.001096292
+        "elapsed_s": 0.000944792
       },
       {
         "kind": "vacuity",
         "name": "s5",
         "checks": 1,
-        "elapsed_s": 0.001365625
+        "elapsed_s": 0.001019375
       },
       {
         "kind": "vacuity",
         "name": "s6_done",
         "checks": 2,
-        "elapsed_s": 0.002036
+        "elapsed_s": 0.002679
       },
       {
         "kind": "vacuity",
         "name": "s6_reconcile",
         "checks": 2,
-        "elapsed_s": 0.00208225
+        "elapsed_s": 0.002063834
       },
       {
         "kind": "vacuity",
         "name": "s6_resume",
         "checks": 2,
-        "elapsed_s": 0.0021617909999999997
+        "elapsed_s": 0.002111916
       },
       {
         "kind": "vacuity",
         "name": "s7",
         "checks": 1,
-        "elapsed_s": 0.00099925
+        "elapsed_s": 0.001356792
       },
       {
         "kind": "vacuity",
         "name": "s8_done",
         "checks": 2,
-        "elapsed_s": 0.002445375
+        "elapsed_s": 0.002346667
       },
       {
         "kind": "vacuity",
         "name": "s8_item",
         "checks": 2,
-        "elapsed_s": 0.0024514999999999997
+        "elapsed_s": 0.002371791
       },
       {
         "kind": "vacuity",
         "name": "s9",
         "checks": 1,
-        "elapsed_s": 0.001147583
+        "elapsed_s": 0.001169542
       },
       {
         "kind": "vacuity",
         "name": "session",
         "checks": 1,
-        "elapsed_s": 0.001952
+        "elapsed_s": 0.003082125
       },
       {
         "kind": "vacuity",
         "name": "set_flag",
         "checks": 1,
-        "elapsed_s": 0.001014958
+        "elapsed_s": 0.001270583
       },
       {
         "kind": "vacuity",
         "name": "start",
         "checks": 1,
-        "elapsed_s": 0.00140525
+        "elapsed_s": 0.000946333
       },
       {
         "kind": "vacuity",
         "name": "tick_notify",
         "checks": 3,
-        "elapsed_s": 0.0033644169999999998
+        "elapsed_s": 0.0034679999999999997
       }
     ]
   },

@@ -157,7 +157,7 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_trig_on_s9, P_trig_off_e7, P_trig_running, P_collector_with_trigger | Appendix A S9, E7, away; O8 | proved |
 | P_e3_exit, P_e3_timeout_only_unstopped | Appendix A E3 | proved |
 | P_away_skips_e5, P_shutdown_end, P_away_state | Appendix A away mode | proved |
-| P_s6_exit (return -> running, day start -> S7), P_s6_no_record, P_s6_complete (a stopped worker left by S6 was reported after three failures) | Appendix A S6, return | proved |
+| P_s6_exit (return -> running, day start -> S7), P_s6_no_record, P_s6_complete (a stopped worker left by S6 was reported after three failures), P_s6_reconciled (S6 does not finish while an active session is absent) | Appendix A S6, return | proved |
 | P_s6_reported_after_three: in S6 a stopped worker is given up only with three failures; P_s6_fresh: S2 resets the failure count and reports | Appendix A S2, S6 | proved |
 | P_handoff_written_e6, P_handoff_consumed_s8, P_handoff_before_s9 | Appendix A E6, S8; K, R12 | proved |
 | P_no_midday_rollover, P_rpend_consumed, P_rpend_set, P_s7_consumes_rpend (S7 and an allowed rollover clear the pending rollover) | 3.2 Orchestrator, O2, S7 | proved |
@@ -226,7 +226,7 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 | `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10, after completing the operation contracts C_* (every operation, precondition and effect) | 1062 (all) | 844 | 79.5 % (with the first contracts 71.8 %; before the contracts 57.3 %; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 (after the outcome contracts) | 442 (all) | 404 | 91.4 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | external catalog (below), 1021 mutants (1013 before `env_answers`; 840 before the operation ghost) covering every action and every definition guards read; 1000 judged | 1000 | 891 | 89.1 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | external catalog (below), 1021 mutants (1013 before `env_answers`; 840 before the operation ghost) covering every action and every definition guards read; 1000 judged | 1000 | 899 | 89.9 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` checks invariants, `trans`, reachables and `leadsTo` of the
 mutated model; deadlocks are only warnings, so a mutant that disables a step
@@ -365,6 +365,32 @@ removals now die by `P_op_e6`, the rollover `ctx` mutants by
 `P_op_roll_fresh`, `e1`'s `nt` removal by `P_op_e1`, `env`'s `OEnvAnswers`
 record by `P_op_env_answers`.
 
+**Round 9: every survivor class on every reaching variant.** A review found
+two survivors whose class was wrong because they had been judged on too few
+variants: m883 (`s6_done` waiting for `ad != Working` instead of `ad !=
+Absent`) let S6 finish while an active session was absent, skipping its
+reconciliation; m716 (`s1` moved into S2) fires on the return path, where S2
+is entered by `begin_return`, and breaks `P_step_table`. The property
+`P_s6_reconciled` (S6 does not finish while an active session is absent) was
+added. Round 9 (`round9/plan9.py`, variants in `round9/`, rebuilt from the
+current model) re-judged every survivor classed subset, env-subset or
+equivalent, plus m716 and m883 (41 mutants), on every one-worker variant
+whose baseline reaches the mutated action (for a definition: an action that
+reads it), including the away / return path: 155 runs on the depth-8 running,
+E3, E5, off, S6 and away variants (the depth-6 running variant was skipped:
+it starts in the same state as the depth-8 one and reaches less). 8 died:
+m883 (`P_s6_reconciled`), m716 (`P_step_table`, away variant), m75 (tick only
+for work CAN; `R_worker_rollover`), m408 (`begin_away` keeping a stale `ret`;
+`AUX_ret`, an induction helper: no guard reads `ret` outside S6), and the
+four phase-guard moves of `e5`, `e6`, `e7`, `start` (stalls, killed by
+reachables on the E3 variant, so the subset reading was right but they are
+now counted as killed). The remaining 33 kept their class; each claim was
+re-checked against the judgment on every reaching variant. Two arguments were
+corrected: `s1` is no longer in the "reached only through the step itself"
+rule, and the `e2_notify` `not` removal is "never enabled" (a repeated notify
+would break `P_op_e2_notify`), not "fewer notifies". The final table is
+`round9/merged-final.json` (`combine.py merge8`, newest judgment wins).
+
 **Survivors, explained** (per mutant in the raw files):
 
 - `task.fsl` (218, after completing the operation contracts), classified by
@@ -407,7 +433,7 @@ record by `P_op_env_answers`.
   retrying the LLM, a Jev Mid score retrying Jev) now die by `D_op_llm` /
   `D_op_jev`; their old justification relied on fairness of the outcome and
   is withdrawn.
-- `lifecycle.fsl` (109, final table `round8/merged-final.json`; each with its
+- `lifecycle.fsl` (101, final table `round9/merged-final.json`; each with its
   argument in `results/mutation/lifecycle-mutation-summary.txt`): 31
   liveness-only (only a `fair` is removed; no transition is added; fairness is
   scheduling only, no outcome depends on it), 29 ghost-only (writes of
@@ -416,16 +442,21 @@ record by `P_op_env_answers`.
   reachables, `low` only the operation contracts and is always 0 with one
   worker), 16 env-subset (restricts a never-fair environment action: `env`
   no longer changes `ctx`, `env_answers` no longer changes `items`, `orch_dies`
-  in fewer phases), 17 subset (a guard becomes stricter or unsatisfiable under
-  a proved invariant, or a step is disabled: a stall, never a step outside
-  its phase, which `P_step_table` forbids), 8 equivalent (argued from proved
-  invariants), 7 init-reachable, 1 allowed (a stale last action after a
-  resume; E3 checks the STOP's kind). Sweep result: no justification excuses
-  a wrong outcome by fairness or liveness (stalls are missing progress, which
-  the bounded `leadsTo` properties check outside the mutation runs), and no
-  survivor performs an operation or reaches a step outside its stated
-  contract. Judgments taken from earlier rounds used that round's variants
-  and properties, so for those mutants the kill rate is a lower bound.
+  in fewer phases), 10 subset (a guard becomes stricter, or unsatisfiable
+  under a proved invariant: a stall or a step that is never enabled), 7
+  equivalent (argued from proved invariants), 7 init-reachable, 1 allowed (a
+  stale last action after a resume; E3 checks the STOP's kind). Every
+  subset, env-subset and equivalent survivor was judged on every one-worker
+  variant that reaches its action (round 9). Sweep result: no justification
+  excuses a wrong outcome by fairness or liveness (stalls are missing
+  progress, which the bounded `leadsTo` properties check outside the
+  mutation runs), and no remaining survivor performs an operation or reaches
+  a step outside its stated contract on any one-worker variant. The earlier
+  form of this claim (round 8) was wrong for m883 and m716, which had been
+  judged on too few variants; both now die. Two-worker behaviour (the
+  `forall` guards of `e2_done`, `s6_done`) is still judged with one worker
+  only. Judgments of the other classes taken from earlier rounds used that
+  round's variants and properties, so the kill rate is a lower bound.
 
 ## Known limits and abstractions
 
@@ -486,21 +517,23 @@ reach a step the spec forbids. It is complete; nothing from it remains open.
   state-trace subsets in `receive`). 93.6 % killed.
 - lifecycle: the resume outcome (`rok[w]`) and the handoff items (`items`) are
   environment state set by the never-fair `env_answers`; `s6_resume` and `e6`
-  are fair as scheduling only. The sweep added `P_op_e1`, `P_op_roll_fresh`
-  and `P_op_env_answers`. check, induction and depth 32 pass. Only `trans`
-  properties were added since the liveness runs (re-run on regenerated
-  variants when `env_answers` was introduced), so the model's behaviour and
-  the liveness results are unchanged; the variant copies in
-  `results/variants/` predate the three new `trans` properties. Mutation
-  round 8: 89.1 % killed (891 of 1000 judged); the 109 survivors are
-  liveness-only (31, `fair` removals), ghost-only (29), env-subset (16),
-  subset (17), equivalent (8), init-reachable (7) and allowed (1).
+  are fair as scheduling only. The sweep added `P_op_e1`, `P_op_roll_fresh`,
+  `P_op_env_answers` and (round 9) `P_s6_reconciled`. check, induction and
+  depth 32 pass. Only `trans` properties were added since the liveness runs
+  (re-run on regenerated variants when `env_answers` was introduced), so the
+  model's behaviour and the liveness results are unchanged; the variant
+  copies in `results/variants/` predate the four new `trans` properties.
+  Mutation after round 9: 89.9 % killed (899 of 1000 judged); the 101
+  survivors are liveness-only (31, `fair` removals), ghost-only (29),
+  env-subset (16), subset (10), equivalent (7), init-reachable (7) and
+  allowed (1).
 
 Known gaps of the mutation judgments (not open work of this round): the
 lifecycle mutants were judged on one-worker variants only (the two-worker
-variants were not run within the time budget), round 8 judged each mutant on
-one or two variants, and judgments carried over from earlier rounds used
-that round's properties, so the lifecycle kill rate is a lower bound.
+variants were not run within the time budget), the liveness-only, ghost-only,
+init-reachable and allowed survivors and most killed mutants keep judgments
+from earlier rounds (on fewer variants, with that round's properties), so the
+lifecycle kill rate is a lower bound.
 
 ## Defects
 

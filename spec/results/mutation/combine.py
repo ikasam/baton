@@ -4,7 +4,8 @@
 usage: combine.py plan  OUTDIR   -> per-variant id files (catalog3 ids) to re-judge
        combine.py merge OUT_JSON -> final judgment per catalog3 mutant
        combine.py merge4 OUT_JSON / merge8 OUT_JSON -> final table over
-                                   catalog4 (round 7) / catalog5 (round 8)
+                                   catalog4 (round 7) / catalog5 (rounds 8-9;
+                                   final: round9/merged-final.json)
 
 A mutant is identified across catalogs by (owner, op, old, new). The final
 judgment of a mutant is the newest valid one: the re-judgment of this round,
@@ -130,10 +131,13 @@ def merge8(out):
     v3, v4, v5 = rnd("round3", by3), rnd("round4", by3), rnd("round5", by3)
     v6, v7 = rnd("round6", cat4), rnd("round7", cat4)
     v8 = rnd("round8", {x["id"]: x for x in cat5})
+    # round 9 re-judged the survivors classed subset / env-subset / equivalent
+    # on every one-worker variant that reaches the mutated action
+    v9 = rnd("round9", {x["id"]: x for x in cat5})
     final, src = {}, {}
     for m in cat5:
         s = sig(m)
-        for name, table in (("round 8", v8), ("round 7", v7), ("round 6", v6), ("round 5", v5), ("round 4", v4), ("round 3", v3), ("rerun", v2), ("first run", v1)):
+        for name, table in (("round 9", v9), ("round 8", v8), ("round 7", v7), ("round 6", v6), ("round 5", v5), ("round 4", v4), ("round 3", v3), ("rerun", v2), ("first run", v1)):
             if s in table:
                 final[m["id"]] = dict(table[s]); src[m["id"]] = name
                 break

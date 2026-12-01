@@ -597,6 +597,9 @@ spec Lifecycle {
   // stopped worker is left unprocessed.
   invariant P_s6_no_record { phase == S6 => not anyRec() }
   trans P_s6_complete { (old(phase) == S6 and phase != S6) => (forall w: W { old(l6[w]) == Stopped => (old(done6[w]) and old(tries[w]) == 3) }) }
+  // S6 does not finish while an active session is absent: it is reconciled
+  // (marked stopped, then resumed or reported) first.
+  trans P_s6_reconciled { (old(phase) == S6 and phase != S6) => (forall w: W { old(l6[w]) == Active => old(ad[w]) != Absent }) }
   // S6 reports (gives up on) a stopped worker only after three failed attempts.
   invariant P_s6_reported_after_three { forall w: W { (phase == S6 and l6[w] == Stopped and done6[w]) => tries[w] == 3 } }
   // Handoff (K, R12): written only at E6, consumed only at S8, and none is

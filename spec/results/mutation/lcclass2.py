@@ -39,7 +39,7 @@ RULES = [
     ("e2_notify", "enum_swap:E2->E3", None, "subset", "in E3 every idle active worker already has sr (it reached STOP under this record), so the moved notify is never enabled"),
     ("e2_notify", "eq_flip", "l6[w] == Active", "subset", "a stopped worker is absent (P_stopped_absent), so the guard is unsatisfiable"),
     ("e2_notify", "enum_swap:Active->Stopped", None, "subset", "a stopped worker is absent, so the guard is unsatisfiable"),
-    ("e2_notify", "not_remove", None, "subset", "notify only already-notified workers: fewer notifies"),
+    ("e2_notify", "not_remove", None, "subset", "the guard now asks for an already-notified worker: never enabled (an idle active worker notified under this record already got STOP <k>, so sr blocks it; a repeated notify would also violate P_op_e2_notify), judged on every variant that reaches E2"),
     ("e2_notify", None, "nt[w] = true", "equivalent", "sr already keeps a worker that got STOP from a second notify, so nt is redundant"),
     ("e2_notify", "assignment_remove", "turn[w] = AtNext", "equivalent", "an idle worker's turn is always AtNext already"),
     ("e2_done", "andor_swap", None, "subset", "E2 waits for a stricter condition: fewer transitions"),
@@ -51,7 +51,6 @@ RULES = [
     ("e8", "enum_swap:E8->E7", None, "subsumed", "E7 -> off with the same state already happens through orch_dies (de_done is a ghost)"),
     ("e6", None, "ho = ho or items", "env-subset", "items is a free choice: writing no handoff is already possible"),
     ("s6_resume", "assignment_remove", "last[w] =", "allowed", "a stale last action survives a resume; E3 checks the STOP's kind, not its record instance, so the spec allows treating it as STOP <k> (and the worker is idle anyway)"),
-    ("s6_done", "enum_swap:Absent->Working", None, "subset", "s6_done waits for a stricter condition"),
     ("s8_item", "requires_remove", None, "equivalent", "consuming a handoff item when there is none changes nothing"),
     ("orch_rollover_done", None, "phase = Running", "subset", "the rollover never completes: a stall"),
 ]
@@ -73,7 +72,9 @@ def classify(m):
         if "E7->E8" in op:
             return "subsumed", "orch_dies in E8 has the same state effect as e8 (de_done is a ghost)"
         return "env-subset", "restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire"
-    if owner in ("e5", "e6", "e7", "e8", "start", "s1") and (op.startswith("enum_swap") or op == "assignment_remove"):
+    # not s1: S2 is also entered by begin_return (m716 moved s1 into S2 and
+    # died by P_step_table on the away variant)
+    if owner in ("e5", "e6", "e7", "e8", "start") and (op.startswith("enum_swap") or op == "assignment_remove"):
         return "subset", "the step is disabled (the phase its guard now names is reached only through the step itself): a stall, no new phase change; firing outside its own phase would violate P_step_table"
     return "review", "not yet justified"
 

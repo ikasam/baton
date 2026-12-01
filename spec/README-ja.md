@@ -156,7 +156,7 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_trig_on_s9、P_trig_off_e7、P_trig_running、P_collector_with_trigger | 付録 A S9、E7、away、O8 | proved |
 | P_e3_exit、P_e3_timeout_only_unstopped | 付録 A E3 | proved |
 | P_away_skips_e5、P_shutdown_end、P_away_state | 付録 A away mode | proved |
-| P_s6_exit (return -> running、day start -> S7)、P_s6_no_record、P_s6_complete (S6 が stopped のまま残す worker は 3 回失敗して REPORT されたもの) | 付録 A S6、return | proved |
+| P_s6_exit (return -> running、day start -> S7)、P_s6_no_record、P_s6_complete (S6 が stopped のまま残す worker は 3 回失敗して REPORT されたもの)、P_s6_reconciled (active な session が absent のあいだは S6 を終えない) | 付録 A S6、return | proved |
 | P_s6_reported_after_three: S6 が stopped の worker をあきらめるのは失敗 3 回のときだけ。P_s6_fresh: S2 が失敗回数と REPORT をリセットする | 付録 A S2、S6 | proved |
 | P_handoff_written_e6、P_handoff_consumed_s8、P_handoff_before_s9 | 付録 A E6、S8、K、R12 | proved |
 | P_no_midday_rollover、P_rpend_consumed、P_rpend_set、P_s7_consumes_rpend (S7 と allowed での rollover が保留中の rollover を消す) | 3.2 Orchestrator、O2、S7 | proved |
@@ -221,7 +221,7 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 | `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10。操作の契約 C_* を完成させた後 (すべての操作の前提と効果) | 1062 (全数) | 844 | 79.5 % (最初の契約では 71.8 %、契約の前は 57.3 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 (結果の契約の後) | 442 (全数) | 404 | 91.4 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 1021 個 (`env_answers` の前は 1013 個、操作の ghost の前は 840 個) のうち 1000 個を判定 | 1000 | 891 | 89.1 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 1021 個 (`env_answers` の前は 1013 個、操作の ghost の前は 840 個) のうち 1000 個を判定 | 1000 | 899 | 89.9 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` は変異後のモデルの invariant、`trans`、reachable、`leadsTo` を
 検査する。deadlock は警告にとどまるので、ステップを無効にする mutant を殺せるのは
@@ -340,6 +340,28 @@ m631 (`running` に移した `e6`) は死に、m448 は残る (部分集合)。`
 `P_op_roll_fresh` で、`e1` の `nt` の削除は `P_op_e1` で、`env` の `OEnvAnswers` の記録は
 `P_op_env_answers` で死ぬ。
 
+**第 9 回: すべての生き残りの分類を、届くすべての variant で。** レビューで、判定した
+variant が少なすぎたため分類が誤っていた生き残りが 2 つ見つかった: m883 (`s6_done` が
+`ad != Absent` ではなく `ad != Working` を待つ) は active な session が absent のまま
+S6 を終え、その reconcile を飛ばした。m716 (`s1` を S2 に移す) は、S2 に
+`begin_return` で入る return の経路で動き、`P_step_table` を破る。性質
+`P_s6_reconciled` (active な session が absent のあいだは S6 を終えない) を足した。
+第 9 回 (`round9/plan9.py`、variant は `round9/`、現在のモデルから作り直したもの) は、
+部分集合、環境の部分集合、等価に分類した生き残りすべてと m716、m883 (41 個) を、
+baseline が変異した action に届く (定義なら、それを読む action に届く) worker 1 つの
+すべての variant で再判定した。away / return の経路も含む: 深さ 8 の running、E3、E5、
+off、S6、away の variant で 155 回 (深さ 6 の running は飛ばした: 深さ 8 のものと同じ
+状態から始まり、届く範囲が狭い)。8 個が死んだ: m883 (`P_s6_reconciled`)、m716
+(`P_step_table`、away の variant)、m75 (tick が作業の CAN にだけ反応する。
+`R_worker_rollover`)、m408 (`begin_away` が古い `ret` を残す。`AUX_ret`。帰納法の補助で、
+S6 の外で `ret` を読む guard はない)、`e5`、`e6`、`e7`、`start` の phase の guard を
+動かした 4 個 (停滞で、E3 の variant の reachable で殺される。部分集合という読みは
+正しかったが、今は killed に数える)。残り 33 個は分類が変わらず、各主張を届くすべての
+variant での判定と照らし直した。根拠を 2 つ直した: `s1` は「そのステップ自身を通って
+だけ届く」の規則から外した。`e2_notify` の `not` の削除は「notify が減る」ではなく
+「有効にならない」(2 回目の notify は `P_op_e2_notify` を破る)。最終表は
+`round9/merged-final.json` (`combine.py merge8`、最新の判定を取る)。
+
 **生き残りの説明** (mutant ごとの一覧は生出力):
 
 - `task.fsl` (218、操作の契約を完成させた後): `results/mutation/explain.py`
@@ -373,22 +395,25 @@ m631 (`running` に移した `e6`) は死に、m448 は残る (部分集合)。`
   契約もそれを許す)。レビューの 2 つの mutant (closed set 外の LLM の回答で LLM を
   やり直す、Jev の Mid で Jev をやり直す) は今は `D_op_llm` / `D_op_jev` で死ぬ。
   結果の公平性に頼っていた以前の根拠は取り下げた。
-- `lifecycle.fsl` (109、最終表 `round8/merged-final.json`。それぞれの根拠は
+- `lifecycle.fsl` (101、最終表 `round9/merged-final.json`。それぞれの根拠は
   `results/mutation/lifecycle-mutation-summary.txt`): liveness のみ 31 (`fair` を
   外すだけで遷移は足さない。公平性はスケジュールだけで、どの結果もそれに頼らない)、
   ghost のみ 29 (`woke`、`chg`、`de_done`、`low` の書き込みと `lop` の初期値。どれも
   guard は読まない: `woke` / `chg` は R14 の性質だけ、`de_done` は reachable だけ、
   `low` は操作の契約だけが読み、worker 1 つでは常に 0)、環境の部分集合 16 (fair に
   ならない環境 action を制限する: `env` が `ctx` を変えない、`env_answers` が `items` を
-  変えない、`orch_dies` の phase が減る)、部分集合 17 (guard が厳しくなる、証明済みの
-  invariant のもとで満たせなくなる、またはステップが無効になる: 停滞であり、
-  `P_step_table` が禁じる自分の phase 外のステップにはならない)、等価 8 (証明済みの
-  invariant から論じる)、init 到達可能 7、許容 1 (resume 後に古い最後の action が
-  残る。E3 は STOP の種類を見る)。見直しの結果: 誤った結果を公平性や liveness で
-  言い逃れる根拠はない (停滞は進行の欠如で、mutation の外で深さ上限つきの `leadsTo` が
-  検査する)。述べた契約の外の操作をする、または外のステップに届く生き残りはない。以前の
-  回の判定はその回の variant と性質を使ったので、それらの mutant については kill rate
-  は下限。
+  変えない、`orch_dies` の phase が減る)、部分集合 10 (guard が厳しくなる、または
+  証明済みの invariant のもとで満たせなくなる: 停滞か、有効にならないステップ)、等価 7
+  (証明済みの invariant から論じる)、init 到達可能 7、許容 1 (resume 後に古い最後の
+  action が残る。E3 は STOP の種類を見る)。部分集合、環境の部分集合、等価の生き残りは
+  すべて、その action に届く worker 1 つのすべての variant で判定した (第 9 回)。
+  見直しの結果: 誤った結果を公平性や liveness で言い逃れる根拠はない (停滞は進行の
+  欠如で、mutation の外で深さ上限つきの `leadsTo` が検査する)。worker 1 つのどの
+  variant でも、述べた契約の外の操作をする、または外のステップに届く生き残りは残って
+  いない。この主張の以前の形 (第 8 回) は m883 と m716 について誤りだった (判定した
+  variant が少なすぎた)。2 つとも今は死ぬ。worker 2 つでの振る舞い (`e2_done`、
+  `s6_done` の `forall` の guard) はまだ worker 1 つでだけ判定している。他の分類の、
+  以前の回から引き継いだ判定はその回の variant と性質を使ったので、kill rate は下限。
 
 ## 既知の制限と抽象化
 
@@ -445,19 +470,20 @@ m631 (`running` に移した `e6`) は死に、m448 は残る (部分集合)。`
   部分集合 2 個)。93.6 % が killed。
 - lifecycle: resume の結果 (`rok[w]`) と handoff の項目 (`items`) は、fair に
   ならない `env_answers` が決める環境の状態。`s6_resume` と `e6` はスケジュールと
-  してだけ fair。見直しで `P_op_e1`、`P_op_roll_fresh`、`P_op_env_answers` を足した。
-  check、induction、深さ 32 は通る。liveness の実行 (`env_answers` を入れたときに
-  作り直した variant で再実行) の後に足したのは `trans` の性質だけなので、モデルの
-  振る舞いと liveness の結果は変わらない。`results/variants/` の variant の写しは
-  新しい 3 つの `trans` の性質より前のもの。mutation 第 8 回: 89.1 % が killed
-  (判定 1000 個のうち 891 個)。生き残り 109 個は liveness のみ (31、`fair` の削除)、
-  ghost のみ (29)、環境の部分集合 (16)、部分集合 (17)、等価 (8)、init 到達可能 (7)、
-  許容 (1)。
+  してだけ fair。見直しで `P_op_e1`、`P_op_roll_fresh`、`P_op_env_answers`、
+  (第 9 回) `P_s6_reconciled` を足した。check、induction、深さ 32 は通る。liveness の
+  実行 (`env_answers` を入れたときに作り直した variant で再実行) の後に足したのは
+  `trans` の性質だけなので、モデルの振る舞いと liveness の結果は変わらない。
+  `results/variants/` の variant の写しは新しい 4 つの `trans` の性質より前のもの。
+  第 9 回の後の mutation: 89.9 % が killed (判定 1000 個のうち 899 個)。生き残り 101 個は
+  liveness のみ (31、`fair` の削除)、ghost のみ (29)、環境の部分集合 (16)、部分集合
+  (10)、等価 (7)、init 到達可能 (7)、許容 (1)。
 
 mutation の判定の既知の穴 (この回の残作業ではない): lifecycle の mutant は worker
 1 つの variant でだけ判定した (worker 2 つの variant は時間の予算内で実行しなかった)。
-第 8 回は mutant ごとに variant 1 つか 2 つで判定した。以前の回から引き継いだ判定は
-その回の性質を使った。そのため lifecycle の kill rate は下限。
+liveness のみ、ghost のみ、init 到達可能、許容の生き残りと、killed の多くは以前の回の
+判定 (variant が少なく、その回の性質) を引き継ぐ。そのため lifecycle の kill rate は
+下限。
 
 ## 欠陥
 
