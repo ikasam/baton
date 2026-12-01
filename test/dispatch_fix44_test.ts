@@ -43,6 +43,42 @@ Deno.test("fix44: two dispatches of different tasks to one idle worker are seria
   }
 });
 
+Deno.test("fix44: a create that throws while delivering the bootstrap leaves the worker planned", async () => {
+  const stateDir = await tempDir();
+  try {
+    const registry = new SessionRegistry(`${stateDir}/sessions.json`);
+    const runtime = new FakeRuntime(registry);
+    // like the real adapter: the record is persisted, then the prompt transport throws
+    const create = runtime.create.bind(runtime);
+    runtime.create = async (spec) => {
+      await create(spec);
+      throw new Error("herdr agent prompt transport error");
+    };
+    const store = new FakeStore();
+    const h = harness({
+      stateDir,
+      beadsDir: "/beads-fake",
+      makeStore: (o) => store.forSession(o.session),
+      runtime,
+    });
+    store.add({ id: "t-1" });
+    const n = await h.cli("next", "--as", "orchestrator", "--session", "orch");
+    const line = lastJson(n.lines).commands[0];
+    assertEquals(lastJson(n.lines).kind, "DISPATCH");
+    const r = await h.exec(line);
+    assertEquals(r.code, 1);
+    assertEquals((await registry.get("w-1"))?.state, "planned");
+    assertEquals(store.tasks.get("t-1")!.assignee, "", "the task stays unassigned");
+    // a plain (no --create) dispatch to the unbootstrapped worker is refused
+    runtime.states.set("h-w-1", "idle");
+    const plain = await h.cli("dispatch", "t-1", "--to", "w-1");
+    assertEquals(plain.code, 1);
+    assertEquals(store.tasks.get("t-1")!.assignee, "");
+  } finally {
+    await Deno.remove(stateDir, { recursive: true });
+  }
+});
+
 Deno.test("fix44: a stop active after the DISPATCH was printed blocks create and handoff", async () => {
   const stateDir = await tempDir();
   try {

@@ -285,6 +285,17 @@ async function runDispatchLocked(
         });
       }
     } catch (e) {
+      // A create that threw while delivering the bootstrap (a transport error) may have left the
+      // record the adapter wrote before the prompt: the worker then never saw its session name
+      // and dirs. A session this call newly created, or one already `planned`, is marked
+      // `planned` so only the --create line (which re-delivers) can reuse it. A failure after
+      // create returned (`created`) is not a delivery failure and is left alone.
+      if (!created && (!rec || rec.state === "planned")) {
+        try {
+          const cur = await deps.registry.get(a.to);
+          if (cur) await deps.registry.upsert({ ...cur, role: "worker", state: "planned" });
+        } catch { /* the failure below is what the caller needs */ }
+      }
       await logExec(deps, a, false, `create failed: ${msg(e)}`);
       return fail(`dispatch: creating session ${a.to} failed: ${msg(e)}; nothing else changed`);
     }
