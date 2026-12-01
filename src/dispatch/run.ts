@@ -8,7 +8,7 @@ import { acquireDirLock, type LockOptions } from "../log/lock.ts";
 import type { SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
-import { epicOf, ineligibleReason, validId } from "./decide.ts";
+import { epicOf, ineligibleReason, isLiveRuntime, validId } from "./decide.ts";
 import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
 import {
   dispatchCommand,
@@ -26,6 +26,8 @@ export interface RunDispatchDeps extends NotifyDeps {
   registry: {
     get(id: string): Promise<SessionRecord | null>;
     upsert(rec: SessionRecord): Promise<void>;
+    /** All registered sessions (the capacity count); absent in a build without it. */
+    list?(): Promise<SessionRecord[]>;
   };
   makeStore(session: string): TaskStore;
   readStop(): Promise<StopReason | undefined>;
@@ -58,6 +60,15 @@ export interface RunDispatchResult {
 }
 
 const msg = (e: unknown) => e instanceof Error ? e.message : String(e);
+/** The runtime state of a session; an unreadable one is `unknown` (counts as live). */
+async function currentRuntime(deps: RunDispatchDeps, r: SessionRecord) {
+  if (!deps.runtime) return "unknown" as const;
+  try {
+    return await deps.runtime.state(r.handle);
+  } catch {
+    return "unknown" as const;
+  }
+}
 /** A lifecycle state dispatch bookkeeping never overwrites. */
 const isTerminalState = (s: string) => s === "stopped" || s === "retired" || s === "retiring";
 
@@ -231,6 +242,32 @@ async function runDispatchLocked(
     }
   } else if (!a.create) {
     return fail(`dispatch: ${a.to} is not a registered worker session`);
+  }
+
+  // Capacity (policy maxWorkers) is counted again under the lock before a session is created
+  // or a gone one replaced: the cap may have been lowered, or other workers may have filled it,
+  // since the line was printed. Reusing an already-live worker needs no free slot.
+  if (a.create && deps.registry.list) {
+    const policy = await readPolicy(deps.stateDir, deps.read);
+    const rt = rec ? await currentRuntime(deps, rec) : "absent";
+    const needsSlot = !rec || rt === "absent" || rt === "exited";
+    if (needsSlot) {
+      let live = 0;
+      try {
+        for (const r of await deps.registry.list()) {
+          if (r.role !== "worker" || r.id === a.to || isTerminalState(r.state)) continue;
+          if (isLiveRuntime(await currentRuntime(deps, r))) live++;
+        }
+      } catch (e) {
+        return fail(`dispatch: the live workers could not be counted (${msg(e)}); nothing written`);
+      }
+      if (live >= policy.maxWorkers) {
+        return fail(
+          `dispatch: ${live} live workers already (limit ${policy.maxWorkers}); ${a.to} is not ` +
+            `created and ${a.task} is not dispatched; nothing written`,
+        );
+      }
+    }
   }
 
   // (a) create the worker session. A failure here leaves nothing written.

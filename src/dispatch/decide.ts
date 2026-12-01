@@ -71,6 +71,9 @@ const LIVE: ReadonlySet<WorkerSlot["runtime"]> = new Set([
   "unknown",
 ]);
 
+/** Does this runtime state occupy a worker slot? (`unknown` counts: never assume it is free.) */
+export const isLiveRuntime = (r: WorkerSlot["runtime"]): boolean => LIVE.has(r);
+
 /** The next `w-<n>` session id: one past the highest in L6, any state. */
 export function nextWorkerId(workers: { id: string }[]): string {
   let max = 0;

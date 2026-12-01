@@ -148,6 +148,24 @@ Deno.test("fix44: concurrent dispatches to two workers cannot both take the last
   }
 });
 
+Deno.test("fix44: --create is refused when the worker cap is reached; reuse of a live worker is not", async () => {
+  const s = await epicSetup(0);
+  try {
+    await Deno.writeTextFile(`${s.stateDir}/dispatch-policy.json`, '{"maxWorkers":2}');
+    // w-1 and w-2 are live (idle) = at capacity
+    const create = ["--create", "--model", "sonnet", "--cwd", "/w"];
+    const refused = await s.h.cli("dispatch", "t-e.1", "--to", "w-3", ...create);
+    assertEquals(refused.code, 1);
+    assert(refused.errs.join("\n").includes("live workers"), refused.errs.join("\n"));
+    assertEquals(s.store.tasks.get("t-e.1")!.assignee, "");
+    // reuse of an already-live idle worker at capacity is allowed
+    const reuse = await s.h.cli("dispatch", "t-e.1", "--to", "w-1");
+    assertEquals(reuse.code, 0, reuse.errs.join("\n"));
+  } finally {
+    await Deno.remove(s.stateDir, { recursive: true });
+  }
+});
+
 Deno.test("fix44: a stop active after the DISPATCH was printed blocks create and handoff", async () => {
   const stateDir = await tempDir();
   try {
