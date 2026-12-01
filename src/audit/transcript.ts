@@ -19,6 +19,11 @@ export interface ToolUse {
   tool: string;
   /** The `tool_use` block id: stable across replays of the same transcript line. */
   id?: string;
+  /**
+   * Deterministic position in the transcript: `<byte offset of the line>.<block index in it>`.
+   * Identical on every read of the same file, so it identifies an id-less occurrence.
+   */
+  pos?: string;
   /** Bash command text; undefined for other tools. */
   command?: string;
 }
@@ -144,9 +149,10 @@ export function parseObject(o: Obj, out: ParsedLines): void {
 }
 
 /** Parse complete JSONL lines. */
-export function parseLines(lines: string[]): ParsedLines {
+export function parseLines(lines: string[], lineOffsets?: number[]): ParsedLines {
   const out: ParsedLines = { toolUses: [], turns: [], malformed: 0 };
-  for (const line of lines) {
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
     if (line.trim() === "") continue;
     let o: unknown;
     try {
@@ -159,7 +165,14 @@ export function parseLines(lines: string[]): ParsedLines {
       out.malformed++;
       continue;
     }
+    const before = out.toolUses.length;
     parseObject(o, out);
+    const off = lineOffsets?.[li];
+    if (off !== undefined) {
+      for (let i = before; i < out.toolUses.length; i++) {
+        out.toolUses[i].pos = `${off}.${i - before}`;
+      }
+    }
   }
   return out;
 }
@@ -202,7 +215,14 @@ export async function readTranscript(path: string, offset: number): Promise<Read
       }
     } catch { /* a torn line: wait for the rest */ }
   }
-  return { ...parseLines(lines), offset: offset + consumed, restarted };
+  const enc = new TextEncoder();
+  const lineOffsets: number[] = [];
+  let at = offset;
+  for (const l of lines) {
+    lineOffsets.push(at);
+    at += enc.encode(l).length + 1;
+  }
+  return { ...parseLines(lines, lineOffsets), offset: offset + consumed, restarted };
 }
 
 /**

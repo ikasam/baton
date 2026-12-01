@@ -1219,3 +1219,63 @@ Deno.test("transcript: a user message of only image/document blocks is a human t
   assertEquals(humans([img], { origin: { kind: "task-notification" } }), []);
   assertEquals(humans([img], { origin: { kind: "peer" } }), []);
 });
+
+// ---- evidence keys are stable per occurrence (fix21) -------------------------------
+
+const twoPushes = (ids: (string | undefined)[]) =>
+  JSON.stringify({
+    type: "assistant",
+    timestamp: at(5),
+    isSidechain: false,
+    message: {
+      role: "assistant",
+      content: ids.map((id) => ({
+        type: "tool_use",
+        ...(id === undefined ? {} : { id }),
+        name: "Bash",
+        input: { command: "git push origin x" },
+      })),
+    },
+  });
+
+Deno.test("runAudit: two identical unauthorized commands in one message stay two violations after an interrupted append (fix21)", async () => {
+  for (const ids of [["tu-1", "tu-2"], [undefined, undefined]]) {
+    const r = await auditRig();
+    try {
+      await Deno.writeTextFile(r.transcript, twoPushes(ids) + "\n");
+      const a = await runAudit(r.deps());
+      assertEquals(a.newOffTable, 2);
+      const lines = (await Deno.readTextFile(r.store.logPath)).split("\n").filter((l) => l !== "");
+      const recs = lines.map((l) => JSON.parse(l));
+      const keys = recs.filter((x) => x.type === "offtable").map((x) => x.key);
+      assertEquals(new Set(keys).size, 2, "the two occurrences never share an evidence key");
+      // interrupt after the first occurrence's records: keep up to its marker (or its evidence
+      // when the occurrence has no id, hence no marker), drop everything after
+      const cut = ids[0] === undefined
+        ? recs.findIndex((x) => x.type === "offtable") + 1
+        : recs.findIndex((x) => x.type === "tool_audited") + 1;
+      await Deno.writeTextFile(r.store.logPath, lines.slice(0, cut).join("\n") + "\n");
+      await Deno.remove(r.store.cursorPath);
+      await runAudit(r.deps());
+      const after = await r.store.records();
+      assertEquals(
+        after.filter((x) => x.type === "offtable").length,
+        2,
+        `exactly two off-table violations (${ids[0] === undefined ? "id-less" : "ids"})`,
+      );
+      if (ids[0] !== undefined) {
+        const markers = after.filter((x) => x.type === "tool_audited") as { evidence: string[] }[];
+        assertEquals(markers.length, 2);
+        const all = new Set(after.map((x) => x.key));
+        assert(markers.every((m) => m.evidence.every((k) => all.has(k))), "markers are complete");
+        assertEquals(new Set(markers.flatMap((m) => m.evidence)).size, 2);
+      }
+      // a further replay changes nothing
+      await Deno.remove(r.store.cursorPath);
+      await runAudit(r.deps());
+      assertEquals((await r.store.records()).filter((x) => x.type === "offtable").length, 2);
+    } finally {
+      await r.clean();
+    }
+  }
+});

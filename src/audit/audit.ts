@@ -495,8 +495,14 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       matched += c.matched;
       unclassified += c.unclassified;
       const evidence: string[] = [];
+      // Evidence keys: the occurrence's stable identity (hashed tool_use id, else its position in
+      // the transcript) plus the segment index. No batch-local counter, so the keys are the same
+      // in the original run and in a replay, and never collide between occurrences.
+      const occId = idHash ?? `pos${tu.pos ?? `t${tu.at}`}`;
+      let cmIdx = 0;
+      let offIdx = 0;
       for (const m of c.consumed) {
-        const key = keyOf("cm", tu.at, await textHash(`${m.action}|${m.line}`));
+        const key = `cm:${s.id}:${occId}:${cmIdx++}`;
         evidence.push(key);
         records.push({
           type: "command_match",
@@ -511,7 +517,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       for (const o of c.offTable) {
         n++;
         const command = await textHash(o.normalized);
-        const key = keyOf("off", tu.at, command);
+        const key = `off:${s.id}:${occId}:${offIdx++}`;
         evidence.push(key);
         records.push({
           type: "offtable",
@@ -527,9 +533,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       // What the classifier could not read is evidence too: persisted with the occurrence, so an
       // interrupted append can never leave a trusted marker without its uncertainty.
       if (c.unclassified > 0) {
-        const key = idHash !== undefined
-          ? `unc:${s.id}:${idHash}`
-          : keyOf("unc", tu.at, await textHash(tu.command ?? ""));
+        const key = `unc:${s.id}:${occId}`;
         evidence.push(key);
         records.push({
           type: "unclassified",
