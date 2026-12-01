@@ -139,7 +139,18 @@ async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<nu
   // re-printing an open one; the open action stays open and `done` for it still works.
   const stop = await readLifecycleStop(dirs.stateDir);
   // Idempotent while an action is open: print the same action again.
-  const open = stop ? null : await log.openAction(session);
+  let open = stop ? null : await log.openAction(session);
+  // An open WORK is re-printed only while its premise holds: the task is still this session's
+  // and in progress. If it was released, taken back, blocked or closed elsewhere, the action is
+  // closed as `superseded` (recorded in L1) so it cannot wedge `next` forever.
+  if (open && open.kind === "WORK") {
+    const t = await storeFor(ctx, dirs, session).getTask(open.task!);
+    const holds = !!t && t.state.status === "InProgress" && t.state.assignee === "AgentA";
+    if (!holds) {
+      await log.done(open.id, "superseded");
+      open = null;
+    }
+  }
   if (open && !isTurnEndKind(open.kind)) {
     print(ctx, dirs, open, true);
     return 0;
