@@ -157,6 +157,28 @@ Deno.test("fix43 (1): a clean dispatch recorded in full is a no-op on retry", as
   }
 });
 
+for (const state of ["stopped", "retired", "retiring"] as const) {
+  Deno.test(`fix43 (1): recovery never resets a worker that became ${state}`, async () => {
+    const s = await setup();
+    try {
+      s.failOnce("l6");
+      assertEquals((await s.dispatch()).code, 1);
+      const rec = (await s.registry.get("w-1"))!;
+      await s.registry.upsert({ ...rec, state });
+      const retry = await s.dispatch();
+      assertEquals(retry.code, 0, retry.err.join("\n"));
+      assertEquals((await s.registry.get("w-1"))!.state, state, "the lifecycle state is kept");
+      // the missing exec was still recorded, exactly once
+      assertEquals(
+        epicDispatchWindow(await s.log.events(), new Date(T0 + 3_600_000), DAY).counts["e-1"],
+        1,
+      );
+    } finally {
+      await s.dispose();
+    }
+  });
+}
+
 // ---- (2) the orchestrator's stall origin ------------------------------------------------
 
 async function orchSetup(kind: "DISPATCH" | "RECEIVE" = "DISPATCH") {

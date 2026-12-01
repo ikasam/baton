@@ -49,6 +49,8 @@ export interface RunDispatchResult {
 }
 
 const msg = (e: unknown) => e instanceof Error ? e.message : String(e);
+/** A lifecycle state dispatch bookkeeping never overwrites. */
+const isTerminalState = (s: string) => s === "stopped" || s === "retired" || s === "retiring";
 
 /** Names that are never worker sessions (the user and the orchestrator). */
 const RESERVED_SESSIONS: ReadonlySet<string> = new Set(["user", "orchestrator", "orch"]);
@@ -89,7 +91,7 @@ export async function runDispatch(
       e.type === "exec" && e.ok && e.session === a.to && e.command === dispatchCommand(a.task, a.to)
     );
     const l6 = await deps.registry.get(a.to);
-    const l6Done = !l6 || l6.state === "working";
+    const l6Done = !l6 || l6.state === "working" || isTerminalState(l6.state);
     if (!execDone || !l6Done) {
       out.push(`ok: ${a.task} is already handed to ${a.to}; completing the missing records`);
     } else {
@@ -299,7 +301,8 @@ async function finishDispatch(
   }
   try {
     const rec = await deps.registry.get(a.to);
-    if (rec && rec.state !== "working") {
+    // A worker stopped, retired or retiring since the handoff keeps that lifecycle state.
+    if (rec && rec.state !== "working" && !isTerminalState(rec.state)) {
       await deps.registry.upsert({ ...rec, role: "worker", state: "working" });
     }
   } catch (e) {
