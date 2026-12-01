@@ -246,7 +246,6 @@ Deno.test("classifier: a write behind a wrapper or an interpreter is classified 
     ["nohup git push &", ["git push"]],
     ["command git push", ["git push"]],
     ["time bd close t-1", ["bd close"]],
-    ["sudo -u x gh pr merge 1", ["gh pr merge"]],
     ["nice -n 5 bd close t-1", ["bd close"]],
     // find -exec runs its payload once per matched file: unclassified, not a write (fix17)
     ["find . -name x -exec bd close {} \\;", []],
@@ -972,5 +971,156 @@ Deno.test("runAudit: unclassified coverage is persisted with the occurrence and 
     assertEquals((await runAudit(r.deps())).unclassified, 1);
   } finally {
     await r.clean();
+  }
+});
+
+// ---- fix18: queued copy persisted at once; xargs allowlist; repeaters ----------------------
+
+Deno.test("runAudit: a human prompt, its attachment and a later identical prompt are two human turns (fix18)", async () => {
+  const r = await auditRig();
+  try {
+    await Deno.writeTextFile(
+      r.transcript,
+      [queued(11, "do something else"), user(12, "do something else")].join("\n") + "\n",
+    );
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 1);
+    const recs = await r.store.records();
+    assertEquals(recs.filter((x) => x.type === "queued_copy").length, 1, "pairing persisted");
+    await Deno.writeTextFile(r.transcript, user(20, "do something else") + "\n", { append: true });
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 1, "the later prompt is genuine");
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("runAudit: a delivered prompt with attachment and copy, then a human prompt with the same text (fix18)", async () => {
+  const r = await auditRig();
+  try {
+    await r.log.delivery({
+      id: "d-1",
+      session: "w1",
+      channel: "notify",
+      text_hash: await textHash("run baton next"),
+      delivered_at: at(10),
+    });
+    await Deno.writeTextFile(
+      r.transcript,
+      [queued(11, "run baton next"), user(12, "run baton next")].join("\n") + "\n",
+    );
+    const a = await runAudit(r.deps());
+    assertEquals([a.deliveriesMatched, a.newHumanTurns], [1, 0]);
+    await Deno.writeTextFile(r.transcript, user(20, "run baton next") + "\n", { append: true });
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 1);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("runAudit: one batch with attachment 11, copy 12 and prompt 20 counts the prompt (fix18)", async () => {
+  const r = await auditRig();
+  try {
+    await Deno.writeTextFile(
+      r.transcript,
+      [queued(11, "same text"), user(12, "same text"), user(20, "same text")].join("\n") + "\n",
+    );
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 2);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("classifier: xargs payloads pass only for a tiny allowlist (fix18)", () => {
+  const kinds = (c: string) => analyzeCommand(c).map((s) => s.cls.kind);
+  for (
+    const c of [
+      "printf 'newbranch\\n' | xargs git branch",
+      "ls | xargs git branch -d",
+      "ls | xargs gh pr close",
+      "ls | xargs bd close",
+      "ls | xargs herdr pane close",
+      "ls | xargs deno test",
+      "ls | xargs sed -i s/a/b/",
+      "ls | xargs find . -delete",
+      "ls | xargs mytool",
+      "ls | xargs grep -o foo",
+      "ls | xargs cat --output=x",
+    ]
+  ) {
+    assert(kinds(c).includes("unclassified"), c);
+  }
+  for (
+    const c of [
+      "ls | xargs echo",
+      "ls | xargs printf '%s\\n'",
+      "ls | xargs -n1 cat",
+      "ls | xargs wc -l",
+      "ls | xargs head -n 1",
+      "ls | xargs tail -n 1",
+      "ls | xargs grep foo",
+      "ls | xargs rg foo",
+      "ls | xargs stat",
+      "ls | xargs file",
+      "ls | xargs basename",
+      "ls | xargs dirname",
+      "ls | xargs realpath",
+      "ls | xargs test -e",
+    ]
+  ) {
+    assert(!kinds(c).includes("unclassified"), c);
+    assert(!kinds(c).includes("state_changing"), c);
+  }
+});
+
+Deno.test("classifier: repeaters make a non-read-only payload unclassified (fix18)", () => {
+  const actions = [act("a-1", 10, ["git push origin main"])];
+  for (
+    const c of [
+      "watch -n 1 git push origin main",
+      "watch --interval 2 git push origin main",
+      "watch 'git push origin main'",
+      "repeat 3 git push origin main",
+      "ls | entr git push origin main",
+      "ls | entr -r git push origin main",
+      "yes | git push origin main",
+      "echo git push | at now",
+      "batch",
+      "crontab -",
+      "fswatch -o . | xargs -n1 git push",
+      "systemd-run git push origin main",
+      "parallel git push ::: a b",
+      "sudo git push origin main",
+      "sudo -n git push origin main",
+      "doas git push origin main",
+      "su -c 'git push origin main'",
+    ]
+  ) {
+    const res = auditCommand(tu(20, c), actions);
+    assertEquals(
+      [res.consumed.length, res.matched, res.offTable.length],
+      [0, 0, 0],
+      `${c}: consumes nothing`,
+    );
+    assert(res.unclassified > 0, c);
+  }
+  // read-only payloads stay read-only
+  for (const c of ["watch -n 1 git status", "watch ls -l", "repeat 2 echo hi"]) {
+    const k = analyzeCommand(c).map((s) => s.cls.kind);
+    assert(!k.includes("unclassified") && !k.includes("state_changing"), c);
+  }
+  // transparent single-execution wrappers stay transparent
+  for (
+    const c of [
+      "env A=1 git push origin main",
+      "nice -n 5 git push origin main",
+      "nohup git push origin main",
+      "time git push origin main",
+      "timeout 9 git push origin main",
+      "command git push origin main",
+      "stdbuf -oL git push origin main",
+      "ionice -c 3 git push origin main",
+    ]
+  ) {
+    const res = auditCommand(tu(20, c), actions);
+    assertEquals([res.consumed.length, res.unclassified], [1, 0], c);
   }
 });

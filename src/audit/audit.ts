@@ -616,21 +616,40 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       ...prov.matched.map((m) => ({ turn: m.turn, delivery: m.delivery })),
       ...prov.human.map((turn) => ({ turn })),
     ];
-    for (const u of userLines) {
-      if (u.turn.source !== "user") continue;
-      for (const a of hashed) {
-        if (a.source !== "queued_command" || a.harness !== null || kept.has(a)) continue;
-        if (a.hash !== u.turn.hash) continue;
-        if (Math.abs(Date.parse(a.at) - Date.parse(u.turn.at)) > QUEUE_DEDUPE_MS) continue;
-        records.push({
-          type: "queued_turn",
-          key: keyOf("q", a.at, a.hash),
-          session: s.id,
-          at: a.at,
-          text_hash: a.hash,
-          ...(u.delivery === undefined ? {} : { delivery: u.delivery }),
-        });
+    // Each attachment pairs with exactly one user line (the nearest unpaired one) and the pairing
+    // is persisted at once as a queued_copy, so a later genuine prompt with the same text is not
+    // taken for another copy of it.
+    const paired = new Set<HashedTurn>();
+    for (const a of hashed) {
+      if (a.source !== "queued_command" || a.harness !== null || kept.has(a)) continue;
+      let best: { turn: HashedTurn; delivery?: string } | undefined;
+      let bestD = Infinity;
+      for (const u of userLines) {
+        if (u.turn.source !== "user" || paired.has(u.turn) || a.hash !== u.turn.hash) continue;
+        const d = Math.abs(Date.parse(a.at) - Date.parse(u.turn.at));
+        if (d > QUEUE_DEDUPE_MS || d >= bestD) continue;
+        best = u;
+        bestD = d;
       }
+      if (!best) continue;
+      paired.add(best.turn);
+      const qkey = keyOf("q", a.at, a.hash);
+      records.push({
+        type: "queued_turn",
+        key: qkey,
+        session: s.id,
+        at: a.at,
+        text_hash: a.hash,
+        ...(best.delivery === undefined ? {} : { delivery: best.delivery }),
+      });
+      records.push({
+        type: "queued_copy",
+        key: `qc:${qkey}`,
+        session: s.id,
+        queued: qkey,
+        turn_at: best.turn.at,
+      });
+      consumedQueued.add(qkey);
     }
     for (const t of prov.human) {
       if (t.source !== "queued_command") continue;

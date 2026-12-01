@@ -335,6 +335,14 @@ const OPAQUE = new Set([
   "unshare",
   "systemd-run",
   "runuser",
+  // deferred or re-run elsewhere / later: one authorization never covers the payload
+  "at",
+  "batch",
+  "crontab",
+  "fswatch",
+  // privilege change: the payload is not what this session was authorized to run
+  "sudo",
+  "doas",
   "source",
   ".",
   "case",
@@ -446,6 +454,53 @@ const XARGS_VALUE: ReadonlySet<string> = new Set([
   "--arg-file",
 ]);
 
+/** Programs whose extra stdin arguments cannot change what they do. */
+const XARGS_SAFE: ReadonlySet<string> = new Set([
+  "echo",
+  "printf",
+  "cat",
+  "ls",
+  "wc",
+  "head",
+  "tail",
+  "grep",
+  "rg",
+  "stat",
+  "file",
+  "basename",
+  "dirname",
+  "realpath",
+  "test",
+]);
+const OUTPUT_FLAG = /^(-o|-O|--out(put)?(=.*)?|--outfile(=.*)?)$/;
+
+/** Programs that repeat, delay or re-run their payload. A non-read-only payload is unclassified. */
+const REPEATERS: ReadonlySet<string> = new Set(["watch", "repeat", "entr"]);
+const REPEATER_VALUE: Record<string, ReadonlySet<string>> = {
+  watch: new Set(["-n", "--interval", "-d"]),
+  repeat: new Set(),
+  entr: new Set(),
+};
+
+/** The payload tokens of a repeater (`watch -n 1 CMD`, `repeat 3 CMD`, `entr CMD`). */
+function repeaterPayload(prog: string, toks: Tok[], words: string[]): Tok[] | undefined {
+  let i = 1;
+  if (prog === "repeat") i = 2;
+  else {
+    while (i < words.length) {
+      const x = words[i];
+      if (x === "--") {
+        i++;
+        break;
+      }
+      if (!x.startsWith("-") || x === "-") break;
+      i += REPEATER_VALUE[prog].has(x) ? 2 : 1;
+    }
+  }
+  const rest = toks.slice(i);
+  return rest.length === 0 ? undefined : rest;
+}
+
 function expandCore(raw: Tok[], depth: number): Segment[] {
   const noRedir = dropRedirections(raw);
   const p = peel(noRedir.map((t) => t.text));
@@ -484,9 +539,24 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
     if (OPAQUE.has(base) || SHELLS.has(base) || base === "eval" || base === "xargs") {
       return [opaque("xargs")];
     }
+    // Extra arguments from stdin can change a payload's effect (`git branch` + `newbranch`), so
+    // only programs whose effect cannot depend on added arguments pass, and not with output flags.
+    if (!XARGS_SAFE.has(base) || payload.some((w) => OUTPUT_FLAG.test(w))) {
+      return [opaque("xargs")];
+    }
     const cls = classifyWords(payload);
     if (cls.kind !== "read_only") return [opaque("xargs")];
     return [{ words: payload, normalized: normalizeWords(payload), cls }];
+  }
+  if (REPEATERS.has(prog)) {
+    // Runs its payload over and over (or later, or elsewhere): one authorization never covers it.
+    const rest = repeaterPayload(prog, toks, words);
+    if (rest === undefined) return [opaque(prog)];
+    // `watch 'cmd args'` hands one word to a shell
+    const body = prog === "watch" && rest.length === 1 && /\s/.test(rest[0].text)
+      ? inner(payloadText(rest), depth + 1)
+      : expand(rest, depth + 1);
+    return body.map(repeated);
   }
   const out: Segment[] = [];
   if (prog === "find") {
@@ -521,6 +591,7 @@ export function analyzeCommand(command: string, depth = 0): Segment[] {
   const out: Segment[] = [];
   let loops = 0; // open `for`/`while`/`until`/`select` ... `done`
   let everLooped = false;
+  let fed = false;
   for (const raw of t.toks) {
     // Leading keywords of the segment: `while`/`until` and a `for`/`select` head open a loop (its
     // header and condition repeat too); `done` closes one.
@@ -534,7 +605,10 @@ export function analyzeCommand(command: string, depth = 0): Segment[] {
     if (texts[k] === "for" || texts[k] === "select") loops++;
     if (loops > 0) everLooped = true;
     const segs = expand(raw, depth);
-    out.push(...(loops > 0 ? segs.map(repeated) : segs));
+    // After `yes ... |` (or another endless feeder) a consumer may run once per input line.
+    out.push(...(loops > 0 || fed ? segs.map(repeated) : segs));
+    const lead = peel(dropRedirections(raw).map((x) => x.text)).words[0];
+    if (lead !== undefined && (lead.split("/").pop() ?? "") === "yes") fed = true;
   }
   // Substitution bodies carry no position here: once any loop was seen, they are treated as repeated.
   for (const body of t.subs) {

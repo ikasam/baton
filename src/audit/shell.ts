@@ -603,33 +603,10 @@ const WRAPPERS: Record<string, WrapperSpec> = {
   time: { value: new Set(["-f", "-o", "--format", "--output"]) },
   nice: { value: new Set(["-n", "--adjustment"]) },
   ionice: { value: new Set(["-c", "-n", "-p", "--class", "--classdata", "--pid"]) },
-  sudo: {
-    value: new Set([
-      "-u",
-      "-g",
-      "-h",
-      "-p",
-      "-C",
-      "-D",
-      "-R",
-      "-T",
-      "-U",
-      "-r",
-      "-t",
-      "--user",
-      "--group",
-      "--host",
-      "--prompt",
-      "--chdir",
-      "--role",
-      "--type",
-    ]),
-  },
-  doas: { value: new Set(["-u", "-C"]) },
+  // sudo/doas/su are not wrappers: their payload is unclassified (see OPAQUE in classify.ts).
   env: { value: new Set(["-u", "-C", "--unset", "--chdir"]) },
   timeout: { value: new Set(["-s", "-k", "--signal", "--kill-after"]), positional: 1 },
   stdbuf: { value: new Set(["-i", "-o", "-e", "--input", "--output", "--error"]) },
-  watch: { value: new Set(["-n", "--interval"]) },
 };
 
 const basename = (w: string) => w.split("/").pop() ?? "";
