@@ -168,6 +168,8 @@ for (const state of ["stopped", "retired", "retiring"] as const) {
       const retry = await s.dispatch();
       assertEquals(retry.code, 0, retry.err.join("\n"));
       assertEquals((await s.registry.get("w-1"))!.state, state, "the lifecycle state is kept");
+      assertEquals(s.runtime.notifies, [], "a stopped worker is not woken");
+      assert(retry.out.some((l) => l.includes(`session is ${state}`)), retry.out.join("\n"));
       // the missing exec was still recorded, exactly once
       assertEquals(
         epicDispatchWindow(await s.log.events(), new Date(T0 + 3_600_000), DAY).counts["e-1"],

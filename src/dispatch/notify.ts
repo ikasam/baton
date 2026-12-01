@@ -67,6 +67,11 @@ export async function notifySession(
     return failed ? { outcome: "failed", detail } : { outcome: "skipped", detail };
   };
   if (!decision.actionable) return { outcome: "skipped", detail: "decision is not actionable" };
+  // A stopped, retired or retiring session is never woken, whatever path asks (a recovery retry
+  // of a dispatch included): its lifecycle state is an instruction, not a runtime fact.
+  if (rec.state === "stopped" || rec.state === "retired" || rec.state === "retiring") {
+    return { outcome: "skipped", detail: `session is ${rec.state}` };
+  }
   if (!deps.runtime) return await skip("no runtime adapter");
   const events = await deps.log.events();
   const prior = events.filter((e): e is DeliveryEvent =>
