@@ -6,6 +6,8 @@
 
 import type { ActionKind } from "../core/actions.ts";
 import { writeAll } from "./write_all.ts";
+import { ruleKey, type Scene } from "../rules/key.ts";
+import type { Rule, RuleStore } from "../rules/store.ts";
 
 export type Clock = () => Date;
 
@@ -127,6 +129,22 @@ export interface ReceiveOtherEvent {
   at: string;
 }
 
+/**
+ * One decision rule store lookup (spec §3.1, §3.5 step 1; R4 reads these). Written for every
+ * lookup that gates a decision, hit or miss. `kind` is the decision kind name; `rule` is the id
+ * of the active rule when `hit`.
+ */
+export interface PrecedentEvent {
+  type: "precedent";
+  session: string;
+  action: string | null;
+  key: string;
+  kind: string;
+  hit: boolean;
+  rule?: string;
+  at: string;
+}
+
 export type LogEvent =
   | IssuedEvent
   | StartedEvent
@@ -136,7 +154,8 @@ export type LogEvent =
   | StallEvent
   | ReceiveClassEvent
   | ReceiveRefEvent
-  | ReceiveOtherEvent;
+  | ReceiveOtherEvent
+  | PrecedentEvent;
 
 /** An action as folded from its events. */
 export interface ActionRecord extends Omit<IssuedEvent, "type"> {
@@ -230,6 +249,10 @@ export class ActionLog {
     await this.#append({ type: "receive_other", ...e, at: this.now() });
   }
 
+  async precedent(e: Omit<PrecedentEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "precedent", ...e, at: this.now() });
+  }
+
   async events(): Promise<LogEvent[]> {
     let text: string;
     try {
@@ -296,4 +319,27 @@ export class ActionLog {
     }
     return open;
   }
+}
+
+/**
+ * Look a scene up in the rule store and ALWAYS append the `precedent` event, hit or miss. A
+ * malformed store throws before anything is logged (fail closed); a failed append throws and the
+ * caller retries (the lookup is a pure read, so a retry is safe).
+ */
+export async function lookupLogged(
+  store: Pick<RuleStore, "lookup">,
+  log: Pick<ActionLog, "precedent">,
+  q: { session: string; action: string | null; kindName: string; scene: Scene },
+): Promise<{ key: string; key_text: string; hit: boolean; rule?: Rule }> {
+  const { key, key_text } = await ruleKey(q.kindName, q.scene);
+  const rule = await store.lookup(key);
+  await log.precedent({
+    session: q.session,
+    action: q.action,
+    key,
+    kind: q.kindName,
+    hit: rule !== undefined,
+    ...(rule ? { rule: rule.id } : {}),
+  });
+  return { key, key_text, hit: rule !== undefined, rule };
 }

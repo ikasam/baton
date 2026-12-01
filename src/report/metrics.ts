@@ -5,6 +5,7 @@
 
 import type { DeliveryEvent, IssuedEvent, LogEvent, StallEvent } from "../log/actions.ts";
 import type { AuditRecord } from "../audit/audit.ts";
+import { nextIssuedExcludingSystem } from "../core/review.ts";
 
 export type Verdict = "pass" | "fail" | "unknown";
 
@@ -254,9 +255,7 @@ export function r10NoJudgment(
       b = worst(b, "unknown");
       reasons.push(`rule existence unknown for judgment ${j.id}`);
     }
-    const next = issued
-      .filter((e) => e.session === j.session && ms(e.issued_at) > ms(j.issued_at))
-      .sort((x, y) => ms(x.issued_at) - ms(y.issued_at))[0];
+    const next = nextIssuedExcludingSystem(events, j.session, j.issued_at);
     if (!next) b = worst(b, "unknown");
     else if (next.kind !== "RULE_REVIEW") noReview++;
   }
