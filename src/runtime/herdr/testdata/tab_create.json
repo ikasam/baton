@@ -1,0 +1,27 @@
+{
+  "id": "cli:tab:create",
+  "result": {
+    "root_pane": {
+      "agent_status": "unknown",
+      "cwd": "/work/repo",
+      "focused": false,
+      "foreground_cwd": "/work/repo",
+      "pane_id": "w1:pD9",
+      "revision": 0,
+      "scroll": { "max_offset_from_bottom": 0, "offset_from_bottom": 0, "viewport_rows": 78 },
+      "tab_id": "w1:tCK",
+      "terminal_id": "term_0000000000a",
+      "workspace_id": "w1"
+    },
+    "tab": {
+      "agent_status": "unknown",
+      "focused": false,
+      "label": "worker: s1",
+      "number": 403,
+      "pane_count": 1,
+      "tab_id": "w1:tCK",
+      "workspace_id": "w1"
+    },
+    "type": "tab_created"
+  }
+}
