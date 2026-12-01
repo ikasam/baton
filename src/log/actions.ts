@@ -91,7 +91,18 @@ export class ActionLog {
         await f.seek(size - 1, Deno.SeekMode.Start);
         const last = new Uint8Array(1);
         await f.read(last);
-        if (last[0] !== 0x0a) prefix = "\n" + JSON.stringify({ type: TORN_MARKER }) + "\n";
+        if (last[0] !== 0x0a) {
+          // A complete record that only lacks its newline needs just the newline; an
+          // incomplete fragment also gets the marker.
+          const text = await Deno.readTextFile(this.#path);
+          const tail = text.slice(text.lastIndexOf("\n") + 1);
+          let complete = false;
+          try {
+            JSON.parse(tail);
+            complete = true;
+          } catch { /* a fragment */ }
+          prefix = complete ? "\n" : "\n" + JSON.stringify({ type: TORN_MARKER }) + "\n";
+        }
       }
       await f.write(new TextEncoder().encode(prefix + JSON.stringify(ev) + "\n"));
     } finally {

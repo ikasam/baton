@@ -101,6 +101,23 @@ Deno.test("an append after a torn tail is terminated, not glued; earlier bytes s
   }
 });
 
+Deno.test("a complete record lacking only its newline gets just a newline", async () => {
+  const dir = await tempDir();
+  try {
+    const path = `${dir}/actions.jsonl`;
+    const log = new ActionLog(path, fakeClock());
+    await log.issue(base);
+    await Deno.writeTextFile(path, '{"type":"started","id":"a-1","started_at":"t"}', {
+      append: true,
+    });
+    await log.done("a-1", "ok");
+    assertEquals((await log.events()).map((e) => e.type), ["issued", "started", "done"]);
+    assert(!(await Deno.readTextFile(path)).includes("torn"), "no marker for a complete record");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 const rec: SessionRecord = {
   id: "w1",
   runtime: "herdr",
