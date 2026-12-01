@@ -105,6 +105,18 @@ export async function runDispatch(
       `dispatch: ${a.task} is not an unassigned open dispatch-queue task (${why}); nothing written`,
     );
   }
+  // A lifecycle stop (away, day_end, quota) that became active after the DISPATCH was printed
+  // forbids a NEW dispatch: no session is created and no task changes hands. (The idempotent
+  // recovery above is exempt: it only completes bookkeeping of a handoff already applied.)
+  {
+    let stop;
+    try {
+      stop = await deps.readStop();
+    } catch (e) {
+      return fail(`dispatch: the lifecycle state could not be read (${msg(e)}); nothing written`);
+    }
+    if (stop) return fail(`dispatch: a lifecycle stop is active; ${a.task} is not dispatched`);
+  }
   // The throttle verdict is checked again at execution time: the usage reading may have crossed
   // a threshold since the DISPATCH was printed. Direct user requests are never throttled.
   {
