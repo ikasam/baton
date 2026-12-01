@@ -101,6 +101,22 @@ Deno.test("an append after a torn tail is terminated, not glued; earlier bytes s
   }
 });
 
+Deno.test("two appenders repairing the same torn tail leave a harmless extra marker", async () => {
+  const dir = await tempDir();
+  try {
+    const path = `${dir}/actions.jsonl`;
+    const log = new ActionLog(path, fakeClock());
+    await log.issue(base);
+    await Deno.writeTextFile(path, '{"type":"done","id":"a-1"', { append: true });
+    await log.done("a-1", "ok");
+    await Deno.writeTextFile(path, '{"type":"torn_tail_terminated"}\n', { append: true });
+    await log.exec({ id: "a-1", session: "w1", command: "x", ok: true });
+    assertEquals((await log.events()).map((e) => e.type), ["issued", "done", "exec"]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("a complete record lacking only its newline gets just a newline", async () => {
   const dir = await tempDir();
   try {

@@ -91,7 +91,9 @@ Deno.test("a lifecycle stop beats re-printing an open action; the action stays o
         env: () => undefined,
         clock: () => new Date(0),
         newId: () => "stop-1",
-        makeStore: () => fakeStore({ status: "InProgress" }, [], []),
+        makeStore: () => {
+          throw new Error("task store unavailable"); // a stop must not need the store
+        },
       },
     );
     assertEquals(code, 0);

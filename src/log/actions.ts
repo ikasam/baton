@@ -154,7 +154,8 @@ export class ActionLog {
         continue;
       }
       if (ev.type === TORN_MARKER) {
-        if (!bad) throw new Error(`stray torn-tail marker at line ${i + 1} in ${this.#path}`);
+        // Two appenders can both repair the same fragment, leaving a second marker after a
+        // valid record. A marker carries no data, so an extra one is harmless.
         bad = 0;
         continue;
       }

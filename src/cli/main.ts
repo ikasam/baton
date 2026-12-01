@@ -145,10 +145,11 @@ async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<nu
     return 0;
   }
 
-  const store = storeFor(ctx, dirs, session);
+  // With a stop active the action does not depend on task state: no store access, so the
+  // shutdown instruction survives a task-store outage.
   const view: WorkerView = {
     session,
-    tasks: await store.listSessionTasks(),
+    tasks: stop ? [] : await storeFor(ctx, dirs, session).listSessionTasks(),
     lifecycleStop: stop,
   };
   const action = decide("worker", view);
