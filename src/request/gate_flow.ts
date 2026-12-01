@@ -472,6 +472,26 @@ async function answerUnderLock(
         `to a gate is a comment; report the turn as comment:${g.id}`,
     );
   }
+  // One RECEIVE answers ONE gate with ONE token. The intent is recorded before the gate is
+  // written (after the premise checks above, so a refused answer leaves none): a retry of the same
+  // action with another gate or token is refused, never applied as a second answer.
+  const prior = (await deps.log.events()).find((e): e is Extract<LogEvent, { type: "exec" }> =>
+    e.type === "exec" && e.id === a.id && e.ok && e.command.startsWith("gate answer ")
+  );
+  if (prior && prior.command !== `gate answer ${g.id} ${token}`) {
+    return fail(
+      `this RECEIVE already answered a gate (\`${prior.command}\`); one turn answers one gate: ` +
+        `nothing was written for ${g.id}. Finish it with the same gate and token`,
+    );
+  }
+  if (!prior) {
+    await deps.log.exec({
+      id: a.id,
+      session: a.session,
+      command: `gate answer ${g.id} ${token}`,
+      ok: true,
+    });
+  }
   const out = await deps.gates.answer(g.id, token, GATE_ACTOR);
   if (!out.ok) return fail(out.reason);
   const events = await deps.log.events();
@@ -482,14 +502,6 @@ async function answerUnderLock(
       token,
       actor: GATE_ACTOR,
       source: "baton",
-    });
-  }
-  if (!hasExec(events, a.id, `gate answer ${g.id} `)) {
-    await deps.log.exec({
-      id: a.id,
-      session: a.session,
-      command: `gate answer ${g.id} ${token}`,
-      ok: true,
     });
   }
   return { ok: true, messages: [`gate ${g.id} answered ${token}; a RULE_REVIEW follows`] };

@@ -6,7 +6,12 @@ import { assert, assertEquals } from "./deps.ts";
 import { ActionLog, type LogEvent } from "../src/log/actions.ts";
 import { pendingReview } from "../src/core/review.ts";
 import { SessionRegistry } from "../src/log/sessions.ts";
-import { type GatePort, handleAskDone, handleRuleReviewDone } from "../src/request/gate_flow.ts";
+import {
+  type GatePort,
+  handleAskDone,
+  handleRuleReviewDone,
+  receiveAnswer,
+} from "../src/request/gate_flow.ts";
 import { acquireDirLock } from "../src/log/lock.ts";
 import { releaseAway, writeLifecycleStop } from "../src/request/lifecycle_write.ts";
 import { ruleKey } from "../src/rules/key.ts";
@@ -193,6 +198,38 @@ Deno.test("the whole flow: other -> miss -> ASK -> gate -> answer -> RULE_REVIEW
     const nextAgain = await s.next();
     assertEquals(nextAgain.lines.join("\n").includes("settled by rule"), false);
     assertEquals((await s.kinds("precedent")).length, 4);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("one RECEIVE answers one gate: a retry naming another gate or token is refused, the same one completes", async () => {
+  const s = await setup();
+  try {
+    const g1 = (await openGate(s, "t1", 0, "h1")).gate;
+    // a second, independent gate (another scene)
+    const g2 = (await openGate(s, "t2", 3, "h2")).gate;
+    assert(g1 !== g2);
+    await addTurn(s.stateDir, "t3", "o1", 6, "ans-t3");
+    const r = await s.next();
+    assert(r.head.startsWith("ACTION RECEIVE t3"), r.head);
+    // the first attempt answers g1 with A, then the process dies before the action is closed
+    const a = (await s.log.openAction("o1"))!;
+    assertEquals(a.id, r.p.id);
+    const first = await receiveAnswer({ log: s.log, gates: s.gates }, a, g1, "A");
+    assert(first.ok, JSON.stringify(first));
+    assertEquals(s.gates.recs.get(g1)!.answer, "A");
+    // a retry of the SAME action with another gate is refused and g2 stays open
+    const bad = await s.done(r.p.id, `answer:${g2}`, "--answer", "B");
+    assertEquals(bad.code, 1);
+    assert(bad.errs.join("\n").includes("one turn answers one gate"), bad.errs.join("\n"));
+    assertEquals(s.gates.recs.get(g2)!.answer, undefined);
+    // another token for the same gate is refused too (the gate was answered A)
+    assertEquals((await s.done(r.p.id, `answer:${g1}`, "--answer", "B")).code, 1);
+    assertEquals((await s.kinds("gate_closed")).length, 1);
+    // the same gate and token completes the action
+    assertEquals((await s.done(r.p.id, `answer:${g1}`, "--answer", "A")).code, 0);
+    assertEquals((await s.kinds("gate_closed")).length, 1);
   } finally {
     await s.cleanup();
   }
