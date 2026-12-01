@@ -60,7 +60,8 @@ const complete = { audit: [covered], supplied: { l3UserEventsObserved: true } };
 
 Deno.test("R3: unknown when request tasks were never read or an invalid request exists", () => {
   assertEquals(value(base({ ...complete, requests: undefined }), "R3"), "unknown");
-  assertEquals(value(base({ ...complete, requests: [request("r1")] }), "R3"), "pass");
+  const events = received(["r1"]);
+  assertEquals(value(base({ ...complete, events, requests: [request("r1")] }), "R3"), "pass");
   const bad = { ...request("r2"), valid: false, problems: ["tampered"] } as RequestView;
   assertEquals(value(base({ ...complete, requests: [request("r1"), bad] }), "R3"), "unknown");
   // positive evidence still fails
@@ -215,7 +216,7 @@ const tel = (points: [string | undefined, number][], extra = "") =>
 Deno.test("R8: unknown when the telemetry sum is partial; dropped data is surfaced", () => {
   const done = [request("r1", { st: "Accepted" }, 100)];
   const mk = (t: ReturnType<typeof tel>, sessions: { id: string; telemetryId: string }[]) =>
-    base({ requests: done, telemetry: t, sessions });
+    base({ requests: done, events: received(["r1"]), telemetry: t, sessions });
   const w1 = { id: "w1", telemetryId: "s-1" };
   const w2 = { id: "w2", telemetryId: "s-2" };
   assertEquals(value(mk(tel([["s-1", 4]]), [w1]), "R8"), 4);

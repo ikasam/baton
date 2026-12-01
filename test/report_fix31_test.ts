@@ -159,8 +159,9 @@ Deno.test("R8/R11: a session with tokens but no cost points has unobserved cost,
   const sessions = [{ id: "w1", telemetryId: "s1" }, { id: "w2", telemetryId: "s2" }];
   const requests = [request("r1", {}, 100)];
   const supplied = { baselineCostPerRequestUsd: 5, baselineTokensPerTask: 100 };
+  const events = received(["r1"]);
   const tokOnly = parseTelemetry([cost("s1"), tokens("s1"), tokens("s2")].join("\n"));
-  const r8 = row(base({ requests, sessions, telemetry: tokOnly, supplied }), "R8");
+  const r8 = row(base({ requests, events, sessions, telemetry: tokOnly, supplied }), "R8");
   assertEquals(r8.value, "unknown");
   assertEquals(r8.observed, false);
   assertEquals(
@@ -168,17 +169,17 @@ Deno.test("R8/R11: a session with tokens but no cost points has unobserved cost,
     ["w2"],
   );
   assertEquals(
-    row(base({ requests, sessions, telemetry: tokOnly, supplied }), "R7").evidence
+    row(base({ requests, events, sessions, telemetry: tokOnly, supplied }), "R7").evidence
       .telemetryCostUsd,
     "unknown",
   );
   // all sessions have cost: the figure is observed
   const full = parseTelemetry([cost("s1"), cost("s2")].join("\n"));
-  const ok = row(base({ requests, sessions, telemetry: full, supplied }), "R8");
+  const ok = row(base({ requests, events, sessions, telemetry: full, supplied }), "R8");
   assertEquals([ok.value, ok.observed], ["pass", true]);
   // the other way round: cost without token points leaves tokens unobserved
   const costOnly = parseTelemetry([cost("s1"), cost("s2"), tokens("s1")].join("\n"));
-  const r7 = row(base({ requests, sessions, telemetry: costOnly, supplied }), "R7");
+  const r7 = row(base({ requests, events, sessions, telemetry: costOnly, supplied }), "R7");
   assertEquals(r7.evidence.telemetryTokens, "unknown");
   assertEquals(r7.evidence.telemetryCostUsd, 4);
 });

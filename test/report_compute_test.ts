@@ -178,6 +178,7 @@ Deno.test("R7 / R8 / R9 / R16 need supplied inputs; telemetry gives numbers", ()
   const done = [request("r1", { st: "Accepted" }, 100), request("r2", { st: "Accepted" }, 100)];
   const input = base({
     requests: done,
+    events: received(["r1", "r2"]),
     telemetry: tel,
     sessions: [{ id: "w1", telemetryId: "s-1" }],
   });

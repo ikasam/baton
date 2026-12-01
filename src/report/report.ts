@@ -219,7 +219,15 @@ export function computeReport(input: ReportInput): ReportRow[] {
   ).map((r) => r.id);
   const invalidRequests = (requests ?? []).filter((r) => !r.valid).map((r) => r.id);
   const r3Reasons = [...r3.reasons];
+  const cross = crossCheck(events, requests);
+  const r3Inconsistent = cross.requestWithoutReceive.length > 0 ||
+    cross.receiveWithoutRequest.length > 0;
   let r3Status: Verdict = whOver.length ? "fail" : r3.status;
+  if (r3Status === "pass" && r3Inconsistent) {
+    // The request set the per-request limit is judged over disagrees with L1's RECEIVE events.
+    r3Status = "unknown";
+    r3Reasons.push("the task store and the L1 RECEIVE new_request events disagree");
+  }
   if (r3Status === "pass" && (requests === undefined || invalidRequests.length > 0)) {
     r3Status = "unknown";
     r3Reasons.push(
@@ -230,7 +238,6 @@ export function computeReport(input: ReportInput): ReportRow[] {
         }`,
     );
   }
-  const cross = crossCheck(events, requests);
 
   // R1, R2
   if (!requests) {
@@ -417,8 +424,12 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const accepted = (requests ?? []).filter((r) => r.valid && r.state.st === "Accepted").length;
   // An invalid request task may be an accepted one: the denominator is then unknown.
   const invalidForR8 = (requests ?? []).filter((r) => !r.valid).length;
+  // The same RECEIVE cross-check as R1/R2: a request without its RECEIVE (or the reverse) makes
+  // the accepted-request denominator unreliable.
+  const r8Consistent = cross.requestWithoutReceive.length === 0 &&
+    cross.receiveWithoutRequest.length === 0;
   const r8Known = totalCost !== undefined && requests !== undefined && accepted > 0 &&
-    invalidForR8 === 0 && input.sessions.length > 0;
+    invalidForR8 === 0 && input.sessions.length > 0 && r8Consistent;
   const perReq = r8Known ? totalCost! / accepted : undefined;
   const base = supplied.baselineCostPerRequestUsd;
   add(
@@ -439,6 +450,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       telemetryHealth,
       baselineUsd: base ?? "not supplied",
       invalidRequests: invalidForR8,
+      discrepancies: r8Consistent ? undefined : cross,
       note: "cost is every L6 session's L7 cost (supervision, retries, failures included)",
     },
     r8Known,

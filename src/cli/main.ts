@@ -388,7 +388,12 @@ async function cmdNext(
     const events = await log.events();
     const referenced = new Set<string>();
     for (const e of events) {
-      if (e.type === "issued") { for (const r of e.refs ?? []) referenced.add(r); }
+      if (e.type === "issued") {
+        // A RECEIVE's refs list every turn it accounts for (R15 evidence), but only its target is
+        // taken off the queue: each other turn still needs its own RECEIVE and token.
+        if (e.kind === "RECEIVE") { if (e.detail) referenced.add(e.detail); }
+        else for (const r of e.refs ?? []) referenced.add(r);
+      }
       if (e.type === "receive_class") referenced.add(e.turn);
     }
     // Turns are read even with a stop active: RECEIVE comes before the stop (spec §3.3).
@@ -418,7 +423,15 @@ async function cmdNext(
     });
     const target = action.kind === "RECEIVE" ? action.target : undefined;
     const turn = turns.find((t) => t.id === target);
-    if (turn) refs = [turn.id];
+    if (turn) {
+      // The first RECEIVE issued after the arrivals accounts for every pending human turn of the
+      // session (R15 checks each turn against the first action after it), target first.
+      refs = [
+        turn.id,
+        ...turns.filter((t) => t.session === session && t.id !== turn.id && !referenced.has(t.id))
+          .map((t) => t.id),
+      ];
+    }
     input = {
       session,
       lifecycle_stop: stop ?? null,
