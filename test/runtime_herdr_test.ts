@@ -630,6 +630,73 @@ Deno.test("create: an absent or exited session is replaced", async () => {
   assertEquals(h.calls.filter((c) => c[0] === "tab" && c[1] === "create").length, 1);
 });
 
+// --- an exited session's own pane is closed before its record is replaced ---------------
+
+/** Old pane: an exited agent session at a shell until its tab is closed (unless `stuck`). */
+function exitedRoutes(stuck: boolean, closeFails = false) {
+  let closed = false;
+  return creating({
+    "pane get": () =>
+      closed ? fail(fx("pane_not_found.stderr.json")) : ok(fx("pane_get_shell.json")),
+    "tab get": () => ok('{"id":"x","result":{"tab":{"pane_count":1,"tab_id":"w1:tCK"}}}'),
+    "tab close": () => {
+      if (closeFails) return fail('{"error":{"code":"busy","message":"cannot close"}}');
+      closed = !stuck;
+      return ok("{}");
+    },
+  });
+}
+const closes = (h: { calls: string[][] }) => h.calls.filter((c) => c[1] === "close");
+const pushedOut = (h: { calls: string[][] }) => tabCreates(h) === 0;
+
+Deno.test("create: an exited session's old pane is closed once, then the new session is recorded", async () => {
+  const h = fakeHerdr(exitedRoutes(false));
+  const store = memStore([recordOf("agent", { handle: "w1:pD9" })]);
+  const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep });
+  await a.create(spec);
+  assertEquals(closes(h), [["tab", "close", "w1:tCK"]]);
+  assertEquals(tabCreates(h), 1);
+  assert(h.calls.findIndex((c) => c[1] === "close") < h.calls.findIndex((c) => c[1] === "create"));
+  assertEquals(store.rows.length, 1);
+  assertEquals(store.rows[0].state, "starting");
+});
+
+Deno.test("create: when the old pane does not close, it throws, keeps the record and spawns nothing", async () => {
+  for (const routes of [exitedRoutes(true), exitedRoutes(false, true)]) {
+    const h = fakeHerdr(routes);
+    const old = recordOf("agent");
+    const store = memStore([old]);
+    const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep });
+    await assertRejects(() => a.create(spec), Error);
+    assertEquals(store.rows, [old]);
+    assert(pushedOut(h));
+    assert(closes(h).every((c) => c[2] === "w1:tCK"));
+  }
+});
+
+Deno.test("resume: an exited session's old pane is closed once, then the new session is recorded", async () => {
+  const h = fakeHerdr(exitedRoutes(false));
+  const store = memStore([{ ...stopped, handle: "w1:pD9", tab_id: "w1:tCK" } as SessionRecord]);
+  const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep, getEnv: () => undefined });
+  const rec = await a.resume(UUID);
+  assertEquals(closes(h), [["tab", "close", "w1:tCK"]]);
+  assertEquals(tabCreates(h), 1);
+  assertEquals(rec.state, "resuming");
+  assertEquals(store.rows.length, 1);
+});
+
+Deno.test("resume: when the old pane does not close, it throws, keeps the record and spawns nothing", async () => {
+  for (const routes of [exitedRoutes(true), exitedRoutes(false, true)]) {
+    const h = fakeHerdr(routes);
+    const old = { ...stopped, handle: "w1:pD9", tab_id: "w1:tCK" } as SessionRecord;
+    const store = memStore([old]);
+    const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep, getEnv: () => undefined });
+    await assertRejects(() => a.resume(UUID), Error);
+    assertEquals(store.rows, [old]);
+    assert(pushedOut(h));
+  }
+});
+
 const tabCreates = (h: { calls: string[][] }) =>
   h.calls.filter((c) => c[0] === "tab" && c[1] === "create").length;
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

@@ -353,6 +353,9 @@ export class HerdrAdapter implements RuntimeAdapter {
           `create: the state of the existing session could not be determined (${s}); nothing spawned`,
         );
       }
+      // An exited session still owns its pane (left at a shell): close it before the record
+      // is replaced. A failed or unconfirmed close throws; the record stays, nothing spawns.
+      if (s === "exited") await this.stop(existing.handle);
     }
     return await this.#spawn(spec, "starting");
   }
@@ -403,6 +406,8 @@ export class HerdrAdapter implements RuntimeAdapter {
       if (s !== "absent" && s !== "exited") {
         throw new Error(`resume: the old handle is still ${s}; stop it first`);
       }
+      // Close the exited session's own pane first (same rule as create); throws if not absent.
+      if (s === "exited") await this.stop(record.handle);
       const spec = { ...buildResumeSpec(record, this.#getEnv), launch: record.launch ?? "agent" };
       // L6 keeps the record's own env, not the allowlisted process entries added for the spawn.
       return (await this.#spawn(spec, "resuming", record.env)).record;
