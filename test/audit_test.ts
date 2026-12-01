@@ -101,6 +101,26 @@ Deno.test("classifier: compound commands, env prefixes, quotes and heredocs", ()
   assertEquals(kinds("bd list --json 2>&1"), ["read_only"]);
 });
 
+Deno.test("classifier: an unquoted heredoc body is expanded (inspected), a quoted one is inert", () => {
+  const kinds = (cmd: string) => analyzeCommand(cmd).map((s) => s.cls.kind);
+  // quoted delimiters: body is text, however it looks
+  for (const d of ["'EOF'", '"EOF"', "\\EOF"]) {
+    assertEquals(kinds(`cat <<${d}\n$(git push)\n\`bd close t-1\`\nEOF`), ["read_only"], d);
+  }
+  // unquoted (and `<<-`): the substitutions run, so they are classified like any command text
+  assertEquals(kinds("cat <<EOF\nnote $(git push origin x)\nEOF"), ["read_only", "state_changing"]);
+  assertEquals(kinds("cat <<EOF\nnote `bd close t-1`\nEOF"), ["read_only", "state_changing"]);
+  assertEquals(kinds("cat <<-EOF\n\t$(git push)\n\tEOF"), ["read_only", "state_changing"]);
+  // an escaped substitution is literal text
+  assertEquals(kinds("cat <<EOF\n\\$(git push)\nEOF"), ["read_only"]);
+  // plain text in an unquoted body stays read-only
+  assertEquals(kinds("cat <<EOF\nhello bd update\nEOF"), ["read_only"]);
+  // what cannot be read is unclassified, never read_only
+  assertEquals(kinds("cat <<EOF\n$(git push\nEOF").includes("unclassified"), true);
+  // the rest of the operator's line is still a command
+  assertEquals(kinds("cat <<'EOF' | git push\nbody\nEOF"), ["read_only", "state_changing"]);
+});
+
 // ---- command matching (R10a) -------------------------------------------------
 
 function act(id: string, issued: number, commands: string[], extra: Partial<ActionRecord> = {}) {

@@ -283,6 +283,38 @@ Deno.test("stall: no stall for WAIT; an unresolved one clears when the CAN actio
   }
 });
 
+Deno.test("stall: a lifecycle stop closes a stall that an unstarted issued action left open (no false R6 age)", async () => {
+  const r = await rig();
+  try {
+    await runTick(r.deps); // CAN action pending: stall opens at T0
+    r.set.now = T0 + 60_000;
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      task: "t-1",
+      kind: "RUN",
+      commands: ["baton task start t-1 --session w1"],
+      accepts: ["ok"],
+      input: {},
+    });
+    r.set.activity = null; // the action never started
+    r.set.now = T0 + 120_000;
+    r.deps.readStop = () => Promise.resolve("day_end");
+    const t = await runTick(r.deps);
+    assertEquals(t.sessions[0].decision, "STOP day_end");
+    assertEquals(t.stallsClosed, ["w1"]);
+    const last = (await stalls(r.log)).at(-1)!;
+    assertEquals([last.phase, last.resolved, last.started_at], ["close", "cleared", undefined]);
+    // hours later the stall is not open any more, so nothing ages into a 60-minute failure
+    r.set.now = T0 + 5 * 3_600_000;
+    assertEquals((await runTick(r.deps)).stallsClosed, []);
+    assertEquals((await stalls(r.log)).length, 2);
+  } finally {
+    await r.clean();
+  }
+});
+
 const issueWork = (log: ActionLog, id = "a-1") =>
   log.issue({
     id,

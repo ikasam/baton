@@ -3,12 +3,44 @@
 // off the head of a segment. It never decides what a command does (classify.ts does); what it
 // cannot read it reports (`unparsed`, `unparsed` peel), and the caller counts that `unclassified`.
 
-/** Replace heredoc bodies by a marker so their lines are not read as commands. */
-export function stripHeredocs(cmd: string): string {
-  return cmd.replace(
-    /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g,
-    "<<HEREDOC",
-  );
+const HEREDOC_OP = /(?<!<)<<(?!<)(-?)[ \t]*([^\s<>|&;()]+)/g;
+
+/**
+ * Replace heredoc operators and bodies by a marker so body lines are not read as commands. The
+ * rest of the operator's line stays command text. A heredoc whose terminator line is not found is
+ * left alone (its lines are then read as commands: conservative). Bodies of heredocs whose
+ * delimiter is unquoted are returned apart: the shell expands `$(...)` and backticks in them, so
+ * the caller must inspect those; a quoted delimiter (`'EOF'`, `"EOF"`, `\EOF`) makes it inert.
+ */
+export function stripHeredocs(cmd: string): { src: string; live: string[] } {
+  const lines = cmd.split("\n");
+  const out: string[] = [];
+  const live: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i++];
+    let cursor = i; // first body line of the next heredoc on this line
+    let broke = false;
+    const text = line.replace(HEREDOC_OP, (op: string, dash: string, raw: string) => {
+      if (broke) return op;
+      const quoted = /['"\\]/.test(raw);
+      const delim = raw.replace(/['"\\]/g, "");
+      let k = cursor;
+      for (; k < lines.length; k++) {
+        if ((dash ? lines[k].replace(/^\t+/, "") : lines[k]) === delim) break;
+      }
+      if (!delim || k >= lines.length) {
+        broke = true;
+        return op;
+      }
+      if (!quoted) live.push(lines.slice(cursor, k).join("\n"));
+      cursor = k + 1;
+      return "<<HEREDOC";
+    });
+    out.push(text);
+    i = cursor;
+  }
+  return { src: out.join("\n"), live };
 }
 
 export interface Tokens {
@@ -82,7 +114,7 @@ function scanBacktick(src: string, from: number): Scan {
 
 /** Split into command segments (on && || ; | & and newlines outside quotes) of words. */
 export function tokenizeFull(command: string): Tokens {
-  const src = stripHeredocs(command);
+  const { src, live } = stripHeredocs(command);
   const segs: string[][] = [];
   const subs: string[] = [];
   let unparsed = false;
@@ -187,6 +219,21 @@ export function tokenizeFull(command: string): Tokens {
   }
   if (quote !== null || group > 0) unparsed = true;
   endSeg();
+  // An unquoted heredoc body is expanded by the shell: its `$(...)` and backticks run.
+  for (const body of live) {
+    for (let i = 0; i < body.length; i++) {
+      if (body[i] === "\\") i++;
+      else if (body[i] === "$" && body[i + 1] === "(") {
+        const s = scanParen(body, i + 2);
+        take(s);
+        i = s.end;
+      } else if (body[i] === "`") {
+        const s = scanBacktick(body, i + 1);
+        take(s);
+        i = s.end;
+      }
+    }
+  }
   return { segs, subs, unparsed };
 }
 
