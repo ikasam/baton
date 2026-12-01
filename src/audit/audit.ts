@@ -485,8 +485,13 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       // Replay safety: an occurrence audited before (crash between append and cursor save, or a
       // shortened file read again) is skipped before it can consume an allowance or be classified.
       let idHash: string | undefined;
-      if (tu.id !== undefined && tu.command !== undefined) {
-        idHash = await textHash(`tool_use:${tu.id}`);
+      // An occurrence without a tool_use id is identified by its transcript position (the path hash
+      // and the byte position), which is the same in a replay; it gets the same completion marker
+      // and allowance ownership as one with an id.
+      if (tu.command !== undefined && (tu.id !== undefined || tu.pos !== undefined)) {
+        idHash = await textHash(
+          tu.id !== undefined ? `tool_use:${tu.id}` : `tool_pos:${cursorKey}:${tu.pos}`,
+        );
         const sk = `${s.id}|${idHash}`;
         if (seenTools.has(sk)) continue;
         seenTools.add(sk);

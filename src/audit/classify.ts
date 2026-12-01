@@ -505,10 +505,37 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
   const noRedir = dropRedirections(raw);
   const p = peel(noRedir.map((t) => t.text));
   if (p.unparsed) return [opaque("env")];
+  if (p.bare) {
+    // A wrapper with no payload is itself the command: never dropped. One that acts on a running
+    // process changes state; a lookup runs nothing; anything else has no known effect.
+    const b = p.bare.words;
+    const program = (b[0] ?? "").split("/").pop() ?? "";
+    const kind: CommandKind = p.bare.lookup
+      ? "read_only"
+      : p.bare.targets
+      ? "state_changing"
+      : "unclassified";
+    return [{
+      words: b,
+      normalized: normalizeWords(b),
+      cls: { kind, category: "other", program },
+    }];
+  }
   const words = p.words;
   if (words.length === 0) return [];
   const toks = noRedir.slice(noRedir.length - words.length); // peel only drops a prefix
   const prog = words[0].split("/").pop() ?? "";
+  // Process-targeting programs: they change a process that is already running.
+  if (
+    prog === "renice" ||
+    ((prog === "taskset" || prog === "chrt") && words.some((w) => /^(-[a-zA-Z]*p|--pid)/.test(w)))
+  ) {
+    return [{
+      words,
+      normalized: normalizeWords(words),
+      cls: { kind: "state_changing", category: "other", program: prog },
+    }];
+  }
   if (prog === "for" || prog === "select") return []; // loop header: names and a word list
   if (/[$`]/.test(words[0])) return [opaque("<dynamic>")]; // the program is computed
   if (OPAQUE.has(prog)) return [opaque(prog)];
@@ -621,5 +648,14 @@ export function analyzeCommand(command: string, depth = 0): Segment[] {
     out.push(...(everLooped ? segs.map(repeated) : segs));
   }
   if (t.unparsed) out.push(opaque("<unparsed>"));
+  // Invariant: a non-empty command never analyzes to nothing. What remains here (a comment, an
+  // assignment, bare keywords) runs nothing, and says so as an explicit read-only entry.
+  if (out.length === 0 && command.trim() !== "") {
+    out.push({
+      words: ["<noop>"],
+      normalized: ["<noop>"],
+      cls: { kind: "read_only", category: "other", program: "<noop>" },
+    });
+  }
   return out;
 }

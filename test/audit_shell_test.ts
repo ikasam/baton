@@ -110,3 +110,61 @@ Deno.test("fail-safe: a construct the reader does not understand is unclassified
   assert(has("echo $(( $(git push; echo 1) + 1 ))", "state_changing"));
   assertEquals(kinds("echo ${x:-a b}"), ["read_only"]);
 });
+
+Deno.test("wrapper with no payload is classified itself, never dropped", () => {
+  // acts on a running process: state changing
+  for (
+    const c of [
+      "ionice -c 3 -p 1234",
+      "ionice -p 1234",
+      "ionice --pid 1234",
+      "ionice -P 1234",
+      "ionice -u 1000",
+      "nohup ionice -c 3 -p 1234",
+      "taskset -p 0x1 1234",
+      "chrt -p 10 1234",
+      "renice -n 5 -p 1234",
+    ]
+  ) {
+    assertEquals(kinds(c), ["state_changing"], c);
+  }
+  // no payload and no known effect: unclassified (not zero segments)
+  for (
+    const c of ["timeout 5", "nice", "nice -n 5", "nohup", "setsid", "env", "time", "stdbuf -o0"]
+  ) {
+    assertEquals(kinds(c), ["unclassified"], c);
+  }
+  // a lookup runs nothing, but is still reported
+  assertEquals(kinds("command -v git"), ["read_only"]);
+  // a wrapper WITH a payload is unchanged
+  assertEquals(kinds("ionice -c 3 git status"), ["read_only"]);
+  assert(has("timeout 5 git push", "state_changing"));
+});
+
+Deno.test("invariant: a non-empty command always yields at least one segment", () => {
+  for (
+    const c of [
+      "ionice -c 3 -p 1234",
+      "timeout 5",
+      "nice",
+      "FOO=bar",
+      "# just a comment",
+      "done",
+      "then",
+      "!",
+      "{",
+      "for x in a b",
+      "command -v ls",
+      "time",
+      "env -u FOO",
+      "taskset -p 0x1 1234",
+      "FOO=1 nohup",
+      "git status",
+      "echo hi",
+    ]
+  ) {
+    assert(analyzeCommand(c).length >= 1, c);
+  }
+  assertEquals(analyzeCommand("   ").length, 0);
+  assertEquals(analyzeCommand("").length, 0);
+});

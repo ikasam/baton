@@ -1249,11 +1249,8 @@ Deno.test("runAudit: two identical unauthorized commands in one message stay two
       const recs = lines.map((l) => JSON.parse(l));
       const keys = recs.filter((x) => x.type === "offtable").map((x) => x.key);
       assertEquals(new Set(keys).size, 2, "the two occurrences never share an evidence key");
-      // interrupt after the first occurrence's records: keep up to its marker (or its evidence
-      // when the occurrence has no id, hence no marker), drop everything after
-      const cut = ids[0] === undefined
-        ? recs.findIndex((x) => x.type === "offtable") + 1
-        : recs.findIndex((x) => x.type === "tool_audited") + 1;
+      // interrupt after the first occurrence's records (up to its marker, id or not), drop the rest
+      const cut = recs.findIndex((x) => x.type === "tool_audited") + 1;
       await Deno.writeTextFile(r.store.logPath, lines.slice(0, cut).join("\n") + "\n");
       await Deno.remove(r.store.cursorPath);
       await runAudit(r.deps());
@@ -1263,13 +1260,11 @@ Deno.test("runAudit: two identical unauthorized commands in one message stay two
         2,
         `exactly two off-table violations (${ids[0] === undefined ? "id-less" : "ids"})`,
       );
-      if (ids[0] !== undefined) {
-        const markers = after.filter((x) => x.type === "tool_audited") as { evidence: string[] }[];
-        assertEquals(markers.length, 2);
-        const all = new Set(after.map((x) => x.key));
-        assert(markers.every((m) => m.evidence.every((k) => all.has(k))), "markers are complete");
-        assertEquals(new Set(markers.flatMap((m) => m.evidence)).size, 2);
-      }
+      const markers = after.filter((x) => x.type === "tool_audited") as { evidence: string[] }[];
+      assertEquals(markers.length, 2);
+      const all = new Set(after.map((x) => x.key));
+      assert(markers.every((m) => m.evidence.every((k) => all.has(k))), "markers are complete");
+      assertEquals(new Set(markers.flatMap((m) => m.evidence)).size, 2);
       // a further replay changes nothing
       await Deno.remove(r.store.cursorPath);
       await runAudit(r.deps());
@@ -1277,5 +1272,43 @@ Deno.test("runAudit: two identical unauthorized commands in one message stay two
     } finally {
       await r.clean();
     }
+  }
+});
+
+Deno.test("runAudit: an id-less authorized push interrupted before the cursor save is one match on replay (fix22)", async () => {
+  const r = await auditRig();
+  try {
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      kind: "RUN",
+      commands: ["git push origin main"],
+      accepts: ["ok"],
+      input: {},
+    });
+    await Deno.writeTextFile(r.transcript, bash(5, "git push origin main") + "\n");
+    const a = await runAudit(r.deps());
+    assertEquals([a.newOffTable, a.matchedCommands], [0, 1]);
+    // the occurrence has no tool_use id, yet it gets a completion marker keyed by its position
+    const first = await r.store.records();
+    assertEquals(first.filter((x) => x.type === "tool_audited").length, 1);
+    // interrupted: records are appended, the cursor save never happened
+    await Deno.remove(r.store.cursorPath);
+    const b = await runAudit(r.deps());
+    assertEquals([b.newOffTable, b.matchedCommands], [0, 0]);
+    // interrupted between the command_match and its marker
+    const lines = (await Deno.readTextFile(r.store.logPath)).split("\n").filter((l) => l !== "");
+    const kept = lines.filter((l) => JSON.parse(l).type !== "tool_audited");
+    await Deno.writeTextFile(r.store.logPath, kept.join("\n") + "\n");
+    await Deno.remove(r.store.cursorPath);
+    const c = await runAudit(r.deps());
+    assertEquals(c.newOffTable, 0, "the authorized push is not off-table after the replay");
+    const recs = await r.store.records();
+    assertEquals(recs.filter((x) => x.type === "command_match").length, 1, "still one match");
+    assertEquals(recs.filter((x) => x.type === "offtable").length, 0);
+    assertEquals(recs.filter((x) => x.type === "tool_audited").length, 1);
+  } finally {
+    await r.clean();
   }
 });

@@ -602,7 +602,21 @@ const WRAPPERS: Record<string, WrapperSpec> = {
   exec: { value: new Set(["-a"]) },
   time: { value: new Set(["-f", "-o", "--format", "--output"]) },
   nice: { value: new Set(["-n", "--adjustment"]) },
-  ionice: { value: new Set(["-c", "-n", "-p", "--class", "--classdata", "--pid"]) },
+  ionice: {
+    value: new Set([
+      "-c",
+      "-n",
+      "-p",
+      "-P",
+      "-u",
+      "-g",
+      "--class",
+      "--classdata",
+      "--pid",
+      "--pgid",
+      "--uid",
+    ]),
+  },
   // sudo/doas/su are not wrappers: their payload is unclassified (see OPAQUE in classify.ts).
   env: { value: new Set(["-u", "-C", "--unset", "--chdir"]) },
   timeout: { value: new Set(["-s", "-k", "--signal", "--kill-after"]), positional: 1 },
@@ -616,7 +630,19 @@ export interface Peeled {
   words: string[];
   /** A wrapper whose payload cannot be read here (`env -S`). */
   unparsed: boolean;
+  /**
+   * Set when a wrapper was peeled and NO payload command remains (`ionice -c 3 -p 1234`,
+   * `timeout 5`, `nice`): the wrapper invocation itself is what runs and must be classified, never
+   * dropped. `lookup` marks `command -v`/`-V` (nothing runs); `targets` marks a form that acts on
+   * an already running process (`-p`/`--pid`/`-P`/`-u`/`-g`).
+   */
+  bare?: { words: string[]; lookup: boolean; targets: boolean };
 }
+
+/** Options of a wrapper that act on an already running process instead of starting a command. */
+const TARGET_OPTS: Record<string, RegExp> = {
+  ionice: /^(-[pPug]|--pid$|--pgid$|--uid$|--pid=|--pgid=|--uid=)/,
+};
 
 /**
  * Drop what precedes the program: variable assignments, shell keywords (`do`, `then`, `!`, `{`...)
@@ -624,6 +650,8 @@ export interface Peeled {
  */
 export function peel(words: string[]): Peeled {
   let i = 0;
+  let wrapAt = -1;
+  let targets = false;
   while (i < words.length) {
     const w = words[i];
     if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(w) || KEYWORDS.has(w)) {
@@ -633,6 +661,8 @@ export function peel(words: string[]): Peeled {
     const base = basename(w);
     const spec = Object.hasOwn(WRAPPERS, base) ? WRAPPERS[base] : undefined;
     if (!spec) break;
+    wrapAt = i;
+    targets = false;
     i++;
     while (i < words.length) {
       const x = words[i];
@@ -642,15 +672,28 @@ export function peel(words: string[]): Peeled {
       }
       if (!x.startsWith("-") || x === "-") break;
       if ((base === "command" || base === "builtin") && /^-[vV]/.test(x)) {
-        return { words: [], unparsed: false }; // a lookup, nothing runs
+        // a lookup, nothing runs (reported as a read-only invocation, not dropped)
+        return {
+          words: [],
+          unparsed: false,
+          bare: { words: words.slice(wrapAt), lookup: true, targets: false },
+        };
       }
       if (base === "env" && (x.startsWith("-S") || x.startsWith("--split-string"))) {
         return { words: [], unparsed: true };
       }
+      if (TARGET_OPTS[base]?.test(x)) targets = true;
       i++;
       if (spec.value.has(x)) i++;
     }
     i += spec.positional ?? 0;
+  }
+  if (wrapAt >= 0 && i >= words.length) {
+    return {
+      words: [],
+      unparsed: false,
+      bare: { words: words.slice(wrapAt), lookup: false, targets },
+    };
   }
   return { words: words.slice(i), unparsed: false };
 }
