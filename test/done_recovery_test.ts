@@ -59,6 +59,25 @@ async function setup(store: TaskStore) {
   return { dir, log, done };
 }
 
+Deno.test("a session name that is not shell-safe is refused (it is printed into commands)", async () => {
+  const { dir } = await setup(fakeStore({ status: "Hooked" }, [], []));
+  try {
+    for (const bad of ["worker one", "a;b", "$(x)", "-x", ""]) {
+      const code = await run(["next", "--as", "worker", "--session", bad, "--state-dir", dir], {
+        out: () => {},
+        err: () => {},
+        env: () => undefined,
+        clock: () => new Date(0),
+        newId: () => "x",
+        makeStore: () => fakeStore({}, [], []),
+      });
+      assertEquals(code, 2, `session ${JSON.stringify(bad)}`);
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("done retry after a crash past the close: logs the result, does not re-apply", async () => {
   const applied: string[] = [];
   const { dir, log, done } = await setup(fakeStore({ status: "Closed" }, [], applied));

@@ -33,7 +33,7 @@ export function realContext(): CliContext {
     err: (l) => console.error(l),
     env: (n) => Deno.env.get(n),
     clock: () => new Date(),
-    newId: () => `a-${crypto.randomUUID().slice(0, 8)}`,
+    newId: () => `a-${crypto.randomUUID()}`,
     makeStore: (o) => new BeadsStore(o),
   };
 }
@@ -79,6 +79,10 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
   }
   const { values, positionals } = parsed;
   const [cmd, ...rest] = positionals;
+  // Session names are printed into command lines the agent runs: only shell-safe characters.
+  if (values.session !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(values.session)) {
+    throw new UsageError("--session may contain only letters, digits, '.', '_' and '-'");
+  }
   const dirs = {
     stateDir: values["state-dir"] ?? defaultStateDir(ctx.env),
     beadsDir: values["beads-dir"] ?? ctx.env("BATON_BEADS_DIR"),
