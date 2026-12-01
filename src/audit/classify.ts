@@ -23,6 +23,7 @@ export interface Segment {
   cls: Classified;
 }
 import { dropRedirections, peel, tokenize, tokenizeFull } from "./shell.ts";
+import { bdVerdict, classifyGh, classifyGhApi, GIT_FAMILIES, herdrVerdict } from "./families.ts";
 
 export { tokenize };
 
@@ -157,44 +158,6 @@ const GIT_READ = new Set([
 ]);
 const GIT_VALUE_OPTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
 
-const GH_WRITE: Record<string, string[]> = {
-  pr: [
-    "create",
-    "merge",
-    "close",
-    "edit",
-    "comment",
-    "review",
-    "ready",
-    "reopen",
-    "lock",
-    "unlock",
-  ],
-  issue: [
-    "create",
-    "edit",
-    "close",
-    "comment",
-    "reopen",
-    "delete",
-    "transfer",
-    "pin",
-    "unpin",
-    "lock",
-    "unlock",
-    "develop",
-  ],
-  release: ["create", "delete", "edit", "upload"],
-  repo: ["create", "delete", "edit", "fork", "rename", "archive", "unarchive"],
-  workflow: ["run", "enable", "disable"],
-  run: ["rerun", "cancel", "delete"],
-  label: ["create", "edit", "delete", "clone"],
-  secret: ["set", "delete"],
-  variable: ["set", "delete"],
-  gist: ["create", "edit", "delete"],
-};
-const GH_READ_OPS = new Set(["view", "list", "diff", "checks", "status", "watch", "download"]);
-
 const HERDR_WRITE = new Set([
   "create",
   "close",
@@ -251,20 +214,8 @@ export function classifyWords(words: string[]): Classified {
       return mk(sub ? "state_changing" : "read_only", "baton", sub);
     }
     case "bd": {
-      const i = firstNonOption(words, 1, new Set());
-      if (i < 0) return mk("read_only", "task_store");
-      const sub = words[i];
-      const g = BD_GROUPS[sub];
-      if (g) {
-        const op = words.slice(i + 1).find((w) => !w.startsWith("-"));
-        if (op && g.write.includes(op)) return mk("state_changing", "task_store", `${sub} ${op}`);
-        if (!op || g.read.includes(op)) return mk("read_only", "task_store", sub);
-        // e.g. `bd comments <id>` or an older `bd dep <a> --blocks <b>` form: not in the table
-        return mk("unclassified", "task_store", sub);
-      }
-      if (BD_WRITE.has(sub)) return mk("state_changing", "task_store", sub);
-      if (BD_READ.has(sub)) return mk("read_only", "task_store", sub);
-      return mk("unclassified", "task_store", sub);
+      const r = bdVerdict(words.slice(1), BD_WRITE, BD_READ, BD_GROUPS);
+      return mk(r.kind, "task_store", r.sub);
     }
     case "git": {
       const i = firstNonOption(words, 1, GIT_VALUE_OPTS);
@@ -273,84 +224,22 @@ export function classifyWords(words: string[]): Classified {
       const rest = words.slice(i + 1);
       if (GIT_WRITE.has(sub)) return mk("state_changing", "git", sub);
       if (GIT_READ.has(sub)) return mk("read_only", "git", sub);
-      if (sub === "tag") {
-        const pos = rest.filter((w) => !w.startsWith("-"));
-        const listing = rest.includes("-l") || rest.includes("--list") || pos.length === 0;
-        return mk(listing ? "read_only" : "state_changing", "git", sub);
-      }
-      if (sub === "branch") {
-        const pos = rest.filter((w) => !w.startsWith("-"));
-        const listing = pos.length === 0 || rest.includes("--list") || rest.includes("-l") ||
-          rest.includes("--show-current");
-        return mk(listing ? "read_only" : "state_changing", "git", sub);
-      }
-      if (sub === "worktree") {
-        const op = rest.find((w) => !w.startsWith("-"));
-        return mk(op === "list" ? "read_only" : "state_changing", "git", sub);
-      }
-      if (sub === "remote" || sub === "config" || sub === "stash") {
-        const op = rest.find((w) => !w.startsWith("-"));
-        const read = sub === "remote"
-          ? op === undefined || op === "show" || op === "get-url"
-          : sub === "config"
-          ? rest.includes("--get") || rest.includes("--list") || rest.includes("-l") ||
-            rest.includes("--get-all")
-          : op === "list" || op === "show";
-        return mk(read ? "read_only" : "unclassified", "git", sub);
-      }
+      const fam = GIT_FAMILIES[sub];
+      if (fam) return mk(fam(rest), "git", sub);
       return mk("unclassified", "git", sub); // add, checkout, switch, restore, mv, rm, clean...
     }
     case "gh": {
-      const pos = words.slice(1).filter((w) => !w.startsWith("-"));
-      const [g, op] = pos;
-      if (g === "api") {
-        // Walk the flags: a method flag (`-X POST`, `-XPOST`, `--method POST`, `--method=POST`) or
-        // any request parameter flag (`-f k=v`, `-fk=v`, `--field=k=v`, `--input=file`...) decides.
-        let method = "";
-        let hasBody = false;
-        let unknown = false;
-        const apiAt = words.findIndex((w, k) => k > 0 && !w.startsWith("-"));
-        for (let j = apiAt + 1; j < words.length; j++) {
-          const w = words[j];
-          if (w === "--") break;
-          if (w === "-X" || w === "--method") {
-            method = (words[++j] ?? "").toUpperCase();
-          } else if (w.startsWith("--method=")) {
-            method = w.slice(9).toUpperCase();
-          } else if (w.startsWith("-X")) {
-            method = w.slice(2).replace(/^=/, "").toUpperCase();
-          } else if (["-f", "-F", "--field", "--raw-field", "--input"].includes(w)) {
-            hasBody = true;
-            j++;
-          } else if (/^--(field|raw-field|input)=/.test(w) || /^-[fF]./.test(w)) {
-            hasBody = true;
-          } else if (
-            ["-H", "--header", "-q", "--jq", "-t", "--template", "--hostname"].includes(w)
-          ) {
-            j++;
-          } else if (/^-[A-Za-z]{2,}$/.test(w) && !/^-[qtHp]/.test(w) && /[XfF]/.test(w)) {
-            unknown = true; // a cluster such as `-iXPOST`: not read
-          }
-        }
-        const write = (method !== "" && method !== "GET" && method !== "HEAD") ||
-          (method === "" && hasBody);
-        return mk(write ? "state_changing" : unknown ? "unclassified" : "read_only", "gh", "api");
+      const args = words.slice(1);
+      const apiAt = args.findIndex((w) => !w.startsWith("-"));
+      if (apiAt >= 0 && args[apiAt] === "api") {
+        return mk(classifyGhApi(args.slice(apiAt + 1)), "gh", "api");
       }
-      if (g && GH_WRITE[g]?.includes(op ?? "")) return mk("state_changing", "gh", `${g} ${op}`);
-      if (!g || (op && GH_READ_OPS.has(op)) || g === "auth" || g === "status" || g === "search") {
-        return mk("read_only", "gh", g ? `${g} ${op ?? ""}`.trim() : undefined);
-      }
-      return mk("unclassified", "gh", g ? `${g} ${op ?? ""}`.trim() : undefined);
+      const r = classifyGh(args);
+      return mk(r.kind, "gh", r.sub);
     }
     case "herdr": {
-      const pos = words.slice(1).filter((w) => !w.startsWith("-"));
-      const op = pos[1] ?? pos[0];
-      // `sub` is stored by the audit: only fixed words (a group name and the verb), never a
-      // handle, label or text argument.
-      const sub = HERDR_GROUPS.has(pos[0] ?? "") && pos[1] ? `${pos[0]} ${pos[1]}` : op;
-      if (op && HERDR_WRITE.has(op)) return mk("state_changing", "runtime", sub);
-      if (!op || HERDR_READ.has(op)) return mk("read_only", "runtime", sub || undefined);
-      return mk("unclassified", "runtime", sub);
+      const r = herdrVerdict(words.slice(1), HERDR_GROUPS, HERDR_WRITE, HERDR_READ);
+      return mk(r.kind, "runtime", r.sub || undefined);
     }
     default:
       return mk("read_only", "other");
