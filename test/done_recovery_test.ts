@@ -73,6 +73,18 @@ Deno.test("done retry after a crash past the block: logs the result, does not re
   }
 });
 
+Deno.test("done retry after the blocker closed in between: still recovers", async () => {
+  const applied: string[] = [];
+  const { dir, log, done } = await setup(fakeStore({ status: "Blocked" }, [], applied));
+  try {
+    assertEquals(await done("blocked:t-2"), 0);
+    assertEquals(applied, []);
+    assertEquals((await log.actions()).get("a-1")?.result, "blocked:t-2");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("done is still refused when the store does not reflect the result", async () => {
   const applied: string[] = [];
   const { dir, log, done } = await setup(fakeStore({ status: "InProgress" }, [], applied));
