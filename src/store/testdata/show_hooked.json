@@ -1,0 +1,25 @@
+[
+  {
+    "id": "t-06r",
+    "title": "worker task",
+    "description": "do the thing",
+    "status": "hooked",
+    "priority": 2,
+    "issue_type": "task",
+    "assignee": "w1",
+    "owner": "owner@example.invalid",
+    "created_at": "2026-12-01T11:02:03Z",
+    "created_by": "baton-rebuild",
+    "updated_at": "2026-12-01T11:02:05Z",
+    "metadata": {
+      "status_started": false
+    },
+    "labels": [
+      "needs-reply"
+    ],
+    "dependent_count": 0,
+    "dependency_count": 0,
+    "comment_count": 0,
+    "revision": "-171629432045158118"
+  }
+]

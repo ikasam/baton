@@ -1,0 +1,38 @@
+[
+  {
+    "id": "t-06r",
+    "title": "worker task",
+    "description": "do the thing",
+    "status": "in_progress",
+    "priority": 2,
+    "issue_type": "task",
+    "assignee": "w1",
+    "owner": "owner@example.invalid",
+    "created_at": "2026-12-01T11:02:03Z",
+    "created_by": "baton-rebuild",
+    "updated_at": "2026-12-01T11:02:09Z",
+    "started_at": "2026-12-01T11:02:09Z",
+    "metadata": {
+      "status_started": true
+    },
+    "dependencies": [
+      {
+        "id": "t-36j",
+        "title": "blocker task",
+        "status": "closed",
+        "priority": 2,
+        "issue_type": "task",
+        "owner": "owner@example.invalid",
+        "created_at": "2026-12-01T11:02:04Z",
+        "created_by": "baton-rebuild",
+        "updated_at": "2026-12-01T11:02:08Z",
+        "closed_at": "2026-12-01T11:02:08Z",
+        "dependency_type": "blocks"
+      }
+    ],
+    "dependent_count": 0,
+    "dependency_count": 1,
+    "comment_count": 0,
+    "revision": "-7790869568538212411"
+  }
+]
