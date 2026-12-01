@@ -5,6 +5,9 @@
 // BEADS_DIR is never read, written or consulted; the child gets ours instead.
 
 import { applyTask, type TaskAction, violatedInvariants } from "../core/task.ts";
+
+/** Transitions this store writes (the worker's one-task flow). */
+const WRITABLE: ReadonlySet<string> = new Set(["start", "unblock", "block", "close"]);
 import {
   type ApplyOptions,
   type ApplyOutcome,
@@ -175,6 +178,17 @@ export class BeadsStore implements TaskStore {
         reason: "blockers_close is derived from the blocker's status, not written",
       };
     }
+    // Only the transitions the worker flow needs are written; the others have side effects
+    // beads does not model yet (ask_user's confirmation task) or need identities this port
+    // cannot name (release, takeback, handoff).
+    if (!WRITABLE.has(action.name)) {
+      return { ok: false, reason: `${action.name} is not implemented in the beads store yet` };
+    }
+    // A task another tool left inconsistent is never written to: refuse, read-only.
+    const already = violatedInvariants(cur);
+    if (already.length > 0) {
+      return { ok: false, reason: `task ${id} already violates ${already.join(",")}; not written` };
+    }
     if (action.name === "block") {
       if (!opts.blocker) return { ok: false, reason: "block needs a blocker task id" };
       if (opts.blocker === id) return { ok: false, reason: "a task cannot block itself" };
@@ -200,7 +214,11 @@ export class BeadsStore implements TaskStore {
       }
       if (w.code !== 0) throw new Error(`bd update failed (exit ${w.code}): ${w.stderr.trim()}`);
     }
-    if (action.name === "block") {
+    // block: the guarded status write comes first, so a concurrent change loses before any
+    // dependency is added. If the dependency add then fails, the task is Blocked with no open
+    // blocker (the model's own window: `block` is legal from Blocked, so a retry completes it,
+    // and `unblock` is issued otherwise). A dependency that already exists is not added twice.
+    if (action.name === "block" && !allBlockers(issue).includes(opts.blocker!)) {
       await this.#bdOk(["dep", "add", id, opts.blocker!]);
     }
 

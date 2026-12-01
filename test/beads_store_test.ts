@@ -35,6 +35,31 @@ Deno.test("child bd env is a clean allowlist: other BEADS_*/BD_* of the parent a
 });
 
 Deno.test({
+  name: "a block that stopped before adding the dependency is completed by a retry",
+  ignore: !!skip,
+  fn: async () => {
+    const db = await scratchDb();
+    assert(typeof db !== "string");
+    try {
+      const store = new BeadsStore({ beadsDir: db.beadsDir, session: "w1" });
+      const t = await createIssue(db, "task");
+      const blocker = await createIssue(db, "blocker");
+      await bd(db, "update", t, "-s", "hooked", "-a", "w1");
+      assert((await store.apply(t, { name: "start", params: { actor: "AgentA" } })).ok);
+      // the first half of block (the guarded status write), then a crash before `dep add`
+      await bd(db, "update", t, "-s", "blocked");
+      assertEquals((await store.getTask(t))?.openBlockers, []);
+      const r = await store.apply(t, { name: "block", params: { actor: "AgentA" } }, { blocker });
+      assert(r.ok, r.ok ? "" : r.reason);
+      const v = await store.getTask(t);
+      assertEquals([v?.state.status, v?.openBlockers], ["Blocked", [blocker]]);
+    } finally {
+      await db.dispose();
+    }
+  },
+});
+
+Deno.test({
   name: "hooked -> in_progress -> blocked -> in_progress -> closed through the store",
   ignore: !!skip,
   fn: async () => {

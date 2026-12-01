@@ -104,6 +104,30 @@ Deno.test("a lifecycle stop beats re-printing an open action; the action stays o
   }
 });
 
+Deno.test("an open WORK whose task was released is superseded, not re-printed forever", async () => {
+  // the task is Open and unassigned now (released or taken back by the orchestrator)
+  const { dir, log } = await setup(fakeStore({ status: "Open", assignee: "NoOne" }, [], []));
+  try {
+    const lines: string[] = [];
+    const code = await run(
+      ["next", "--as", "worker", "--session", "w1", "--beads-dir", "/x/.beads", "--state-dir", dir],
+      {
+        out: (l) => lines.push(l),
+        err: () => {},
+        env: () => undefined,
+        clock: () => new Date(0),
+        newId: () => "n-1",
+        makeStore: () => fakeStore({ status: "Open", assignee: "NoOne" }, [], []),
+      },
+    );
+    assertEquals(code, 0);
+    assertEquals((await log.actions()).get("a-1")?.result, "superseded");
+    assert(!lines[0].startsWith("ACTION WORK"), lines[0]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("done retry after a crash past the close: logs the result, does not re-apply", async () => {
   const applied: string[] = [];
   const { dir, log, done } = await setup(fakeStore({ status: "Closed" }, [], applied));
