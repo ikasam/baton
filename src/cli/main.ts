@@ -134,7 +134,7 @@ async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<nu
   // Idempotent while an action is open: print the same action again.
   const open = await log.openAction(session);
   if (open && !isTurnEndKind(open.kind)) {
-    print(ctx, open, true);
+    print(ctx, dirs, open, true);
     return 0;
   }
 
@@ -169,7 +169,7 @@ async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<nu
   // A turn-ending action needs no `done`: it is closed at once so it never blocks the next call.
   if (isTurnEnd(action)) await log.done(id, "none");
   const { type: _t, ...record } = rec;
-  print(ctx, record, false);
+  print(ctx, dirs, record, false);
   return 0;
 }
 
@@ -181,7 +181,18 @@ function detailOf(a: Action): string | undefined {
   return undefined;
 }
 
-function print(ctx: CliContext, a: ActionRecord, reprint: boolean): void {
+const shq = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+
+/** Printed `baton ...` lines carry the resolved directories, so they run as shown. */
+function withDirs(cmd: string, dirs: Dirs): string {
+  if (!cmd.startsWith("baton ")) return cmd;
+  const flags = [`--state-dir ${shq(dirs.stateDir)}`];
+  if (dirs.beadsDir) flags.push(`--beads-dir ${shq(dirs.beadsDir)}`);
+  return `${cmd} ${flags.join(" ")}`;
+}
+
+function print(ctx: CliContext, dirs: Dirs, rec: ActionRecord, reprint: boolean): void {
+  const a = { ...rec, commands: rec.commands.map((c) => withDirs(c, dirs)) };
   const head = a.task ? `${a.kind} ${a.task}` : a.detail ? `${a.kind} ${a.detail}` : a.kind;
   ctx.out(`ACTION ${head}${reprint ? "  (still open: same action as before)" : ""}`);
   switch (a.kind) {
@@ -205,7 +216,8 @@ function print(ctx: CliContext, a: ActionRecord, reprint: boolean): void {
       ctx.out("(action kind not implemented in this build)");
   }
   const needsDone = !isTurnEndKind(a.kind);
-  if (needsDone) ctx.out(`Report with: baton done ${a.id} --result <${a.accepts.join("|")}>`);
+  const doneCmd = withDirs(`baton done ${a.id} --result <value>`, dirs);
+  if (needsDone) ctx.out(`Report with: ${doneCmd}   (result: ${a.accepts.join("|")})`);
   ctx.out(JSON.stringify({
     id: a.id,
     kind: a.kind,
@@ -214,7 +226,7 @@ function print(ctx: CliContext, a: ActionRecord, reprint: boolean): void {
     detail: a.detail ?? null,
     commands: a.commands,
     accepts: a.accepts,
-    done: needsDone ? `baton done ${a.id} --result <value>` : null,
+    done: needsDone ? doneCmd : null,
   }));
 }
 

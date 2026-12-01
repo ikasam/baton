@@ -55,10 +55,15 @@ Deno.test({
         return JSON.parse(r.lines[r.lines.length - 1]);
       };
       /** Run a printed command line the way the agent would: it starts with `baton`. */
+      // The printed line must carry the resolved directories itself (no extra flags added here).
       const exec = async (line: string) => {
-        const [bin, ...args] = line.split(" ");
+        const [bin, ...args] = line.split(" ").map((s) => s.replace(/^'|'$/g, ""));
         assertEquals(bin, "baton");
-        return await cli(...args);
+        assert(args.includes("--state-dir") && args.includes("--beads-dir"), line);
+        lines = [];
+        errs.length = 0;
+        const code = await run(args, ctx);
+        return { code, lines: [...lines], errs: [...errs] };
       };
       const status = async (id: string) => (await store.getTask(id))?.state.status;
 
@@ -71,7 +76,8 @@ Deno.test({
       // 1. hooked -> RUN task start; `next` is idempotent while it is open
       const a1 = await next();
       assertEquals([a1.kind, a1.task], ["RUN", t]);
-      assertEquals(a1.commands, [`baton task start ${t} --session w1`]);
+      assertEquals(a1.commands.length, 1);
+      assert(a1.commands[0].startsWith(`baton task start ${t} --session w1 `), a1.commands[0]);
       assertEquals((await next()).id, a1.id, "a second next must re-print the open action");
       assertEquals((await exec(a1.commands[0])).code, 0);
       assertEquals(await status(t), "InProgress");
@@ -102,10 +108,10 @@ Deno.test({
       await bd(db, "update", b, "-s", "closed");
       const a4 = await next();
       assertEquals([a4.kind, a4.task], ["RUN", t]);
-      assertEquals(a4.commands, [`baton task unblock ${t} --session w1`]);
+      assert(a4.commands[0].startsWith(`baton task unblock ${t} --session w1 `), a4.commands[0]);
       assertEquals((await exec(a4.commands[0])).code, 0);
       assertEquals(await status(t), "InProgress");
-      assertEquals((await exec(`baton done ${a4.id} --result ok`)).code, 0);
+      assertEquals((await exec(a4.done!.replace("<value>", "ok"))).code, 0);
 
       // 5. in_progress -> WORK -> done closes the task; then nothing is left
       const a5 = await next();
