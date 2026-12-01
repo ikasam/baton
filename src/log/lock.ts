@@ -17,6 +17,8 @@ export interface LockOptions {
   polls?: number;
   pollMs?: number;
   ownerGraceMs?: number;
+  /** Test hook: awaited after a stale verdict, before the reclaim guard is taken. */
+  onStaleObserved?: () => Promise<void>;
 }
 
 /** Deno has no signal 0; SIGURG is ignored by default, so it probes without side effects. */
@@ -40,7 +42,8 @@ async function exists(path: string): Promise<boolean> {
 
 /**
  * Take the lock and return its release. A lock whose holder pid is dead is stolen (by an
- * atomic rename, so only one stealer wins). A lock with no owner file yet is given
+ * atomic rename, taken under a `<dir>.reclaim` guard that re-verifies the lock is still the
+ * same dead incarnation, so a delayed reclaimer never removes a replacement). A lock with no owner file yet is given
  * `ownerGraceMs` of the injected clock before it counts as abandoned. The wait is a bounded
  * number of polls; running out throws a clear error. Release removes only a lock still ours.
  */
@@ -57,6 +60,8 @@ export async function acquireDirLock(o: LockOptions): Promise<() => Promise<void
   const slash = dir.lastIndexOf("/");
   await Deno.mkdir(slash > 0 ? dir.slice(0, slash) : ".", { recursive: true });
   let ownerlessSince: number | null = null;
+  let ownerlessId = "";
+  let guardOwnerlessSince: number | null = null;
   for (let i = 0; i <= polls; i++) {
     try {
       await Deno.mkdir(dir);
@@ -73,31 +78,103 @@ export async function acquireDirLock(o: LockOptions): Promise<() => Promise<void
     } catch (e) {
       if (!(e instanceof Deno.errors.AlreadyExists)) throw e;
     }
-    let ownerPid: number | null = null;
-    try {
-      const own = JSON.parse(await Deno.readTextFile(`${dir}/owner`));
-      if (typeof own?.pid === "number") ownerPid = own.pid;
-    } catch (e) {
-      if (e instanceof Deno.errors.NotFound && !(await exists(dir))) continue; // released: retry now
-    }
+    const seen = await observe(dir);
+    if (seen === "gone") continue; // released: retry now
     let stale = false;
-    if (ownerPid !== null) {
+    if (seen.pid !== null) {
       ownerlessSince = null;
-      stale = !isAlive(ownerPid);
+      stale = !isAlive(seen.pid);
     } else {
       const t = now();
-      ownerlessSince ??= t;
+      if (ownerlessSince === null || ownerlessId !== seen.id) {
+        ownerlessSince = t;
+        ownerlessId = seen.id;
+      }
       stale = t - ownerlessSince >= graceMs;
     }
     if (stale) {
-      const gone = `${dir}.stale.${crypto.randomUUID()}`;
-      try {
-        await Deno.rename(dir, gone);
-        await Deno.remove(gone, { recursive: true }).catch(() => {});
-      } catch { /* another process took it first */ }
-      continue;
+      await o.onStaleObserved?.();
+      if (await reclaim(seen)) continue;
     }
     await sleep(pollMs);
   }
   throw new Error(`${o.what}: could not take the lock within ${polls} polls; held at ${dir}`);
+
+  // Remove the stale lock `seen` only under the reclaim guard, and only if the lock is still
+  // that exact incarnation and still dead. Returns false when the guard is busy.
+  async function reclaim(seen: Seen): Promise<boolean> {
+    const guard = `${dir}.reclaim`;
+    try {
+      await Deno.mkdir(guard);
+    } catch (e) {
+      if (!(e instanceof Deno.errors.AlreadyExists)) throw e;
+      await takeOverGuard(guard);
+      return false;
+    }
+    try {
+      await Deno.writeTextFile(`${guard}/owner`, JSON.stringify({ pid }));
+      const again = await observe(dir);
+      if (again === "gone" || again.id !== seen.id) return true; // replaced or released: re-evaluate
+      if (again.pid !== null ? isAlive(again.pid) : false) return true;
+      const gone = `${dir}.stale.${crypto.randomUUID()}`;
+      try {
+        await Deno.rename(dir, gone);
+        await Deno.remove(gone, { recursive: true }).catch(() => {});
+      } catch { /* already gone */ }
+      return true;
+    } finally {
+      await Deno.remove(guard, { recursive: true }).catch(() => {});
+    }
+  }
+
+  // A guard whose holder pid is dead (or that never got an owner file within the grace) is
+  // moved aside so the next attempt can take it. Residual window: two processes can both see
+  // the same dead guard and the slower one then moves aside a guard just re-taken by the
+  // faster one; that can let two reclaimers overlap, but each still re-verifies the lock
+  // identity and liveness, so only a lock that died inside that window could be misjudged.
+  async function takeOverGuard(guard: string): Promise<void> {
+    let holder: number | null = null;
+    try {
+      const own = JSON.parse(await Deno.readTextFile(`${guard}/owner`));
+      if (typeof own?.pid === "number") holder = own.pid;
+    } catch { /* no owner yet */ }
+    let dead = false;
+    if (holder !== null) {
+      dead = !isAlive(holder);
+    } else {
+      const t = now();
+      guardOwnerlessSince ??= t;
+      dead = t - guardOwnerlessSince >= graceMs;
+    }
+    if (!dead) return;
+    guardOwnerlessSince = null;
+    const gone = `${guard}.stale.${crypto.randomUUID()}`;
+    try {
+      await Deno.rename(guard, gone);
+      await Deno.remove(gone, { recursive: true }).catch(() => {});
+    } catch { /* another process took it first */ }
+  }
+}
+
+type Seen = { pid: number | null; id: string };
+
+/** Identify the current lock incarnation: its owner token, or (ownerless) its dir inode+mtime. */
+async function observe(dir: string): Promise<Seen | "gone"> {
+  try {
+    const own = JSON.parse(await Deno.readTextFile(`${dir}/owner`));
+    if (typeof own?.pid === "number" && typeof own?.token === "string") {
+      return { pid: own.pid, id: `token:${own.token}` };
+    }
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound && !(await exists(dir))) return "gone";
+  }
+  try {
+    const st = await Deno.stat(dir);
+    return {
+      pid: null,
+      id: `ownerless:${st.ino}:${st.mtime?.getTime()}:${st.birthtime?.getTime()}`,
+    };
+  } catch {
+    return "gone";
+  }
 }
