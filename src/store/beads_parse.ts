@@ -37,6 +37,12 @@ export interface BeadsIssue {
   metadata: Record<string, unknown>;
   deferUntil?: string;
   dependencies: BeadsDependency[];
+  /**
+   * Issues that depend on this one, present only when `bd show --include-dependents` was asked
+   * (`type` is the dependency type, `blocks` for a task this one blocks). bd leaves the assignee
+   * out of this list.
+   */
+  dependents?: BeadsDependency[];
   /** The beads issue type (`task`, `epic`, `gate`, ...); "" when bd did not say. */
   type: string;
   /** The parent task id (`parent-child` dependency), if any. */
@@ -119,15 +125,19 @@ export function parseShow(text: string): BeadsIssue[] {
   return data.map((raw) => {
     const o = asRecord(raw, "issue");
     const deps = Array.isArray(o.dependencies) ? o.dependencies : [];
-    const dependencies = deps.map((d) => {
-      const dep = asRecord(d, "dependency");
+    const toDep = (d: unknown, what: string) => {
+      const dep = asRecord(d, what);
       return {
-        id: str(dep.id, "dependency id"),
-        status: str(dep.status, "dependency status"),
-        type: str(dep.dependency_type, "dependency_type"),
+        id: str(dep.id, `${what} id`),
+        status: str(dep.status, `${what} status`),
+        type: str(dep.dependency_type, `${what} dependency_type`),
       };
-    });
+    };
+    const dependencies = deps.map((d) => toDep(d, "dependency"));
     return {
+      ...(Array.isArray(o.dependents)
+        ? { dependents: o.dependents.map((d) => toDep(d, "dependent")) }
+        : {}),
       id: str(o.id, "id"),
       type: typeof o.issue_type === "string" ? o.issue_type : "",
       parent: typeof o.parent === "string"

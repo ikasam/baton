@@ -47,4 +47,17 @@ export interface TaskStore {
   listUnassignedOpen?(): Promise<DispatchTask[]>;
   /** Any task with its labels, type and ancestors, or null when it does not exist. */
   getDispatchTask?(id: string): Promise<DispatchTask | null>;
+  /**
+   * The tasks that depend on `id` (`type` "blocks": `id` blocks them), or null when `id` does
+   * not exist. Used to find the sessions whose input a write to `id` changes.
+   */
+  getDependents?(id: string): Promise<Dependent[] | null>;
+}
+
+export interface Dependent {
+  id: string;
+  /** The raw beads status of the dependent. */
+  status: string;
+  /** The dependency type: `blocks`, `parent-child`, ... */
+  type: string;
 }

@@ -1,0 +1,39 @@
+[
+  {
+    "id": "t-7m1",
+    "title": "blocker task",
+    "status": "open",
+    "priority": 2,
+    "issue_type": "task",
+    "owner": "owner@example.invalid",
+    "created_at": "2026-12-01T20:11:24Z",
+    "created_by": "baton-rebuild",
+    "updated_at": "2026-12-01T20:11:24Z",
+    "dependents": [
+      {
+        "id": "t-3au",
+        "title": "dependent task",
+        "status": "hooked",
+        "priority": 2,
+        "issue_type": "task",
+        "created_at": "0001-01-01T00:00:00Z",
+        "updated_at": "0001-01-01T00:00:00Z",
+        "dependency_type": "blocks"
+      },
+      {
+        "id": "t-f8w",
+        "title": "second dependent task",
+        "status": "open",
+        "priority": 2,
+        "issue_type": "task",
+        "created_at": "0001-01-01T00:00:00Z",
+        "updated_at": "0001-01-01T00:00:00Z",
+        "dependency_type": "blocks"
+      }
+    ],
+    "dependent_count": 2,
+    "dependency_count": 0,
+    "comment_count": 0,
+    "revision": "-7441400411164266943"
+  }
+]

@@ -39,6 +39,18 @@ Deno.test("open blocker is a non-closed blocks dependency; a closed one does not
   assertEquals(toTaskState(closed, id).open_blocker, false);
 });
 
+Deno.test("bd show --include-dependents: the dependents list is read; absent otherwise", async () => {
+  const [issue] = await load("show_with_dependents");
+  assertEquals(
+    issue.dependents?.map((d) => [d.type, d.status]),
+    [["blocks", "hooked"], ["blocks", "open"]],
+  );
+  assert(issue.dependents!.every((d) => d.id.startsWith("t-")));
+  assertEquals(issue.dependencies, []);
+  const [plain] = await load("show_hooked");
+  assertEquals(plain.dependents, undefined);
+});
+
 Deno.test("in_progress with metadata status_started=true (stored as a boolean)", async () => {
   const [issue] = await load("show_in_progress_started");
   const s = toTaskState(issue, id);

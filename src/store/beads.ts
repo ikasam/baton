@@ -12,6 +12,7 @@ import type { AncestorInfo, DispatchTask, Holder } from "../dispatch/types.ts";
 import {
   type ApplyOptions,
   type ApplyOutcome,
+  type Dependent,
   InvariantError,
   type TaskStore,
   type TaskView,
@@ -229,6 +230,16 @@ export class BeadsStore implements TaskStore {
   async getDispatchTask(id: string): Promise<DispatchTask | null> {
     const issue = await this.#showOne(id);
     return issue ? await this.#dispatchTask(issue, new Map([[issue.id, issue]])) : null;
+  }
+
+  async getDependents(id: string): Promise<Dependent[] | null> {
+    const r = await this.#bd(["show", id, "--include-dependents"]);
+    if (r.code !== 0) {
+      if (/not found|no issues found/i.test(r.stderr + r.stdout)) return null;
+      throw new Error(`bd show failed (exit ${r.code}): ${r.stderr.trim()}`);
+    }
+    const issue = parseShow(r.stdout).find((i) => i.id === id);
+    return issue ? issue.dependents ?? [] : null;
   }
 
   async apply(id: string, action: TaskAction, opts: ApplyOptions = {}): Promise<ApplyOutcome> {

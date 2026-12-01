@@ -42,6 +42,15 @@ Deno.test({
       ]]);
       assertEquals(await orch.getDispatchTask!("t-nope"), null);
 
+      // dependents: a task that another is blocked by lists it, with the dependency type
+      await bd(db, "dep", "add", reply, held);
+      assertEquals(
+        (await orch.getDependents!(held))?.map((d) => [d.id, d.type]),
+        [[reply, "blocks"]],
+      );
+      assertEquals(await orch.getDependents!(reply), []);
+      assertEquals(await orch.getDependents!("t-nope"), null);
+
       // handoff: Orch hands an unassigned open task to the acting session, hooked, not started
       const w = new BeadsStore({ beadsDir: db.beadsDir, session: "w-1" });
       const ok = await w.apply(child, { name: "handoff", params: { actor: "Orch", to: "AgentA" } });

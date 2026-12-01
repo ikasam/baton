@@ -211,8 +211,10 @@ export interface AffectedResult {
 
 /**
  * After a write that closed, blocked or unblocked `task`: notify the owner sessions whose view
- * it changes. Owners: every registered orchestrator, and the worker holding an EPIC above the
- * task (when it is not the actor). Never throws: the write already happened.
+ * it changes. Owners: every registered orchestrator, the worker holding the task, the workers
+ * holding a task it blocks, and the worker holding an EPIC above it (each when not the actor).
+ * Each owner is notified only when its own decision is actionable (a dependent that still waits
+ * is not woken). Never throws: the write already happened.
  */
 export async function notifyAffected(
   deps: AffectedDeps,
@@ -226,11 +228,27 @@ export async function notifyAffected(
     for (const r of records) if (r.role === "orchestrator") owners.set(r.id, r);
     const store = deps.makeStore(actor);
     const info = await store.getDispatchTask?.(task);
+    const addWorker = (assignee: string) => {
+      const rec = records.find((r) => r.id === assignee);
+      if (rec) owners.set(rec.id, rec);
+    };
+    // The owner of the task itself (a handoff or a reply changes what it pulls).
+    if (info?.holder === "worker" && info.assignee !== actor) addWorker(info.assignee);
     for (const a of info?.chain ?? []) {
-      if (a.type === "epic" && a.holder === "worker" && a.assignee !== actor) {
-        const rec = records.find((r) => r.id === a.assignee);
-        if (rec) owners.set(rec.id, rec);
-      }
+      if (a.type === "epic" && a.holder === "worker" && a.assignee !== actor) addWorker(a.assignee);
+    }
+    // The owners of the tasks this one blocks: a close or unblock can turn their WAIT into a RUN.
+    // Whether they are woken is decided below by their own decision (never an empty wake-up).
+    let dependents: Awaited<ReturnType<NonNullable<TaskStore["getDependents"]>>> = null;
+    try {
+      dependents = (await store.getDependents?.(task)) ?? null;
+    } catch { /* the other owners are still notified */ }
+    for (const dep of dependents ?? []) {
+      if (dep.type !== "blocks") continue;
+      try {
+        const d = await store.getDispatchTask?.(dep.id);
+        if (d?.holder === "worker" && d.assignee !== actor) addWorker(d.assignee);
+      } catch { /* an unreadable dependent never stops the other owners */ }
     }
     for (const rec of owners.values()) {
       if (rec.id === actor || isGone(rec)) continue;
