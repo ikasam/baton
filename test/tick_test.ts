@@ -315,6 +315,47 @@ Deno.test("stall: a lifecycle stop closes a stall that an unstarted issued actio
   }
 });
 
+Deno.test("stall: an earlier action that never started does not mask a later one that did", async () => {
+  const r = await rig();
+  try {
+    await runTick(r.deps); // CAN action pending: stall opens at T0
+    const run = (id: string) =>
+      r.log.issue({
+        id,
+        role: "worker",
+        session: "w1",
+        task: "t-1",
+        kind: "RUN",
+        commands: ["baton task start t-1 --session w1"],
+        accepts: ["ok"],
+        input: {},
+      });
+    r.set.now = T0 + 60_000;
+    await run("a-1");
+    r.set.now = T0 + 70_000;
+    await r.log.done("a-1", "failed"); // never started
+    r.set.now = T0 + 120_000;
+    await run("a-2");
+    r.set.now = T0 + 130_000;
+    await r.log.started("a-2"); // explicit started_at
+    r.set.activity = null; // no transcript evidence for a-1
+    r.set.now = T0 + 5 * 3_600_000;
+    const t = await runTick(r.deps);
+    assertEquals(t.stallsClosed, ["w1"]);
+    const last = (await stalls(r.log)).at(-1)!;
+    assertEquals(
+      [last.phase, last.resolved, last.action, last.started_at],
+      ["close", "started", "a-2", new Date(T0 + 130_000).toISOString()],
+    );
+    // closed once: later ticks neither close nor age it
+    r.set.now = T0 + 6 * 3_600_000;
+    assertEquals((await runTick(r.deps)).stallsClosed, []);
+    assertEquals((await stalls(r.log)).length, 2);
+  } finally {
+    await r.clean();
+  }
+});
+
 const issueWork = (log: ActionLog, id = "a-1") =>
   log.issue({
     id,

@@ -66,15 +66,24 @@ export async function closeStalls(
     // closure that recorded it is the memory, so the action never reads as unstarted again.
     return openIsStarted || (!!open && closedAsStarted(c.events, session, open.id));
   }
-  const cand = c.mine
+  const eligible = c.mine
     // A superseded action never ran: it cannot be what resolved the stall.
     .filter((a) =>
       !isTurnEndKind(a.kind) && a.result !== "superseded" && ms(a.issued_at) >= ms(cur.since)
     )
-    .sort((a, b) => ms(a.issued_at) - ms(b.issued_at))[0];
-  const started = cand
-    ? cand.started_at ?? await deps.activityAfter(session, cand.issued_at)
-    : null;
+    .sort((a, b) => ms(a.issued_at) - ms(b.issued_at));
+  // The FIRST EVIDENCED start: an earlier action that never started (it failed with no start)
+  // must not mask a later action that did, or the stall would stay open for R6 to age.
+  let cand: ActionRecord | undefined;
+  let started: string | null = null;
+  for (const a of eligible) {
+    const s = a.started_at ?? await deps.activityAfter(session, a.issued_at);
+    if (s) {
+      cand = a;
+      started = s;
+      break;
+    }
+  }
   if (cand && started) {
     await deps.log.stall({
       session,

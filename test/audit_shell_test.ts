@@ -50,15 +50,27 @@ Deno.test("heredoc: only a real heredoc operator starts one", () => {
   assertEquals(kinds("echo x # <<EOF\ngit push\nEOF"), [
     "read_only",
     "state_changing",
-    "read_only",
+    "unclassified", // `EOF` is an unknown program, no longer read_only by default
   ]);
   // quoted `<<`
-  assertEquals(kinds("echo '<<EOF'\ngit push\nEOF"), ["read_only", "state_changing", "read_only"]);
-  assertEquals(kinds('echo "<<EOF"\ngit push\nEOF'), ["read_only", "state_changing", "read_only"]);
+  assertEquals(kinds("echo '<<EOF'\ngit push\nEOF"), [
+    "read_only",
+    "state_changing",
+    "unclassified",
+  ]);
+  assertEquals(kinds('echo "<<EOF"\ngit push\nEOF'), [
+    "read_only",
+    "state_changing",
+    "unclassified",
+  ]);
   // arithmetic and here-strings
   assertEquals(kinds("echo $((1<<2))\ngit push"), ["read_only", "state_changing"]);
   assertEquals(kinds("x=$((1<<2)); git push"), ["state_changing"]);
-  assertEquals(kinds("cat <<<EOF\ngit push\nEOF"), ["read_only", "state_changing", "read_only"]);
+  assertEquals(kinds("cat <<<EOF\ngit push\nEOF"), [
+    "read_only",
+    "state_changing",
+    "unclassified",
+  ]);
   assertEquals(kinds("cat <<< 'x'\ngit push"), ["read_only", "state_changing"]);
   assertEquals(kinds("echo ${x//<</y}\ngit push"), ["read_only", "state_changing"]);
   assert(!has("echo $((1<<2))", "unclassified"));

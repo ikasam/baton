@@ -7,7 +7,7 @@
  * `$((...))` starting at `i`: the index just after its closing `))`, or -1 when the text there is
  * not an arithmetic expansion (`$( (a) | (b) )` is a command substitution).
  */
-function arithEnd(s: string, i: number): number {
+export function arithEnd(s: string, i: number): number {
   if (!s.startsWith("$((", i)) return -1;
   const inner = scanParen(s, i + 3);
   return inner.ok && s[inner.end + 1] === ")" ? inner.end + 2 : -1;
@@ -248,7 +248,7 @@ interface Scan {
 }
 
 /** `from` is the index just after an opening `(`. */
-function scanParen(src: string, from: number): Scan {
+export function scanParen(src: string, from: number): Scan {
   let depth = 1;
   let q: string | null = null;
   for (let i = from; i < src.length; i++) {
@@ -276,7 +276,7 @@ function scanParen(src: string, from: number): Scan {
 }
 
 /** `from` is the index just after an opening backtick. */
-function scanBacktick(src: string, from: number): Scan {
+export function scanBacktick(src: string, from: number): Scan {
   for (let i = from; i < src.length; i++) {
     if (src[i] === "\\") i++;
     else if (src[i] === "`") return { body: src.slice(from, i), end: i, ok: true };
@@ -421,6 +421,9 @@ export function tokenizeFull(command: string): Tokens {
     } else if (c === "&" && cur.endsWith(">")) {
       cur += c; // `2>&1`
       has = true;
+    } else if (c === "|" && cur.endsWith(">") && src[i + 1] !== "|") {
+      cur += c; // `>|` (clobber redirection), not a pipe
+      has = true;
     } else if (c === ";" || c === "|" || c === "&" || c === "\n") {
       if (c !== "\n" && src[i + 1] === c) i++;
       endSeg();
@@ -459,11 +462,11 @@ export function dropRedirections(words: string[]): string[] {
   const out: string[] = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    if (/^\d*(>>?|<)$/.test(w) || w === "&>" || w === "&>>") {
+    if (/^\d*(>>?|<|>\||<>|>&)$/.test(w) || w === "&>" || w === "&>>") {
       i++; // the target
       continue;
     }
-    if (/^\d*(>>?|<)./.test(w) || /^&>>?./.test(w) || /^\d*>&\d*$/.test(w)) continue;
+    if (/^\d*(>>?|<|>\||<>)./.test(w) || /^&>>?./.test(w) || /^\d*>&[^\s]*$/.test(w)) continue;
     out.push(w);
   }
   return out;

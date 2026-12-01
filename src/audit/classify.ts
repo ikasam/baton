@@ -22,8 +22,17 @@ export interface Segment {
   normalized: string[];
   cls: Classified;
 }
-import { dropRedirections, peel, tokenize, tokenizeFull } from "./shell.ts";
+import {
+  arithEnd,
+  dropRedirections,
+  peel,
+  scanBacktick,
+  scanParen,
+  tokenize,
+  tokenizeFull,
+} from "./shell.ts";
 import { bdVerdict, classifyGh, classifyGhApi, GIT_FAMILIES, herdrVerdict } from "./families.ts";
+import { classifyProgram, hasWriteRedirect } from "./programs.ts";
 
 export { tokenize };
 
@@ -242,7 +251,9 @@ export function classifyWords(words: string[]): Classified {
       return mk(r.kind, "runtime", r.sub || undefined);
     }
     default:
-      return mk("read_only", "other");
+      // Not read_only by default: only the allowlist in programs.ts is (an unknown program,
+      // an interpreter with a payload...: `unclassified`).
+      return mk(classifyProgram(prog, words), "other");
   }
 }
 
@@ -297,7 +308,56 @@ function shellScript(words: string[]): string | undefined {
   return undefined;
 }
 
-function expand(raw: string[], depth: number): Segment[] {
+/**
+ * Remove from a `-c`/`eval` payload the `$(...)`/backtick spans that the OUTER shell already
+ * expanded (and that `pool` holds, as a multiset): they run once, in the outer shell, and are
+ * analyzed there. The inner shell sees their output, modeled as a variable so a computed program
+ * word stays `<dynamic>`.
+ */
+function stripOuterSubs(script: string, pool: string[]): string {
+  if (pool.length === 0) return script;
+  let out = "";
+  for (let i = 0; i < script.length; i++) {
+    const c = script[i];
+    if (c === "\\") {
+      out += script.slice(i, i + 2);
+      i++;
+      continue;
+    }
+    let s: { body: string; end: number; ok: boolean } | undefined;
+    if (c === "$" && script[i + 1] === "(" && arithEnd(script, i) < 0) s = scanParen(script, i + 2);
+    else if (c === "`") s = scanBacktick(script, i + 1);
+    if (s && s.ok) {
+      const at = pool.indexOf(s.body);
+      if (at >= 0) {
+        pool.splice(at, 1);
+        out += "$_baton_outer_sub";
+        i = s.end;
+        continue;
+      }
+    }
+    out += c;
+  }
+  return out;
+}
+
+/** A command that redirects its output to a real path changes state, whatever it runs. */
+function expand(raw: string[], depth: number, pool: string[]): Segment[] {
+  const segs = expandCore(raw, depth, pool);
+  if (!hasWriteRedirect(raw)) return segs;
+  if (segs.length === 0) {
+    return [{
+      words: ["<redirect>"],
+      normalized: ["<redirect>"],
+      cls: { kind: "state_changing", category: "other", program: "<redirect>" },
+    }];
+  }
+  return segs.map((s) =>
+    s.cls.kind === "state_changing" ? s : { ...s, cls: { ...s.cls, kind: "state_changing" } }
+  );
+}
+
+function expandCore(raw: string[], depth: number, pool: string[]): Segment[] {
   const p = peel(dropRedirections(raw));
   if (p.unparsed) return [opaque("env")];
   const words = p.words;
@@ -308,16 +368,18 @@ function expand(raw: string[], depth: number): Segment[] {
   if (OPAQUE.has(prog)) return [opaque(prog)];
   if (SHELLS.has(prog)) {
     const script = shellScript(words);
-    return script === undefined ? [opaque(prog)] : inner(script, depth + 1);
+    return script === undefined ? [opaque(prog)] : inner(stripOuterSubs(script, pool), depth + 1);
   }
-  if (prog === "eval") return words.length > 1 ? inner(words.slice(1).join(" "), depth + 1) : [];
+  if (prog === "eval") {
+    return words.length > 1 ? inner(stripOuterSubs(words.slice(1).join(" "), pool), depth + 1) : [];
+  }
   const out: Segment[] = [];
   if (prog === "find") {
     for (let j = 1; j < words.length; j++) {
       if (!["-exec", "-execdir", "-ok", "-okdir"].includes(words[j])) continue;
       let e = j + 1;
       while (e < words.length && words[e] !== ";" && words[e] !== "+") e++;
-      out.push(...expand(words.slice(j + 1, e), depth + 1));
+      out.push(...expand(words.slice(j + 1, e), depth + 1, pool));
       j = e;
     }
   }
@@ -338,7 +400,8 @@ function inner(command: string, depth: number): Segment[] {
 export function analyzeCommand(command: string, depth = 0): Segment[] {
   const t = tokenizeFull(command);
   const out: Segment[] = [];
-  for (const raw of t.segs) out.push(...expand(raw, depth));
+  const pool = [...t.subs]; // substitutions the outer shell runs, consumed by `-c`/eval payloads
+  for (const raw of t.segs) out.push(...expand(raw, depth, pool));
   for (const body of t.subs) out.push(...inner(body, depth + 1));
   if (t.unparsed) out.push(opaque("<unparsed>"));
   return out;
