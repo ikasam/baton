@@ -31,7 +31,7 @@ function matchesLong(word: string): boolean {
 
 /** Environment names that point a program at another program (or make it load code). */
 const EXEC_ENV =
-  /^(GIT_.*|PAGER|MANPAGER|LESS.*|EDITOR|VISUAL|BROWSER|GH_(PAGER|EDITOR|BROWSER|CONFIG_DIR)|BD_(PAGER|EDITOR|BROWSER)|BEADS_(PAGER|EDITOR)|SSH_ASKPASS|LD_.*|DYLD_.*)$/;
+  /^(GIT_.*|PAGER|MANPAGER|LESS.*|EDITOR|VISUAL|BROWSER|GH_(PAGER|EDITOR|BROWSER|CONFIG_DIR)|BD_(PAGER|EDITOR|BROWSER)|BEADS_(PAGER|EDITOR)|SSH_ASKPASS|LD_.*|DYLD_.*|GCONV_PATH|NODE_OPTIONS|PYTHONSTARTUP|PYTHONPATH|PERL5OPT|PERL5LIB|RUBYOPT|RUBYLIB|BASH_ENV|ENV|PROMPT_COMMAND|LESSOPEN|LESSCLOSE)$/;
 
 /** Startup-file variables of a shell: it sources the named file before running anything. */
 export const SHELL_STARTUP_ENV: ReadonlySet<string> = new Set(["BASH_ENV", "ENV"]);

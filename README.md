@@ -54,6 +54,9 @@ insertion nor matched by text hash to a delivery record) and state-changing comm
 issued action (R10a). It detects only; it blocks nothing. `src/report/metrics.ts` holds the pure
 computations of R3, R6, R10, R13, R14 and R15; missing records give `unknown`, never a pass.
 
+**Threat model.** The audit detects mistakes in ordinary agent work. It does not resist an agent
+that deliberately evades it, and it must not be relied on as a security boundary.
+
 ## Runtime port
 
 `src/runtime/port.ts` is the only thing the core knows about a runtime: `create`, `send`, `state`,

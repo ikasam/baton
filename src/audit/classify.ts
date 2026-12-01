@@ -632,7 +632,13 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
     normalized: normalizeWords(o.words),
     cls: { kind: o.kind, category: "other", program: (o.words[0] ?? "").split("/").pop() ?? "" },
   }));
-  return [...own, ...expandPayload(depth, noRedir, p)];
+  const payload = expandPayload(depth, noRedir, p);
+  // Loader and program-hook variables (`LD_PRELOAD`, `NODE_OPTIONS`, `PAGER`...) in the env prefix
+  // (`VAR=x cmd`, `env VAR=x cmd`) make ANY program load or run code this reader cannot see.
+  if (execEnv(p.assigns)) {
+    for (const s of payload) s.cls.kind = withHazard(s.cls.kind, true);
+  }
+  return [...own, ...payload];
 }
 
 function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {

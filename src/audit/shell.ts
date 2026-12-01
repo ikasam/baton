@@ -24,6 +24,39 @@ export function arithNamesVariable(expr: string): boolean {
   return /[A-Za-z_$`\\'"]/.test(expr.replace(/\b0[xX][0-9a-fA-F]+\b/g, "0"));
 }
 
+/**
+ * Whether a `${...}` body evaluates something the reader cannot see: a subscript (`${v[a]}`), an
+ * indirection (`${!n}`), an offset or length (`${v:a:b}`) naming a variable or holding `$`/backtick
+ * is evaluated arithmetically, and `${v@P}` expands the value as a prompt string; either can run
+ * `$(...)` stored in a variable value. Numeric subscripts/offsets, `${x}` and `${x:-literal}` are fine.
+ */
+export function braceEvaluates(body: string): boolean {
+  const m = /^(!?)#?([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*#?$!-])/.exec(body);
+  if (!m) return false;
+  let rest = body.slice(m[0].length);
+  let listing = false; // `[@]`/`[*]` subscript
+  if (rest.startsWith("[")) {
+    let depth = 0;
+    let end = -1;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === "[") depth++;
+      else if (rest[i] === "]" && --depth === 0) {
+        end = i;
+        break;
+      }
+    }
+    if (end < 0) return true;
+    const expr = rest.slice(1, end).trim();
+    listing = expr === "@" || expr === "*";
+    if (!listing && arithNamesVariable(expr)) return true;
+    rest = rest.slice(end + 1);
+  }
+  if (m[1] === "!" && !listing && rest !== "*" && rest !== "@") return true; // `${!name}`
+  if (/^@[A-Za-z]/.test(rest)) return true; // `${v@P}`
+  if (rest.startsWith(":") && !/^:[-=+?]/.test(rest)) return arithNamesVariable(rest.slice(1));
+  return false;
+}
+
 /** `from` is the index just after `${`. */
 function scanBrace(src: string, from: number): Scan {
   let depth = 1;
@@ -457,7 +490,7 @@ export function tokenizeFull(command: string): Tokens {
     }
     if (src[i + 1] === "{") {
       const s = scanBrace(src, i + 2);
-      if (!s.ok) unparsed = true;
+      if (!s.ok || braceEvaluates(s.body)) unparsed = true;
       const tb = cur.length;
       add(src.slice(i, s.end + 1), q, i);
       takeExpansions(s.body, i + 2, tb + 2);
