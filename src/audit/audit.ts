@@ -22,6 +22,8 @@ export type AuditRecord =
     source: string;
     /** Mapping a turn to a request is child 4. */
     request: null;
+    /** `at` of a queued attachment paired with this user line: accounted for by this record. */
+    queued_at?: string;
   }
   | {
     type: "offtable";
@@ -53,7 +55,17 @@ export type AuditRecord =
     /** `id_hash` of the tool occurrence that consumed it; absent when the occurrence has no id. */
     tool?: string;
   }
-  | { type: "delivery_match"; key: string; delivery: string; session: string; turn_at: string }
+  | {
+    type: "delivery_match";
+    key: string;
+    delivery: string;
+    session: string;
+    turn_at: string;
+    /** `at` of a queued attachment paired with the matched user line: accounted for by this record. */
+    queued_at?: string;
+    /** The matched turn was a queued attachment (its user-line copy may still arrive). */
+    queued?: true;
+  }
   | {
     /** A Bash tool occurrence already audited; `id_hash` is the hash of its tool_use id. */
     type: "tool_audited";
@@ -451,8 +463,9 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       r.evidence.every((k) => priorKeys.has(k))
     ) seenTools.add(`${r.session}|${r.id_hash}`);
   }
+  // Queued copies already consumed; filled per session below, from the copies whose evidence is
+  // in the log (an accounting record is trusted only with the evidence it accounts for).
   const consumedQueued = new Set<string>();
-  for (const r of prior) if (r.type === "queued_copy") consumedQueued.add(r.queued);
   const deliveryHash = new Map(deliveries.map((d) => [d.id, d.text_hash]));
 
   for (const s of deps.sessions) {
@@ -567,30 +580,86 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     const mineQueued = prior.filter((p): p is Extract<AuditRecord, { type: "queued_turn" }> =>
       p.type === "queued_turn" && p.session === s.id
     );
-    const seenTurns = new Set<string>();
+    // A human_turn of a queued attachment (or a delivery_match flagged `queued`) is itself the
+    // evidence that the prompt was queued: when its queued_turn was cut off, it stands in for it,
+    // so the user-line copy that arrives later is still absorbed.
     for (const p of prior) {
-      if (p.type === "delivery_match" && p.session === s.id) {
+      if (!("session" in p) || p.session !== s.id) continue;
+      if (p.type === "human_turn" && p.source === "queued_command") {
+        if (!mineQueued.some((m) => m.at === p.at && m.text_hash === p.text_hash)) {
+          mineQueued.push({
+            type: "queued_turn",
+            key: `hq:${p.key}`,
+            session: s.id,
+            at: p.at,
+            text_hash: p.text_hash,
+          });
+        }
+      } else if (p.type === "delivery_match" && p.queued === true) {
         const h = deliveryHash.get(p.delivery);
-        if (h) seenTurns.add(`${p.turn_at}|${h}`);
-      } else if (p.type === "human_turn" && p.session === s.id) {
-        seenTurns.add(`${p.at}|${p.text_hash}`);
-      } else if (p.type === "queued_turn" && p.session === s.id) {
-        // Trusted only with the evidence it stands for: the human turn, the delivery match, or the
-        // queued copy. A bare queued_turn (an append cut before the rest) does not account for
-        // the prompt; the turn is derived again (its user-line copy is still absorbed below).
-        const withEvidence = prior.some((e) =>
-          (e.type === "human_turn" && e.session === s.id && e.at === p.at &&
-            e.text_hash === p.text_hash) ||
-          (e.type === "delivery_match" && e.session === s.id && p.delivery !== undefined &&
-            e.delivery === p.delivery) ||
-          (e.type === "queued_copy" && e.session === s.id && e.queued === p.key)
-        );
-        if (withEvidence) seenTurns.add(`${p.at}|${p.text_hash}`);
-      } else if (p.type === "queued_copy" && p.session === s.id) {
-        const q = mineQueued.find((m) => m.key === p.queued);
-        if (q) seenTurns.add(`${p.turn_at}|${q.text_hash}`);
+        if (h && !mineQueued.some((m) => m.delivery === p.delivery)) {
+          mineQueued.push({
+            type: "queued_turn",
+            key: `dq:${p.key}`,
+            session: s.id,
+            at: p.turn_at,
+            text_hash: h,
+            delivery: p.delivery,
+          });
+        }
       }
     }
+    const seenTurns = new Set<string>();
+    // Evidence: the human turns (a human_turn also stands for the attachment paired with its
+    // line, `queued_at`) and the delivery matches that are in the log.
+    const humanAt = new Set<string>();
+    const matchedDeliveries = new Set<string>();
+    for (const p of prior) {
+      if (!("session" in p) || p.session !== s.id) continue;
+      if (p.type === "human_turn") {
+        humanAt.add(`${p.at}|${p.text_hash}`);
+        if (p.queued_at !== undefined) humanAt.add(`${p.queued_at}|${p.text_hash}`);
+      } else if (p.type === "delivery_match") {
+        matchedDeliveries.add(p.delivery);
+      }
+    }
+    const queuedEvidence = (q: Extract<AuditRecord, { type: "queued_turn" }>) =>
+      humanAt.has(`${q.at}|${q.text_hash}`) ||
+      (q.delivery !== undefined && matchedDeliveries.has(q.delivery));
+    // A queued_copy is trusted only when its queued_turn is in the log and the prompt it accounts
+    // for is evidenced (the queued turn's own evidence, or the human turn of the copied line).
+    const trustedCopies = new Set<string>();
+    for (const p of prior) {
+      if (p.type !== "queued_copy" || p.session !== s.id) continue;
+      const q = mineQueued.find((m) => m.key === p.queued);
+      if (q && (queuedEvidence(q) || humanAt.has(`${p.turn_at}|${q.text_hash}`))) {
+        trustedCopies.add(p.queued);
+        consumedQueued.add(p.queued);
+        seenTurns.add(`${p.turn_at}|${q.text_hash}`);
+      }
+    }
+    for (const p of prior) {
+      if (!("session" in p) || p.session !== s.id) continue;
+      if (p.type === "delivery_match") {
+        const h = deliveryHash.get(p.delivery);
+        if (h) {
+          seenTurns.add(`${p.turn_at}|${h}`);
+          if (p.queued_at !== undefined) seenTurns.add(`${p.queued_at}|${h}`);
+        }
+      } else if (p.type === "human_turn") {
+        seenTurns.add(`${p.at}|${p.text_hash}`);
+        if (p.queued_at !== undefined) seenTurns.add(`${p.queued_at}|${p.text_hash}`);
+      } else if (p.type === "queued_turn") {
+        // Trusted only with the evidence it stands for: the human turn, the delivery match, or a
+        // trusted queued copy. A bare queued_turn (an append cut before the rest) does not account
+        // for the prompt; the turn is derived again (its user-line copy is still absorbed below).
+        if (queuedEvidence(p) || trustedCopies.has(p.key)) seenTurns.add(`${p.at}|${p.text_hash}`);
+      }
+    }
+    // One logical unit per session is appended in one write, evidence first: delivery matches and
+    // human turns (which also account for a paired attachment), then the accounting records
+    // (queued_turn, queued_copy) that are trusted on replay only when that evidence is in the log.
+    const accounting: AuditRecord[] = [];
     const hashed: HashedTurn[] = [];
     for (const t of [...allHashed].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
       if (t.harness === null) {
@@ -603,7 +672,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           );
           if (q) {
             consumedQueued.add(q.key);
-            records.push({
+            accounting.push({
               type: "queued_copy",
               key: `qc:${q.key}`,
               session: s.id,
@@ -621,19 +690,12 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       deliveries.filter((d) => d.session === s.id),
       taken,
     );
-    for (const m of prov.matched) {
-      taken.add(m.delivery);
-      records.push({
-        type: "delivery_match",
-        key: `match:${m.delivery}`,
-        delivery: m.delivery,
-        session: s.id,
-        turn_at: m.turn.at,
-      });
-    }
+    for (const m of prov.matched) taken.add(m.delivery);
+    // `at` of the attachment paired with a user line (matched or human), keyed by that line.
+    const pairedAt = new Map<HashedTurn, string>();
     for (const m of prov.matched) {
       if (m.turn.source !== "queued_command") continue;
-      records.push({
+      accounting.push({
         type: "queued_turn",
         key: keyOf("q", m.turn.at, m.turn.hash),
         session: s.id,
@@ -669,8 +731,9 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       }
       if (!best) continue;
       paired.add(best.turn);
+      pairedAt.set(best.turn, a.at);
       const qkey = keyOf("q", a.at, a.hash);
-      records.push({
+      accounting.push({
         type: "queued_turn",
         key: qkey,
         session: s.id,
@@ -678,7 +741,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         text_hash: a.hash,
         ...(best.delivery === undefined ? {} : { delivery: best.delivery }),
       });
-      records.push({
+      accounting.push({
         type: "queued_copy",
         key: `qc:${qkey}`,
         session: s.id,
@@ -688,9 +751,22 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       consumedQueued.add(qkey);
     }
     summary.deliveriesMatched += prov.matched.length;
-    // The human evidence goes first: a queued_turn is trusted on replay only when the human_turn
-    // it stands for is in the log, so an append cut between the two re-derives the turn.
-    prov.human.forEach((t) => {
+    // Evidence first: the delivery matches and human turns, each carrying the attachment paired
+    // with its line, so any prefix of the unit accounts for every prompt it names.
+    for (const m of prov.matched) {
+      const qa = pairedAt.get(m.turn);
+      records.push({
+        type: "delivery_match",
+        key: `match:${m.delivery}`,
+        delivery: m.delivery,
+        session: s.id,
+        turn_at: m.turn.at,
+        ...(qa === undefined ? {} : { queued_at: qa }),
+        ...(m.turn.source === "queued_command" ? { queued: true as const } : {}),
+      });
+    }
+    for (const t of prov.human) {
+      const qa = pairedAt.get(t);
       records.push({
         type: "human_turn",
         key: keyOf("human", t.at, t.hash),
@@ -699,16 +775,19 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         text_hash: t.hash,
         source: t.source,
         request: null,
+        ...(qa === undefined ? {} : { queued_at: qa }),
       });
-      if (t.source !== "queued_command") return;
-      records.push({
+      if (t.source !== "queued_command") continue;
+      accounting.push({
         type: "queued_turn",
         key: keyOf("q", t.at, t.hash),
         session: s.id,
         at: t.at,
         text_hash: t.hash,
       });
-    });
+    }
+    // The accounting records go last (queued_turn before its queued_copy).
+    records.push(...accounting);
     summary.newHumanTurns += prov.human.length;
     summary.newOffTable += n;
     summary.matchedCommands += matched;
