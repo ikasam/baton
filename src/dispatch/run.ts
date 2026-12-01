@@ -10,7 +10,13 @@ import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
 import { epicOf, ineligibleReason, validId } from "./decide.ts";
 import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
-import { dispatchCommand, epicDetail, readDispatchTask, readPolicy } from "./view.ts";
+import {
+  dispatchCommand,
+  epicDetail,
+  epicDispatchWindow,
+  readDispatchTask,
+  readPolicy,
+} from "./view.ts";
 import { readUsage, throttle } from "./usage.ts";
 import type { StopReason } from "../core/actions.ts";
 
@@ -62,9 +68,11 @@ export async function runDispatch(
   deps: RunDispatchDeps,
   a: RunDispatchArgs,
 ): Promise<RunDispatchResult> {
-  // One dispatch per worker at a time: the checks (idle, no active task), the create and the
-  // handoff run under a per-worker lock, because the store's guarded update protects each task
-  // separately, not the worker's assignment slot. An id that fails validation never names a lock.
+  // One dispatch at a time: the checks (idle, no active task, the EPIC budget), the create, the
+  // handoff and the record of the dispatch run under one lock, because the store's guarded update
+  // protects each task separately, not a worker's assignment slot nor the EPIC's budget that
+  // other workers' dispatches consume. Dispatches are rare, so one lock for all is enough. An id
+  // that fails validation is refused by the checks without taking the lock.
   if (!validId(a.to) || RESERVED_SESSIONS.has(a.to.toLowerCase())) {
     return await runDispatchLocked(deps, a);
   }
@@ -72,8 +80,8 @@ export async function runDispatch(
   try {
     release = await acquireDirLock({
       ...deps.lock,
-      dir: `${deps.stateDir}/locks/dispatch-${a.to}.lock`,
-      what: `dispatch to ${a.to}`,
+      dir: `${deps.stateDir}/locks/dispatch.lock`,
+      what: `dispatch of ${a.task}`,
     });
   } catch (e) {
     return {
@@ -159,6 +167,18 @@ async function runDispatchLocked(
     const t = throttle(usage, info, policy.fiveHourLimit);
     if (t.throttled) {
       return fail(`dispatch: ${a.task} is throttled (${t.reason}); nothing written`);
+    }
+    // R11(3): the EPIC's dispatch budget is checked again too (another dispatch may have used
+    // the last slot since this line was printed); the lock above serializes the consumption.
+    const epic = epicOf(info);
+    if (epic !== undefined) {
+      const win = epicDispatchWindow(await deps.log.events(), deps.clock(), policy.epicWindowMs);
+      if ((win.counts[epic] ?? 0) >= policy.epicLimit) {
+        return fail(
+          `dispatch: EPIC ${epic} already has ${win.counts[epic]} dispatches in the window ` +
+            `(limit ${policy.epicLimit}); ${a.task} is not dispatched; nothing written`,
+        );
+      }
     }
   }
   if (a.create) {
