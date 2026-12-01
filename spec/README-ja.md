@@ -92,6 +92,7 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | A9 defer は agent だけ。user の task は orchestrator だけ | 参照、I8 | proved |
 | A10 wrapper 外のイベントは保持者を変えず (open な task を user に渡す場合を除く)、状態は日付による起床でだけ変える | 3.1「書き込みはすべて baton を通る」 | proved |
 | A11 needs-reply が付くのは task を user に渡したときだけ | 参照 | proved |
+| ghost `op` に対する操作の契約 (参照 wrapper の各操作の前提と効果): C_op_recorded (各ステップは操作を記録する)、C_handoff、C_give_user、C_start、C_ask_user、C_block、C_blockers_close、C_unblock、C_takeback、C_defer、C_close、C_drop、C_mark_feedback、C_release (blocked の task は、離脱を確認した保持者のものを orchestrator が外すときだけ)、C_wake、C_undefer、C_reopen。wrapper 外のイベントは `act == NoOne` を記録する | 参照 wrapper、3.2 Task | proved |
 | A12 ask-user は作業 task を閉じる。その task は hooked / in_progress で、尋ねた agent が保持していた | 参照 (ask_user) | proved |
 | A13 生きている worker の着手済み task がその worker から離れるのは、本人の release、離脱を確認した保持者、保持者を記憶する日付つき保留の場合だけ | C、参照 | proved |
 | E1 closed の task は再開するだけ (open、未割り当て、未着手) | 参照 | proved |
@@ -163,7 +164,7 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_adapter_stop: adapter stop は E3 で、STOP <k> を受けた idle の worker にだけ | 付録 A E3 | proved |
 | P_resume_stopped: resume するのは S6 だけ、stopped の session だけ、S2 の後。P_resume_idle: resume した session は idle で next の直前 | 付録 A S6、3.1 resume | proved |
 | P_absent_keeps_last: session が absent になる (crash、adapter stop) とき action は出ない | 付録 A E3 | proved |
-| ghost `lop` / `low` (各ステップが実行した操作とその worker。L1 の記録に相当) に対する操作の契約: P_op_tick_notify、P_op_e2_notify (notify は active で idle の session にだけ。tick は actionable でレコードがないときだけ。E2 は 1 回だけで、このレコードの STOP <k> の後は出さない)、P_op_adapter_stop、P_op_resume、P_op_mark、P_op_issue、P_op_issue_kind、P_op_done、P_op_env_crash、P_op_begin、P_op_recorded (各ステップは操作を記録する)、P_step_table (day start / day end の各ステップは自分の phase から付録 A が示す phase に移る。phase 内の操作は phase を変えない) | 付録 A、3.1 notify / stop / resume、3.2 | proved |
+| ghost `lop` / `low` (各ステップが実行した操作とその worker。L1 の記録に相当) に対する操作の契約: P_op_tick_notify、P_op_e2_notify (notify は active で idle の session にだけ。tick は actionable でレコードがないときだけ。E2 は 1 回だけで、このレコードの STOP <k> の後は出さない)、P_op_adapter_stop、P_op_resume、P_op_mark、P_op_issue、P_op_issue_kind、P_op_done、P_op_env_crash、P_op_begin、P_op_e1 (E1 は新しいレコードインスタンスを始める。どの worker も通知済み・STOP <k> 済みとは数えない)、P_op_roll_fresh (worker の rollover の後継は新しい context で始まる)、P_op_e6 (E6 は未完了項目 `items` を handoff に書く)、P_answers_by_env (resume の応答 `rok` と `items` は `env_answers` でだけ変わる)、P_op_env_answers (`env_answers` は task store の入力を変えない)、P_op_recorded (各ステップは操作を記録する)、P_step_table (day start / day end の各ステップは自分の phase から付録 A が示す phase に移る。phase 内の操作は phase を変えない) | 付録 A、3.1 notify / stop / resume、3.2 | proved |
 | P_notify: notify は idle の worker にだけ。E2 はレコードのもとで worker ごとに 1 回、tick は actionable のときだけ (生の入力で判定) | 3.1 tick、actionable、notify、E2 | proved |
 | P_can_issued: 手順 0 (レコードがあれば作業の CAN action を出さない)、CAN は存在するときだけ、かつ active で作業中かつ next の直前の session にだけ | 3.2 手順 0、1 | proved |
 | P_issue_ready、P_issued_ends_turn、P_turn_end: action を出すのは、ターン中で next の直前の active な session にだけ。WAIT / STOP / ROLLOVER はターンを終え、作業の CAN は作業を始め、ターンを終えるのは next だけ | 3.2、3.3 | proved |
@@ -217,10 +218,10 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 
 | モデル | カタログと抽出したもの | 判定 | killed | kill rate | 生出力 |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10。操作の契約 C_* を足した後 | 1062 (全数) | 762 | 71.8 % (契約の前は 57.3 %、初版 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10。操作の契約 C_* を完成させた後 (すべての操作の前提と効果) | 1062 (全数) | 844 | 79.5 % (最初の契約では 71.8 %、契約の前は 57.3 %、初版 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 (結果の契約の後) | 442 (全数) | 404 | 91.4 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 1013 個 (操作の ghost の前は 840 個) のうち 991 個を判定 | 991 | 880 | 88.8 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 1021 個 (`env_answers` の前は 1013 個、操作の ghost の前は 840 個) のうち 1000 個を判定 | 1000 | 891 | 89.1 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` は変異後のモデルの invariant、`trans`、reachable、`leadsTo` を
 検査する。deadlock は警告にとどまるので、ステップを無効にする mutant を殺せるのは
@@ -315,25 +316,56 @@ mutant 49 個を再判定した: 49 個すべて killed。最終表 (`round7/mer
 121 個のうち、20 個が今は死ぬ (包含 4 個すべて、等価としていた `done` の 4 個、部分
 集合 11 個、環境の部分集合 1 個)。3 個は `astop` とともに消えた。
 
+**第 8 回: 環境の応答と生き残りの見直し。** resume の結果 `rok[w]` と handoff の
+項目 `items` を、fair にならない `env_answers` が決める環境の状態にした (カタログ
+`round8/catalog5.json` は 1021 個。`s6_resume`、`e6`、`env`、`env_answers`、init
+ブロックで新しいか変わったシグネチャが 32 個)。判定の前に、第 7 回の生き残りを 2 つの
+問いで見直した: (a) 根拠が誤った結果を公平性や liveness で言い逃れていないか、
+(b) mutant が spec の禁じる操作をするか、禁じるステップに届くか。3 つの穴が見つかり、
+安全性の性質で塞いだ: E1 が `nt` をリセットしない (古い通知フラグで E2 が worker を
+飛ばす。以前は「notify が減るだけで timeout が補う」としていた) -> `P_op_e1`。
+worker の rollover が context の証拠を持ち越す、または作る (以前は「ctx は自由な
+選択」としていた) -> `P_op_roll_fresh`。`env` が task store の入力を変えながら
+`OEnvAnswers` と記録する -> `P_op_env_answers`。第 8 回 (`round8/plan8.py`、variant は
+`round8/`) は、変更した 4 つの action の全 mutant、新しい init の mutant 2 個、`fair` の
+削除でも ghost の書き込みでもない第 7 回の生き残りすべて (123 個。それぞれ段階 P の
+主な variant 1 つ、`s6_resume`、`env`、`env_answers` は 2 つ) を再判定した: 74 個
+killed。`P_op_env_answers` は段階 P の実行の後に足した: それで判定したのは m107 と
+m433 (作り直した run と away の variant) だけで、`round8/` の e5 / off / S6 の variant の
+写しはそれより前のもの。第 8 回では生き残ったが以前の回が深さ 8 の running の variant で
+殺していた 2 個 (m448、m631) は、現在のモデルから作り直したその variant で再判定した:
+m631 (`running` に移した `e6`) は死に、m448 は残る (部分集合)。`combine.py merge8` は
+各 mutant の最新の判定を取る。第 7 回の生き残りのうち、
+`e6` の handoff の書き込みの削除は `P_op_e6` で、rollover の `ctx` の mutant は
+`P_op_roll_fresh` で、`e1` の `nt` の削除は `P_op_e1` で、`env` の `OEnvAnswers` の記録は
+`P_op_env_answers` で死ぬ。
+
 **生き残りの説明** (mutant ごとの一覧は生出力):
 
-- `task.fsl` (453、spec の修正と `op` の ghost の後): `results/mutation/explain.py` で分類。生き残りごとに変異後の
-  モデルを作り直し、`fslc diff --depth 10` (両方向の refinement) で比べた。等価
-  48 (意味の変化なし: `start` の状態検査のような冗長な guard、`wake` / `undefer`
-  の到達しない分岐)、ghost のみ 196 (`act` / `gone` / `rc` / `op` の書き込み。176 個は `op` の値の置換)、init 31
-  (変異後の初期状態が到達可能な状態か、情報用のフィールド `confirm_asked`)、
-  部分集合 99 (振る舞いを減らすだけ。安全性の性質では殺せない。より強い
-  reachable なら殺せる)、上位集合 79 (どの性質も禁じない振る舞いを足す)。
-  上位集合はまとまりごとに確認した: ghost しか変えない状態での `drop` /
-  `close` (閉じた task を閉じる、着手していない自分の task の `close` は状態の上
-  で `drop` と区別できない)、閉じた task の `release` (状態の上で `reopen` と
-  区別できない)、閉じた task への `user-feedback` ラベル、release 後に残る
-  `started` (誰も保持しない task では情報用のフィールド)。どれも spec の記述に
-  反しない。最後の 2 つは参照ルールも制約していない情報用のフィールド。組み込みカタログは `undefer assignment Hooked->Closed` を 2 つ報告する (状態式の `Hooked` ごとに 1 つ)。保留中の task の分岐のものは今は殺される (`A5_close_authority`、`U1_undefer_restores`)。生き残るのは最後の分岐 (保留されていない agent 保持の deferred task) で、defer はすべて agent の task を保留するのでどの状態も届かず (D3)、等価 (その候補について `fslc diff` は意味の変化なしと報告する。分類器は 2 つを区別できないため上位集合に入れている)。一覧:
-  `results/task-mutation-survivors.txt`。
-- `request.fsl` (13): 境界のみ 8 (型の範囲)、固定フィールドの初期値 2 と
-  `receive` でのその書き込みの削除 2 (値は自由な選択で、重要なのは不変性。
-  `Q_fixed_fields` が検査する)、ghost の init 1 (`received`)。
+- `task.fsl` (218、操作の契約を完成させた後): `results/mutation/explain.py`
+  (生き残りごとに変異後のモデルを作り直し、`fslc diff --depth 10` の両方向の
+  refinement で比べる) と `results/mutation/taskclass.py` (組み込みカタログは
+  トークンのどの出現を変えたかを言わないので、出現が複数ある行は候補が複数になる。
+  `fslc verify` が退ける候補は生き残りではありえないので外す) で分類。等価 58 (意味の
+  変化なし: `start` の状態検査のような冗長な guard、`wake` / `undefer` の到達しない
+  分岐。生き残る `undefer ... Hooked->X` は最後の分岐 (保留されていない agent 保持の
+  deferred task) で、defer はすべて agent の task を保留するのでどの状態も届かない)、
+  ghost のみ 27 (`gone` / `rc` の書き込みと `reopen` の `act` の書き込みの削除。
+  ステップの引数で、どの guard も読まない)、init 31 (変異後の初期状態が到達可能な
+  状態か、ghost を設定するか、情報用のフィールド `confirm_asked`)、部分集合 102
+  (振る舞いを減らすだけ。`close` の 4 個は出現があいまいだが、どちらの候補も振る舞いを
+  減らすだけ)、上位集合 0。前回の上位集合 79 と `op` の置換 176 は消えた: `op` の
+  置換はすべて、完成させた契約 (`C_ask_user`、`C_block`、`C_unblock`、`C_takeback`、
+  `C_defer`、`C_close` / `C_drop` / `C_mark_feedback` に足した効果、`C_op_recorded`、
+  外部イベントの `act == NoOne`) で死ぬ。release のまとまり (worker や orchestrator
+  以外が blocked の task を外す) は強めた `C_release` で死ぬ。公平性に頼る根拠はない
+  (`fair` の削除で生き残るものはない)。一覧: `results/task-mutation-survivors.txt`。
+- `request.fsl` (13): 境界のみ 8 (型の範囲)、固定フィールドの初期値 2、ghost の
+  init 1 (`received`)、`receive` でのその書き込みの削除 2。この 2 つについて
+  `fslc diff` が振る舞いの追加を報告するのは action の引数を通してだけ (状態が
+  `c` / `d` を無視する `receive(c, d)` のステップ)。`receive` は初期状態から 1 回
+  だけ動くので、mutant の状態の列はすべて `c = 0` / `d = 0` の元のモデルの列:
+  状態の列の部分集合で、禁じられた操作はなく、公平性の議論もない。13 個すべて残る。
 - `routing.fsl` (38、結果の契約の後): 境界のみ 2。init 34 (変異後の初期状態が到達
   可能な状態か、ghost `by`、`tok`、`rop`、または `judge_input` が任意の値にできる
   入力 `jscore` / `lans` / `rvw` を設定するもの)。`RSetAllow` / `RJudgeInput` と記録
@@ -341,18 +373,22 @@ mutant 49 個を再判定した: 49 個すべて killed。最終表 (`round7/mer
   契約もそれを許す)。レビューの 2 つの mutant (closed set 外の LLM の回答で LLM を
   やり直す、Jev の Mid で Jev をやり直す) は今は `D_op_llm` / `D_op_jev` で死ぬ。
   結果の公平性に頼っていた以前の根拠は取り下げた。
-- `lifecycle.fsl` (111、最終表。それぞれの根拠は
+- `lifecycle.fsl` (109、最終表 `round8/merged-final.json`。それぞれの根拠は
   `results/mutation/lifecycle-mutation-summary.txt`): liveness のみ 31 (`fair` を
-  外すだけで遷移は足さない)、ghost のみ 27 (`woke`、`chg`、`de_done`、`low` の
-  書き込み。どれも guard は読まない: `woke` / `chg` は R14 の性質だけ、`de_done` は
-  reachable だけ、`low` は操作の契約だけが読み、worker 1 つでは常に 0)、環境の部分
-  集合 20 (fair にならない環境 action や自由な選択を制限する)、部分集合 18 (guard が
-  厳しくなる、または証明済みの invariant のもとで満たせなくなる。ステップ表により、
-  停滞したステップが何もしない操作として通ることはもうない)、等価 8 (証明済みの
-  invariant から論じる)、init 到達可能 6、許容 1 (resume 後に古い最後の action が
-  残る。E3 は STOP の種類を見る)。述べた契約の外の操作をする生き残りはない。以前の回の
-  判定はその回の variant と性質を使ったので、それらの mutant については kill rate は
-  下限。
+  外すだけで遷移は足さない。公平性はスケジュールだけで、どの結果もそれに頼らない)、
+  ghost のみ 29 (`woke`、`chg`、`de_done`、`low` の書き込みと `lop` の初期値。どれも
+  guard は読まない: `woke` / `chg` は R14 の性質だけ、`de_done` は reachable だけ、
+  `low` は操作の契約だけが読み、worker 1 つでは常に 0)、環境の部分集合 16 (fair に
+  ならない環境 action を制限する: `env` が `ctx` を変えない、`env_answers` が `items` を
+  変えない、`orch_dies` の phase が減る)、部分集合 17 (guard が厳しくなる、証明済みの
+  invariant のもとで満たせなくなる、またはステップが無効になる: 停滞であり、
+  `P_step_table` が禁じる自分の phase 外のステップにはならない)、等価 8 (証明済みの
+  invariant から論じる)、init 到達可能 7、許容 1 (resume 後に古い最後の action が
+  残る。E3 は STOP の種類を見る)。見直しの結果: 誤った結果を公平性や liveness で
+  言い逃れる根拠はない (停滞は進行の欠如で、mutation の外で深さ上限つきの `leadsTo` が
+  検査する)。述べた契約の外の操作をする、または外のステップに届く生き残りはない。以前の
+  回の判定はその回の variant と性質を使ったので、それらの mutant については kill rate
+  は下限。
 
 ## 既知の制限と抽象化
 
@@ -390,45 +426,38 @@ mutant 49 個を再判定した: 49 個すべて killed。最終表 (`round7/mer
   はどの guard も読まない。`AUX_*` の invariant は帰納法の補助で、spec の性質では
   ない。
 
-## 直近の回の状況と残りの作業
+## 直近の回の状況
 
-直近の回 (結果に対する公平性のレビュー) は使用量の区切りで止めた。その回で済んだ
-もの:
+直近の回は、結果に対する公平性を見直し、すべてのモデルの mutation の生き残りを
+2 つの問いで見直した: (a) 根拠が誤った結果を公平性や liveness で言い逃れていないか、
+(b) mutant が spec の禁じる操作をするか、禁じるステップに届くか。この回は完了し、
+残っている作業はない。
 
-- routing: 段の結果を環境の入力 (`jscore`、`lans`、`rvw`) にし、各手順の結果を
-  実行した操作に対する性質 (`D_op_*`) にした。公平性はスケジュールだけを扱う。
-  check、induction、深さ上限つき verify は通る (`results/routing-*.txt`)。routing
-  の mutation を再実行した (`results/routing-mutate.txt`、上の行)。
-- task: 操作の契約 `C_handoff`、`C_give_user`、`C_start`、`C_blockers_close`、
-  `C_close`、`C_drop`、`C_mark_feedback`、`C_release`、`C_wake`、`C_undefer`、
-  `C_reopen` (参照 wrapper の各操作を `op` に対して述べる)。check、induction、
-  深さ上限つき verify、組み込みカタログ全数の mutation を再実行した (71.8 %)。
-- lifecycle: resume の結果 (`rok[w]`) と handoff の項目 (`items`) を、fair に
-  ならない `env_answers` が決める環境の状態にした。`s6_resume` と `e6` はスケジュール
-  としてだけ fair。契約 `P_op_resume` (結果)、`P_op_e6`、`P_answers_by_env` を
-  足した。check、induction、深さ 32 は通り、公平性が変わった liveness の実行
-  (running、off、away、旧 E3 の確認) を作り直した variant で再実行した。
+- routing: 段の結果は環境の入力 (`jscore`、`lans`、`rvw`) で、各手順の結果は
+  実行した操作に対する性質 (`D_op_*`)。公平性はスケジュールだけを扱う。91.4 % が
+  killed。生き残り 38 個は境界 / init / 等価。
+- task: 操作の契約を完成させた (すべての操作の前提と効果、および `C_op_recorded`)。
+  `C_release` は、blocked の task を外せるのを、離脱を確認した保持者について
+  orchestrator だけに限る。check、induction、深さ 10、組み込みカタログ全数の
+  mutation を再実行した: 79.5 % が killed。生き残り 218 個は等価 (58)、ghost のみ
+  (27)、init (31)、部分集合 (102)。振る舞いを足すものはない。
+- request: 変更なし。生き残り 13 個は残る (境界、init、ghost、`receive` の状態の列の
+  部分集合 2 個)。93.6 % が killed。
+- lifecycle: resume の結果 (`rok[w]`) と handoff の項目 (`items`) は、fair に
+  ならない `env_answers` が決める環境の状態。`s6_resume` と `e6` はスケジュールと
+  してだけ fair。見直しで `P_op_e1`、`P_op_roll_fresh`、`P_op_env_answers` を足した。
+  check、induction、深さ 32 は通る。liveness の実行 (`env_answers` を入れたときに
+  作り直した variant で再実行) の後に足したのは `trans` の性質だけなので、モデルの
+  振る舞いと liveness の結果は変わらない。`results/variants/` の variant の写しは
+  新しい 3 つの `trans` の性質より前のもの。mutation 第 8 回: 89.1 % が killed
+  (判定 1000 個のうち 891 個)。生き残り 109 個は liveness のみ (31、`fair` の削除)、
+  ghost のみ (29)、環境の部分集合 (16)、部分集合 (17)、等価 (8)、init 到達可能 (7)、
+  許容 (1)。
 
-まだ済んでいないもの (次の session):
-
-1. task: `results/task-mutation-survivors.txt` は前回の task の実行 (453 個) の
-   生き残りを分類したもので、今回 (300 個) のものではない。`results/task-mutate.txt`
-   に対して ghost `act,gone,rc,op` で `results/mutation/explain.py` を再実行し、
-   「上位集合」の分類を下の 2 つの問いで見直す。「mutation」の task の説明はまだ
-   前回の実行を述べている。
-2. lifecycle: 最終の mutation 表 (`round7/merged-final.json`、88.8 %) は
-   `env_answers` / `rok` / `items` の前のモデルで判定した。変更した action
-   (`s6_resume`、`e6`、`env`、新しい `env_answers`。作り直したカタログで新しい
-   mutant 37 個) は再判定していない。`results/mutation/lcmut.py probe` で variant を
-   作り直し、その id を off / S6 / away / E5 / 深さ 6 の running の variant で判定
-   し (`lcmut.py` に段階 P を定義済み)、`combine.py` で統合し、`lcclass2.py` で
-   分類し直す。
-3. 4 モデルすべての生き残りを、レビューの 2 つの問いで見直す: (a) 根拠が、誤った
-   結果を公平性や liveness で言い逃れていないか、(b) mutant が、spec が禁じる操作を
-   するか、禁じる次のステップに届くか。routing は済み (段の結果の mutant はすべて
-   死ぬ)、task は一部 (操作の契約)。残りは task の残りの生き残り、request の生き
-   残り (13 個。境界 / init / ghost のみで、残る見込み)、手順 2 の後の lifecycle の
-   生き残り。
+mutation の判定の既知の穴 (この回の残作業ではない): lifecycle の mutant は worker
+1 つの variant でだけ判定した (worker 2 つの variant は時間の予算内で実行しなかった)。
+第 8 回は mutant ごとに variant 1 つか 2 つで判定した。以前の回から引き継いだ判定は
+その回の性質を使った。そのため lifecycle の kill rate は下限。
 
 ## 欠陥
 

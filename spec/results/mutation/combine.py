@@ -3,6 +3,8 @@
 
 usage: combine.py plan  OUTDIR   -> per-variant id files (catalog3 ids) to re-judge
        combine.py merge OUT_JSON -> final judgment per catalog3 mutant
+       combine.py merge4 OUT_JSON / merge8 OUT_JSON -> final table over
+                                   catalog4 (round 7) / catalog5 (round 8)
 
 A mutant is identified across catalogs by (owner, op, old, new). The final
 judgment of a mutant is the newest valid one: the re-judgment of this round,
@@ -113,5 +115,39 @@ def merge4(out):
           "unjudged", len(unj), "kill rate %.1f %%" % (100.0 * len(killed) / len(final)))
     print(Counter(src.values()))
 
+def merge8(out):
+    """Final table over catalog5 (the model with env_answers / rok / items):
+    round 8 re-judged every mutant of the changed actions and every earlier
+    survivor that is not a fair removal or a ghost write; the other mutants
+    keep their newest earlier judgment (matched by signature)."""
+    cat5 = load(os.path.join(H, "round8", "catalog5.json"))
+    cat4 = {x["id"]: x for x in load(os.path.join(H, "round6", "catalog4.json"))}
+    by3 = {x["id"]: x for x in cat3}
+    v1, v2 = valid(m1, cat1, mis1), valid(m2, cat2, mis2)
+    def rnd(name, cat_by_id):
+        p = os.path.join(H, name, "merged.json")
+        return {sig(cat_by_id[int(k)]): v for k, v in load(p)["detail"].items()} if os.path.exists(p) else {}
+    v3, v4, v5 = rnd("round3", by3), rnd("round4", by3), rnd("round5", by3)
+    v6, v7 = rnd("round6", cat4), rnd("round7", cat4)
+    v8 = rnd("round8", {x["id"]: x for x in cat5})
+    final, src = {}, {}
+    for m in cat5:
+        s = sig(m)
+        for name, table in (("round 8", v8), ("round 7", v7), ("round 6", v6), ("round 5", v5), ("round 4", v4), ("round 3", v3), ("rerun", v2), ("first run", v1)):
+            if s in table:
+                final[m["id"]] = dict(table[s]); src[m["id"]] = name
+                break
+    killed = [i for i, per in final.items() if any(x[0] == "killed" for x in per.values())]
+    surv = [i for i in final if i not in killed]
+    unj = [m["id"] for m in cat5 if m["id"] not in final]
+    json.dump({"killed": killed, "survived": surv, "unjudged": unj,
+               "detail": {str(k): v for k, v in final.items()}, "source": {str(k): v for k, v in src.items()}}, open(out, "w"))
+    from collections import Counter
+    print("catalog", len(cat5), "judged", len(final), "killed", len(killed), "survived", len(surv),
+          "unjudged", len(unj), "kill rate %.1f %%" % (100.0 * len(killed) / len(final)))
+    print(Counter(src.values()))
+
 if sys.argv[1] == "merge4":
     merge4(sys.argv[2])
+if sys.argv[1] == "merge8":
+    merge8(sys.argv[2])

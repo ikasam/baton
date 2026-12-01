@@ -1,455 +1,220 @@
-# task.fsl builtin mutation survivors, classified (classifier: spec/results/mutation/explain.py with fslc diff --depth 10, ghosts act,gone,rc,op; superset/subset split from the diff summary)
-# classes: {"init-reachable": 31, "subset": 99, "superset": 79, "equivalent": 48, "ghost-only": 196}
-init-reachable	enum_constant_swap	init assignment Open->Blocked	L34	status = Open	
-init-reachable	enum_constant_swap	init assignment Open->Closed	L34	status = Open	
-init-reachable	enum_constant_swap	init assignment NoOne->User	L35	assignee = NoOne	
-init-reachable	assignment_remove	init assignment	L38	started = false	
-init-reachable	assignment_remove	init assignment	L39	user_feedback = false	
-init-reachable	assignment_remove	init assignment	L40	confirm_asked = false	
-init-reachable	enum_constant_swap	init assignment NoOne->AgentA	L42	wake_to = NoOne	
-init-reachable	enum_constant_swap	init assignment NoOne->AgentB	L42	wake_to = NoOne	
-init-reachable	enum_constant_swap	init assignment NoOne->Orch	L42	wake_to = NoOne	
-init-reachable	enum_constant_swap	init assignment NoOne->User	L43	act = NoOne	
-init-reachable	enum_constant_swap	init assignment NoOne->AgentA	L43	act = NoOne	
-init-reachable	enum_constant_swap	init assignment NoOne->AgentB	L43	act = NoOne	
-init-reachable	enum_constant_swap	init assignment NoOne->Orch	L43	act = NoOne	
-init-reachable	assignment_remove	init assignment	L44	gone = false	
-init-reachable	assignment_remove	init assignment	L45	rc = false	
-init-reachable	enum_constant_swap	init assignment ONone->OHandoff	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OGiveUser	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OStart	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OAskUser	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OBlock	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OBlockersClose	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OUnblock	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->ORelease	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OTakeback	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->ODefer	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OWake	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OUndefer	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OClose	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->ODrop	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OReopen	L46	op = ONone	
-init-reachable	enum_constant_swap	init assignment ONone->OMarkUserFeedback	L46	op = ONone	
-subset	enum_constant_swap	handoff requires #3 Open->Hooked	L57	requires status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #3 Open->InProgress	L57	requires status == Open	[["behavior_removed"]]
-superset	enum_constant_swap	handoff requires #3 Open->Blocked	L57	requires status == Open	[["behavior_added", "behavior_removed"]]
-equivalent	requires_remove	handoff requires #4	L58	requires assignee == NoOne or assignee == User	
-subset	requires_negate	handoff requires #4	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	equality_operator_flip	handoff requires #4	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"], ["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 NoOne->User	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 NoOne->AgentA	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 NoOne->AgentB	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 NoOne->Orch	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	equality_operator_flip	handoff requires #4	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"], ["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 User->NoOne	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 User->AgentA	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 User->AgentB	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-subset	enum_constant_swap	handoff requires #4 User->Orch	L58	requires assignee == NoOne or assignee == User	[["behavior_removed"]]
-equivalent	requires_remove	handoff requires #5	L59	requires not open_blocker	
-subset	requires_negate	handoff requires #5	L59	requires not open_blocker	[["behavior_removed"]]
-ghost-only	assignment_remove	handoff assignment	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->ONone	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OGiveUser	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OStart	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OAskUser	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OBlock	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OBlockersClose	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OUnblock	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->ORelease	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OTakeback	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->ODefer	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OWake	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OClose	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->ODrop	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OReopen	L66	op = OHandoff	
-ghost-only	enum_constant_swap	handoff assignment OHandoff->OMarkUserFeedback	L66	op = OHandoff	
-ghost-only	assignment_remove	handoff assignment	L67	gone = false	
-ghost-only	assignment_remove	handoff assignment	L68	rc = false	
-superset	requires_remove	give_user requires #2	L75	requires assignee == NoOne	[["behavior_added"]]
-equivalent	requires_remove	give_user requires #3	L76	requires not open_blocker	
-ghost-only	assignment_remove	give_user assignment	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->ONone	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OHandoff	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OStart	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OAskUser	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OBlock	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OBlockersClose	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OUnblock	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->ORelease	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OTakeback	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->ODefer	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OWake	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OClose	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->ODrop	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OReopen	L81	op = OGiveUser	
-ghost-only	enum_constant_swap	give_user assignment OGiveUser->OMarkUserFeedback	L81	op = OGiveUser	
-ghost-only	assignment_remove	give_user assignment	L82	gone = false	
-ghost-only	assignment_remove	give_user assignment	L83	rc = false	
-equivalent	requires_remove	start requires #2	L90	requires status == Hooked or status == Open	
-subset	requires_negate	start requires #2	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	equality_operator_flip	start requires #2	L90	requires status == Hooked or status == Open	[["behavior_removed"], ["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Hooked->Open	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Hooked->InProgress	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Hooked->Blocked	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Hooked->Deferred	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Hooked->Closed	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	equality_operator_flip	start requires #2	L90	requires status == Hooked or status == Open	[["behavior_removed"], ["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Open->Hooked	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Open->InProgress	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Open->Blocked	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Open->Deferred	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #2 Open->Closed	L90	requires status == Hooked or status == Open	[["behavior_removed"]]
-equivalent	requires_remove	start requires #3	L91	requires not open_blocker	
-subset	requires_negate	start requires #3	L91	requires not open_blocker	[["behavior_removed"]]
-superset	equality_operator_flip	start requires #4	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"], ["behavior_removed", "impl_violated"], ["behavior_removed"], ["behavior_removed", "impl_violated"], ["impl_violated"]]
-subset	enum_constant_swap	start requires #4 Hooked->Open	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Hooked->InProgress	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Hooked->Blocked	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Hooked->Deferred	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Hooked->Closed	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-superset	equality_operator_flip	start requires #4	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"], ["behavior_removed", "impl_violated"], ["behavior_removed"], ["behavior_removed", "impl_violated"], ["impl_violated"]]
-subset	enum_constant_swap	start requires #4 Open->Hooked	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Open->InProgress	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Open->Blocked	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Open->Deferred	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 Open->Closed	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 NoOne->AgentA	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 NoOne->AgentB	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-subset	enum_constant_swap	start requires #4 NoOne->Orch	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assig	[["behavior_removed"]]
-equivalent	assignment_remove	start assignment	L96	needs_reply = false	
-equivalent	assignment_remove	start assignment	L97	confirm_asked = false	
-ghost-only	assignment_remove	start assignment	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->ONone	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OHandoff	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OGiveUser	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OAskUser	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OBlock	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OBlockersClose	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OUnblock	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->ORelease	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OTakeback	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->ODefer	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OWake	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OClose	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->ODrop	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OReopen	L100	op = OStart	
-ghost-only	enum_constant_swap	start assignment OStart->OMarkUserFeedback	L100	op = OStart	
-ghost-only	assignment_remove	start assignment	L101	gone = false	
-ghost-only	assignment_remove	start assignment	L102	rc = false	
-equivalent	requires_remove	ask_user requires #1	L109	requires isAgent(actor)	
-subset	enum_constant_swap	ask_user requires #2 InProgress->Open	L110	requires status == InProgress or status == Hooked	[["behavior_removed"]]
-subset	enum_constant_swap	ask_user requires #2 InProgress->Hooked	L110	requires status == InProgress or status == Hooked	[["behavior_removed"]]
-subset	enum_constant_swap	ask_user requires #2 InProgress->Deferred	L110	requires status == InProgress or status == Hooked	[["behavior_removed"]]
-subset	enum_constant_swap	ask_user requires #2 Hooked->Open	L110	requires status == InProgress or status == Hooked	[["behavior_removed"]]
-subset	enum_constant_swap	ask_user requires #2 Hooked->InProgress	L110	requires status == InProgress or status == Hooked	[["behavior_removed"]]
-subset	enum_constant_swap	ask_user requires #2 Hooked->Deferred	L110	requires status == InProgress or status == Hooked	[["behavior_removed"]]
-equivalent	requires_remove	ask_user requires #4	L112	requires not open_blocker	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->ONone	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OHandoff	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OGiveUser	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OStart	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OBlock	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OBlockersClose	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OUnblock	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->ORelease	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OTakeback	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->ODefer	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OWake	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OClose	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->ODrop	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OReopen	L117	op = OAskUser	
-ghost-only	enum_constant_swap	ask_user assignment OAskUser->OMarkUserFeedback	L117	op = OAskUser	
-ghost-only	assignment_remove	ask_user assignment	L118	gone = false	
-subset	enum_constant_swap	block requires #2 Blocked->Open	L126	requires active(status) or status == Blocked	[["behavior_removed"]]
-subset	enum_constant_swap	block requires #2 Blocked->Hooked	L126	requires active(status) or status == Blocked	[["behavior_removed"]]
-subset	enum_constant_swap	block requires #2 Blocked->InProgress	L126	requires active(status) or status == Blocked	[["behavior_removed"]]
-ghost-only	assignment_remove	block assignment	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->ONone	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OHandoff	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OGiveUser	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OStart	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OAskUser	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OBlockersClose	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OUnblock	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->ORelease	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OTakeback	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->ODefer	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OWake	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OClose	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->ODrop	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OReopen	L131	op = OBlock	
-ghost-only	enum_constant_swap	block assignment OBlock->OMarkUserFeedback	L131	op = OBlock	
-ghost-only	assignment_remove	block assignment	L132	gone = false	
-ghost-only	assignment_remove	block assignment	L133	rc = false	
-superset	requires_remove	blockers_close requires #1	L138	requires open_blocker	[["behavior_added"]]
-ghost-only	assignment_remove	blockers_close assignment	L140	act = NoOne	
-ghost-only	enum_constant_swap	blockers_close assignment NoOne->AgentA	L140	act = NoOne	
-ghost-only	enum_constant_swap	blockers_close assignment NoOne->AgentB	L140	act = NoOne	
-ghost-only	enum_constant_swap	blockers_close assignment NoOne->Orch	L140	act = NoOne	
-ghost-only	assignment_remove	blockers_close assignment	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->ONone	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OHandoff	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OGiveUser	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OStart	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OAskUser	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OBlock	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OUnblock	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->ORelease	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OTakeback	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->ODefer	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OWake	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OClose	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->ODrop	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OReopen	L141	op = OBlockersClose	
-ghost-only	enum_constant_swap	blockers_close assignment OBlockersClose->OMarkUserFeedback	L141	op = OBlockersClose	
-ghost-only	assignment_remove	blockers_close assignment	L142	gone = false	
-ghost-only	assignment_remove	blockers_close assignment	L143	rc = false	
-ghost-only	assignment_remove	unblock assignment	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->ONone	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OHandoff	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OGiveUser	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OStart	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OAskUser	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OBlock	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OBlockersClose	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->ORelease	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OTakeback	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->ODefer	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OWake	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OClose	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->ODrop	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OReopen	L155	op = OUnblock	
-ghost-only	enum_constant_swap	unblock assignment OUnblock->OMarkUserFeedback	L155	op = OUnblock	
-ghost-only	assignment_remove	unblock assignment	L156	gone = false	
-ghost-only	assignment_remove	unblock assignment	L157	rc = false	
-subset	enum_constant_swap	release requires #2 Hooked->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-superset	enum_constant_swap	release requires #2 Hooked->Closed	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	release requires #2 InProgress->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-superset	enum_constant_swap	release requires #2 InProgress->Closed	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	release requires #2	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed", "impl_violated"], ["behavior_removed", "impl_violated"], ["behavior_added"], ["behavior_added"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-equivalent	enum_constant_swap	release requires #2 Open->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	
-equivalent	enum_constant_swap	release requires #2 Open->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	
-superset	enum_constant_swap	release requires #2 Open->Blocked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added"]]
-equivalent	enum_constant_swap	release requires #2 Open->Deferred	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	
-superset	enum_constant_swap	release requires #2 Open->Closed	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added"]]
-superset	equality_operator_flip	release requires #2	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed", "impl_violated"], ["behavior_removed", "impl_violated"], ["behavior_added"], ["behavior_added"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-equivalent	enum_constant_swap	release requires #2 Deferred->Open	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	
-equivalent	enum_constant_swap	release requires #2 Deferred->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	
-equivalent	enum_constant_swap	release requires #2 Deferred->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	
-superset	enum_constant_swap	release requires #2 Deferred->Blocked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added"]]
-superset	enum_constant_swap	release requires #2 Deferred->Closed	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added"]]
-superset	equality_operator_flip	release requires #2	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed", "impl_violated"], ["behavior_removed", "impl_violated"], ["behavior_added"], ["behavior_added"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	release requires #2 Blocked->Open	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-subset	enum_constant_swap	release requires #2 Blocked->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-subset	enum_constant_swap	release requires #2 Blocked->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-subset	enum_constant_swap	release requires #2 Blocked->Deferred	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-superset	enum_constant_swap	release requires #2 Blocked->Closed	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	release requires #2	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed", "impl_violated"], ["behavior_removed", "impl_violated"], ["behavior_added"], ["behavior_added"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	release requires #2 Orch->NoOne	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-subset	enum_constant_swap	release requires #2 Orch->User	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_removed"]]
-superset	enum_constant_swap	release requires #2 Orch->AgentA	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	release requires #2 Orch->AgentB	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isA	[["behavior_added", "behavior_removed"]]
-equivalent	enum_constant_swap	release assignment Deferred->Open	L169	status = if status == Blocked or status == Deferred then status else Open	
-equivalent	enum_constant_swap	release assignment Deferred->Blocked	L169	status = if status == Blocked or status == Deferred then status else Open	
-equivalent	enum_constant_swap	release assignment Deferred->Closed	L169	status = if status == Blocked or status == Deferred then status else Open	
-superset	enum_constant_swap	release assignment Open->Blocked	L169	status = if status == Blocked or status == Deferred then status else Open	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	release assignment NoOne->User	L170	assignee = NoOne	[["behavior_added", "behavior_removed"]]
-superset	assignment_remove	release assignment	L171	started = if status == Blocked then started else false	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	release assignment	L171	started = if status == Blocked then started else false	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	release assignment Blocked->Open	L171	started = if status == Blocked then started else false	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	release assignment Blocked->Hooked	L171	started = if status == Blocked then started else false	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	release assignment Blocked->InProgress	L171	started = if status == Blocked then started else false	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	release assignment Blocked->Deferred	L171	started = if status == Blocked then started else false	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	release assignment Blocked->Closed	L171	started = if status == Blocked then started else false	[["behavior_added", "behavior_removed"]]
-ghost-only	assignment_remove	release assignment	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->ONone	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OHandoff	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OGiveUser	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OStart	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OAskUser	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OBlock	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OBlockersClose	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OUnblock	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OTakeback	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->ODefer	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OWake	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OUndefer	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OClose	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->ODrop	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OReopen	L173	op = ORelease	
-ghost-only	enum_constant_swap	release assignment ORelease->OMarkUserFeedback	L173	op = ORelease	
-ghost-only	assignment_remove	release assignment	L175	rc = false	
-subset	enum_constant_swap	takeback requires #3 Hooked->InProgress	L182	requires status == Hooked or status == InProgress	[["behavior_removed"]]
-subset	enum_constant_swap	takeback requires #3 InProgress->Hooked	L182	requires status == Hooked or status == InProgress	[["behavior_removed"]]
-subset	enum_constant_swap	takeback requires #5 Hooked->Open	L184	requires status == Hooked or holder_gone	[["behavior_removed"]]
-subset	enum_constant_swap	takeback requires #5 Hooked->Blocked	L184	requires status == Hooked or holder_gone	[["behavior_removed"]]
-subset	enum_constant_swap	takeback requires #5 Hooked->Deferred	L184	requires status == Hooked or holder_gone	[["behavior_removed"]]
-subset	enum_constant_swap	takeback requires #5 Hooked->Closed	L184	requires status == Hooked or holder_gone	[["behavior_removed"]]
-ghost-only	assignment_remove	takeback assignment	L191	rc = false	
-ghost-only	assignment_remove	defer assignment	L211	gone = false	
-ghost-only	assignment_remove	defer assignment	L212	rc = false	
-equivalent	requires_remove	wake requires #1	L218	requires status == Deferred	
-equivalent	requires_remove	wake requires #2	L219	requires snoozed	
-equivalent	enum_constant_swap	wake assignment Blocked->Open	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Blocked->Hooked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Blocked->InProgress	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Blocked->Deferred	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Blocked->Closed	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-superset	equality_operator_flip	wake assignment	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	[["no_semantic_change"], ["behavior_removed", "impl_violated"], ["behavior_removed", "impl_violated"]]
-superset	enum_constant_swap	wake assignment NoOne->User	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	[["no_semantic_change"], ["behavior_removed", "impl_violated"]]
-superset	enum_constant_swap	wake assignment NoOne->AgentA	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	[["no_semantic_change"], ["behavior_removed", "impl_violated"]]
-superset	enum_constant_swap	wake assignment NoOne->AgentB	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	[["no_semantic_change"], ["behavior_removed", "impl_violated"]]
-superset	enum_constant_swap	wake assignment NoOne->Orch	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	[["no_semantic_change"], ["behavior_removed", "impl_violated"]]
-superset	enum_constant_swap	wake assignment Open->Blocked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	[["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	wake assignment Open->Blocked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	[["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-equivalent	enum_constant_swap	wake assignment InProgress->Open	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment InProgress->Hooked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment InProgress->Blocked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment InProgress->Deferred	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment InProgress->Closed	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Hooked->Open	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Hooked->InProgress	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Hooked->Blocked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Hooked->Deferred	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-equivalent	enum_constant_swap	wake assignment Hooked->Closed	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne o	
-ghost-only	assignment_remove	wake assignment	L222	act = NoOne	
-ghost-only	enum_constant_swap	wake assignment NoOne->Orch	L222	act = NoOne	
-ghost-only	assignment_remove	wake assignment	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->ONone	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OHandoff	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OGiveUser	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OStart	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OAskUser	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OBlock	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OBlockersClose	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OUnblock	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->ORelease	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OTakeback	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->ODefer	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OClose	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->ODrop	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OReopen	L223	op = OWake	
-ghost-only	enum_constant_swap	wake assignment OWake->OMarkUserFeedback	L223	op = OWake	
-ghost-only	assignment_remove	wake assignment	L224	gone = false	
-ghost-only	assignment_remove	wake assignment	L225	rc = false	
-superset	enum_constant_swap	undefer requires #2 Deferred->Open	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	undefer requires #2 Deferred->Hooked	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	undefer requires #2 Deferred->InProgress	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	undefer requires #2 Open->Hooked	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_removed"]]
-subset	enum_constant_swap	undefer requires #2 Open->InProgress	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_removed"]]
-subset	enum_constant_swap	undefer requires #2 Open->Deferred	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_removed"]]
-subset	enum_constant_swap	undefer requires #2 Open->Closed	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_removed"]]
-superset	equality_operator_flip	undefer requires #2	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_removed", "impl_violated"], ["behavior_removed", "impl_violated"], ["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	undefer requires #2 NoOne->User	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_added"]]
-superset	enum_constant_swap	undefer requires #2 NoOne->AgentA	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	undefer requires #2 NoOne->AgentB	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	undefer requires #2 NoOne->Orch	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	[["behavior_added", "behavior_removed"]]
-equivalent	enum_constant_swap	undefer assignment Blocked->Open	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment Blocked->Hooked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment Blocked->InProgress	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment Blocked->Deferred	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment Blocked->Closed	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-superset	enum_constant_swap	undefer assignment Open->Blocked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	[["behavior_added", "behavior_removed"]]
-equivalent	enum_constant_swap	undefer assignment InProgress->Open	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment InProgress->Hooked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment InProgress->Blocked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment InProgress->Deferred	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-equivalent	enum_constant_swap	undefer assignment InProgress->Closed	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	
-superset	enum_constant_swap	undefer assignment Hooked->Open	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	[["behavior_removed", "impl_violated"], ["no_semantic_change"]]
-superset	enum_constant_swap	undefer assignment Hooked->InProgress	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	[["behavior_removed", "impl_violated"], ["no_semantic_change"]]
-superset	enum_constant_swap	undefer assignment Hooked->Blocked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	[["behavior_removed", "impl_violated"], ["no_semantic_change"]]
-superset	enum_constant_swap	undefer assignment Hooked->Deferred	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	[["behavior_removed", "impl_violated"], ["no_semantic_change"]]
-superset	enum_constant_swap	undefer assignment Hooked->Closed	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne	[["behavior_removed", "impl_violated"], ["no_semantic_change"]]
-superset	enum_constant_swap	undefer assignment NoOne->User	L235	started = if wake_to != NoOne then false else started	[["behavior_added", "behavior_removed"]]
-ghost-only	assignment_remove	undefer assignment	L240	gone = false	
-ghost-only	assignment_remove	undefer assignment	L241	rc = false	
-subset	enum_constant_swap	close requires #3 User->NoOne	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == 	[["behavior_removed"], ["behavior_removed"]]
-subset	enum_constant_swap	close requires #3 NoOne->User	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == 	[["behavior_removed"]]
-subset	enum_constant_swap	close requires #3 NoOne->Orch	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == 	[["behavior_removed"]]
-subset	enum_constant_swap	close requires #3 User->NoOne	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == 	[["behavior_removed"], ["behavior_removed"]]
-superset	enum_constant_swap	close requires #3 User->Orch	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == 	[["behavior_removed", "impl_violated"], ["behavior_removed"]]
-subset	enum_constant_swap	close requires #3 Orch->NoOne	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == 	[["behavior_removed"], ["no_semantic_change"]]
-subset	enum_constant_swap	close requires #3 Orch->User	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == 	[["behavior_removed"], ["no_semantic_change"]]
-superset	requires_remove	close requires #4	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added"]]
-superset	equality_operator_flip	close requires #4	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"], ["behavior_added"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	close requires #4 User->NoOne	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_removed"], ["no_semantic_change"]]
-superset	enum_constant_swap	close requires #4 User->AgentA	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"], ["behavior_added"]]
-superset	enum_constant_swap	close requires #4 User->AgentB	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"], ["behavior_added"]]
-subset	enum_constant_swap	close requires #4 User->Orch	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_removed"], ["no_semantic_change"]]
-superset	equality_operator_flip	close requires #4	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"], ["behavior_added"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	close requires #4 User->NoOne	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_removed"], ["no_semantic_change"]]
-superset	enum_constant_swap	close requires #4 User->AgentA	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"], ["behavior_added"]]
-superset	enum_constant_swap	close requires #4 User->AgentB	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"], ["behavior_added"]]
-subset	enum_constant_swap	close requires #4 User->Orch	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_removed"], ["no_semantic_change"]]
-superset	equality_operator_flip	close requires #4	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"], ["behavior_added"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	close requires #4 Orch->NoOne	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_removed"]]
-subset	enum_constant_swap	close requires #4 Orch->User	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_removed"]]
-superset	enum_constant_swap	close requires #4 Orch->AgentA	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	close requires #4 Orch->AgentB	L252	requires actor == User or started or assignee == User or actor == Orch	[["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	close requires #5 User->NoOne	L253	requires not user_feedback or actor == User or recheck	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #1 Orch->NoOne	L268	requires actor == Orch or actor == assignee	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #1 Orch->User	L268	requires actor == Orch or actor == assignee	[["behavior_removed"]]
-superset	requires_remove	drop requires #3	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added"]]
-superset	requires_negate	drop requires #3	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	drop requires #3	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Open->Hooked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Open->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Open->Blocked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Open->Deferred	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-superset	enum_constant_swap	drop requires #3 Open->Closed	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	drop requires #3	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Hooked->Open	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Hooked->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Hooked->Blocked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Hooked->Deferred	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-superset	enum_constant_swap	drop requires #3 Hooked->Closed	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	drop requires #3	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Blocked->Open	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Blocked->Hooked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Blocked->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Blocked->Deferred	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-superset	enum_constant_swap	drop requires #3 Blocked->Closed	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	drop requires #3	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"], ["behavior_added", "behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Deferred->Open	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Deferred->Hooked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Deferred->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-subset	enum_constant_swap	drop requires #3 Deferred->Blocked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_removed"]]
-superset	enum_constant_swap	drop requires #3 Deferred->Closed	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	[["behavior_added", "behavior_removed"]]
-ghost-only	assignment_remove	drop assignment	L280	gone = false	
-equivalent	assignment_remove	reopen assignment	L290	needs_reply = false	
-superset	assignment_remove	reopen assignment	L291	confirm_asked = false	[["behavior_added", "behavior_removed"]]
-equivalent	assignment_remove	reopen assignment	L292	snoozed = false	
-equivalent	assignment_remove	reopen assignment	L293	wake_to = NoOne	
-ghost-only	assignment_remove	reopen assignment	L294	act = actor	
-ghost-only	assignment_remove	reopen assignment	L296	gone = false	
-ghost-only	assignment_remove	reopen assignment	L297	rc = false	
-superset	requires_remove	mark_user_feedback requires #1	L301	requires status != Closed	[["behavior_added"]]
-superset	requires_negate	mark_user_feedback requires #1	L301	requires status != Closed	[["behavior_added", "behavior_removed"]]
-superset	equality_operator_flip	mark_user_feedback requires #1	L301	requires status != Closed	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	mark_user_feedback requires #1 Closed->Open	L301	requires status != Closed	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	mark_user_feedback requires #1 Closed->Hooked	L301	requires status != Closed	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	mark_user_feedback requires #1 Closed->InProgress	L301	requires status != Closed	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	mark_user_feedback requires #1 Closed->Blocked	L301	requires status != Closed	[["behavior_added", "behavior_removed"]]
-superset	enum_constant_swap	mark_user_feedback requires #1 Closed->Deferred	L301	requires status != Closed	[["behavior_added", "behavior_removed"]]
-ghost-only	enum_constant_swap	mark_user_feedback assignment NoOne->AgentA	L303	act = NoOne	
-ghost-only	enum_constant_swap	mark_user_feedback assignment NoOne->AgentB	L303	act = NoOne	
-ghost-only	enum_constant_swap	mark_user_feedback assignment NoOne->Orch	L303	act = NoOne	
-ghost-only	assignment_remove	mark_user_feedback assignment	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->ONone	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OHandoff	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OGiveUser	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OStart	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OAskUser	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OBlock	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OBlockersClose	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OUnblock	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->ORelease	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OTakeback	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->ODefer	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OWake	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OClose	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->ODrop	L304	op = OMarkUserFeedback	
-ghost-only	enum_constant_swap	mark_user_feedback assignment OMarkUserFeedback->OReopen	L304	op = OMarkUserFeedback	
-ghost-only	assignment_remove	mark_user_feedback assignment	L305	gone = false	
-ghost-only	assignment_remove	mark_user_feedback assignment	L306	rc = false	
+# task.fsl builtin mutation survivors, classified (spec/results/mutation/explain.py with fslc diff --depth 10, ghosts act,gone,rc,op; then spec/results/mutation/taskclass.py)
+# classes: {"init-reachable": 31, "subset": 102, "equivalent": 58, "ghost-only": 27}
+init-reachable	enum_constant_swap	init assignment Open->Blocked	L34	status = Open	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment Open->Closed	L34	status = Open	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->User	L35	assignee = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	assignment_remove	init assignment	L38	started = false	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	assignment_remove	init assignment	L39	user_feedback = false	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	assignment_remove	init assignment	L40	confirm_asked = false	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->AgentA	L42	wake_to = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->AgentB	L42	wake_to = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->Orch	L42	wake_to = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->User	L43	act = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->AgentA	L43	act = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->AgentB	L43	act = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment NoOne->Orch	L43	act = NoOne	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	assignment_remove	init assignment	L44	gone = false	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	assignment_remove	init assignment	L45	rc = false	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OHandoff	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OGiveUser	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OStart	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OAskUser	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OBlock	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OBlockersClose	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OUnblock	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->ORelease	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OTakeback	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->ODefer	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OWake	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OUndefer	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OClose	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->ODrop	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OReopen	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+init-reachable	enum_constant_swap	init assignment ONone->OMarkUserFeedback	L46	op = ONone	the mutated initial state is a reachable state, or sets a ghost / the informational confirm_asked
+subset	enum_constant_swap	handoff requires #3 Open->Hooked	L57	requires status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #3 Open->InProgress	L57	requires status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	requires_remove	handoff requires #4	L58	requires assignee == NoOne or assignee == User	fslc diff: no semantic change (redundant guard or dead branch)
+subset	requires_negate	handoff requires #4	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	equality_operator_flip	handoff requires #4	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 NoOne->User	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 NoOne->AgentA	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 NoOne->AgentB	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 NoOne->Orch	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	equality_operator_flip	handoff requires #4	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 User->NoOne	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 User->AgentA	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 User->AgentB	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	handoff requires #4 User->Orch	L58	requires assignee == NoOne or assignee == User	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	requires_remove	handoff requires #5	L59	requires not open_blocker	fslc diff: no semantic change (redundant guard or dead branch)
+subset	requires_negate	handoff requires #5	L59	requires not open_blocker	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+ghost-only	assignment_remove	handoff assignment	L67	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	handoff assignment	L68	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+equivalent	requires_remove	give_user requires #3	L76	requires not open_blocker	fslc diff: no semantic change (redundant guard or dead branch)
+ghost-only	assignment_remove	give_user assignment	L82	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	give_user assignment	L83	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+equivalent	requires_remove	start requires #2	L90	requires status == Hooked or status == Open	fslc diff: no semantic change (redundant guard or dead branch)
+subset	requires_negate	start requires #2	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	equality_operator_flip	start requires #2	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Hooked->Open	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Hooked->InProgress	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Hooked->Blocked	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Hooked->Deferred	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Hooked->Closed	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	equality_operator_flip	start requires #2	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Open->Hooked	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Open->InProgress	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Open->Blocked	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Open->Deferred	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #2 Open->Closed	L90	requires status == Hooked or status == Open	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	requires_remove	start requires #3	L91	requires not open_blocker	fslc diff: no semantic change (redundant guard or dead branch)
+subset	requires_negate	start requires #3	L91	requires not open_blocker	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	equality_operator_flip	start requires #4	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail (candidates that verify: [0, 2] of 5)
+subset	enum_constant_swap	start requires #4 Hooked->Open	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Hooked->InProgress	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Hooked->Blocked	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Hooked->Deferred	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Hooked->Closed	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	equality_operator_flip	start requires #4	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail (candidates that verify: [0, 2] of 5)
+subset	enum_constant_swap	start requires #4 Open->Hooked	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Open->InProgress	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Open->Blocked	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Open->Deferred	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 Open->Closed	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 NoOne->AgentA	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 NoOne->AgentB	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	start requires #4 NoOne->Orch	L92	requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	assignment_remove	start assignment	L96	needs_reply = false	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	assignment_remove	start assignment	L97	confirm_asked = false	fslc diff: no semantic change (redundant guard or dead branch)
+ghost-only	assignment_remove	start assignment	L101	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	start assignment	L102	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+equivalent	requires_remove	ask_user requires #1	L109	requires isAgent(actor)	fslc diff: no semantic change (redundant guard or dead branch)
+subset	enum_constant_swap	ask_user requires #2 InProgress->Open	L110	requires status == InProgress or status == Hooked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	ask_user requires #2 InProgress->Hooked	L110	requires status == InProgress or status == Hooked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	ask_user requires #2 InProgress->Deferred	L110	requires status == InProgress or status == Hooked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	ask_user requires #2 Hooked->Open	L110	requires status == InProgress or status == Hooked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	ask_user requires #2 Hooked->InProgress	L110	requires status == InProgress or status == Hooked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	ask_user requires #2 Hooked->Deferred	L110	requires status == InProgress or status == Hooked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	requires_remove	ask_user requires #4	L112	requires not open_blocker	fslc diff: no semantic change (redundant guard or dead branch)
+ghost-only	assignment_remove	ask_user assignment	L118	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+subset	enum_constant_swap	block requires #2 Blocked->Open	L126	requires active(status) or status == Blocked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	block requires #2 Blocked->Hooked	L126	requires active(status) or status == Blocked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	block requires #2 Blocked->InProgress	L126	requires active(status) or status == Blocked	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+ghost-only	assignment_remove	block assignment	L132	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	block assignment	L133	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	blockers_close assignment	L142	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	blockers_close assignment	L143	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	unblock assignment	L156	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	unblock assignment	L157	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+subset	enum_constant_swap	release requires #2 Hooked->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	release requires #2 InProgress->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	enum_constant_swap	release requires #2 Open->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	release requires #2 Open->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	release requires #2 Open->Deferred	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	release requires #2 Deferred->Open	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	release requires #2 Deferred->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	release requires #2 Deferred->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: no semantic change (redundant guard or dead branch)
+subset	enum_constant_swap	release requires #2 Blocked->Open	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	release requires #2 Blocked->Hooked	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	release requires #2 Blocked->InProgress	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	release requires #2 Blocked->Deferred	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	release requires #2 Orch->NoOne	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	release requires #2 Orch->User	L167	requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	enum_constant_swap	release assignment Deferred->Open	L169	status = if status == Blocked or status == Deferred then status else Open	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	release assignment Deferred->Blocked	L169	status = if status == Blocked or status == Deferred then status else Open	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	release assignment Deferred->Closed	L169	status = if status == Blocked or status == Deferred then status else Open	fslc diff: no semantic change (redundant guard or dead branch)
+ghost-only	assignment_remove	release assignment	L175	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+subset	enum_constant_swap	takeback requires #3 Hooked->InProgress	L182	requires status == Hooked or status == InProgress	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	takeback requires #3 InProgress->Hooked	L182	requires status == Hooked or status == InProgress	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	takeback requires #5 Hooked->Open	L184	requires status == Hooked or holder_gone	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	takeback requires #5 Hooked->Blocked	L184	requires status == Hooked or holder_gone	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	takeback requires #5 Hooked->Deferred	L184	requires status == Hooked or holder_gone	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	takeback requires #5 Hooked->Closed	L184	requires status == Hooked or holder_gone	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+ghost-only	assignment_remove	takeback assignment	L191	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	defer assignment	L211	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	defer assignment	L212	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+equivalent	requires_remove	wake requires #1	L218	requires status == Deferred	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	requires_remove	wake requires #2	L219	requires snoozed	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Blocked->Open	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Blocked->Hooked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Blocked->InProgress	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Blocked->Deferred	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Blocked->Closed	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	equality_operator_flip	wake assignment	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [0] of 3)
+equivalent	enum_constant_swap	wake assignment NoOne->User	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [0] of 2)
+equivalent	enum_constant_swap	wake assignment NoOne->AgentA	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [0] of 2)
+equivalent	enum_constant_swap	wake assignment NoOne->AgentB	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [0] of 2)
+equivalent	enum_constant_swap	wake assignment NoOne->Orch	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [0] of 2)
+equivalent	enum_constant_swap	wake assignment InProgress->Open	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment InProgress->Hooked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment InProgress->Blocked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment InProgress->Deferred	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment InProgress->Closed	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Hooked->Open	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Hooked->InProgress	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Hooked->Blocked	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Hooked->Deferred	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	wake assignment Hooked->Closed	L220	status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+ghost-only	assignment_remove	wake assignment	L224	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	wake assignment	L225	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+subset	enum_constant_swap	undefer requires #2 Open->Hooked	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	undefer requires #2 Open->InProgress	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	undefer requires #2 Open->Deferred	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	undefer requires #2 Open->Closed	L231	requires status == Deferred or (status == Open and wake_to != NoOne)	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+equivalent	enum_constant_swap	undefer assignment Blocked->Open	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment Blocked->Hooked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment Blocked->InProgress	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment Blocked->Deferred	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment Blocked->Closed	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment InProgress->Open	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment InProgress->Hooked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment InProgress->Blocked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment InProgress->Deferred	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment InProgress->Closed	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	enum_constant_swap	undefer assignment Hooked->Open	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [1] of 2)
+equivalent	enum_constant_swap	undefer assignment Hooked->InProgress	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [1] of 2)
+equivalent	enum_constant_swap	undefer assignment Hooked->Blocked	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [1] of 2)
+equivalent	enum_constant_swap	undefer assignment Hooked->Deferred	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [1] of 2)
+equivalent	enum_constant_swap	undefer assignment Hooked->Closed	L233	status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked	fslc diff: no semantic change (redundant guard or dead branch) (candidates that verify: [1] of 2)
+ghost-only	assignment_remove	undefer assignment	L240	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	undefer assignment	L241	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+subset	enum_constant_swap	close requires #3 User->NoOne	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #3 NoOne->User	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #3 NoOne->Orch	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #3 User->NoOne	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #3 User->Orch	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail (candidates that verify: [1] of 2)
+subset	enum_constant_swap	close requires #3 Orch->NoOne	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #3 Orch->User	L251	requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #4 User->NoOne	L252	requires actor == User or started or assignee == User or actor == Orch	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #4 User->Orch	L252	requires actor == User or started or assignee == User or actor == Orch	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #4 User->NoOne	L252	requires actor == User or started or assignee == User or actor == Orch	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #4 User->Orch	L252	requires actor == User or started or assignee == User or actor == Orch	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #4 Orch->NoOne	L252	requires actor == User or started or assignee == User or actor == Orch	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #4 Orch->User	L252	requires actor == User or started or assignee == User or actor == Orch	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	close requires #5 User->NoOne	L253	requires not user_feedback or actor == User or recheck	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #1 Orch->NoOne	L268	requires actor == Orch or actor == assignee	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #1 Orch->User	L268	requires actor == Orch or actor == assignee	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Open->Hooked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Open->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Open->Blocked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Open->Deferred	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Hooked->Open	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Hooked->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Hooked->Blocked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Hooked->Deferred	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Blocked->Open	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Blocked->Hooked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Blocked->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Blocked->Deferred	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Deferred->Open	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Deferred->Hooked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Deferred->InProgress	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+subset	enum_constant_swap	drop requires #3 Deferred->Blocked	L270	requires status == Open or status == Hooked or status == Blocked or status == Deferred	fslc diff: behaviour removed only; no transition is added, so no safety property can fail
+ghost-only	assignment_remove	drop assignment	L280	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+equivalent	assignment_remove	reopen assignment	L290	needs_reply = false	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	assignment_remove	reopen assignment	L292	snoozed = false	fslc diff: no semantic change (redundant guard or dead branch)
+equivalent	assignment_remove	reopen assignment	L293	wake_to = NoOne	fslc diff: no semantic change (redundant guard or dead branch)
+ghost-only	assignment_remove	reopen assignment	L294	act = actor	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	reopen assignment	L296	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	reopen assignment	L297	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	mark_user_feedback assignment	L305	gone = false	writes only a ghost (act, gone, rc, op) that no guard reads
+ghost-only	assignment_remove	mark_user_feedback assignment	L306	rc = false	writes only a ghost (act, gone, rc, op) that no guard reads

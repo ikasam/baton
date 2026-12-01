@@ -25,10 +25,11 @@ RULES = [
     ("def:actionable", "enum_swap", None, "subset", "tick notifies for fewer decide() results (only ROLLOVER or only work CAN)"),
     ("def:stopk", "andor_swap", None, "equivalent", "in E3 every idle active worker already has STOP of the current kind (AUX_idle_under_record, proved), so the extra disjuncts never enable e3_stop"),
     ("env", "assignment_remove", "ctx[w] = x", "env-subset", "the environment no longer changes ctx"),
+    ("env_answers", "assignment_remove", "items = it", "env-subset", "the environment no longer changes items (whether open items exist is a never-fair environment answer; E6 still writes exactly old(ho) or old(items), P_op_e6)"),
     ("crash", "requires_remove", None, "equivalent", "crashing an absent session changes only woke, which is already false (AUX_woke)"),
     ("crash", "enum_swap", None, "env-subset", "crash restricted to fewer adapter states"),
     ("tick_notify", "assignment_remove", "turn[w] = AtNext", "equivalent", "an idle worker's turn is always AtNext already"),
-    ("next_stop", "enum_swap:DStopAway->DStopDE", None, "subset", "STOP away is never issued: the away shutdown stalls until the timeout"),
+    ("next_stop", "enum_swap:DStopAway->DStopDE", None, "subset", "STOP away is never issued: a stall, no forbidden step (the missing progress is what the liveness property L_stop_reached checks; the mutation variants check safety and reachables only)"),
     ("next_roll", None, "ctx[w] = Unknown", "env-subset", "the environment may set ctx to any value at any time, so the successor's ctx is a free choice anyway"),
     ("done", "requires_remove", None, "equivalent", "done outside Working/Acting only sets turn = AtNext on an absent worker (overwritten by resume) or is a no-op"),
     ("done", "andor_swap", None, "equivalent", "as the requires removal: no observable change"),
@@ -60,7 +61,7 @@ def classify(m):
     if op == "fair_remove":
         return "liveness-only", "only a fairness assumption is removed; no transition is added"
     if op.startswith("init_"):
-        if any(g in old for g in GHOSTS):
+        if any(g in old for g in GHOSTS + ("lop =",)):
             return "ghost-only", "initial value of a ghost"
         return "init-reachable", "the mutated initial state is a reachable state of the model (running with that flag / mode / phase value)"
     for o, p, frag, c, why in RULES:
@@ -73,7 +74,7 @@ def classify(m):
             return "subsumed", "orch_dies in E8 has the same state effect as e8 (de_done is a ghost)"
         return "env-subset", "restricts or reshuffles the phases (all within E2-E7) where a never-fair environment action may fire"
     if owner in ("e5", "e6", "e7", "e8", "start", "s1") and (op.startswith("enum_swap") or op == "assignment_remove"):
-        return "subset", "the step is disabled or becomes a self-loop on its own phase: a stall, no new phase change"
+        return "subset", "the step is disabled (the phase its guard now names is reached only through the step itself): a stall, no new phase change; firing outside its own phase would violate P_step_table"
     return "review", "not yet justified"
 
 rows, cnt = [], Counter()

@@ -381,21 +381,39 @@ spec Task {
   // ---- operation contracts (the reference wrapper's operations, stated on
   // the executed operation op, so another path to the same state cannot
   // stand in for a wrong one) ----
+  // Every step records the operation it performed (ONone only at init).
+  trans C_op_recorded { op != ONone }
   trans C_handoff { op == OHandoff => (old(status) == Open and (old(assignee) == NoOne or old(assignee) == User) and status == Hooked) }
-  trans C_give_user { op == OGiveUser => (old(status) == Open and old(assignee) == NoOne and assignee == User) }
+  trans C_give_user { op == OGiveUser => (act == NoOne and old(status) == Open and old(assignee) == NoOne and assignee == User) }
   trans C_start { op == OStart => ((old(status) == Open or old(status) == Hooked) and (old(assignee) == act or old(assignee) == NoOne) and status == InProgress) }
-  trans C_blockers_close { op == OBlockersClose => (old(open_blocker) and not open_blocker) }
+  // Ask the user: the holder closes its own hooked / in-progress work task
+  // and records the confirmation; a user-feedback task needs a recheck.
+  trans C_ask_user { op == OAskUser => ((old(status) == InProgress or old(status) == Hooked) and old(assignee) == act and isAgent(act) and status == Closed and confirm_asked and (old(user_feedback) => rc)) }
+  // Block: the holder or an orchestrator adds an open blocker to an active or
+  // blocked task.
+  trans C_block { op == OBlock => ((active(old(status)) or old(status) == Blocked) and (act == old(assignee) or act == Orch) and status == Blocked and open_blocker) }
+  trans C_blockers_close { op == OBlockersClose => (act == NoOne and old(open_blocker) and not open_blocker) }
+  // Unblock: only once no blocker is open, back to the status the holder and
+  // the start record give.
+  trans C_unblock { op == OUnblock => (old(status) == Blocked and not old(open_blocker) and status == (if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)) }
+  // Takeback: only the orchestrator, to another worker, of a hooked task or
+  // an in-progress task of a verified gone holder; the new holder starts fresh.
+  trans C_takeback { op == OTakeback => (act == Orch and (old(status) == Hooked or (old(status) == InProgress and gone)) and isWorker(assignee) and assignee != old(assignee) and status == Hooked and not started) }
+  // Defer: an active task gets a date; a worker defers only its own task; an
+  // agent's task is parked with its holder remembered.
+  trans C_defer { op == ODefer => (active(old(status)) and isAgent(act) and (isWorker(act) => act == old(assignee)) and status == Deferred and snoozed and (isAgent(old(assignee)) => (assignee == NoOne and wake_to == old(assignee))) and (not isAgent(old(assignee)) => (assignee == old(assignee) and wake_to == NoOne))) }
   // Close finished work: a worker closes only work it started (or a task of
   // the user); drop only work that was not started; neither on a closed task.
-  trans C_close { op == OClose => (old(status) != Closed and (act == User or act == Orch or old(started) or old(assignee) == User)) }
-  trans C_drop { op == ODrop => ((old(status) == Open or old(status) == Hooked or old(status) == Blocked or old(status) == Deferred) and not old(started)) }
-  trans C_mark_feedback { op == OMarkUserFeedback => old(status) != Closed }
+  trans C_close { op == OClose => (old(status) != Closed and (act == User or act == Orch or old(started) or old(assignee) == User) and status == Closed) }
+  trans C_drop { op == ODrop => ((old(status) == Open or old(status) == Hooked or old(status) == Blocked or old(status) == Deferred) and not old(started) and (act == Orch or act == old(assignee)) and status == Closed) }
+  trans C_mark_feedback { op == OMarkUserFeedback => (act == NoOne and old(status) != Closed and user_feedback and status == old(status) and assignee == old(assignee)) }
   // Release: an agent-held, not closed task goes back to the queue; blocked
   // and deferred keep their status; the start record survives only on a
-  // blocked task.
-  trans C_release { op == ORelease => (old(status) != Closed and isAgent(old(assignee)) and assignee == NoOne and status == (if old(status) == Blocked or old(status) == Deferred then old(status) else Open) and started == (old(status) == Blocked and old(started))) }
+  // blocked task. A blocked task is released only by an orchestrator, and only
+  // for a verified gone holder.
+  trans C_release { op == ORelease => (old(status) != Closed and isAgent(old(assignee)) and assignee == NoOne and status == (if old(status) == Blocked or old(status) == Deferred then old(status) else Open) and started == (old(status) == Blocked and old(started)) and (old(status) == Blocked => (act == Orch and gone))) }
   // Wake / undefer restore the status the task had before it was parked.
-  trans C_wake { op == OWake => (old(status) == Deferred and old(snoozed) and not snoozed and status == (if old(wake_to) != NoOne then Open else if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)) }
+  trans C_wake { op == OWake => (act == NoOne and old(status) == Deferred and old(snoozed) and not snoozed and status == (if old(wake_to) != NoOne then Open else if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)) }
   trans C_undefer { op == OUndefer => ((old(status) == Deferred or (old(status) == Open and old(wake_to) != NoOne)) and (old(wake_to) == NoOne => (assignee == old(assignee) and started == old(started) and status == (if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)))) }
   trans C_reopen { op == OReopen => (old(status) == Closed and status == Open and assignee == NoOne and not started and not confirm_asked) }
 

@@ -93,6 +93,7 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | A9 deferred only by an agent; the user's task only by the orchestrator | reference, I8 | proved |
 | A10 events outside the wrapper change no holder (except giving an open task to the user) and change status only by a dated wake | 3.1 "all writes go through baton" | proved |
 | A11 needs-reply is set only when a task is given to the user | reference | proved |
+| Operation contracts on the ghost `op` (precondition and effect of each operation of the reference wrapper): C_op_recorded (every step records its operation), C_handoff, C_give_user, C_start, C_ask_user, C_block, C_blockers_close, C_unblock, C_takeback, C_defer, C_close, C_drop, C_mark_feedback, C_release (a blocked task only by the orchestrator for a verified gone holder), C_wake, C_undefer, C_reopen; events outside the wrapper record `act == NoOne` | reference wrapper; 3.2 Task | proved |
 | A12 ask-user closes the work task, which was hooked / in progress and held by the asker | reference (ask_user) | proved |
 | A13 a started task of a live worker leaves it only by its own release, a verified-gone holder, or a dated park that remembers it | C; reference | proved |
 | E1 a closed task only reopens (open, unassigned, not started) | reference | proved |
@@ -164,7 +165,7 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_adapter_stop: adapter stop only in E3 for an idle worker with STOP <k> | Appendix A E3 | proved |
 | P_resume_stopped: only S6 resumes, only stopped sessions, after S2; P_resume_idle: a resumed session is idle and about to run next | Appendix A S6, 3.1 resume | proved |
 | P_absent_keeps_last: a session becomes absent (crash, adapter stop) without an action being issued | Appendix A E3 | proved |
-| Operation contracts on the ghost `lop` / `low` (the operation each step performed and its worker, as L1 records it): P_op_tick_notify, P_op_e2_notify (notify only to an active idle session; tick only when actionable and no record; E2 once and not after STOP <k> of this record), P_op_adapter_stop, P_op_resume, P_op_mark, P_op_issue, P_op_issue_kind, P_op_done, P_op_env_crash, P_op_begin, P_op_recorded (every step records its operation), P_step_table (every day start / day end step moves from its own phase to the phase Appendix A gives; in-phase operations keep the phase) | Appendix A, 3.1 notify / stop / resume, 3.2 | proved |
+| Operation contracts on the ghost `lop` / `low` (the operation each step performed and its worker, as L1 records it): P_op_tick_notify, P_op_e2_notify (notify only to an active idle session; tick only when actionable and no record; E2 once and not after STOP <k> of this record), P_op_adapter_stop, P_op_resume, P_op_mark, P_op_issue, P_op_issue_kind, P_op_done, P_op_env_crash, P_op_begin, P_op_e1 (E1 starts a fresh record instance: no worker counts as notified or as having STOP <k>), P_op_roll_fresh (a worker rollover's successor starts with fresh context), P_op_e6 (E6 writes the open items `items`), P_answers_by_env (the resume answer `rok` and `items` change only by `env_answers`), P_op_env_answers (`env_answers` changes no task-store input), P_op_recorded (every step records its operation), P_step_table (every day start / day end step moves from its own phase to the phase Appendix A gives; in-phase operations keep the phase) | Appendix A, 3.1 notify / stop / resume, 3.2 | proved |
 | P_notify: notify only to idle workers; E2 once per worker under a record, tick only when actionable (raw inputs) | 3.1 tick, actionable, notify; E2 | proved |
 | P_can_issued: step 0 (no work CAN action under a record), CAN only when one exists, and only to an active session that is working and about to run next | 3.2 step 0, 1 | proved |
 | P_issue_ready, P_issued_ends_turn, P_turn_end: any action is issued only to an active session inside its turn at next; WAIT / STOP / ROLLOVER end the turn, a work CAN starts acting, and only next ends a turn | 3.2, 3.3 | proved |
@@ -222,10 +223,10 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 
 | Model | Catalog and what was sampled | Judged | Killed | Kill rate | Raw |
 |---|---|---|---|---|---|
-| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10, after adding the operation contracts C_* | 1062 (all) | 762 | 71.8 % (before the contracts 57.3 %; first version 37.6 %) | `results/task-mutate.txt` |
+| `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10, after completing the operation contracts C_* (every operation, precondition and effect) | 1062 (all) | 844 | 79.5 % (with the first contracts 71.8 %; before the contracts 57.3 %; first version 37.6 %) | `results/task-mutate.txt` |
 | `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 (after the outcome contracts) | 442 (all) | 404 | 91.4 % | `results/routing-mutate.txt` |
-| `lifecycle.fsl` | external catalog (below), 1013 mutants (840 before the operation ghost) covering every action and every definition guards read; 991 judged | 991 | 880 | 88.8 % | `results/mutation/lifecycle-mutation-summary.txt` |
+| `lifecycle.fsl` | external catalog (below), 1021 mutants (1013 before `env_answers`; 840 before the operation ghost) covering every action and every definition guards read; 1000 judged | 1000 | 891 | 89.1 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
 `fslc mutate` checks invariants, `trans`, reachables and `leadsTo` of the
 mutated model; deadlocks are only warnings, so a mutant that disables a step
@@ -336,36 +337,67 @@ re-run and 501 from the first run. Of the 121 survivors justified in the
 previous round, 20 now die (all 4 subsumed, the 4 `done` mutants called
 equivalent, 11 subset, 1 env-subset) and 3 disappeared with `astop`.
 
+**Round 8: environment answers and the survivor sweep.** The resume outcome
+`rok[w]` and the handoff items `items` became environment state set by the
+never-fair `env_answers` (the catalog, `round8/catalog5.json`, has 1021
+mutants: 32 new or changed signatures in `s6_resume`, `e6`, `env`,
+`env_answers` and the init block). Before judging, the survivors of round 7
+were swept with two questions: (a) does the justification excuse a wrong
+outcome by fairness or liveness, (b) does the mutant perform an operation or
+reach a step the spec forbids. Three gaps were found and closed with safety
+properties: E1 not resetting `nt` (a stale notification flag let E2 skip a
+worker; justified before as "fewer notifies, the timeout covers it") ->
+`P_op_e1`; a worker rollover keeping or inventing context evidence (justified
+before as "ctx is a free choice") -> `P_op_roll_fresh`; `env` recorded as
+`OEnvAnswers` while changing task-store inputs -> `P_op_env_answers`. Round 8
+(`round8/plan8.py`, variants in `round8/`) re-judged every mutant of the four
+changed actions, the two new init mutants and every round-7 survivor that is
+not a `fair` removal or a ghost write (123 mutants, each on its primary
+stage-P variant, two variants for `s6_resume`, `env` and `env_answers`): 74
+killed. `P_op_env_answers` was added after the stage-P run: only m107 and
+m433 (run and away variants, rebuilt) were judged with it; the e5 / off / S6
+variant copies in `round8/` predate it. Two mutants that round 8 left
+surviving but an earlier round had killed on the depth-8 running variant
+(m448, m631) were re-judged on that variant rebuilt from the current model:
+m631 (`e6` moved into `running`) dies, m448 survives (subset). `combine.py
+merge8` takes the newest judgment of each mutant. Of the round-7 survivors, the `e6` handoff-write
+removals now die by `P_op_e6`, the rollover `ctx` mutants by
+`P_op_roll_fresh`, `e1`'s `nt` removal by `P_op_e1`, `env`'s `OEnvAnswers`
+record by `P_op_env_answers`.
+
 **Survivors, explained** (per mutant in the raw files):
 
-- `task.fsl` (453, after the spec fixes and the `op` ghost), classified by `results/mutation/explain.py`: each survivor
-  is rebuilt and compared with `fslc diff --depth 10` (both refinement
-  directions). 48 equivalent (no semantic change: redundant guards such as
-  `start`'s status test, dead branches of `wake` / `undefer`), 196 ghost-only
-  (writes of `act` / `gone` / `rc` / `op`; 176 are swaps of the `op` value), 31 init (the mutated initial state is a
-  reachable state, or `confirm_asked`, an informational field), 99 subset
-  (the mutant only removes behaviour: a safety property cannot kill it; a
-  stronger reachable could), 79 superset (adds behaviour no property
-  forbids). The superset group, reviewed by cluster: `drop` / `close` of a
-  task in a state that only changes ghosts (closing a closed task, `close` of
-  an unstarted own task, indistinguishable in state from `drop`); `release`
-  of a closed task, indistinguishable in state from `reopen`; the
-  `user-feedback` label put on a closed task; `started` left set after a
-  release (an informational field once nobody holds the task). None of them
-  contradicts a spec statement; the last two are informational fields the
-  reference does not constrain either. The builtin catalog reports two
-  `undefer assignment Hooked->Closed` mutants (one per `Hooked` in the
-  status expression): the one on the parked-task branch now dies
-  (`A5_close_authority`, `U1_undefer_restores`); the one that survives is the
-  last branch (an agent-held deferred task that was not parked), which no
-  state reaches since every defer parks an agent's task (D3), so it is
-  equivalent (`fslc diff` reports no semantic change for that candidate; the
-  classifier lists it as superset because it cannot tell the two apart).
-  List: `results/task-mutation-survivors.txt`.
+- `task.fsl` (218, after completing the operation contracts), classified by
+  `results/mutation/explain.py` (each survivor is rebuilt and compared with
+  `fslc diff --depth 10`, both refinement directions) and
+  `results/mutation/taskclass.py` (the builtin catalog does not say which
+  occurrence of a token it mutated, so a line with several occurrences gives
+  several candidates; a candidate that `fslc verify` rejects cannot be the
+  survivor and is dropped). 58 equivalent (no semantic change: redundant
+  guards such as `start`'s status test, dead branches of `wake` / `undefer`;
+  the surviving `undefer ... Hooked->X` is the last branch, an agent-held
+  deferred task that was not parked, which no state reaches since every defer
+  parks an agent's task), 27 ghost-only (removals of the `gone` / `rc` writes
+  and of `reopen`'s `act` write: the step's arguments, read by no guard), 31
+  init (the mutated initial state is a reachable state, sets a ghost, or
+  `confirm_asked`, an informational field), 102 subset (only behaviour
+  removed; for four `close` mutants the occurrence is ambiguous but both
+  candidates only remove behaviour), 0 superset. The previous round's 79
+  superset and 176 `op` swaps are gone: every `op` swap now dies by the
+  completed contracts (`C_ask_user`, `C_block`, `C_unblock`, `C_takeback`,
+  `C_defer`, the effects added to `C_close`, `C_drop`, `C_mark_feedback`,
+  `C_op_recorded`, and `act == NoOne` for the external events), and the
+  release cluster (a worker, or a non-orchestrator, unassigning a blocked
+  task) dies by the strengthened `C_release`. No justification relies on
+  fairness (no `fair` removal survives). List:
+  `results/task-mutation-survivors.txt`.
 - `request.fsl` (13): 8 bound-only (type ranges), 2 init values of the fixed
-  fields and 2 removals of their write in `receive` (the value is a free
-  choice; only constancy matters, checked by `Q_fixed_fields`), 1 ghost init
-  (`received`).
+  fields, 1 ghost init (`received`), and 2 removals of their write in
+  `receive`. `fslc diff` reports behaviour added for those two only through
+  the action's parameter (a `receive(c, d)` step whose state ignores `c` /
+  `d`); `receive` runs once, from the initial state, so every state sequence
+  of the mutant is the original's with `c = 0` / `d = 0`: a state-trace
+  subset, no forbidden operation, and no fairness argument. All 13 stand.
 - `routing.fsl` (38, after the outcome contracts): 2 bound-only; 34 init (the
   mutated initial state is a reachable state, or sets a ghost: `by`, `tok`,
   `rop`, or an input `jscore` / `lans` / `rvw` that `judge_input` can set to any
@@ -375,20 +407,25 @@ equivalent, 11 subset, 1 env-subset) and 3 disappeared with `astop`.
   retrying the LLM, a Jev Mid score retrying Jev) now die by `D_op_llm` /
   `D_op_jev`; their old justification relied on fairness of the outcome and
   is withdrawn.
-- `lifecycle.fsl` (111, final table; each with its argument in
-  `results/mutation/lifecycle-mutation-summary.txt`): 31 liveness-only (only a
-  `fair` is removed; no transition is added), 27 ghost-only (writes of
-  `woke`, `chg`, `de_done` and `low`; none of them is read by a guard: `woke`
-  / `chg` feed only the R14 property, `de_done` only reachables, `low` only
-  the operation contracts and is always 0 with one worker), 20 env-subset
-  (restricts a never-fair environment action or a free choice), 18 subset (a
-  guard becomes stricter or unsatisfiable under a proved invariant; with the
-  step table, a stalled step can no longer pass as a no-op), 8 equivalent
-  (argued from proved invariants), 6 init-reachable, 1 allowed (a stale last
-  action after a resume; E3 checks the STOP's kind). No survivor performs an
-  operation outside its stated contract. Judgments taken from earlier rounds
-  used that round's variants and properties, so for those mutants the kill
-  rate is a lower bound.
+- `lifecycle.fsl` (109, final table `round8/merged-final.json`; each with its
+  argument in `results/mutation/lifecycle-mutation-summary.txt`): 31
+  liveness-only (only a `fair` is removed; no transition is added; fairness is
+  scheduling only, no outcome depends on it), 29 ghost-only (writes of
+  `woke`, `chg`, `de_done`, `low` and the initial `lop`; none of them is read
+  by a guard: `woke` / `chg` feed only the R14 property, `de_done` only
+  reachables, `low` only the operation contracts and is always 0 with one
+  worker), 16 env-subset (restricts a never-fair environment action: `env`
+  no longer changes `ctx`, `env_answers` no longer changes `items`, `orch_dies`
+  in fewer phases), 17 subset (a guard becomes stricter or unsatisfiable under
+  a proved invariant, or a step is disabled: a stall, never a step outside
+  its phase, which `P_step_table` forbids), 8 equivalent (argued from proved
+  invariants), 7 init-reachable, 1 allowed (a stale last action after a
+  resume; E3 checks the STOP's kind). Sweep result: no justification excuses
+  a wrong outcome by fairness or liveness (stalls are missing progress, which
+  the bounded `leadsTo` properties check outside the mutation runs), and no
+  survivor performs an operation or reaches a step outside its stated
+  contract. Judgments taken from earlier rounds used that round's variants
+  and properties, so for those mutants the kill rate is a lower bound.
 
 ## Known limits and abstractions
 
@@ -428,50 +465,42 @@ equivalent, 11 subset, 1 env-subset) and 3 disappeared with `astop`.
   `ret_done` in lifecycle) are never read by a guard. `AUX_*` invariants are
   induction helpers, not spec properties.
 
-## Status of the last round and remaining work
+## Status of the last round
 
-The last round (a review of fairness on outcomes) was stopped at a usage
-checkpoint. Done in that round:
+The last round reviewed fairness on outcomes and swept every model's mutation
+survivors with two questions: (a) does a justification excuse a wrong
+outcome by fairness or liveness, (b) does the mutant perform an operation or
+reach a step the spec forbids. It is complete; nothing from it remains open.
 
 - routing: the ladder outcomes are environment inputs (`jscore`, `lans`,
   `rvw`) and every step's outcome is a property on the executed operation
-  (`D_op_*`); fairness covers scheduling only. check, induction and bounded
-  verify pass (`results/routing-*.txt`); the routing mutation was re-run
-  (`results/routing-mutate.txt`; row above).
-- task: operation contracts `C_handoff`, `C_give_user`, `C_start`,
-  `C_blockers_close`, `C_close`, `C_drop`, `C_mark_feedback`, `C_release`,
-  `C_wake`, `C_undefer`, `C_reopen` (each operation of the reference wrapper
-  stated on `op`). check, induction, bounded verify and the full builtin
-  mutation were re-run (71.8 %).
-- lifecycle: the resume outcome (`rok[w]`) and the handoff items (`items`)
-  became environment state set by the never-fair `env_answers`, so `s6_resume`
-  and `e6` are fair as scheduling only; contracts `P_op_resume` (outcome),
-  `P_op_e6` and `P_answers_by_env` were added. check, induction and depth 32
-  pass, and the liveness runs whose fairness changed (running, off, away, and
-  the old-E3 sanity run) were re-run on regenerated variants.
+  (`D_op_*`); fairness covers scheduling only. 91.4 % killed; the 38
+  survivors are bound / init / equivalent.
+- task: the operation contracts were completed (every operation, its
+  precondition and its effect, plus `C_op_recorded`), and `C_release` now
+  forbids anyone but the orchestrator, for a verified gone holder, to release
+  a blocked task. check, induction, depth 10 and the full builtin mutation
+  were re-run: 79.5 % killed; the 218 survivors are equivalent (58),
+  ghost-only (27), init (31) and subset (102); none adds behaviour.
+- request: unchanged; the 13 survivors stand (bound, init, ghost, and two
+  state-trace subsets in `receive`). 93.6 % killed.
+- lifecycle: the resume outcome (`rok[w]`) and the handoff items (`items`) are
+  environment state set by the never-fair `env_answers`; `s6_resume` and `e6`
+  are fair as scheduling only. The sweep added `P_op_e1`, `P_op_roll_fresh`
+  and `P_op_env_answers`. check, induction and depth 32 pass. Only `trans`
+  properties were added since the liveness runs (re-run on regenerated
+  variants when `env_answers` was introduced), so the model's behaviour and
+  the liveness results are unchanged; the variant copies in
+  `results/variants/` predate the three new `trans` properties. Mutation
+  round 8: 89.1 % killed (891 of 1000 judged); the 109 survivors are
+  liveness-only (31, `fair` removals), ghost-only (29), env-subset (16),
+  subset (17), equivalent (8), init-reachable (7) and allowed (1).
 
-Not done yet (next session):
-
-1. task: `results/task-mutation-survivors.txt` classifies the survivors of the
-   previous task run (453), not of the current one (300). Re-run
-   `results/mutation/explain.py` on `results/task-mutate.txt` with ghosts
-   `act,gone,rc,op`, then review the superset class with the two sweep
-   questions below; the task explanation in Mutation still describes the
-   previous run.
-2. lifecycle: the final mutation table (`round7/merged-final.json`, 88.8 %)
-   was judged on the model before `env_answers` / `rok` / `items`. The changed
-   actions (`s6_resume`, `e6`, `env`, the new `env_answers`: 37 new mutants in a
-   regenerated catalog) were not re-judged: rebuild the variants with
-   `results/mutation/lcmut.py probe`, judge those ids on the off / S6 / away /
-   E5 / depth-6 running variants (stage P is defined in `lcmut.py`), merge with
-   `combine.py` and re-classify with `lcclass2.py`.
-3. sweep of all four models' survivors with the two questions from the
-   review: (a) does the justification rely on fairness or liveness to excuse
-   a wrong outcome, (b) does the mutant perform an operation or reach a next
-   step the spec forbids. Done for routing (all ladder-outcome mutants now die)
-   and partly for task (operation contracts); still to do for the
-   remaining task survivors, the request survivors (13, bound / init / ghost
-   only, expected to stand), and the lifecycle survivors after step 2.
+Known gaps of the mutation judgments (not open work of this round): the
+lifecycle mutants were judged on one-worker variants only (the two-worker
+variants were not run within the time budget), round 8 judged each mutant on
+one or two variants, and judgments carried over from earlier rounds used
+that round's properties, so the lifecycle kill rate is a lower bound.
 
 ## Defects
 

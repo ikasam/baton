@@ -636,6 +636,12 @@ spec Lifecycle {
   trans P_op_issue { forall w: W { ((lop == ONextCan or lop == ONextWait or lop == ONextStop or lop == ONextRoll) and low == w) => (old(l6[w]) == Active and old(ad[w]) == Working and old(turn[w]) == AtNext) } }
   trans P_op_issue_kind { forall w: W { low == w => ((lop == ONextCan => (not old(anyRec()) and old(can[w]))) and (lop == ONextWait => (not old(anyRec()) and not old(can[w]) and old(held[w]) and old(ctx[w]) != Near)) and (lop == ONextStop => old(anyRec())) and (lop == ONextRoll => (not old(anyRec()) and not old(can[w]) and (old(ctx[w]) == Near or not old(held[w]))))) } }
   trans P_op_done { forall w: W { (lop == ODone and low == w) => (old(ad[w]) == Working and old(turn[w]) == Acting and turn[w] == AtNext) } }
+  // E1 starts a fresh record instance: no worker counts as notified by E2 or
+  // as having STOP <k> under it.
+  trans P_op_e1 { lop == OE1 => (forall w: W { not nt[w] and not sr[w] }) }
+  // A worker rollover: the successor starts with fresh context (no context
+  // evidence carried over).
+  trans P_op_roll_fresh { forall w: W { (lop == ONextRoll and low == w) => ctx[w] == Unknown } }
   // Every step of the day start / day end tables moves from its own phase to
   // the phase the table gives (Appendix A; 3.2 for the rollover).
   def stepok(o: LOp, p: Phase, q: Phase, md: Kind, rt: Bool, fl: Flag) =
@@ -668,6 +674,9 @@ spec Lifecycle {
   trans P_op_e6 { lop == OE6 => ho == (old(ho) or old(items)) }
   trans P_answers_by_env { ((exists w: W { rok[w] != old(rok[w]) }) or items != old(items)) => lop == OEnvAnswers }
   trans P_op_env_crash { (lop == OEnv => (forall w: W { ad[w] == old(ad[w]) })) and (lop == OCrash => (forall w: W { can[w] == old(can[w]) and held[w] == old(held[w]) and ctx[w] == old(ctx[w]) })) }
+  // The adapter's answers are not task-store inputs: env_answers changes no
+  // can / held / ctx.
+  trans P_op_env_answers { lop == OEnvAnswers => (forall w: W { can[w] == old(can[w]) and held[w] == old(held[w]) and ctx[w] == old(ctx[w]) }) }
   trans P_op_begin { (lop == OBeginDayEnd => mode == KDayEnd) and (lop == OBeginAway => mode == KAway) and (lop == OSetFlag => (rpend == old(rpend) and phase == old(phase))) }
   trans P_step_table { stepok(lop, old(phase), phase, old(mode), old(ret), old(flag)) }
   // Only S6 brings a session back, and only a stopped one, after S2.

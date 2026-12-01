@@ -89,7 +89,7 @@ def classify(item):
     return i, "review", verdicts
 
 surv = [(i, m) for i, m in enumerate(d["mutants"]) if m["status"] == "survived"]
-with ThreadPoolExecutor(2) as ex:
+with ThreadPoolExecutor(int(os.environ.get("EXPLAIN_JOBS", "2"))) as ex:  # load limit
     results = list(ex.map(classify, surv))
 out = []
 from collections import Counter
