@@ -494,7 +494,9 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
       if (!["-exec", "-execdir", "-ok", "-okdir"].includes(words[j])) continue;
       let e = j + 1;
       while (e < words.length && words[e] !== ";" && words[e] !== "+") e++;
-      out.push(...expand(toks.slice(j + 1, e), depth + 1));
+      // The payload runs once per matched file (or per batch with `+`): like a loop body, it
+      // cannot be one authorized execution, so anything not read-only is unclassified.
+      out.push(...expand(toks.slice(j + 1, e), depth + 1).map(repeated));
       j = e;
     }
   }

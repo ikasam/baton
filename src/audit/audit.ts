@@ -546,6 +546,8 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       if (p.type === "delivery_match" && p.session === s.id) {
         const h = deliveryHash.get(p.delivery);
         if (h) seenTurns.add(`${p.turn_at}|${h}`);
+      } else if (p.type === "human_turn" && p.session === s.id) {
+        seenTurns.add(`${p.at}|${p.text_hash}`);
       } else if (p.type === "queued_turn" && p.session === s.id) {
         seenTurns.add(`${p.at}|${p.text_hash}`);
       } else if (p.type === "queued_copy" && p.session === s.id) {
@@ -603,6 +605,32 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         text_hash: m.turn.hash,
         delivery: m.delivery,
       });
+    }
+    // An attachment that matchProvenance dropped in favor of its user line still carries the
+    // delivery: persist the queued copy (hash + delivery id) so a replay that skips the matched
+    // user line does not count the attachment as a new human turn.
+    const kept = new Set<HashedTurn>([...prov.matched.map((m) => m.turn), ...prov.human]);
+    // The same holds for a human-typed prompt: otherwise a replay that skips the recorded user
+    // line would count its attachment as a second human turn.
+    const userLines: { turn: HashedTurn; delivery?: string }[] = [
+      ...prov.matched.map((m) => ({ turn: m.turn, delivery: m.delivery })),
+      ...prov.human.map((turn) => ({ turn })),
+    ];
+    for (const u of userLines) {
+      if (u.turn.source !== "user") continue;
+      for (const a of hashed) {
+        if (a.source !== "queued_command" || a.harness !== null || kept.has(a)) continue;
+        if (a.hash !== u.turn.hash) continue;
+        if (Math.abs(Date.parse(a.at) - Date.parse(u.turn.at)) > QUEUE_DEDUPE_MS) continue;
+        records.push({
+          type: "queued_turn",
+          key: keyOf("q", a.at, a.hash),
+          session: s.id,
+          at: a.at,
+          text_hash: a.hash,
+          ...(u.delivery === undefined ? {} : { delivery: u.delivery }),
+        });
+      }
     }
     for (const t of prov.human) {
       if (t.source !== "queued_command") continue;

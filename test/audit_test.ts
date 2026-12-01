@@ -248,7 +248,8 @@ Deno.test("classifier: a write behind a wrapper or an interpreter is classified 
     ["time bd close t-1", ["bd close"]],
     ["sudo -u x gh pr merge 1", ["gh pr merge"]],
     ["nice -n 5 bd close t-1", ["bd close"]],
-    ["find . -name x -exec bd close {} \\;", ["bd close"]],
+    // find -exec runs its payload once per matched file: unclassified, not a write (fix17)
+    ["find . -name x -exec bd close {} \\;", []],
     ["exec git push", ["git push"]],
   ];
   for (const [cmd, want] of cases) assertEquals(writes(cmd), want, cmd);
@@ -824,6 +825,41 @@ Deno.test("runAudit: a human prompt queued, then its user line in a later run, c
   }
 });
 
+Deno.test("runAudit: an attachment and its user line in one batch, replayed before the cursor save (fix17)", async () => {
+  const r = await auditRig();
+  try {
+    await r.log.delivery({
+      id: "d-1",
+      session: "w1",
+      channel: "notify",
+      text_hash: await textHash("run baton next"),
+      delivered_at: at(10),
+    });
+    await Deno.writeTextFile(
+      r.transcript,
+      [
+        queued(11, "run baton next"),
+        user(12, "run baton next"),
+        queued(20, "do something else"),
+        user(21, "do something else"),
+      ].join("\n") + "\n",
+    );
+    const a = await runAudit(r.deps());
+    assertEquals([a.deliveriesMatched, a.newHumanTurns], [1, 1]);
+    const recs = await r.store.records();
+    const qt = recs.filter((x) => x.type === "queued_turn");
+    assert(qt.some((x) => x.type === "queued_turn" && x.delivery === "d-1"), "relationship kept");
+    // the process stopped before the cursor was saved: the whole file is read again
+    await Deno.remove(r.store.cursorPath);
+    const b = await runAudit(r.deps());
+    assertEquals([b.deliveriesMatched, b.newHumanTurns], [0, 0]);
+    const after = await r.store.records();
+    assertEquals(after.filter((x) => x.type === "human_turn").length, 1);
+  } finally {
+    await r.clean();
+  }
+});
+
 // ---- fix16: repeated execution and persisted unclassified coverage ---------------------
 
 Deno.test("classifier: a state-changing command in a loop body is never a single execution (fix16)", () => {
@@ -860,6 +896,21 @@ Deno.test("audit: a loop body does not consume one authorization as one executio
   assertEquals(loop.consumed, []);
   const plain = auditCommand(tu(21, "git push origin main"), actions);
   assertEquals([plain.matched, plain.unclassified], [1, 0]);
+});
+
+Deno.test("audit: a find -exec payload that is not read-only is unclassified, not one execution (fix17)", () => {
+  const actions = [act("a-1", 10, ["git push origin main"])];
+  for (
+    const cmd of ["find . -exec git push origin main \\;", "find . -execdir git push origin main +"]
+  ) {
+    const res = auditCommand(tu(20, cmd), actions);
+    assertEquals([res.matched, res.offTable.length, res.unclassified], [0, 0, 1], cmd);
+    assertEquals(res.consumed, [], cmd);
+  }
+  const ro = auditCommand(tu(21, "find . -exec echo {} \\;"), actions);
+  assertEquals([ro.unclassified, ro.offTable.length], [0, 0]);
+  const del = auditCommand(tu(22, "find . -delete"), actions);
+  assertEquals(del.offTable.length, 1);
 });
 
 const r10Of = async (store: AuditStore, log: ActionLog) =>
