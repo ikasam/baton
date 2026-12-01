@@ -103,6 +103,14 @@ export async function runDispatch(
     if (rec.state === "stopped" || rec.state === "retired" || rec.state === "retiring") {
       return fail(`dispatch: worker session ${a.to} is ${rec.state}`);
     }
+    // A planned worker has not received its bootstrap (it learns its session name and
+    // directories only from it): only the bootstrap-delivering --create path may reuse it.
+    if (rec.state === "planned" && !a.create) {
+      return fail(
+        `dispatch: worker session ${a.to} is planned (its bootstrap was not delivered); ` +
+          `re-run the dispatch with --create so the bootstrap is delivered`,
+      );
+    }
     if (!deps.runtime) {
       return fail(`dispatch: cannot check that ${a.to} is idle (no runtime adapter)`);
     }

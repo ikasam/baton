@@ -107,6 +107,24 @@ Deno.test("fix37 (1): a planned worker is reused only through the --create line"
   }
 });
 
+Deno.test("fix37: plain reuse of a planned worker (no --create) is refused and writes nothing", async () => {
+  const s = await setup();
+  try {
+    await s.registry.upsert(rec("w-1", "worker", "planned"));
+    s.runtime.states.set("h-w-1", "idle");
+    s.store.add({ id: "t-1" });
+    const n = await s.next();
+    // the same line without the bootstrap-delivering --create/--model/--cwd part
+    const plain = n.action.commands[0].replace(/ --create --model \S+ --cwd \S+/, "");
+    assert(!plain.includes("--create"), plain);
+    const r = await s.h.exec(plain);
+    assertEquals(r.code, 1);
+    assertEquals((await s.registry.get("w-1"))?.state, "planned");
+  } finally {
+    await s.dispose();
+  }
+});
+
 Deno.test("fix37 (1): the first prompt of a created worker carries its session, state and beads dirs", async () => {
   const s = await setup();
   try {
