@@ -111,6 +111,13 @@ Deno.test("other: re-offered as a pending ASK marker in every next until handled
       const n = await h.next();
       assert(n.head.startsWith("ACTION WAIT"), n.head);
       assert(h.out.some((l) => l.startsWith("PENDING ASK turn t1")), h.out.join("\n"));
+      // the printed resolution command carries the resolved state dir, so it runs as shown
+      assert(
+        h.out.some((l) =>
+          l.startsWith("PENDING ASK turn t1") && l.includes(`--state-dir '${h.stateDir}'`)
+        ),
+        h.out.join("\n"),
+      );
     }
     assertEquals(await h.cli("other-handled", "t1", "--session", "o1"), 0, h.err.join());
     await h.next();

@@ -395,7 +395,7 @@ async function cmdNext(
   if (open && !isTurnEndKind(open.kind)) {
     await nextStalls(ctx, dirs, claude, log, session, "after", { kind: open.kind, open });
     print(ctx, dirs, open, true);
-    if (role === "orchestrator") await printPendingOther(ctx, log);
+    if (role === "orchestrator") await printPendingOther(ctx, dirs, log);
     return 0;
   }
 
@@ -499,17 +499,19 @@ async function cmdNext(
   });
   const { type: _t, ...record } = rec;
   print(ctx, dirs, record, false);
-  if (role === "orchestrator") await printPendingOther(ctx, log);
+  if (role === "orchestrator") await printPendingOther(ctx, dirs, log);
   return 0;
 }
 
 /** `other` turns still without a later reference or an explicit handled record (never dropped). */
-async function printPendingOther(ctx: CliContext, log: ActionLog): Promise<void> {
+async function printPendingOther(ctx: CliContext, dirs: Dirs, log: ActionLog): Promise<void> {
   for (const p of pendingOther(await log.events())) {
     ctx.out(
       `PENDING ASK turn ${p.turn} (classified other at ${p.at}): needs a human answer; ` +
         `no gate exists in this build. It stays listed until a later reference ` +
-        `(answer/comment) or \`baton other-handled ${p.turn} --session ${p.session}\`.`,
+        `(answer/comment) or \`${
+          withDirs(`baton other-handled ${p.turn} --session ${p.session}`, dirs)
+        }\`.`,
     );
   }
 }
