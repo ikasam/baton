@@ -26,11 +26,18 @@ export class FakeRuntime implements RuntimeAdapter {
   promptTexts = new Map<string, string>();
   /** State a freshly created session starts in (idle: ready for a notify at once). */
   createdState: RuntimeState = "idle";
+  /** Like the real adapter: create of a registered live session answers `none` (no re-delivery). */
+  idempotentCreate = false;
+  /** Runs inside create (a test advances its clock here, as the real create takes time). */
+  onCreate?: () => void;
   constructor(readonly registry: SessionRegistry) {}
 
   async create(spec: SessionSpec): Promise<CreateResult> {
     if (this.failCreate) throw new Error("herdr create failed");
     this.created.push(spec);
+    this.onCreate?.();
+    const prior = this.idempotentCreate ? await this.registry.get(spec.id) : null;
+    if (prior) return { record: prior, prompt: "none" };
     const record: SessionRecord = {
       id: spec.id,
       runtime: "fake",

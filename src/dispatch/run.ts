@@ -23,6 +23,8 @@ export interface RunDispatchDeps extends NotifyDeps {
   readStop(): Promise<StopReason | undefined>;
   runtime: RuntimeAdapter | undefined;
   writeFile(path: string, text: string): Promise<void>;
+  /** A fresh UUID for a new worker's Claude session id (default `crypto.randomUUID`). */
+  newUuid?(): string;
   /** The orchestrator's DISPATCH action this call executes, if one is open (marked started). */
   underAction?: { id: string; started: boolean };
 }
@@ -130,17 +132,38 @@ export async function runDispatch(
     const promptFile = `${deps.stateDir}/prompts/${a.to}.txt`;
     try {
       await deps.writeFile(promptFile, a.bootstrap + "\n");
+      // The Claude session id: a UUID allocated here (the baton name `w-1` is not one), kept in
+      // L6 as `env.CLAUDE_SESSION_ID`, where the transcript lookup reads it. A retry keeps the id
+      // the registered session already has.
+      const claudeId = (rec?.env["CLAUDE_SESSION_ID"]) ??
+        (deps.newUuid ?? (() => crypto.randomUUID()))();
+      const bootstrapHash = await textHash(a.bootstrap);
+      // Captured before create: the transcript turn written during create must not be earlier.
+      const deliveredAt = deps.clock().toISOString();
       const r = await deps.runtime!.create({
         id: a.to,
         cwd: a.cwd!,
-        env: { BATON_HOME: deps.stateDir, BATON_BEADS_DIR: deps.beadsDir },
+        env: {
+          BATON_HOME: deps.stateDir,
+          BATON_BEADS_DIR: deps.beadsDir,
+          CLAUDE_SESSION_ID: claudeId,
+        },
         model: a.model!,
         agent_definition: "",
         role: "worker",
         promptFile,
       });
       created = true;
-      if (r.prompt !== "delivered") {
+      // The adapter's create is idempotent: a retry after a delivered bootstrap answers `none`.
+      // That is an already-bootstrapped worker only when L1 says this prompt was delivered.
+      const alreadyBootstrapped = r.prompt === "none" && await bootstrapDelivered(
+        deps,
+        a.to,
+        bootstrapHash,
+      );
+      if (alreadyBootstrapped) {
+        out.push(`${a.to}: bootstrap prompt already delivered; continuing to the handoff`);
+      } else if (r.prompt !== "delivered") {
         // The worker never saw its session name and dirs (they exist only in this prompt, later
         // notifies are the bare "run baton next"). Do NOT hand it the task: keep the session
         // registered, mark it `planned` (prompt pending, not free for a plain reuse), print the
@@ -156,16 +179,24 @@ export async function runDispatch(
             `${a.task} stays unassigned and the session stays registered; re-run the same ` +
             `line when ${a.to} is idle to deliver it and hand the task over`,
         );
+      } else if (r.prompt === "delivered") {
+        // Remember the delivery: a retry (handoff failed after this) sees `none` from the create.
+        await deps.log.exec({
+          id: deps.underAction?.id ?? null,
+          session: a.to,
+          command: `${BOOTSTRAP_DELIVERED} ${a.to} ${bootstrapHash}`,
+          ok: true,
+        });
+        // The bootstrap prompt is a baton-delivered text: record it so the audit does not read
+        // it as a human turn.
+        await deps.log.delivery({
+          id: deps.newId(),
+          session: a.to,
+          channel: "dispatch",
+          text_hash: bootstrapHash,
+          delivered_at: deliveredAt,
+        });
       }
-      // The bootstrap prompt is a baton-delivered text: record it so the audit does not read
-      // it as a human turn.
-      await deps.log.delivery({
-        id: deps.newId(),
-        session: a.to,
-        channel: "dispatch",
-        text_hash: await textHash(a.bootstrap),
-        delivered_at: deps.clock().toISOString(),
-      });
     } catch (e) {
       await logExec(deps, a, false, `create failed: ${msg(e)}`);
       return fail(`dispatch: creating session ${a.to} failed: ${msg(e)}; nothing else changed`);
@@ -223,6 +254,21 @@ export async function runDispatch(
     out.push(`notify ${a.to}: failed (${msg(e)}); left for the next tick`);
   }
   return { code: 0, out, err };
+}
+
+/** The L1 exec command that records a delivered bootstrap prompt (session and prompt hash). */
+const BOOTSTRAP_DELIVERED = "bootstrap_delivered";
+
+/** Did an earlier create of `session` deliver this very bootstrap prompt (L1 exec event)? */
+async function bootstrapDelivered(
+  deps: RunDispatchDeps,
+  session: string,
+  hash: string,
+): Promise<boolean> {
+  const want = `${BOOTSTRAP_DELIVERED} ${session} ${hash}`;
+  return (await deps.log.events()).some((e) =>
+    e.type === "exec" && e.ok && e.session === session && e.command === want
+  );
 }
 
 async function logExec(deps: RunDispatchDeps, a: RunDispatchArgs, ok: boolean, detail: string) {

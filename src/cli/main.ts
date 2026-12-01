@@ -72,6 +72,8 @@ export interface CliContext {
   readFile?(path: string): Promise<string>;
   /** The audit runner (tick, audit and the orchestrator's `next` refresh); defaults to `runAudit`. */
   runAudit?(deps: AuditDeps): Promise<AuditSummary>;
+  /** A fresh UUID for the Claude session id of a dispatched worker; default `crypto.randomUUID`. */
+  newUuid?(): string;
 }
 
 export function realContext(): CliContext {
@@ -978,6 +980,7 @@ async function cmdDispatch(
       registry,
       runtime: runtimeFor(ctx, dirs),
       writeFile: write,
+      newUuid: ctx.newUuid ?? (() => crypto.randomUUID()),
       underAction: under,
     },
     {
