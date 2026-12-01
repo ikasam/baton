@@ -70,6 +70,25 @@ export interface NewRequestFile {
   title: string;
 }
 
+export const MAX_CRITERIA_CHARS = 4000;
+
+/** `'...'` shell quoting that survives quotes and newlines in `s`. */
+export const shellQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * The inline command a RECEIVE new_request is reported with. `--criteria=<quoted>` (one word) so
+ * a criteria starting with `-` is not read as a flag. A `baton done` call is self-matched by audit.
+ */
+export function newRequestCommand(
+  actionId: string,
+  criteria: string,
+  due: string,
+  dirFlags = "",
+): string {
+  return `baton done ${actionId} --result new_request --criteria=${shellQuote(criteria)} ` +
+    `--due ${shellQuote(due)}${dirFlags}`;
+}
+
 export type NewRequestParse =
   | { ok: true; value: NewRequestFile }
   | { ok: false; reason: string };
@@ -87,6 +106,9 @@ export function parseNewRequestFile(text: string): NewRequestParse {
   const r = o as Record<string, unknown>;
   if (typeof r.criteria !== "string" || r.criteria.trim() === "") {
     return { ok: false, reason: "new_request needs a non-empty string `criteria`" };
+  }
+  if (r.criteria.length > MAX_CRITERIA_CHARS) {
+    return { ok: false, reason: `criteria is longer than ${MAX_CRITERIA_CHARS} characters` };
   }
   if (typeof r.due !== "string" || !isRfc3339(r.due)) {
     return {

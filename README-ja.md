@@ -75,14 +75,15 @@ user
 `baton next --as orchestrator --session <name>`
 は、どのアクションも参照していない最初の人のターン（`audit.jsonl` から）に対して `RECEIVE` を 1
 回だけ発行する。agent はターンを分類して `baton done <id> --result <token>`
-で報告する。`new_request --file <criteria と due を持つ JSON>` はリクエストを作る。`away` /
-`day_end` は lifecycle 記録を書き、`return` は `away` を解除する。`away` / `day_end`
-の停止中でも、orchestrator では停止より先に `RECEIVE` を出す（利用者の `return`
-を受け取れるようにするため。worker の順序は変えない）。ターンごとに 1 回ずつ出る。`answer:<gate>` /
-`comment:<task>` は参照を記録するだけ。`other` は記録（`receive_other`）し、後続の参照か
-`baton other-handled <turn> --session <name>` で解決されるまで、orchestrator の `next` ごとに
-`PENDING ASK` 行として出す（gate テンプレートと、判断の梯子のルールストア・Jev の段は子タスク 6
-で入る）。`due` はタイムゾーン明示の RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
+で報告する。`new_request --criteria <text> --due <ゾーン付き RFC 3339>` はリクエストを作る（file
+不要。`--file <JSON>` も使える）。`away` / `day_end` は lifecycle 記録を書き、`return` は `away`
+を解除する。`away` / `day_end` の停止中でも、orchestrator では停止より先に `RECEIVE`
+を出す（利用者の `return` を受け取れるようにするため。worker の順序は変えない）。ターンごとに 1
+回ずつ出る。`answer:<gate>` / `comment:<task>` は参照を記録するだけ。`other`
+は記録（`receive_other`）し、後続の参照か `baton other-handled <turn> --session <name>`
+で解決されるまで、orchestrator の `next` ごとに `PENDING ASK` 行として出す（gate
+テンプレートと、判断の梯子のルールストア・Jev の段は子タスク 6 で入る）。`due` はタイムゾーン明示の
+RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]` は
 R1-R16 を `{id, requirement, value, evidence}` で出す（JSON

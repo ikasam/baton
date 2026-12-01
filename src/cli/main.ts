@@ -12,6 +12,7 @@ import { parseArgs } from "node:util";
 import { acceptsResult, type Action, isTurnEnd, RESULT_BLOCKED_PREFIX } from "../core/actions.ts";
 import { decide, decideOrchestrator, type WorkerView } from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
+import { newRequestCommand } from "../request/receive.ts";
 import { RequestStore } from "../request/store.ts";
 import { OTHER_HANDLED, pendingOther } from "../request/other.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
@@ -72,7 +73,7 @@ const USAGE = [
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
-  "  baton done <action-id> --result new_request --file <json>   (RECEIVE new_request)",
+  "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton other-handled <turn> --session <name>   (resolve a pending `other` ASK marker)",
 ].join("\n");
 
@@ -103,6 +104,8 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         "state-dir": { type: "string" },
         "claude-dir": { type: "string" },
         file: { type: "string" },
+        criteria: { type: "string" },
+        due: { type: "string" },
         telemetry: { type: "string" },
         supplied: { type: "string" },
       },
@@ -131,7 +134,10 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
     case "done": {
       if (rest.length !== 1) throw new UsageError("done: exactly one action id");
       if (values.result === undefined) throw new UsageError("done: --result is required");
-      return await cmdDone(ctx, dirs, rest[0], values.result, values.file);
+      return await cmdDone(ctx, dirs, rest[0], values.result, values.file, {
+        criteria: values.criteria,
+        due: values.due,
+      });
     }
     case "other-handled": {
       if (rest.length !== 1 || !values.session) {
@@ -509,6 +515,16 @@ function withDirs(cmd: string, dirs: Dirs): string {
   return `${cmd} ${flags.join(" ")}`;
 }
 
+/** The RECEIVE new_request report line with the resolved dirs (a `baton done` call: self-matched). */
+export function receiveNewRequestTemplate(
+  actionId: string,
+  dirs: Dirs,
+  criteria = "CRITERIA_TEXT",
+  due = "DUE_RFC3339",
+): string {
+  return withDirs(newRequestCommand(actionId, criteria, due), dirs);
+}
+
 function print(ctx: CliContext, dirs: Dirs, rec: ActionRecord, reprint: boolean): void {
   const a = { ...rec, commands: rec.commands.map((c) => withDirs(c, dirs)) };
   const head = a.task ? `${a.kind} ${a.task}` : a.detail ? `${a.kind} ${a.detail}` : a.kind;
@@ -530,10 +546,15 @@ function print(ctx: CliContext, dirs: Dirs, rec: ActionRecord, reprint: boolean)
         `Classify the human turn ${a.detail}${at ? ` (typed at ${at})` : ""} into one result: ` +
           a.accepts.join(" | "),
       );
-      ctx.out('  new_request: write a JSON file {"criteria": "...", "due": "<RFC 3339>"}');
       ctx.out(
-        "  and report it with --file <path>. other: listed as a pending ASK in every next until resolved.",
+        "  new_request: report it with exactly one command, no file needed. Replace CRITERIA_TEXT",
       );
+      ctx.out(
+        "  with the acceptance criteria (inside the single quotes write each ' as '\\'' ) and " +
+          "DUE_RFC3339 with the due date-time with a zone (e.g. 2026-12-05T18:00:00+09:00):",
+      );
+      ctx.out(`  ${receiveNewRequestTemplate(a.id, dirs)}`);
+      ctx.out("  other: listed as a pending ASK in every next until resolved.");
       break;
     }
     case "WAIT":
@@ -546,7 +567,9 @@ function print(ctx: CliContext, dirs: Dirs, rec: ActionRecord, reprint: boolean)
       ctx.out("(action kind not implemented in this build)");
   }
   const needsDone = !isTurnEndKind(a.kind);
-  const doneCmd = withDirs(`baton done ${a.id} --result <value>`, dirs);
+  const doneCmd = a.kind === "RECEIVE"
+    ? receiveNewRequestTemplate(a.id, dirs)
+    : withDirs(`baton done ${a.id} --result <value>`, dirs);
   if (needsDone) ctx.out(`Report with: ${doneCmd}   (result: ${a.accepts.join("|")})`);
   ctx.out(JSON.stringify({
     id: a.id,
@@ -568,6 +591,7 @@ async function cmdDone(
   id: string,
   result: string,
   file: string | undefined,
+  inline: { criteria?: string; due?: string } = {},
 ): Promise<number> {
   const log = logFor(ctx, dirs);
   const a = (await log.actions()).get(id);
@@ -590,8 +614,11 @@ async function cmdDone(
     return 1;
   }
 
-  if (file !== undefined && a.kind !== "RECEIVE") {
-    ctx.err("baton: --file is only for RECEIVE new_request");
+  if (
+    (file !== undefined || inline.criteria !== undefined || inline.due !== undefined) &&
+    a.kind !== "RECEIVE"
+  ) {
+    ctx.err("baton: --file/--criteria/--due are only for RECEIVE new_request");
     return 2;
   }
   if (a.kind === "RECEIVE") {
@@ -610,6 +637,7 @@ async function cmdDone(
       a,
       result,
       file,
+      inline,
     );
     if (!out.ok) {
       ctx.err(`baton: refused: ${out.error}; the action stays open`);

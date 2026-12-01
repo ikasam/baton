@@ -30,12 +30,17 @@ export async function handleReceiveDone(
   a: ActionRecord,
   result: string,
   file: string | undefined,
+  inline: { criteria?: string; due?: string } = {},
 ): Promise<ReceiveDoneOutcome> {
   const token = parseReceiveToken(result);
   if (!token) return { ok: false, error: `not a RECEIVE result: ${result}` };
   const turn = a.refs?.[0] ?? a.task ?? "";
   if (token.kind !== "new_request" && file !== undefined) {
     return { ok: false, error: "--file is only for new_request" };
+  }
+  const hasInline = inline.criteria !== undefined || inline.due !== undefined;
+  if (token.kind !== "new_request" && hasInline) {
+    return { ok: false, error: "--criteria/--due are only for new_request" };
   }
   const { log } = deps;
   const messages: string[] = [];
@@ -44,13 +49,15 @@ export async function handleReceiveDone(
 
   switch (token.kind) {
     case "new_request": {
-      if (file === undefined) {
-        return {
-          ok: false,
-          error: 'new_request needs --file <json: {"criteria": "...", "due": "<RFC 3339>"}>',
-        };
+      if (hasInline && file !== undefined) {
+        return { ok: false, error: "give --criteria and --due, or --file, not both" };
       }
-      const parsed = parseNewRequestFile(await deps.readFile(file));
+      if (file === undefined && !(inline.criteria !== undefined && inline.due !== undefined)) {
+        return { ok: false, error: "new_request needs --criteria <text> and --due <RFC 3339>" };
+      }
+      const parsed = file === undefined
+        ? parseNewRequestFile(JSON.stringify({ criteria: inline.criteria, due: inline.due }))
+        : parseNewRequestFile(await deps.readFile(file));
       if (!parsed.ok) return { ok: false, error: parsed.reason };
       const out = await deps.requestStore(a.session).receive({ ...parsed.value, action: a.id });
       if (!out.ok) return { ok: false, error: out.reason };

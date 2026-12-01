@@ -73,14 +73,14 @@ only by `applyRequest` (`src/request/request.ts`, a 1:1 port of `spec/request.fs
 `audit.jsonl`) that no action references, once per turn, also while an `away` / `day_end` stop is
 active (for the orchestrator `RECEIVE` precedes the stop, so the user's `return` can be received;
 the worker order is unchanged). The agent classifies the turn and reports
-`baton done <id> --result <token>`: `new_request --file <json with criteria and due>` creates the
-request; `away` / `day_end` write the lifecycle record and `return` releases `away`; `answer:<gate>`
-/ `comment:<task>` only record a reference; `other` is recorded (`receive_other`) and listed as a
-`PENDING ASK` line in every orchestrator `next` until a later reference or
-`baton other-handled
-<turn> --session <name>` resolves it (the gate template and the rule store /
-Jev steps arrive with child 6). `due` must be RFC 3339 with an explicit zone. Every token is
-recorded in L1 (`receive_class`).
+`baton done <id> --result <token>`: `new_request --criteria <text> --due <RFC 3339 with zone>`
+creates the request (inline, no file; `--file <json>` still works); `away` / `day_end` write the
+lifecycle record and `return` releases `away`; `answer:<gate>` / `comment:<task>` only record a
+reference; `other` is recorded (`receive_other`) and listed as a `PENDING ASK` line in every
+orchestrator `next` until a later reference or `baton other-handled
+<turn> --session <name>`
+resolves it (the gate template and the rule store / Jev steps arrive with child 6). `due` must be
+RFC 3339 with an explicit zone. Every token is recorded in L1 (`receive_class`).
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]` prints
 R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge: it

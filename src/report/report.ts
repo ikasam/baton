@@ -202,8 +202,15 @@ export function computeReport(input: ReportInput): ReportRow[] {
   for (const r of auditRuns) {
     if (r.type === "audit_run") { for (const s of r.sessions) malformedLines += s.malformed ?? 0; }
   }
+  // Coverage is checked against the CURRENT registry (L6), not only the latest run's own
+  // `missing`: a session registered after the latest audit has never been read.
+  const auditedIds = new Set<string>();
+  for (const r of auditRuns) {
+    if (r.type === "audit_run") { for (const s of r.sessions) auditedIds.add(s.session); }
+  }
+  const unauditedRegistered = input.sessions.filter((s) => !auditedIds.has(s.id)).map((s) => s.id);
   const auditCovered = lastRun?.type === "audit_run" && lastRun.missing.length === 0 &&
-    lastRun.sessions.length > 0 && malformedLines === 0;
+    lastRun.sessions.length > 0 && malformedLines === 0 && unauditedRegistered.length === 0;
   const coverageComplete = !!auditCovered && supplied.l3UserEventsObserved === true;
   const r3 = r3Interventions(interventionItems(audit, events, requests), { coverageComplete });
   // waiting_human entries count as interventions too (spec 3.2, R3: every entry into waiting_human).
