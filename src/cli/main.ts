@@ -457,6 +457,15 @@ async function cmdNext(
       open = null;
     }
   }
+  // A still-eligible open DISPATCH is not re-printed on its own: the normal decision (RECEIVE >
+  // stop > DISPATCH with the throttle and EPIC checks > WAIT) runs first, so a human turn, a stop
+  // or a usage threshold crossed since it was issued is never blocked behind it. The open one is
+  // re-printed only when that decision selects the very same DISPATCH again.
+  let reopen: typeof open = null;
+  if (open?.kind === "DISPATCH" && role === "orchestrator") {
+    reopen = open;
+    open = null;
+  }
   await nextStalls(ctx, dirs, claude, log, session, "before", { kind: "" });
   if (open && !isTurnEndKind(open.kind)) {
     await nextStalls(ctx, dirs, claude, log, session, "after", { kind: open.kind, open });
@@ -504,6 +513,21 @@ async function cmdNext(
         open_blockers: t.openBlockers,
       })),
     };
+  }
+  if (reopen) {
+    if (
+      action.kind === "DISPATCH" && action.target === reopen.task && action.to === reopen.detail &&
+      action.commands.join("\n") === reopen.commands.join("\n")
+    ) {
+      await nextStalls(ctx, dirs, claude, log, session, "after", {
+        kind: reopen.kind,
+        open: reopen,
+      });
+      print(ctx, dirs, reopen, true, usageNote);
+      await printPendingOther(ctx, dirs, log);
+      return 0;
+    }
+    await log.done(reopen.id, "superseded");
   }
   const id = ctx.newId();
   const rec = await log.issue({
@@ -1006,6 +1030,7 @@ async function cmdDispatch(
       registry,
       runtime: runtimeFor(ctx, dirs),
       writeFile: write,
+      read: ctx.readFile,
       newUuid: ctx.newUuid ?? (() => crypto.randomUUID()),
       underAction: under,
     },

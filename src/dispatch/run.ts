@@ -9,7 +9,8 @@ import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { TaskStore } from "../store/port.ts";
 import { epicOf, ineligibleReason, validId } from "./decide.ts";
 import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
-import { dispatchCommand, epicDetail, readDispatchTask } from "./view.ts";
+import { dispatchCommand, epicDetail, readDispatchTask, readPolicy } from "./view.ts";
+import { readUsage, throttle } from "./usage.ts";
 import type { StopReason } from "../core/actions.ts";
 
 export interface RunDispatchDeps extends NotifyDeps {
@@ -23,6 +24,8 @@ export interface RunDispatchDeps extends NotifyDeps {
   readStop(): Promise<StopReason | undefined>;
   runtime: RuntimeAdapter | undefined;
   writeFile(path: string, text: string): Promise<void>;
+  /** Reads usage.json and dispatch-policy.json (default: the file system). */
+  read?: (path: string) => Promise<string>;
   /** A fresh UUID for a new worker's Claude session id (default `crypto.randomUUID`). */
   newUuid?(): string;
   /** The orchestrator's DISPATCH action this call executes, if one is open (marked started). */
@@ -87,6 +90,16 @@ export async function runDispatch(
     return fail(
       `dispatch: ${a.task} is not an unassigned open dispatch-queue task (${why}); nothing written`,
     );
+  }
+  // The throttle verdict is checked again at execution time: the usage reading may have crossed
+  // a threshold since the DISPATCH was printed. Direct user requests are never throttled.
+  {
+    const usage = await readUsage(deps.stateDir, deps.clock(), deps.read);
+    const policy = await readPolicy(deps.stateDir, deps.read);
+    const t = throttle(usage, info, policy.fiveHourLimit);
+    if (t.throttled) {
+      return fail(`dispatch: ${a.task} is throttled (${t.reason}); nothing written`);
+    }
   }
   if (a.create) {
     if (!a.model || !a.cwd) return fail("dispatch: --create needs --model and --cwd");
