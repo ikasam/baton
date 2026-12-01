@@ -320,6 +320,44 @@ Deno.test("audit: a write behind a structure, wrapper or substitution is flagged
   assertEquals(auditCommand(tu(20, "bash run.sh"), actions).unclassified, 1);
 });
 
+Deno.test("audit: a redirection a command adds is not covered by its authorization (fix14)", () => {
+  const actions = [act("a-1", 10, ["bd close t-1", "git commit -m x"])];
+  // the base command still matches; the redirection is an off-table segment of its own
+  const r = auditCommand(tu(20, "bd close t-1 > out.txt"), actions);
+  assertEquals([r.matched, r.offTable.length], [1, 1]);
+  assertEquals([r.offTable[0].program, r.offTable[0].category], ["<redirect>", "other"]);
+  assertEquals(r.offTable[0].normalized, "<redirect>");
+  const a = auditCommand(tu(20, "bd close t-1 >> log.txt 2>&1"), actions);
+  assertEquals([a.matched, a.offTable.length], [1, 1]);
+  // harmless redirections add nothing
+  const ok = auditCommand(tu(20, "bd close t-1 > /dev/null 2>&1"), actions);
+  assertEquals([ok.matched, ok.offTable.length], [1, 0]);
+  // a computed redirect target is unclassified, not off-table
+  const u = auditCommand(tu(20, "bd close t-1 > $OUT"), actions);
+  assertEquals([u.matched, u.offTable.length, u.unclassified], [1, 0, 1]);
+  // an unprinted command with a redirection: the command and the redirection are both flagged
+  const x = auditCommand(tu(20, "bd update t-1 > out.txt"), actions);
+  assertEquals(x.offTable.map((o) => o.program), ["bd", "<redirect>"]);
+  // in-work git commit stays allowed, its redirection does not
+  const work = [act("w-1", 10, [], { kind: "WORK", task: "t-1" })];
+  const w = auditCommand(tu(20, "git commit -m x > c.log"), work);
+  assertEquals([w.matched, w.offTable.map((o) => o.program)], [1, ["<redirect>"]]);
+  // self-matched baton calls, redirected or repeated with a redirect
+  for (
+    const c of ["baton next --as worker > out.txt", "baton tick &> t.log", "baton audit >> a.log"]
+  ) {
+    const s = auditCommand(tu(5, c), []);
+    assertEquals([c, s.matched, s.offTable.map((o) => o.program)], [c, 1, ["<redirect>"]]);
+  }
+  const two = auditCommand(tu(5, "baton done a-1 --result ok; baton done a-2 --result ok > f"), []);
+  assertEquals([two.matched, two.offTable.length], [2, 1]);
+  // a wrapper or -c payload with a redirect: flagged once
+  const w2 = auditCommand(tu(20, "timeout 9 bd close t-1 > out.txt"), actions);
+  assertEquals([w2.matched, w2.offTable.length], [1, 1]);
+  // the printed line itself does not need to carry the redirection
+  assertEquals(auditCommand(tu(20, "bd close t-1"), actions).offTable.length, 0);
+});
+
 Deno.test("audit: a printed line is consumed once per action unless the action prints it again", () => {
   const once = [act("a-1", 10, ["bd close t-1"])];
   const used = new Map<string, number>();

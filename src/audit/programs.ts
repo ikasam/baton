@@ -145,24 +145,176 @@ function findVerdict(args: string[]): CommandKind {
 }
 
 function sortVerdict(args: string[]): CommandKind {
-  const out = args.some((a) =>
-    a === "--output" || a.startsWith("--output=") || short(a, /^-[A-Za-z]*o/)
-  );
+  // `-o f`, `-of`, `-no f`, `--output f`, `--output=f` and GNU's unambiguous abbreviations
+  const out = args.some((a) => /^--o(u(t(p(u(t)?)?)?)?)?(=|$)/.test(a) || short(a, /^-[A-Za-z]*o/));
   if (out) return "state_changing";
-  return args.some((a) => a.startsWith("--compress-program")) ? "unclassified" : "read_only";
+  return args.some((a) => /^--comp/.test(a)) ? "unclassified" : "read_only";
 }
 
 function uniqVerdict(args: string[]): CommandKind {
-  // `uniq IN OUT` writes OUT
+  // `uniq IN OUT` writes OUT; the values of -f/-s/-w are not operands
+  const pos: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--") {
+      pos.push(...args.slice(i + 1));
+      break;
+    }
+    if (
+      a === "-f" || a === "-s" || a === "-w" || a === "--skip-fields" ||
+      a === "--skip-chars" || a === "--check-chars"
+    ) i++;
+    else if (!a.startsWith("-") || a === "-") pos.push(a);
+  }
+  return pos.length > 1 ? "state_changing" : "read_only";
+}
+
+/** `tree -o f`, `less -o f`/`-O f`: a log or listing written to a file. */
+function outFileVerdict(args: string[], re: RegExp): CommandKind {
+  return args.some((a) => short(a, re) || /^--output(=|$)/.test(a))
+    ? "state_changing"
+    : "read_only";
+}
+
+function xxdVerdict(args: string[]): CommandKind {
+  // `xxd [opts] [infile [outfile]]`: a second operand is written
   const pos = args.filter((a) => !a.startsWith("-") || a === "-");
   return pos.length > 1 ? "state_changing" : "read_only";
 }
 
-const SED_WRITES = /(?:^|[;{}\n\s!])[we](?:\s|$)|\/[0-9A-Za-z]*[we][0-9A-Za-z]*(?=\s|;|}|$)/;
+type SedScan = "ok" | "write" | "unparsed";
+
+/**
+ * Scan a sed script command by command. `write`: `w`/`W` (file output), `e` (runs a command) as a
+ * command or an `s` flag. `unparsed`: `r`/`R` (read with effects) or anything this reader does not
+ * understand. A script that is neither is plain text processing.
+ */
+export function scanSedScript(s: string): SedScan {
+  let i = 0;
+  let unparsed = false;
+  const n = s.length;
+  const eol = () => {
+    while (i < n && s[i] !== "\n") i++;
+  };
+  /** Skip a delimited section (regex or replacement), honouring backslash escapes. */
+  const section = (d: string): boolean => {
+    while (i < n) {
+      if (s[i] === "\\") i += 2;
+      else if (s[i] === d) {
+        i++;
+        return true;
+      } else i++;
+    }
+    return false;
+  };
+  const address = (): boolean => {
+    for (let part = 0; part < 2; part++) {
+      if (part === 1) {
+        if (s[i] !== ",") break;
+        i++;
+        while (s[i] === " ") i++;
+      }
+      const c = s[i];
+      if (c === "$") i++;
+      else if (c !== undefined && /[0-9]/.test(c)) {
+        while (i < n && /[0-9]/.test(s[i])) i++;
+        if (s[i] === "~") {
+          i++;
+          while (i < n && /[0-9]/.test(s[i])) i++;
+        }
+      } else if ((c === "+" || c === "~") && part === 1) {
+        i++;
+        while (i < n && /[0-9]/.test(s[i])) i++;
+      } else if (c === "/" || c === "\\") {
+        let d = "/";
+        if (c === "\\") {
+          i++;
+          d = s[i] ?? "";
+          if (d === "" || d === "\n" || d === "\\") return false;
+        }
+        i++;
+        if (!section(d)) return false;
+        while (i < n && /[IM]/.test(s[i])) i++;
+      } else return part === 0; // no address at all is fine; `1,` with no second one is not
+    }
+    return true;
+  };
+  while (i < n) {
+    while (i < n && /[\s;]/.test(s[i])) i++;
+    if (i >= n) break;
+    if (s[i] === "#") {
+      eol();
+      continue;
+    }
+    if (!address()) return "unparsed";
+    while (i < n && /[ \t]/.test(s[i])) i++;
+    while (s[i] === "!") {
+      i++;
+      while (i < n && /[ \t]/.test(s[i])) i++;
+    }
+    const c = s[i++];
+    if (c === undefined) return "unparsed"; // an address with no command
+    if (c === "w" || c === "W" || c === "e") return "write";
+    if (c === "r" || c === "R") {
+      unparsed = true;
+      eol();
+    } else if (c === "s") {
+      const d = s[i++];
+      if (d === undefined || d === "\n" || d === "\\") return "unparsed";
+      if (!section(d) || !section(d)) return "unparsed";
+      while (i < n && /[0-9A-Za-z]/.test(s[i])) {
+        if (s[i] === "w" || s[i] === "e") return "write";
+        i++;
+      }
+    } else if (c === "y") {
+      const d = s[i++];
+      if (d === undefined || d === "\n" || d === "\\") return "unparsed";
+      if (!section(d) || !section(d)) return "unparsed";
+    } else if (c === "a" || c === "i" || c === "c") {
+      // text to the end of the line; a trailing backslash continues it
+      while (i < n) {
+        if (s[i] === "\\") i += 2;
+        else if (s[i] === "\n") break;
+        else i++;
+      }
+    } else if (c === ":" || c === "b" || c === "t" || c === "T") {
+      while (i < n && s[i] !== "\n" && s[i] !== ";") i++;
+    } else if ("qQlL".includes(c)) {
+      while (i < n && /[ \t0-9]/.test(s[i])) i++;
+    } else if (c === "{" || c === "}" || "=dDgGhHnNpPxzF".includes(c)) {
+      // no argument
+    } else return "unparsed";
+    while (i < n && /[ \t]/.test(s[i])) i++;
+    if (i < n && !/[\n;}]/.test(s[i])) {
+      if (c !== "{") return "unparsed"; // junk after a command
+    }
+  }
+  return unparsed ? "unparsed" : "ok";
+}
+
+const SED_LONG = [
+  "quiet",
+  "silent",
+  "regexp-extended",
+  "separate",
+  "unbuffered",
+  "null-data",
+  "binary",
+  "follow-symlinks",
+  "posix",
+  "debug",
+  "sandbox",
+  "line-length",
+  "expression",
+  "file",
+  "in-place",
+];
 
 function sedVerdict(args: string[]): CommandKind {
   const scripts: string[] = [];
-  let sawScriptFlag = false;
+  let sawScript = false;
+  let inPlace = false;
+  let unparsed = false;
   const pos: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const w = args[i];
@@ -170,22 +322,59 @@ function sedVerdict(args: string[]): CommandKind {
       pos.push(...args.slice(i + 1));
       break;
     }
-    if (w === "--in-place" || w.startsWith("--in-place=") || short(w, /^-[A-Za-z]*i/)) {
-      return "state_changing";
-    }
-    if (w === "-f" || w.startsWith("--file") || short(w, /^-[A-Za-z]*f/)) return "unclassified";
-    if (w === "-e" || w === "--expression") {
-      sawScriptFlag = true;
-      scripts.push(args[++i] ?? "");
-    } else if (w.startsWith("--expression=")) {
-      sawScriptFlag = true;
-      scripts.push(w.slice(13));
-    } else if (w.startsWith("-")) {
+    if (w.startsWith("--")) {
+      const [name, ...v] = w.slice(2).split("=");
+      const hit = SED_LONG.filter((l) => l.startsWith(name));
+      const long = SED_LONG.includes(name) ? name : hit.length === 1 ? hit[0] : "";
+      const hasVal = v.length > 0;
+      if (long === "in-place") inPlace = true;
+      else if (long === "expression") {
+        sawScript = true;
+        scripts.push(hasVal ? v.join("=") : (args[++i] ?? ""));
+      } else if (long === "file") {
+        sawScript = true;
+        unparsed = true; // a script file is not inspected
+        if (!hasVal) i++;
+      } else if (long === "line-length") {
+        if (!hasVal) i++;
+      } else if (long === "") unparsed = true;
       continue;
-    } else pos.push(w);
+    }
+    if (w.startsWith("-") && w !== "-") {
+      // a cluster of short options; `e`, `f`, `l` take the rest of the word or the next word
+      for (let j = 1; j < w.length; j++) {
+        const c = w[j];
+        const rest = w.slice(j + 1);
+        if (c === "i") {
+          inPlace = true; // the rest is the backup suffix
+          break;
+        }
+        if (c === "e") {
+          sawScript = true;
+          scripts.push(rest !== "" ? rest : (args[++i] ?? ""));
+          break;
+        }
+        if (c === "f") {
+          sawScript = true;
+          unparsed = true;
+          if (rest === "") i++;
+          break;
+        }
+        if (c === "l") {
+          if (rest === "") i++;
+          break;
+        }
+        if (!"nErsuzb".includes(c)) unparsed = true;
+      }
+      continue;
+    }
+    pos.push(w);
   }
-  if (!sawScriptFlag && pos.length) scripts.push(pos[0]);
-  return scripts.some((s) => SED_WRITES.test(s)) ? "unclassified" : "read_only";
+  if (!sawScript && pos.length) scripts.push(pos[0]);
+  if (inPlace) return "state_changing";
+  const r = scanSedScript(scripts.join("\n"));
+  if (r === "write") return "state_changing";
+  return unparsed || r === "unparsed" ? "unclassified" : "read_only";
 }
 
 const AWK_RISK = /system\s*\(|getline|\||>|\bclose\s*\(|\bfflush\s*\(/;
@@ -252,6 +441,20 @@ export function classifyProgram(prog: string, words: string[]): CommandKind {
       return uniqVerdict(args);
     case "sed":
       return sedVerdict(args);
+    case "tree":
+      return outFileVerdict(args, /^-[A-Za-z]*o/);
+    case "less":
+      return outFileVerdict(args, /^-[A-Za-z]*[oO]/);
+    case "xxd":
+      return xxdVerdict(args);
+    case "file":
+      return args.some((a) => short(a, /^-[A-Za-z]*C/) || a === "--compile")
+        ? "state_changing"
+        : "read_only";
+    case "hostname":
+      return args.some((a) => !a.startsWith("-") || short(a, /^-[A-Za-z]*F/) || a === "--file")
+        ? "state_changing"
+        : "read_only";
     case "awk":
     case "gawk":
     case "mawk":

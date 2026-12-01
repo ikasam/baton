@@ -334,7 +334,14 @@ function gitNotes(rest: string[]): CommandKind {
 
 function gitReflog(rest: string[]): CommandKind {
   const spec: FlagSpec = {
-    write: ["--expire", "--expire-unreachable", "--stale-fix", "--rewrite", "--updateref"],
+    write: [
+      "--expire",
+      "--expire-unreachable",
+      "--stale-fix",
+      "--rewrite",
+      "--updateref",
+      "--output",
+    ],
     read: [
       "--all",
       "--oneline",
@@ -426,8 +433,18 @@ export const GH_WRITE: Record<string, string[]> = {
     "unlock",
     "develop",
   ],
-  release: ["create", "delete", "edit", "upload", "delete-asset"],
+  // `release download` is state_changing unless it is stdout-only (`-O -`): see classifyGh.
+  release: ["create", "delete", "edit", "upload", "delete-asset", "download"],
+  extension: ["install", "upgrade", "remove", "create", "exec"],
+  attestation: ["download"],
+  codespace: ["cp", "ssh", "code", "jupyter", "create", "delete", "edit", "stop", "rebuild"],
+  alias: ["set", "delete", "import"],
+  config: ["set", "clear-cache"],
+  cache: ["delete"],
+  "ssh-key": ["add", "delete"],
+  "gpg-key": ["add", "delete"],
   repo: [
+    "clone",
     "create",
     "delete",
     "edit",
@@ -440,11 +457,11 @@ export const GH_WRITE: Record<string, string[]> = {
     "deploy-key",
   ],
   workflow: ["run", "enable", "disable"],
-  run: ["rerun", "cancel", "delete"],
+  run: ["rerun", "cancel", "delete", "download"],
   label: ["create", "edit", "delete", "clone"],
   secret: ["set", "delete"],
   variable: ["set", "delete"],
-  gist: ["create", "edit", "delete"],
+  gist: ["create", "edit", "delete", "clone", "rename"],
   auth: ["login", "logout", "refresh", "setup-git", "switch"],
 };
 
@@ -452,9 +469,9 @@ export const GH_WRITE: Record<string, string[]> = {
 const GH_READ: Record<string, string[]> = {
   pr: ["view", "list", "diff", "checks", "status"],
   issue: ["view", "list", "status"],
-  release: ["view", "list", "download"],
+  release: ["view", "list"],
   repo: ["view", "list"],
-  run: ["view", "list", "watch", "download"],
+  run: ["view", "list", "watch"],
   workflow: ["view", "list"],
   label: ["list"],
   secret: ["list"],
@@ -521,6 +538,8 @@ const GH_VALUE = [
   "--workflow",
 ];
 const GH_READ_FLAGS: FlagSpec = {
+  // file-output flags (`-O f`, `-D dir`): a download is never a read
+  write: ["-O", "--output", "-D", "--dir"],
   read: [
     "--web",
     "--comments",
@@ -567,6 +586,21 @@ export function classifyGh(args: string[]): { kind: CommandKind; sub?: string } 
   }
   const sub = `${g} ${op ?? ""}`.trim();
   if (g === "status" || g === "search") return { kind: "read_only", sub };
+  if (g === "release" && op === "download") {
+    // stdout-only form (`-O -`, `--output -`, `--output=-`): nothing is written locally
+    const rest: string[] = [];
+    let toStdout = false;
+    for (let i = 0; i < args.length; i++) {
+      const w = args[i];
+      if ((w === "-O" || w === "--output") && args[i + 1] === "-") {
+        toStdout = true;
+        i++;
+      } else if (w === "-O-" || w === "--output=-") toStdout = true;
+      else rest.push(w);
+    }
+    // `--dir`/`-D` would be ignored with stdout output, but keep them write-flagged anyway
+    return { kind: toStdout ? verdict(scan(rest, GH_READ_FLAGS), true) : "state_changing", sub };
+  }
   if (op !== undefined && GH_WRITE[g]?.includes(op)) return { kind: "state_changing", sub };
   if (op !== undefined && GH_READ[g]?.includes(op)) {
     return { kind: verdict(scan(args, GH_READ_FLAGS), true), sub };
@@ -696,6 +730,7 @@ export function classifyGhApi(args: string[]): CommandKind {
 // ---- bd -----------------------------------------------------------------------
 
 const BD_FLAGS: FlagSpec = {
+  write: ["-o", "--output"], // `bd export -o f` writes a file
   read: [
     "--json",
     "--no-daemon",
@@ -784,6 +819,7 @@ export function bdVerdict(
 // ---- herdr --------------------------------------------------------------------
 
 const HERDR_FLAGS: FlagSpec = {
+  write: ["-o", "--output", "--out", "--file"],
   read: ["--json", "--all", "--raw", "--strip-ansi", "--no-color"],
   value: ["--lines", "--source", "--pane", "--tab", "--workspace", "--format", "--match"],
 };

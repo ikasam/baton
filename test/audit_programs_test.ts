@@ -106,8 +106,106 @@ Deno.test("programs: unknown programs and interpreters with a payload are unclas
     ["awk '{print > \"out\"}' a.txt", ["unclassified"]],
     ["awk -f prog.awk a.txt", ["unclassified"]],
     ["sed -f prog.sed a.txt", ["unclassified"]],
-    ["sed 's/a/b/w out.txt' a.txt", ["unclassified"]],
-    ["sed 's/a/b/e' a.txt", ["unclassified"]],
+  ]);
+});
+
+Deno.test("programs: sed expressions are inspected, attached short options included (fix14)", () => {
+  // file output or command execution: state_changing
+  table([
+    ["sed 's/a/b/w out.txt' a.txt", ["state_changing"]],
+    ["sed 's/a/b/e' a.txt", ["state_changing"]],
+    ["sed 's/a/b/gw out.txt' a.txt", ["state_changing"]],
+    ["sed -e'w out.txt' a.txt", ["state_changing"]],
+    ["sed -ew\\ out.txt a.txt", ["state_changing"]],
+    ["sed -ee a.txt", ["state_changing"]],
+    ["sed -n -e'1w out.txt' a.txt", ["state_changing"]],
+    ["sed -ne 'w out.txt' a.txt", ["state_changing"]],
+    ["sed --expression='w out.txt' a.txt", ["state_changing"]],
+    ["sed --expression 'w out.txt' a.txt", ["state_changing"]],
+    ["sed --expr='w out.txt' a.txt", ["state_changing"]],
+    ["sed -s 'w out.txt' a.txt b.txt", ["state_changing"]],
+    ["sed 'W out.txt' a.txt", ["state_changing"]],
+    ["sed '1!w out.txt' a.txt", ["state_changing"]],
+    ["sed '/x/{p;w out.txt\n}' a.txt", ["state_changing"]],
+    ["sed '$e echo hi' a.txt", ["state_changing"]],
+    ["sed -n -e p -e 'w out.txt' a.txt", ["state_changing"]],
+    ["sed -i s/a/b/ a.txt", ["state_changing"]],
+    ["sed -ni p a.txt", ["state_changing"]],
+    ["sed -n -i.bak p a.txt", ["state_changing"]],
+    ["sed -Ei s/a/b/ a.txt", ["state_changing"]],
+    ["sed --in-place=.bak s/a/b/ a.txt", ["state_changing"]],
+  ]);
+  // not parseable here: unclassified
+  table([
+    ["sed -f prog.sed a.txt", ["unclassified"]],
+    ["sed -nf prog.sed a.txt", ["unclassified"]],
+    ["sed -fprog.sed a.txt", ["unclassified"]],
+    ["sed --file=prog.sed a.txt", ["unclassified"]],
+    ["sed --file prog.sed a.txt", ["unclassified"]],
+    ["sed --frobnicate p a.txt", ["unclassified"]],
+    ["sed -Q p a.txt", ["unclassified"]],
+    ["sed 'r other.txt' a.txt", ["unclassified"]],
+    ["sed 'R other.txt' a.txt", ["unclassified"]],
+    ["sed 's/a/b' a.txt", ["unclassified"]],
+    ["sed '5Z' a.txt", ["unclassified"]],
+  ]);
+  // plain text processing stays read_only (a `w` or `e` inside text is not a command)
+  table([
+    ["sed -n p a.txt", ["read_only"]],
+    ["sed -n 'p' a.txt", ["read_only"]],
+    ["sed 's/a/b/' a.txt", ["read_only"]],
+    ["sed 's/a/b/g;s/c/d/gI' a.txt", ["read_only"]],
+    ["sed -n '1,3p' a.txt", ["read_only"]],
+    ["sed -n '/w/p' a.txt", ["read_only"]],
+    ["sed 's/w/e/g' a.txt", ["read_only"]],
+    ["sed 's/a/w out.txt/' a.txt", ["read_only"]],
+    ["sed 'y/we/ew/' a.txt", ["read_only"]],
+    ["sed -E 's/(a|b)+/x/' a.txt", ["read_only"]],
+    ["sed -s -n '$p' a.txt b.txt", ["read_only"]],
+    ["sed -ne p a.txt", ["read_only"]],
+    ["sed -n -e'1p' a.txt", ["read_only"]],
+    ["sed --expression='s/a/b/' a.txt", ["read_only"]],
+    ["sed '/x/{s/a/b/;p}' a.txt", ["read_only"]],
+    ["sed '/x/d;$!N' a.txt", ["read_only"]],
+    ["sed '1i\\\nhello' a.txt", ["read_only"]],
+    ["sed 'a hello world' a.txt", ["read_only"]],
+    ["sed -n '2{p;q}' a.txt", ["read_only"]],
+    ["sed '/start/,/end/p' a.txt", ["read_only"]],
+  ]);
+});
+
+Deno.test("programs: other allowlisted programs with output flags are state_changing (fix14)", () => {
+  table([
+    ["sort -o out.txt a.txt", ["state_changing"]],
+    ["sort -oout.txt a.txt", ["state_changing"]],
+    ["sort -ro out.txt a.txt", ["state_changing"]],
+    ["sort --output=out.txt a.txt", ["state_changing"]],
+    ["sort --output out.txt a.txt", ["state_changing"]],
+    ["sort --out=out.txt a.txt", ["state_changing"]],
+    ["sort -n a.txt", ["read_only"]],
+    ["uniq a.txt out.txt", ["state_changing"]],
+    ["uniq -c a.txt out.txt", ["state_changing"]],
+    ["uniq -f 1 a.txt", ["read_only"]],
+    ["uniq -c a.txt", ["read_only"]],
+    ["tee out.txt", ["state_changing"]],
+    ["tee -a out.txt", ["state_changing"]],
+    ["find . -fprint out.txt", ["state_changing"]],
+    ["find . -fprint0 out.txt", ["state_changing"]],
+    ["find . -fprintf out.txt %p", ["state_changing"]],
+    ["find . -fls out.txt", ["state_changing"]],
+    ["find . -delete", ["state_changing"]],
+    ["find . -exec rm {} \\;", ["read_only", "state_changing"]],
+    ["find . -ok rm {} \\;", ["read_only", "state_changing"]],
+    ["find . -execdir sed -i s/a/b/ {} +", ["read_only", "state_changing"]],
+    ["find . -exec echo {} \\;", ["read_only", "read_only"]],
+    ["tree -o out.txt", ["state_changing"]],
+    ["tree -a", ["read_only"]],
+    ["less -o log.txt a", ["state_changing"]],
+    ["xxd a.bin out.hex", ["state_changing"]],
+    ["xxd a.bin", ["read_only"]],
+    ["file -C -m magic", ["state_changing"]],
+    ["hostname newname", ["state_changing"]],
+    ["hostname", ["read_only"]],
   ]);
 });
 

@@ -21,6 +21,11 @@ export interface Segment {
   /** `words` without the --state-dir/--beads-dir flags baton appends to printed lines. */
   normalized: string[];
   cls: Classified;
+  /**
+   * Set on a segment that was already `state_changing` and whose command also redirects output:
+   * the base command is matched on its own words, the redirection is audited as a separate write.
+   */
+  redirect?: "state_changing" | "unclassified";
 }
 import { dropRedirections, peel, type Tok, tokenize, tokenizeFull } from "./shell.ts";
 import { bdVerdict, classifyGh, classifyGhApi, GIT_FAMILIES, herdrVerdict } from "./families.ts";
@@ -134,7 +139,65 @@ const GIT_WRITE = new Set([
   "pull",
   "update-ref",
   "commit-tree",
+  // these create or modify local files, objects or refs
+  "fetch",
+  "clone",
+  "init",
+  "checkout",
+  "switch",
+  "restore",
+  "clean",
+  "gc",
+  "prune",
+  "prune-packed",
+  "repack",
+  "pack-refs",
+  "maintenance",
+  "rm",
+  "mv",
+  "apply",
+  "bisect",
+  "read-tree",
+  "checkout-index",
+  "write-tree",
+  "mktree",
+  "update-index",
+  "index-pack",
+  "unpack-objects",
+  "pack-objects",
+  "fast-import",
+  "filter-branch",
+  "replace",
+  "sparse-checkout",
+  "lfs",
+  "svn",
+  "merge-file",
+  "unpack-file",
+  "unbundle",
+  "rerere",
+  "scalar",
 ]);
+/** Read-only git commands that can still write a file with an output flag. */
+const GIT_OUTPUT_FLAG = new Set(["log", "diff", "show", "diff-tree", "whatchanged", "range-diff"]);
+const GIT_OUTPUT_RE = /^--(ou|out|outp|outpu|output)(=|$)/;
+
+function gitSpecial(sub: string, rest: string[]): CommandKind | undefined {
+  const flagged = (re: RegExp) => rest.some((a) => re.test(a));
+  switch (sub) {
+    case "archive": // writes the archive to a file with -o / --output, else to stdout
+      return flagged(/^(-o.*|--output(=.*)?)$/) ? "state_changing" : "unclassified";
+    case "bundle":
+      return rest[0] === "create" ? "state_changing" : "unclassified";
+    case "format-patch":
+      return rest.includes("--stdout") && !flagged(/^(-o.*|--output-directory(=.*)?)$/)
+        ? "read_only"
+        : "state_changing";
+    case "hash-object":
+      return flagged(/^(-w|--stdin-paths)$/) ? "state_changing" : "read_only";
+    default:
+      return undefined;
+  }
+}
 const GIT_READ = new Set([
   "status",
   "log",
@@ -146,7 +209,6 @@ const GIT_READ = new Set([
   "rev-list",
   "blame",
   "grep",
-  "fetch",
   "describe",
   "merge-base",
   "cat-file",
@@ -224,7 +286,13 @@ export function classifyWords(words: string[]): Classified {
       const sub = words[i];
       const rest = words.slice(i + 1);
       if (GIT_WRITE.has(sub)) return mk("state_changing", "git", sub);
-      if (GIT_READ.has(sub)) return mk("read_only", "git", sub);
+      if (GIT_READ.has(sub)) {
+        // `git diff --output=f`, `git log --output f`: the flag writes a file
+        const out = GIT_OUTPUT_FLAG.has(sub) && rest.some((a) => GIT_OUTPUT_RE.test(a));
+        return mk(out ? "state_changing" : "read_only", "git", sub);
+      }
+      const special = gitSpecial(sub, rest);
+      if (special) return mk(special, "git", sub);
       const fam = GIT_FAMILIES[sub];
       if (fam) return mk(fam(rest), "git", sub);
       return mk("unclassified", "git", sub); // add, checkout, switch, restore, mv, rm, clean...
@@ -337,10 +405,12 @@ function expand(raw: Tok[], depth: number): Segment[] {
       cls: { kind, category: "other", program: "<redirect>" },
     }];
   }
+  // A state-changing base keeps its own classification (so a printed line still matches it); the
+  // redirection is carried on the first such segment and audited as a write of its own.
+  const first = segs.findIndex((s) => s.cls.kind === "state_changing");
+  if (first >= 0) return segs.map((s, i) => (i === first ? { ...s, redirect: kind } : s));
   return segs.map((s) =>
-    s.cls.kind === "state_changing" || (kind === "unclassified" && s.cls.kind !== "read_only")
-      ? s
-      : { ...s, cls: { ...s.cls, kind } }
+    kind === "unclassified" && s.cls.kind !== "read_only" ? s : { ...s, cls: { ...s.cls, kind } }
   );
 }
 

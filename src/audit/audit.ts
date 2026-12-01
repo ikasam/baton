@@ -170,8 +170,16 @@ export function auditCommand(
     const { cls } = seg;
     if (cls.kind === "unclassified") res.unclassified++;
     if (cls.kind !== "state_changing") continue;
+    // A redirection the command adds is never covered by the authorization of its base command:
+    // it is audited as a write of its own.
+    const redirected = () => {
+      if (seg.redirect === "state_changing") {
+        res.offTable.push({ category: "other", program: "<redirect>", normalized: "<redirect>" });
+      } else if (seg.redirect === "unclassified") res.unclassified++;
+    };
     if (cls.selfMatched) {
       res.matched++;
+      redirected();
       continue;
     }
     const line = lineKey(seg.normalized);
@@ -198,6 +206,7 @@ export function auditCommand(
         normalized: seg.normalized.join(" "),
       });
     }
+    redirected();
   }
   return res;
 }
