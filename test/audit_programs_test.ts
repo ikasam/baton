@@ -261,7 +261,12 @@ Deno.test("nested shell: a substitution in a double-quoted -c payload is analyze
   assertEquals(pushes('bash -c "echo `git push`"'), 1);
   assertEquals(pushes(`sh -c "echo $(git push); echo done"`), 1);
   assertEquals(pushes(`eval "echo $(git push)"`), 1);
-  assertEquals(kinds(`bash -c "echo $(git push)"`), ["read_only", "state_changing"]);
+  // the outer substitution shaped the payload: the invocation is unclassified (fix24)
+  assertEquals(kinds(`bash -c "echo $(git push)"`), [
+    "unclassified",
+    "read_only",
+    "state_changing",
+  ]);
   // single-quoted: the outer shell does not expand it, the inner one runs it once
   assertEquals(pushes(`bash -c 'echo $(git push)'`), 1);
   // an escaped one is the inner shell's own, next to the outer one

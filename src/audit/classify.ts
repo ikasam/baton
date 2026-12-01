@@ -39,6 +39,7 @@ import {
 import { type FlagSpec, scanFlags } from "./flags.ts";
 import { bdVerdict, classifyGh, classifyGhApi, GIT_FAMILIES, herdrVerdict } from "./families.ts";
 import { classifyProgram, redirectVerdict } from "./programs.ts";
+import { execArgs, execEnv, gitGlobalExec, SHELL_STARTUP_ENV, withHazard } from "./exec.ts";
 
 export { tokenize };
 
@@ -228,7 +229,14 @@ const GIT_READ = new Set([
   "check-ignore",
   "diff-tree",
 ]);
-const GIT_VALUE_OPTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
+const GIT_VALUE_OPTS = new Set([
+  "-C",
+  "-c",
+  "--git-dir",
+  "--work-tree",
+  "--namespace",
+  "--config-env",
+]);
 
 const HERDR_WRITE = new Set([
   "create",
@@ -287,33 +295,36 @@ export function classifyWords(words: string[]): Classified {
     }
     case "bd": {
       const r = bdVerdict(words.slice(1), BD_WRITE, BD_READ, BD_GROUPS);
-      return mk(r.kind, "task_store", r.sub);
+      return mk(withHazard(r.kind, execArgs("bd", words.slice(1))), "task_store", r.sub);
     }
     case "git": {
       const i = firstNonOption(words, 1, GIT_VALUE_OPTS);
       if (i < 0) return mk("read_only", "git");
       const sub = words[i];
       const rest = words.slice(i + 1);
+      // Config injected on the command line, or an option that runs a program: never read-only.
+      const hz = gitGlobalExec(words.slice(1, i)) || execArgs("git", rest);
       if (GIT_WRITE.has(sub)) return mk("state_changing", "git", sub);
       if (GIT_READ.has(sub)) {
         // `git diff --output=f`, `git log --output f`: the flag writes a file
         const out = GIT_OUTPUT_FLAG.has(sub) && rest.some((a) => GIT_OUTPUT_RE.test(a));
-        return mk(out ? "state_changing" : "read_only", "git", sub);
+        return mk(out ? "state_changing" : withHazard("read_only", hz), "git", sub);
       }
       const special = gitSpecial(sub, rest);
-      if (special) return mk(special, "git", sub);
+      if (special) return mk(withHazard(special, hz), "git", sub);
       const fam = GIT_FAMILIES[sub];
-      if (fam) return mk(fam(rest), "git", sub);
+      if (fam) return mk(withHazard(fam(rest), hz), "git", sub);
       return mk("unclassified", "git", sub); // add, checkout, switch, restore, mv, rm, clean...
     }
     case "gh": {
       const args = words.slice(1);
+      const hz = execArgs("gh", args);
       const apiAt = args.findIndex((w) => !w.startsWith("-"));
       if (apiAt >= 0 && args[apiAt] === "api") {
-        return mk(classifyGhApi(args.slice(apiAt + 1)), "gh", "api");
+        return mk(withHazard(classifyGhApi(args.slice(apiAt + 1)), hz), "gh", "api");
       }
       const r = classifyGh(args);
-      return mk(r.kind, "gh", r.sub);
+      return mk(withHazard(r.kind, hz), "gh", r.sub);
     }
     case "herdr": {
       const r = herdrVerdict(words.slice(1), HERDR_GROUPS, HERDR_WRITE, HERDR_READ);
@@ -366,21 +377,31 @@ const opaque = (program: string): Segment => ({
   cls: { kind: "unclassified", category: "other", program },
 });
 
-/** Index of the script word after `-c` of a shell invocation; undefined when it runs a file or stdin. */
+const SHELL_O_SAFE = new Set(["pipefail", "errexit", "nounset"]);
+
+/**
+ * Index of the script word after `-c` of a shell invocation; undefined for anything else. An
+ * allowlist: only `-c`, `-e`, `-u`, `-x` (alone or bundled), `-o pipefail|errexit|nounset` and
+ * `--noprofile`/`--norc` may precede the payload. Startup-file, interactive, login, stdin (`-s`),
+ * `-p`, `-O`/`+O`, `--rcfile`/`--init-file` options and script files all run code the payload
+ * does not show, so they are not followed.
+ */
 function shellScript(words: string[]): number | undefined {
   for (let j = 1; j < words.length; j++) {
     const w = words[j];
-    if (w === "--") return undefined;
-    if (w === "-o" || w === "+o" || w === "--rcfile" || w === "--init-file") {
+    if (w === "--noprofile" || w === "--norc") continue;
+    if (w === "-o") {
+      if (!SHELL_O_SAFE.has(words[j + 1])) return undefined;
       j++;
       continue;
     }
-    if (/^-[A-Za-z]+$/.test(w)) {
-      if (w.includes("c")) return words[j + 1] === undefined ? undefined : j + 1;
+    if (/^-[euxc]+$/.test(w)) {
+      const cs = w.split("c").length - 1;
+      if (cs > 1) return undefined;
+      if (cs === 1) return words[j + 1] === undefined ? undefined : j + 1;
       continue;
     }
-    if (w.startsWith("-") || w.startsWith("+")) continue;
-    return undefined; // a script file
+    return undefined;
   }
   return undefined;
 }
@@ -393,17 +414,40 @@ function shellScript(words: string[]): number | undefined {
  * like a substitution (single-quoted or escaped in the outer command) was never recorded, so it
  * stays in the payload and the inner shell analyzes it. Nothing is matched on body text.
  */
-function payloadText(toks: Tok[]): string {
-  return toks.map((t) => {
+function payloadText(toks: Tok[]): { text: string; tainted: boolean } {
+  let tainted = false;
+  const text = toks.map((t) => {
     let out = "";
     let at = 0;
-    for (const s of [...t.subs].sort((a, b) => a.from - b.from)) {
+    const subs = [...t.subs].sort((a, b) => a.from - b.from);
+    if (subs.length > 0) tainted = true;
+    // Text the OUTER shell expands before the inner one reads it (variables, globs, braces: not
+    // quoted away) can bring any shell syntax: the payload as read here is not what runs.
+    const inSub = (i: number) => subs.some((s) => i >= s.from && i < s.to);
+    for (let i = 0; i < t.text.length && !tainted; i++) {
+      if (inSub(i)) continue;
+      const c = t.text[i];
+      const qc = t.q[i];
+      if (c === "$" && (qc === "u" || qc === "d")) {
+        if (t.text.startsWith("$((", i)) continue;
+        if (/[A-Za-z_0-9{@*#?!$-]/.test(t.text[i + 1] ?? "")) tainted = true;
+      } else if (qc === "u" && (c === "*" || c === "?" || c === "[" || c === "{")) tainted = true;
+    }
+    for (const s of subs) {
       if (s.from < at) continue; // inside a span already replaced
       out += t.text.slice(at, s.from) + "$_baton_outer_sub";
       at = s.to;
     }
     return out + t.text.slice(at);
   }).join(" ");
+  return { text, tainted };
+}
+
+/** A `-c`/`eval`-style payload: analyzed as the inner shell reads it; unclassified when the outer shell shaped it. */
+function payloadSegs(toks: Tok[], depth: number, program: string): Segment[] {
+  const { text, tainted } = payloadText(toks);
+  const segs = inner(text, depth + 1);
+  return tainted ? [opaque(program), ...segs] : segs;
 }
 
 /**
@@ -565,7 +609,10 @@ function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {
     }];
   }
   const words = p.words;
-  if (words.length === 0) return [];
+  // A bare `BASH_ENV=file` / `ENV=file` assignment changes what every later shell sources.
+  if (words.length === 0) {
+    return p.assigns.some((a) => SHELL_STARTUP_ENV.has(a)) ? [opaque("env")] : [];
+  }
   const toks = noRedir.slice(noRedir.length - words.length); // peel only drops a prefix
   const prog = words[0].split("/").pop() ?? "";
   // Process-targeting programs: they change a process that is already running.
@@ -583,11 +630,13 @@ function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {
   if (/[$`]/.test(words[0])) return [opaque("<dynamic>")]; // the program is computed
   if (OPAQUE.has(prog)) return [opaque(prog)];
   if (SHELLS.has(prog)) {
+    // BASH_ENV/ENV: the shell sources that file first, whatever the payload says.
+    if (p.assigns.some((a) => SHELL_STARTUP_ENV.has(a))) return [opaque(prog)];
     const at = shellScript(words);
-    return at === undefined ? [opaque(prog)] : inner(payloadText([toks[at]]), depth + 1);
+    return at === undefined ? [opaque(prog)] : payloadSegs([toks[at]], depth, prog);
   }
   if (prog === "eval") {
-    return words.length > 1 ? inner(payloadText(toks.slice(1)), depth + 1) : [];
+    return words.length > 1 ? payloadSegs(toks.slice(1), depth, prog) : [];
   }
   if (prog === "xargs") {
     // Not a transparent wrapper: the payload gets extra arguments from stdin and may run
@@ -631,7 +680,7 @@ function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {
       flags.some((f) => f === "--exec" || /^-[a-zA-Z]*x/.test(f));
     const shellMode = (prog === "watch" && !execMode) ||
       (prog === "entr" && flags.some((f) => /^-[a-zA-Z]*s/.test(f)));
-    const body = shellMode ? inner(payloadText(rest), depth + 1) : expand(rest, depth + 1);
+    const body = shellMode ? payloadSegs(rest, depth, prog) : expand(rest, depth + 1);
     const mine = scanFlags(flags, REPEATER_FLAGS[prog]) === "ok" ? [] : [opaque(prog)];
     return [...mine, ...body.map(repeated)];
   }
@@ -647,7 +696,12 @@ function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {
       j = e;
     }
   }
-  out.unshift({ words, normalized: normalizeWords(words), cls: classifyWords(words) });
+  const cls = classifyWords(words);
+  // `PAGER=`/`GIT_SSH_COMMAND=`/`EDITOR=`... in the env prefix make git/gh/bd run that program.
+  if (["git", "gh", "bd"].includes(prog) && execEnv(p.assigns)) {
+    cls.kind = withHazard(cls.kind, true);
+  }
+  out.unshift({ words, normalized: normalizeWords(words), cls });
   return out;
 }
 

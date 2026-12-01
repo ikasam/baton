@@ -236,7 +236,7 @@ Deno.test("classifier: a write behind a wrapper or an interpreter is classified 
   const cases: [string, string[]][] = [
     [`bash -c "git push origin x"`, ["git push"]],
     [`sh -c 'bd close t-1 && git push'`, ["bd close", "git push"]],
-    [`/bin/zsh -lc "gh pr merge 1"`, ["gh pr merge"]],
+    [`/bin/zsh -c "gh pr merge 1"`, ["gh pr merge"]],
     [`bash -c "bash -c 'git push'"`, ["git push"]],
     [`eval "bd close t-1"`, ["bd close"]],
     ["timeout 60 gh pr merge 3", ["gh pr merge"]],

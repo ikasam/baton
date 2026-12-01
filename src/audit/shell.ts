@@ -670,6 +670,8 @@ export interface Peeled {
    * caller classifies each as a segment of its own next to the payload's.
    */
   owned: { words: string[]; kind: "state_changing" | "unclassified" }[];
+  /** Names of the variable assignments in the command's env prefix (`FOO=1 cmd`, `env FOO=1 cmd`). */
+  assigns: string[];
 }
 
 /** Options of a wrapper that act on an already running process instead of starting a command. */
@@ -687,9 +689,12 @@ export function peel(words: string[]): Peeled {
   let wrapAt = -1;
   let targets = false;
   const owned: Peeled["owned"] = [];
+  const assigns: string[] = [];
   while (i < words.length) {
     const w = words[i];
-    if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(w) || KEYWORDS.has(w)) {
+    const asg = /^([A-Za-z_][A-Za-z0-9_]*)\+?=/.exec(w);
+    if (asg) assigns.push(asg[1]);
+    if (asg || KEYWORDS.has(w)) {
       i++;
       continue;
     }
@@ -718,10 +723,11 @@ export function peel(words: string[]): Peeled {
           unparsed: false,
           bare: { words: words.slice(wrapAt), lookup: true, targets: false },
           owned,
+          assigns,
         };
       }
       if (base === "env" && (x.startsWith("-S") || x.startsWith("--split-string"))) {
-        return { words: [], unparsed: true, owned };
+        return { words: [], unparsed: true, owned, assigns };
       }
       if (TARGET_OPTS[base]?.test(x)) targets = true;
       const st = flagStep(words, i, spec.flags);
@@ -738,7 +744,8 @@ export function peel(words: string[]): Peeled {
       unparsed: false,
       bare: { words: words.slice(wrapAt), lookup: false, targets },
       owned,
+      assigns,
     };
   }
-  return { words: words.slice(i), unparsed: false, owned };
+  return { words: words.slice(i), unparsed: false, owned, assigns };
 }
