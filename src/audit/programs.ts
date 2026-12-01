@@ -5,8 +5,9 @@
 // unknown tool...) is `unclassified`: counted apart, never a pass and never off-table.
 
 import type { CommandKind } from "./classify.ts";
+import type { Tok } from "./shell.ts";
 
-/** Programs that only read (their output may be redirected: see `hasWriteRedirect`). */
+/** Programs that only read (their output may be redirected: see `redirectVerdict`). */
 const READ_ONLY = new Set([
   "ls",
   "cat",
@@ -273,20 +274,47 @@ export function classifyProgram(prog: string, words: string[]): CommandKind {
 /** Redirection targets that are not a file write. */
 const SAFE_TARGET = /^\/dev\/(null|stderr|stdout|tty|fd\/\d+)$/;
 
-/**
- * Whether the raw words (before redirections are dropped) redirect output to a real path:
- * `>`, `>>`, `>|`, `&>`, `&>>`, `<>`, `>&file`. `/dev/null`, `/dev/stdout`, `/dev/stderr` and fd
- * duplications (`2>&1`, `>&2`, `2>&-`) are not writes.
- */
-export function hasWriteRedirect(words: string[]): boolean {
-  for (let i = 0; i < words.length; i++) {
-    const m = /^(\d*)(&>>|&>|>>|>\||>&|<>|>)(.*)$/.exec(words[i]);
-    if (!m) continue;
-    const target = m[3] !== "" ? m[3] : words[++i];
-    if (target === undefined) continue;
-    if (m[2] === ">&" && /^(\d+|-)-?$/.test(target)) continue; // fd duplication or close
-    if (SAFE_TARGET.test(target)) continue;
-    return true;
+/** Operators that open their target for writing. `<`, `<<`, `<<<` and `<&` do not. */
+const WRITE_OPS = new Set([">", ">>", ">|", "&>", "&>>", "<>", ">&"]);
+
+/** Whether an unquoted or double-quoted `$`, or a substitution, makes the text computed. */
+function isComputed(t: Tok, from: number): boolean {
+  if (t.subs.some((s) => s.to > from)) return true;
+  for (let i = from; i < t.text.length; i++) {
+    if (
+      t.text[i] === "$" && (t.q[i] === "u" || t.q[i] === "d") &&
+      /[A-Za-z_{(0-9@*#?!$-]/.test(t.text[i + 1] ?? "")
+    ) {
+      return true;
+    }
   }
   return false;
+}
+
+/**
+ * Redirections of a command, read from tokens: an operator counts only where the tokenizer saw it
+ * unquoted (`echo ok>out`, `cmd 2>err`, `>>f`, `&>f`, `>|f`, `<>f`); a quoted or escaped `>` is
+ * text. `write`: some operator opens a real path for writing. `unknown`: one would, but its
+ * target is a substitution or variable (counted unclassified). `/dev/null`, `/dev/stdout`,
+ * `/dev/stderr` and fd duplications (`2>&1`, `>&2`, `2>&-`) are not writes.
+ */
+export function redirectVerdict(toks: Tok[]): "none" | "write" | "unknown" {
+  let unknown = false;
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (!t.redir || !WRITE_OPS.has(t.redir.op)) continue;
+    const attached = t.text.length > t.redir.at + t.redir.op.length;
+    const tgt = attached ? t : toks[i + 1];
+    if (tgt === undefined) continue;
+    const from = attached ? t.redir.at + t.redir.op.length : 0;
+    if (isComputed(tgt, from)) {
+      unknown = true;
+      continue;
+    }
+    const target = tgt.text.slice(from);
+    if (t.redir.op === ">&" && /^(\d+|-)-?$/.test(target)) continue; // fd duplication or close
+    if (SAFE_TARGET.test(target)) continue;
+    return "write";
+  }
+  return unknown ? "unknown" : "none";
 }

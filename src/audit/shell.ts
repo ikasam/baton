@@ -215,10 +215,60 @@ export function stripHeredocs(cmd: string): { src: string; live: string[]; odd: 
   return { src: out.join(""), live, odd };
 }
 
+/** Quoting of one character of a word: unquoted, single-quoted, double-quoted, backslash-escaped. */
+export type Quote = "u" | "s" | "d" | "e";
+
+/**
+ * A substitution the reading shell expands (`$(...)`, backticks, `<(...)`/`>(...)`). Only
+ * substitutions outside single quotes and not escaped are ever recorded: those run in the shell
+ * that reads the text. Which shell that is follows from position alone: a substitution whose
+ * `from..to` range lies inside a word belongs to the shell that expands that word, so inside a
+ * `-c` payload word it is the OUTER shell's (and is removed from the payload); a substitution the
+ * tokenizer did not record (single-quoted or escaped in the word) is the inner shell's.
+ */
+export interface SubRef {
+  body: string;
+  /** Offsets of the whole span (`$(` .. `)`) in `Tokens.src`, end exclusive. */
+  start: number;
+  end: number;
+  /** The span's range in the owning word's `text`; -1 when it is not part of a word. */
+  from: number;
+  to: number;
+}
+
+/** A word with its lexical provenance. */
+export interface Tok {
+  /** The word with quotes and escapes removed. */
+  text: string;
+  /** One `Quote` letter per character of `text`. */
+  q: string;
+  /** Offsets of the word in `Tokens.src`, end exclusive. */
+  start: number;
+  end: number;
+  /** Substitutions inside the word (ranges in `text`). */
+  subs: SubRef[];
+  /** Set when the word starts with (or, after an fd number, carries) an unquoted redirection operator at `text[at]`. */
+  redir?: { op: string; at: number };
+}
+
+/** Overall quoting of a word: one kind for all its characters, or `mixed`. */
+export function quoting(t: Tok): "unquoted" | "single" | "double" | "escaped" | "mixed" | "empty" {
+  if (t.q === "") return "empty";
+  const kinds = new Set(t.q);
+  if (kinds.size > 1) return "mixed";
+  return ({ u: "unquoted", s: "single", d: "double", e: "escaped" } as const)[t.q[0] as Quote];
+}
+
 export interface Tokens {
   segs: string[][];
+  /** The same words with quoting and source offsets. */
+  toks: Tok[][];
+  /** The text the offsets index: the command with heredoc bodies replaced by a marker. */
+  src: string;
   /** Bodies of `$(...)`, backticks and `<(...)`/`>(...)` outside single quotes (also inside "..."). */
   subs: string[];
+  /** The same substitutions with positions. */
+  subRefs: SubRef[];
   /** Left over: an unterminated quote, bracket or substitution, or a stray parenthesis. */
   unparsed: boolean;
 }
@@ -284,62 +334,119 @@ export function scanBacktick(src: string, from: number): Scan {
   return { body: src.slice(from), end: src.length, ok: false };
 }
 
-/** Split into command segments (on && || ; | & and newlines outside quotes) of words. */
+/**
+ * Split into command segments (on && || ; | & and newlines outside quotes) of words. Every word
+ * keeps its lexical provenance (`Tok`): the quoting of each character, its source offsets and the
+ * substitutions inside it. Redirection operators are cut out of words wherever they stand
+ * unquoted (`ok>out`, `2>err`, `&>f`), so later checks never have to guess from bare text.
+ */
 export function tokenizeFull(command: string): Tokens {
   const { src, live, odd } = stripHeredocs(command);
-  const segs: string[][] = [];
+  const toks: Tok[][] = [];
   const subs: string[] = [];
+  const subRefs: SubRef[] = [];
   let unparsed = odd;
-  let words: string[] = [];
+  let words: Tok[] = [];
   let cur = "";
+  let curQ = "";
   let has = false;
+  let curStart = 0;
+  let curSubs: SubRef[] = [];
+  let curRedir: Tok["redir"];
   let quote: "'" | '"' | null = null;
   let group = 0; // open `( ... )` subshell groups
-  const endWord = () => {
-    if (has) words.push(cur);
-    cur = "";
-    has = false;
+  const add = (s: string, q: Quote, at: number) => {
+    if (!has) {
+      has = true;
+      curStart = at;
+    }
+    cur += s;
+    curQ += q.repeat(s.length);
   };
-  const endSeg = () => {
-    endWord();
-    if (words.length) segs.push(words);
+  const mark = (at: number) => {
+    if (!has) {
+      has = true;
+      curStart = at;
+    }
+  };
+  const endWord = (at: number) => {
+    if (has) {
+      words.push({
+        text: cur,
+        q: curQ,
+        start: curStart,
+        end: at,
+        subs: curSubs,
+        redir: curRedir,
+      });
+    }
+    cur = "";
+    curQ = "";
+    has = false;
+    curSubs = [];
+    curRedir = undefined;
+  };
+  const endSeg = (at: number) => {
+    endWord(at);
+    if (words.length) toks.push(words);
     words = [];
   };
-  const take = (s: Scan) => {
+  // A substitution that is part of the current word (`$(...)`, backticks).
+  const sub = (s: Scan, start: number, q: Quote) => {
+    const from = cur.length;
+    add(src.slice(start, s.end + 1), q, start);
+    const ref = {
+      body: s.body,
+      start,
+      end: Math.min(s.end + 1, src.length),
+      from,
+      to: cur.length,
+    };
     subs.push(s.body);
+    subRefs.push(ref);
+    curSubs.push(ref);
     if (!s.ok) unparsed = true;
   };
   // `$(...)` and backticks inside text the shell expands (an arithmetic or `${...}` body, an
-  // unquoted heredoc body) run too.
-  const takeExpansions = (body: string) => {
+  // unquoted heredoc body) run too. `base` is the body's offset in `src` and `textBase` its offset
+  // in the current word's text (-1 when it is not part of a word).
+  const takeExpansions = (body: string, base: number, textBase: number) => {
     for (let i = 0; i < body.length; i++) {
+      let s: Scan | undefined;
       if (body[i] === "\\") i++;
-      else if (body[i] === "$" && body[i + 1] === "(") {
-        const s = scanParen(body, i + 2);
-        take(s);
-        i = s.end;
-      } else if (body[i] === "`") {
-        const s = scanBacktick(body, i + 1);
-        take(s);
-        i = s.end;
-      }
+      else if (body[i] === "$" && body[i + 1] === "(") s = scanParen(body, i + 2);
+      else if (body[i] === "`") s = scanBacktick(body, i + 1);
+      if (!s) continue;
+      const len = Math.min(s.end + 1, body.length) - i;
+      const ref = {
+        body: s.body,
+        start: base < 0 ? -1 : base + i,
+        end: base < 0 ? -1 : base + i + len,
+        from: textBase < 0 ? -1 : textBase + i,
+        to: textBase < 0 ? -1 : textBase + i + len,
+      };
+      subs.push(s.body);
+      subRefs.push(ref);
+      if (textBase >= 0) curSubs.push(ref);
+      if (!s.ok) unparsed = true;
+      i = s.end;
     }
   };
   // `$((..))` and `${..}` are kept whole in the word; returns the last index used, or -1.
-  const expansion = (i: number): number => {
+  const expansion = (i: number, q: Quote): number => {
     const a = arithEnd(src, i);
     if (a >= 0) {
-      cur += src.slice(i, a);
-      has = true;
-      takeExpansions(src.slice(i + 3, a - 2));
+      const tb = cur.length;
+      add(src.slice(i, a), q, i);
+      takeExpansions(src.slice(i + 3, a - 2), i + 3, tb + 3);
       return a - 1;
     }
     if (src[i + 1] === "{") {
       const s = scanBrace(src, i + 2);
       if (!s.ok) unparsed = true;
-      cur += src.slice(i, s.end + 1);
-      has = true;
-      takeExpansions(s.body);
+      const tb = cur.length;
+      add(src.slice(i, s.end + 1), q, i);
+      takeExpansions(s.body, i + 2, tb + 2);
       return s.end;
     }
     return -1;
@@ -349,125 +456,131 @@ export function tokenizeFull(command: string): Tokens {
     const c = src[i];
     if (quote === "'") {
       if (c === "'") quote = null;
-      else cur += c;
+      else add(c, "s", i);
       continue;
     }
     if (quote === '"') {
       if (c === "\\" && src[i + 1] === "\n") {
         i++; // a line continuation is removed
       } else if (c === "\\" && i + 1 < src.length) {
-        cur += src[++i];
+        add(src[i + 1], "e", i);
+        i++;
       } else if (c === '"') {
         quote = null;
-      } else if (c === "$" && (ex = expansion(i)) >= 0) {
+      } else if (c === "$" && (ex = expansion(i, "d")) >= 0) {
         i = ex;
       } else if (c === "$" && src[i + 1] === "(") {
         const s = scanParen(src, i + 2);
-        take(s);
-        cur += src.slice(i, s.end + 1);
+        sub(s, i, "d");
         i = s.end;
       } else if (c === "`") {
         const s = scanBacktick(src, i + 1);
-        take(s);
-        cur += src.slice(i, s.end + 1);
+        sub(s, i, "d");
         i = s.end;
-      } else cur += c;
+      } else add(c, "d", i);
       continue;
     }
     if (c === "'" || c === '"') {
       quote = c;
-      has = true;
+      mark(i);
     } else if (c === "\\" && src[i + 1] === "\n") {
       i++; // a line continuation is removed: no character, no word break
     } else if (c === "\\" && i + 1 < src.length) {
-      cur += src[++i];
-      has = true;
-    } else if (c === "$" && (ex = expansion(i)) >= 0) {
+      add(src[i + 1], "e", i);
+      i++;
+    } else if (c === "$" && (ex = expansion(i, "u")) >= 0) {
       i = ex;
     } else if (c === "$" && src[i + 1] === "'") {
       // `$'...'` (escapes not decoded here): not read, so the command is unclassified
       const e = ansiEnd(src, i);
-      cur += src.slice(i + 2, e < 0 ? src.length : e);
-      has = true;
+      add(src.slice(i + 2, e < 0 ? src.length : e), "s", i);
+      mark(i);
       unparsed = true;
       i = e < 0 ? src.length : e;
     } else if (c === "$" && (src[i + 1] === '"' || src[i + 1] === "[")) {
       unparsed = true; // `$"..."` and `$[...]`: forms this reader does not follow
-      cur += c;
-      has = true;
+      add(c, "u", i);
     } else if (c === "$" && src[i + 1] === "(") {
       const s = scanParen(src, i + 2);
-      take(s);
-      cur += src.slice(i, s.end + 1);
-      has = true;
+      sub(s, i, "u");
       i = s.end;
     } else if (c === "`") {
       const s = scanBacktick(src, i + 1);
-      take(s);
-      cur += src.slice(i, s.end + 1);
-      has = true;
+      sub(s, i, "u");
       i = s.end;
-    } else if (c === "(" && (cur === "<" || cur === ">")) {
-      const s = scanParen(src, i + 1); // process substitution
-      take(s);
-      cur = "";
-      has = false;
+    } else if ((c === "<" || c === ">") && src[i + 1] === "(") {
+      endWord(i);
+      const s = scanParen(src, i + 2); // process substitution
+      subs.push(s.body);
+      subRefs.push({
+        body: s.body,
+        start: i,
+        end: Math.min(s.end + 1, src.length),
+        from: -1,
+        to: -1,
+      });
+      if (!s.ok) unparsed = true;
       i = s.end;
+    } else if (c === "<" || c === ">" || (c === "&" && src[i + 1] === ">")) {
+      // A redirection operator, whether or not spaces surround it. A word made only of unquoted
+      // digits right before `<`/`>` is its file descriptor; otherwise the operator starts a word.
+      const fd = c !== "&" && /^[0-9]+$/.test(cur) && /^u+$/.test(curQ);
+      if (!fd) endWord(i);
+      const at = (n: string) => src.startsWith(n, i);
+      const op = c === "&"
+        ? (at("&>>") ? "&>>" : "&>")
+        : c === ">"
+        ? (at(">>") ? ">>" : at(">&") ? ">&" : at(">|") ? ">|" : ">")
+        : (at("<<<") ? "<<<" : at("<<") ? "<<" : at("<>") ? "<>" : at("<&") ? "<&" : "<");
+      mark(i);
+      curRedir = { op, at: cur.length };
+      add(op, "u", i);
+      i += op.length - 1;
     } else if (c === "#" && !has) {
       while (i + 1 < src.length && src[i + 1] !== "\n") i++;
-    } else if (c === "&" && src[i + 1] === ">") {
-      cur += c; // `&>` redirection, not a separator
-      has = true;
-    } else if (c === "&" && cur.endsWith(">")) {
-      cur += c; // `2>&1`
-      has = true;
-    } else if (c === "|" && cur.endsWith(">") && src[i + 1] !== "|") {
-      cur += c; // `>|` (clobber redirection), not a pipe
-      has = true;
     } else if (c === ";" || c === "|" || c === "&" || c === "\n") {
       if (c !== "\n" && src[i + 1] === c) i++;
-      endSeg();
+      endSeg(i);
     } else if (c === " " || c === "\t" || c === "\r") {
-      endWord();
+      endWord(i);
     } else if (c === "(") {
       // A subshell starts a command; anywhere else (`f()`, `case x in a)`) it is not readable.
-      if (!has && words.every((w) => KEYWORDS.has(w))) group++;
+      if (!has && words.every((w) => KEYWORDS.has(w.text))) group++;
       else unparsed = true;
-      endWord();
+      endWord(i);
     } else if (c === ")") {
       if (group > 0) {
         group--;
-        endSeg();
+        endSeg(i);
       } else {
         unparsed = true;
-        endWord();
+        endWord(i);
       }
     } else {
-      cur += c;
-      has = true;
+      add(c, "u", i);
     }
   }
   if (quote !== null || group > 0) unparsed = true;
-  endSeg();
+  endSeg(src.length);
   // An unquoted heredoc body is expanded by the shell: its `$(...)` and backticks run.
-  for (const body of live) takeExpansions(body);
-  return { segs, subs, unparsed };
+  for (const body of live) takeExpansions(body, -1, -1);
+  return { segs: toks.map((s) => s.map((t) => t.text)), toks, src, subs, subRefs, unparsed };
 }
 
 export function tokenize(command: string): string[][] {
   return tokenizeFull(command).segs;
 }
 
-export function dropRedirections(words: string[]): string[] {
-  const out: string[] = [];
+/** The words that are not redirections: operator words and their targets are dropped. */
+export function dropRedirections(words: Tok[]): Tok[] {
+  const out: Tok[] = [];
   for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    if (/^\d*(>>?|<|>\||<>|>&)$/.test(w) || w === "&>" || w === "&>>") {
-      i++; // the target
+    const r = words[i].redir;
+    if (!r) {
+      out.push(words[i]);
       continue;
     }
-    if (/^\d*(>>?|<|>\||<>)./.test(w) || /^&>>?./.test(w) || /^\d*>&[^\s]*$/.test(w)) continue;
-    out.push(w);
+    if (words[i].text.length === r.at + r.op.length) i++; // the target is the next word
   }
   return out;
 }

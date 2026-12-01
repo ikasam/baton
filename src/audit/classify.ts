@@ -22,17 +22,9 @@ export interface Segment {
   normalized: string[];
   cls: Classified;
 }
-import {
-  arithEnd,
-  dropRedirections,
-  peel,
-  scanBacktick,
-  scanParen,
-  tokenize,
-  tokenizeFull,
-} from "./shell.ts";
+import { dropRedirections, peel, type Tok, tokenize, tokenizeFull } from "./shell.ts";
 import { bdVerdict, classifyGh, classifyGhApi, GIT_FAMILIES, herdrVerdict } from "./families.ts";
-import { classifyProgram, hasWriteRedirect } from "./programs.ts";
+import { classifyProgram, redirectVerdict } from "./programs.ts";
 
 export { tokenize };
 
@@ -55,8 +47,8 @@ export function normalizeWords(words: string[]): string[] {
 
 /** Tokens of a printed command line, normalized the same way as a run one. */
 export function normalizePrinted(line: string): string[] {
-  const seg = tokenize(line)[0] ?? [];
-  return normalizeWords(peel(dropRedirections(seg)).words);
+  const seg = tokenizeFull(line).toks[0] ?? [];
+  return normalizeWords(peel(dropRedirections(seg).map((t) => t.text)).words);
 }
 
 // ---- tables ------------------------------------------------------------------
@@ -289,8 +281,8 @@ const opaque = (program: string): Segment => ({
   cls: { kind: "unclassified", category: "other", program },
 });
 
-/** The script text after `-c` of a shell invocation; undefined when it runs a file or stdin. */
-function shellScript(words: string[]): string | undefined {
+/** Index of the script word after `-c` of a shell invocation; undefined when it runs a file or stdin. */
+function shellScript(words: string[]): number | undefined {
   for (let j = 1; j < words.length; j++) {
     const w = words[j];
     if (w === "--") return undefined;
@@ -299,7 +291,7 @@ function shellScript(words: string[]): string | undefined {
       continue;
     }
     if (/^-[A-Za-z]+$/.test(w)) {
-      if (w.includes("c")) return words[j + 1];
+      if (w.includes("c")) return words[j + 1] === undefined ? undefined : j + 1;
       continue;
     }
     if (w.startsWith("-") || w.startsWith("+")) continue;
@@ -309,69 +301,66 @@ function shellScript(words: string[]): string | undefined {
 }
 
 /**
- * Remove from a `-c`/`eval` payload the `$(...)`/backtick spans that the OUTER shell already
- * expanded (and that `pool` holds, as a multiset): they run once, in the outer shell, and are
- * analyzed there. The inner shell sees their output, modeled as a variable so a computed program
- * word stays `<dynamic>`.
+ * The text of a `-c`/`eval` payload made of `toks` (joined by spaces) as the INNER shell reads it.
+ * Substitutions are owned by position: one recorded inside a payload word was expanded by the
+ * outer shell (unquoted or double-quoted there), runs once there and is analyzed there, so here
+ * it is replaced by a variable (a computed program word stays `<dynamic>`). Text that only looks
+ * like a substitution (single-quoted or escaped in the outer command) was never recorded, so it
+ * stays in the payload and the inner shell analyzes it. Nothing is matched on body text.
  */
-function stripOuterSubs(script: string, pool: string[]): string {
-  if (pool.length === 0) return script;
-  let out = "";
-  for (let i = 0; i < script.length; i++) {
-    const c = script[i];
-    if (c === "\\") {
-      out += script.slice(i, i + 2);
-      i++;
-      continue;
+function payloadText(toks: Tok[]): string {
+  return toks.map((t) => {
+    let out = "";
+    let at = 0;
+    for (const s of [...t.subs].sort((a, b) => a.from - b.from)) {
+      if (s.from < at) continue; // inside a span already replaced
+      out += t.text.slice(at, s.from) + "$_baton_outer_sub";
+      at = s.to;
     }
-    let s: { body: string; end: number; ok: boolean } | undefined;
-    if (c === "$" && script[i + 1] === "(" && arithEnd(script, i) < 0) s = scanParen(script, i + 2);
-    else if (c === "`") s = scanBacktick(script, i + 1);
-    if (s && s.ok) {
-      const at = pool.indexOf(s.body);
-      if (at >= 0) {
-        pool.splice(at, 1);
-        out += "$_baton_outer_sub";
-        i = s.end;
-        continue;
-      }
-    }
-    out += c;
-  }
-  return out;
+    return out + t.text.slice(at);
+  }).join(" ");
 }
 
-/** A command that redirects its output to a real path changes state, whatever it runs. */
-function expand(raw: string[], depth: number, pool: string[]): Segment[] {
-  const segs = expandCore(raw, depth, pool);
-  if (!hasWriteRedirect(raw)) return segs;
+/**
+ * A command that redirects its output to a real path changes state, whatever it runs; one whose
+ * redirect target is computed (a substitution or variable) is at best unclassified.
+ */
+function expand(raw: Tok[], depth: number): Segment[] {
+  const segs = expandCore(raw, depth);
+  const r = redirectVerdict(raw);
+  if (r === "none") return segs;
+  const kind: CommandKind = r === "write" ? "state_changing" : "unclassified";
   if (segs.length === 0) {
     return [{
       words: ["<redirect>"],
       normalized: ["<redirect>"],
-      cls: { kind: "state_changing", category: "other", program: "<redirect>" },
+      cls: { kind, category: "other", program: "<redirect>" },
     }];
   }
   return segs.map((s) =>
-    s.cls.kind === "state_changing" ? s : { ...s, cls: { ...s.cls, kind: "state_changing" } }
+    s.cls.kind === "state_changing" || (kind === "unclassified" && s.cls.kind !== "read_only")
+      ? s
+      : { ...s, cls: { ...s.cls, kind } }
   );
 }
 
-function expandCore(raw: string[], depth: number, pool: string[]): Segment[] {
-  const p = peel(dropRedirections(raw));
+function expandCore(raw: Tok[], depth: number): Segment[] {
+  const noRedir = dropRedirections(raw);
+  const p = peel(noRedir.map((t) => t.text));
   if (p.unparsed) return [opaque("env")];
   const words = p.words;
   if (words.length === 0) return [];
+  const toks = noRedir.slice(noRedir.length - words.length); // peel only drops a prefix
   const prog = words[0].split("/").pop() ?? "";
   if (prog === "for" || prog === "select") return []; // loop header: names and a word list
   if (/[$`]/.test(words[0])) return [opaque("<dynamic>")]; // the program is computed
   if (OPAQUE.has(prog)) return [opaque(prog)];
   if (SHELLS.has(prog)) {
-    const script = shellScript(words);
-    return script === undefined ? [opaque(prog)] : inner(stripOuterSubs(script, pool), depth + 1);
+    const at = shellScript(words);
+    return at === undefined ? [opaque(prog)] : inner(payloadText([toks[at]]), depth + 1);
   }
   if (prog === "eval") {
-    return words.length > 1 ? inner(stripOuterSubs(words.slice(1).join(" "), pool), depth + 1) : [];
+    return words.length > 1 ? inner(payloadText(toks.slice(1)), depth + 1) : [];
   }
   const out: Segment[] = [];
   if (prog === "find") {
@@ -379,7 +368,7 @@ function expandCore(raw: string[], depth: number, pool: string[]): Segment[] {
       if (!["-exec", "-execdir", "-ok", "-okdir"].includes(words[j])) continue;
       let e = j + 1;
       while (e < words.length && words[e] !== ";" && words[e] !== "+") e++;
-      out.push(...expand(words.slice(j + 1, e), depth + 1, pool));
+      out.push(...expand(toks.slice(j + 1, e), depth + 1));
       j = e;
     }
   }
@@ -396,12 +385,13 @@ function inner(command: string, depth: number): Segment[] {
  * `{ }`, `( )`, `!`), wrappers (`env`, `timeout`, `xargs`, `nohup`, `command`, `time`...), shell
  * `-c`, `eval`, `find -exec` and `$(...)`/backtick bodies are followed, so a write inside them is
  * classified like the plain command. What cannot be read is returned as an `unclassified` segment.
+ * Every recorded substitution runs in the shell that read this text, exactly once; a `-c` payload
+ * word's own (unrecorded) substitutions run in the inner shell and are found when it is analyzed.
  */
 export function analyzeCommand(command: string, depth = 0): Segment[] {
   const t = tokenizeFull(command);
   const out: Segment[] = [];
-  const pool = [...t.subs]; // substitutions the outer shell runs, consumed by `-c`/eval payloads
-  for (const raw of t.segs) out.push(...expand(raw, depth, pool));
+  for (const raw of t.toks) out.push(...expand(raw, depth));
   for (const body of t.subs) out.push(...inner(body, depth + 1));
   if (t.unparsed) out.push(opaque("<unparsed>"));
   return out;
