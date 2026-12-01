@@ -344,6 +344,15 @@ every `tick` from a cursor, so no extra cron. It starts as detection only;
 enforcement (a hook that denies unmatched commands) is decided after
 measurement.
 
+**Threat model of the audit**: the audit detects mistakes in ordinary agent
+work. It does not resist an agent that deliberately evades it, and it must not
+be relied on as a security boundary. A command form the classifier cannot read
+is `unclassified` and makes R10(a) `unknown`, never a pass; forms that need
+deliberate evasion to reach a false pass (evaluation through a variable's
+value, loader environment variables, startup files, preprocessors) are known
+gaps, tracked outside the audit's guarantees. The independent evaluator is the
+last check.
+
 ## 4. Verification policy
 
 Following sk-9rop: formal models check designs before code and check the code

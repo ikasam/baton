@@ -1,0 +1,154 @@
+// R6 stall bookkeeping (spec §1): "the first L3/L4 instant at which a role has a CAN action and
+// its session is not executing one, computed by `tick` as well as `next`". Both call these
+// functions; the events they write are `stall` events of L1.
+//
+// Known limit: the origin is the first instant `tick` or `next` saw the CAN action, not the
+// first instant the state itself allowed it; a stall that began and ended between two
+// observations is not seen.
+
+import type { ActionLog, ActionRecord, LogEvent, StallEvent } from "../log/actions.ts";
+
+export const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
+/** Decisions that are not a CAN action: no stall exists for them. */
+export const CAN_NOT = new Set(["WAIT", "STOP", "ROLLOVER", "RETIRE"]);
+const ms = (iso: string) => Date.parse(iso);
+
+export interface StallDeps {
+  log: ActionLog;
+  /** Earliest L2 tool call of the session strictly after `since` (an action's first event). */
+  activityAfter(session: string, since: string): Promise<string | null>;
+}
+
+export interface StallCtx {
+  at: string;
+  /** L1 events; this module appends the stall events it writes. */
+  events: LogEvent[];
+  /** The session's actions. */
+  mine: ActionRecord[];
+  /** Filled for the caller's result, when it wants one. */
+  opened?: string[];
+  closed?: string[];
+}
+
+export function openStall(events: LogEvent[], session: string): StallEvent | undefined {
+  let cur: StallEvent | undefined;
+  for (const e of events) {
+    if (e.type !== "stall" || e.session !== session) continue;
+    cur = e.phase === "open" ? e : undefined;
+  }
+  return cur;
+}
+
+/** Whether a stall of the session was closed because this action started. */
+export function closedAsStarted(events: LogEvent[], session: string, action: string): boolean {
+  return events.some((e) =>
+    e.type === "stall" && e.session === session && e.phase === "close" &&
+    e.resolved === "started" && e.action === action
+  );
+}
+
+/**
+ * Close an open stall that an action has resolved (its `started_at`, or the first transcript
+ * event after its issue) or, when `can` is false and no action resolved it, that went away on
+ * its own. Returns whether `open` (the action now pending) is already executing.
+ */
+export async function closeStalls(
+  deps: StallDeps,
+  session: string,
+  c: StallCtx,
+  can: boolean,
+  open: ActionRecord | undefined,
+): Promise<boolean> {
+  let openIsStarted = !!open?.started_at;
+  const cur = openStall(c.events, session);
+  if (!cur) {
+    // A start inferred from transcript activity is not in the action's own events: the stall
+    // closure that recorded it is the memory, so the action never reads as unstarted again.
+    return openIsStarted || (!!open && closedAsStarted(c.events, session, open.id));
+  }
+  const eligible = c.mine
+    // A superseded action never ran: it cannot be what resolved the stall.
+    .filter((a) =>
+      !isTurnEndKind(a.kind) && a.result !== "superseded" && ms(a.issued_at) >= ms(cur.since)
+    )
+    .sort((a, b) => ms(a.issued_at) - ms(b.issued_at));
+  // The FIRST EVIDENCED start: an earlier action that never started (it failed with no start)
+  // must not mask a later action that did, or the stall would stay open for R6 to age.
+  let cand: ActionRecord | undefined;
+  let started: string | null = null;
+  for (const a of eligible) {
+    const s = a.started_at ?? await deps.activityAfter(session, a.issued_at);
+    if (s) {
+      cand = a;
+      started = s;
+      break;
+    }
+  }
+  if (cand && started) {
+    await deps.log.stall({
+      session,
+      phase: "close",
+      since: cur.since,
+      action: cand.id,
+      started_at: started,
+      resolved: "started",
+    });
+    c.closed?.push(session);
+    // The action that resolved it is the one still open: it is executing, not a new stall.
+    if (open && cand.id === open.id) openIsStarted = true;
+    c.events.push({
+      type: "stall",
+      session,
+      phase: "close",
+      at: c.at,
+      since: cur.since,
+      action: cand.id,
+      started_at: started,
+      resolved: "started",
+    });
+  } else if (!can) {
+    // The CAN action went away (a WAIT, or a lifecycle STOP) and no start was found, even if an
+    // issued-but-unstarted candidate exists: shutdown time is not stalled work, so the stall
+    // closes here as `cleared` (never as `started`) instead of staying open for R6 to age.
+    await deps.log.stall({ session, phase: "close", since: cur.since, resolved: "cleared" });
+    c.closed?.push(session);
+    c.events.push({
+      type: "stall",
+      session,
+      phase: "close",
+      at: c.at,
+      since: cur.since,
+      resolved: "cleared",
+    });
+  }
+  return openIsStarted;
+}
+
+/** Open a stall when a CAN action exists, is not executing and none is open. */
+export async function openStallIfNeeded(
+  deps: StallDeps,
+  session: string,
+  c: StallCtx,
+  can: boolean,
+  openIsStarted: boolean,
+  open: ActionRecord | undefined,
+): Promise<void> {
+  if (!can || openStall(c.events, session) || openIsStarted) return;
+  const since = open && ms(open.issued_at) < ms(c.at) ? open.issued_at : c.at;
+  await deps.log.stall({ session, phase: "open", since });
+  c.opened?.push(session);
+  c.events.push({ type: "stall", session, phase: "open", at: c.at, since });
+}
+
+/** Close what is resolved, then open what is needed (the tick order). */
+export async function updateStall(
+  deps: StallDeps,
+  session: string,
+  c: StallCtx,
+  can: boolean,
+  open: ActionRecord | undefined,
+): Promise<boolean> {
+  const started = await closeStalls(deps, session, c, can, open);
+  await openStallIfNeeded(deps, session, c, can, started, open);
+  return started;
+}

@@ -1,0 +1,323 @@
+// `baton tick` (spec §3.1): script only, no LLM. For every active worker session it computes
+// what `next` would return, notifies the session only when that is actionable and the session
+// is idle (never for WAIT or STOP), keeps the R6 stall origins, and runs the audit from its
+// cursor. All I/O arrives through `TickDeps`.
+
+import type { StopReason } from "../core/actions.ts";
+import { decide, type WorkerView } from "../core/decide.ts";
+import { textHash } from "../audit/hash.ts";
+import type { AuditSummary } from "../audit/audit.ts";
+import type { ActionLog, ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/actions.ts";
+import type { SessionRecord } from "../log/sessions.ts";
+import type { TaskStore } from "../store/port.ts";
+import { openActionHolds } from "./premise.ts";
+import { CAN_NOT, isTurnEndKind, openStall, updateStall } from "./stall.ts";
+import type { TickStateStore } from "./state.ts";
+
+/** Default wait before a notify is repeated (see `TickDeps.notifyRetryMs`). */
+export const NOTIFY_RETRY_MS = 10 * 60_000;
+/** Default cap on repeated notifies of one pending decision. */
+export const NOTIFY_MAX_RETRIES = 3;
+
+/** The fixed prompt of `notify` (spec §3.1): no content, only "run baton next". */
+export const NOTIFY_TEXT = "run baton next";
+
+export type NotifyResult = "delivered" | "busy_timeout" | "dialog" | "gone";
+export type RuntimeState =
+  | "absent"
+  | "starting"
+  | "idle"
+  | "working"
+  | "dialog"
+  | "exited"
+  | "unknown";
+
+/** The two runtime-adapter operations tick uses; structurally the adapter port's. */
+export interface Notifier {
+  notify(handle: string): Promise<NotifyResult>;
+  state(handle: string): Promise<RuntimeState>;
+  /** The text `notify` delivers, when the adapter knows it; else NOTIFY_TEXT is hashed. */
+  readonly notifyText?: string;
+}
+
+export interface TickDeps {
+  clock: Clock;
+  newId(): string;
+  sessions: { list(): Promise<SessionRecord[]> };
+  makeStore(session: string): TaskStore;
+  readStop(): Promise<StopReason | undefined>;
+  log: ActionLog;
+  notifier: Notifier;
+  tickState: TickStateStore;
+  /** Earliest L2 tool call of the session strictly after `since` (an action's first event). */
+  activityAfter(session: string, since: string): Promise<string | null>;
+  /** Runs the audit from its cursor; omitted = no audit. */
+  audit?: () => Promise<AuditSummary>;
+  /** Consecutive `unknown` ticks before a REPORT-needed marker (default 3). */
+  unknownLimit?: number;
+  /**
+   * Retry window of a notify, measured on the injected clock (default NOTIFY_RETRY_MS, 10 min;
+   * pick a value of at least one tick interval). When the same decision is still pending, the
+   * last notify is at least this old and it did not lead to a started action (a stall is still
+   * open, or no action was issued since), the notify is sent again. Repeats are capped by
+   * `maxNotifyRetries` (default 3) per decision, so a session that never answers is not spammed.
+   */
+  notifyRetryMs?: number;
+  maxNotifyRetries?: number;
+}
+
+export type TickOutcome =
+  | "notified"
+  | "not_actionable"
+  | "not_idle"
+  | "already_notified"
+  | "state_unknown"
+  | "not_delivered"
+  | "error";
+
+export interface SessionTick {
+  session: string;
+  decision?: string;
+  state?: RuntimeState;
+  outcome: TickOutcome;
+  detail?: string;
+}
+
+export interface TickResult {
+  at: string;
+  sessions: SessionTick[];
+  notified: string[];
+  stallsOpened: string[];
+  stallsClosed: string[];
+  /** Sessions whose runtime state was `unknown` for `unknownLimit` ticks in a row. */
+  needsReport: { session: string; reason: "state_unknown"; ticks: number }[];
+  audit: AuditSummary | { error: string } | null;
+}
+
+const ms = (iso: string) => Date.parse(iso);
+
+interface Decision {
+  kind: string;
+  label: string;
+  fingerprint: string;
+  /** The action open in L1 that `next` would print again, if that is the source. */
+  open?: ActionRecord;
+}
+
+/** The input snapshot, in the exact shape `baton next` records in L1. */
+export function snapshot(session: string, view: WorkerView): unknown {
+  return {
+    session,
+    lifecycle_stop: view.lifecycleStop ?? null,
+    tasks: view.tasks.map((t) => ({
+      id: t.id,
+      status: t.state.status,
+      assignee: t.state.assignee,
+      open_blockers: t.openBlockers,
+    })),
+  };
+}
+
+export async function runTick(deps: TickDeps): Promise<TickResult> {
+  const at = deps.clock().toISOString();
+  const limit = deps.unknownLimit ?? 3;
+  const result: TickResult = {
+    at,
+    sessions: [],
+    notified: [],
+    stallsOpened: [],
+    stallsClosed: [],
+    needsReport: [],
+    audit: null,
+  };
+  const unknown = await deps.tickState.load();
+  const events = await deps.log.events();
+  const actions = await deps.log.actions();
+  const stop = await deps.readStop();
+  const notifyText = deps.notifier.notifyText ?? NOTIFY_TEXT;
+  const hash = await textHash(notifyText);
+
+  for (const rec of await deps.sessions.list()) {
+    if (rec.role !== "worker" || rec.state === "stopped" || rec.state === "retired") continue;
+    try {
+      const st = await tickSession(deps, rec, {
+        at,
+        events,
+        mine: [...actions.values()].filter((a) => a.session === rec.id),
+        stop,
+        hash,
+        unknown,
+        limit,
+        result,
+      });
+      result.sessions.push(st);
+    } catch (e) {
+      result.sessions.push({
+        session: rec.id,
+        outcome: "error",
+        detail: e instanceof Error ? e.message : String(e),
+      });
+    }
+  }
+  await deps.tickState.save(unknown);
+
+  if (deps.audit) {
+    try {
+      result.audit = await deps.audit();
+    } catch (e) {
+      result.audit = { error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  return result;
+}
+
+interface Ctx {
+  at: string;
+  events: LogEvent[];
+  mine: ActionRecord[];
+  stop: StopReason | undefined;
+  hash: string;
+  unknown: Record<string, number>;
+  limit: number;
+  result: TickResult;
+}
+
+async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<SessionTick> {
+  const session = rec.id;
+  const view: WorkerView = {
+    session,
+    tasks: c.stop ? [] : await deps.makeStore(session).listSessionTasks(),
+    lifecycleStop: c.stop,
+  };
+  // `next` prints an open action again instead of deciding anew (a stop comes first), but only
+  // while its premise holds (the shared check): a stale WORK is superseded there, and here it is
+  // not a pending decision, so it causes no notify and no stall.
+  let mine = c.mine;
+  let open = c.stop ? undefined : [...mine].reverse().find((a) => !a.done_at);
+  if (open && !(await openActionHolds(open, () => deps.makeStore(session)))) {
+    const stale = open.id;
+    mine = mine.filter((a) => a.id !== stale);
+    open = undefined;
+  }
+  let d: Decision;
+  if (open && !isTurnEndKind(open.kind)) {
+    d = {
+      kind: open.kind,
+      label: open.task ? `${open.kind} ${open.task}` : open.kind,
+      fingerprint: JSON.stringify([
+        open.kind,
+        open.task ?? null,
+        open.detail ?? null,
+        open.commands,
+      ]),
+      open,
+    };
+  } else {
+    const a = decide("worker", view);
+    const detail = a.kind === "WAIT" ? a.source : a.kind === "STOP" ? a.reason : undefined;
+    const task = "task" in a ? a.task : undefined;
+    d = {
+      kind: a.kind,
+      label: [a.kind, task ?? detail].filter(Boolean).join(" "),
+      fingerprint: JSON.stringify([a.kind, task ?? null, detail ?? null, a.commands]),
+    };
+  }
+  const actionable = d.kind !== "WAIT" && d.kind !== "STOP";
+  const can = !CAN_NOT.has(d.kind);
+
+  const started = await updateStall(
+    deps,
+    session,
+    {
+      at: c.at,
+      events: c.events,
+      mine,
+      opened: c.result.stallsOpened,
+      closed: c.result.stallsClosed,
+    },
+    can,
+    d.open,
+  );
+
+  if (!actionable) {
+    delete c.unknown[session];
+    return { session, decision: d.label, outcome: "not_actionable" };
+  }
+
+  let state: RuntimeState;
+  try {
+    state = await deps.notifier.state(rec.handle);
+  } catch {
+    state = "unknown";
+  }
+  if (state === "unknown") {
+    const n = (c.unknown[session] ?? 0) + 1;
+    c.unknown[session] = n;
+    if (n >= c.limit) {
+      c.result.needsReport.push({ session, reason: "state_unknown", ticks: n });
+    }
+    return { session, decision: d.label, state, outcome: "state_unknown", detail: `${n} in a row` };
+  }
+  delete c.unknown[session];
+  if (state !== "idle") return { session, decision: d.label, state, outcome: "not_idle" };
+
+  // One notify per distinct pending decision; any completed action changes the key.
+  const done = mine.filter((a) => a.done_at).length;
+  const key = await textHash(`${d.fingerprint}|done=${done}`);
+  const last = lastNotify(c.events, session);
+  let retry = 0;
+  if (last?.decision_key === key) {
+    // The same decision is still pending. Repeat the notify only when the last one is older than
+    // the retry window and did not lead to a started action: a stall is still open, or no action
+    // was issued since it. At most `maxNotifyRetries` repeats per decision.
+    const sent = c.events.filter((e) =>
+      e.type === "delivery" && e.session === session && e.channel === "notify" &&
+      e.decision_key === key
+    ).length;
+    const unanswered = !started && (!!openStall(c.events, session) ||
+      !mine.some((a) =>
+        ms(a.issued_at) > ms(last.delivered_at)
+      ));
+    const due = ms(c.at) - ms(last.delivered_at) >= (deps.notifyRetryMs ?? NOTIFY_RETRY_MS);
+    if (!(due && unanswered && sent <= (deps.maxNotifyRetries ?? NOTIFY_MAX_RETRIES))) {
+      return { session, decision: d.label, state, outcome: "already_notified" };
+    }
+    retry = sent;
+  }
+
+  // delivered_at is taken before the call: the harness writes the prompt into the transcript
+  // while `notify` runs, and provenance matches turns at or after delivered_at.
+  const deliveredAt = deps.clock().toISOString();
+  const r = await deps.notifier.notify(rec.handle);
+  if (r !== "delivered") {
+    return { session, decision: d.label, state, outcome: "not_delivered", detail: r };
+  }
+  const ev: Omit<DeliveryEvent, "type"> = {
+    id: deps.newId(),
+    session,
+    channel: "notify",
+    text_hash: c.hash,
+    delivered_at: deliveredAt,
+    decision: d.label,
+    decision_key: key,
+    input: snapshot(session, view),
+  };
+  await deps.log.delivery(ev);
+  c.events.push({ type: "delivery", ...ev });
+  c.result.notified.push(session);
+  return {
+    session,
+    decision: d.label,
+    state,
+    outcome: "notified",
+    detail: retry ? `retry ${retry}` : undefined,
+  };
+}
+
+function lastNotify(events: LogEvent[], session: string): DeliveryEvent | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.type === "delivery" && e.session === session && e.channel === "notify") return e;
+  }
+  return undefined;
+}

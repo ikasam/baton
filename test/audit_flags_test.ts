@@ -1,0 +1,297 @@
+// Synthetic fixtures only. Every program on the read-only list and every wrapper carries a flag
+// allowlist: a listed flag keeps it read_only, a known file-writing flag makes it state_changing,
+// and any other flag makes it unclassified (never read_only, never ignored).
+
+import { assertEquals } from "./deps.ts";
+import { analyzeCommand } from "../src/audit/classify.ts";
+import { READ_ONLY } from "../src/audit/programs.ts";
+import { FLAG_SPECS } from "../src/audit/flags.ts";
+
+const kinds = (cmd: string) => analyzeCommand(cmd).map((s) => s.cls.kind);
+
+/** [command, expected kinds] rows. */
+function table(rows: [string, string[]][]) {
+  for (const [cmd, want] of rows) assertEquals(kinds(cmd), want, cmd);
+}
+
+const RO = ["read_only"];
+const SC = ["state_changing"];
+const UN = ["unclassified"];
+
+Deno.test("flags: every read-only program has a flag allowlist", () => {
+  const missing = [...READ_ONLY].filter((p) => !Object.hasOwn(FLAG_SPECS, p));
+  assertEquals(missing, []);
+});
+
+Deno.test("flags: listing and text tools (read flags, writing flag, unknown flag)", () => {
+  table([
+    ["ls -lahR1t", RO],
+    ["ls --color=auto -l", RO],
+    ["ls --frobnicate", UN],
+    ["ls -j", UN],
+    ["cat -n a", RO],
+    ["cat --bogus a", UN],
+    ["head -5 a", RO],
+    ["head -n 3 a", RO],
+    ["head --lines=3 a", RO],
+    ["head -Q a", UN],
+    ["tail -f -n 20 a", RO],
+    ["tail --follow=name a", RO],
+    ["tail -Q a", UN],
+    ["wc -lw a", RO],
+    ["wc --bogus a", UN],
+    ["grep -rniE -C2 foo src", RO],
+    ["grep --include='*.ts' -r foo .", RO],
+    ["grep --bogus foo a", UN],
+    ["grep -e -foo a", RO],
+    ["egrep -c foo a", RO],
+    ["fgrep --bogus foo a", UN],
+    ["rg -n --hidden -g '*.ts' foo", RO],
+    ["rg --pre ./x foo", UN],
+    ["rg -z foo", UN],
+    ["rg --hostname-bin x foo", UN],
+    ["cut -d, -f1 a", RO],
+    ["cut --bogus a", UN],
+    ["tr -d x", RO],
+    ["tr -Q x", UN],
+    ["jq -r .a x.json", RO],
+    ["jq --arg k v .a x.json", RO],
+    ["jq --bogus . x.json", UN],
+    ["tree -a -L 2", RO],
+    ["tree -o out.txt", SC],
+    ["tree --bogus", UN],
+    ["less -R a", RO],
+    ["less -o log.txt a", SC],
+    ["less -O log.txt a", SC],
+    ["less --log-file=log.txt a", SC],
+    ["less --bogus a", UN],
+    ["less +!rm a", UN],
+    ["less +G a", UN],
+    ["more -d a", RO],
+    ["more --bogus a", UN],
+  ]);
+});
+
+Deno.test("flags: sort, uniq, diff and comparison tools", () => {
+  table([
+    ["sort -rnk2 a", RO],
+    ["sort -t, -k 2 a", RO],
+    ["sort -o out a", SC],
+    ["sort --output=out a", SC],
+    ["sort --bogus a", UN],
+    ["sort --compress-program=gzip a", UN],
+    ["uniq -c a", RO],
+    ["uniq --bogus a", UN],
+    ["uniq -c a out", SC],
+    ["diff -ur a b", RO],
+    ["diff --bogus a b", UN],
+    ["cmp -s a b", RO],
+    ["cmp --bogus a b", UN],
+    ["comm -12 a b", RO],
+    ["comm --bogus a b", UN],
+    ["paste -sd, a", RO],
+    ["paste --bogus a", UN],
+    ["join -t, -1 2 -o 0,1.2 a b", RO],
+    ["join --bogus a b", UN],
+    ["column -t a", RO],
+    ["column --bogus a", UN],
+    ["nl -ba a", RO],
+    ["nl --bogus a", UN],
+    ["tac a", RO],
+    ["tac -Q a", UN],
+    ["rev a", RO],
+    ["rev --bogus a", UN],
+    ["fold -w 40 a", RO],
+    ["fold -Q a", UN],
+    ["expand -t 4 a", RO],
+    ["expand -Q a", UN],
+    ["unexpand -a a", RO],
+    ["unexpand -Q a", UN],
+  ]);
+});
+
+Deno.test("flags: dump, checksum and info tools", () => {
+  table([
+    ["od -An -tx1 a", RO],
+    ["od --bogus a", UN],
+    ["xxd -g1 a", RO],
+    ["xxd a out", SC],
+    ["xxd --bogus a", UN],
+    ["hexdump -C a", RO],
+    ["hexdump -Q a", UN],
+    ["strings -n 8 a", RO],
+    ["strings -Q a", UN],
+    ["md5sum -c a", RO],
+    ["sha256sum --bogus a", UN],
+    ["sha1sum -b a", RO],
+    ["shasum -a 256 a", RO],
+    ["shasum --bogus a", UN],
+    ["cksum a", RO],
+    ["cksum --bogus a", UN],
+    ["du -sh .", RO],
+    ["du --bogus .", UN],
+    ["df -h", RO],
+    ["df --output=size", RO],
+    ["df --bogus", UN],
+    ["stat -c %s a", RO],
+    ["stat --bogus a", UN],
+    ["file -b a", RO],
+    ["file -C -m magic", SC],
+    ["file --compile", SC],
+    ["file --bogus a", UN],
+    ["date -u +%s", RO],
+    ["date -d '-1 day' +%s", RO],
+    ["date -s 2026-01-01", SC],
+    ["date --set=2026-01-01", SC],
+    ["date --bogus", UN],
+    ["id -un", RO],
+    ["id --bogus", UN],
+    ["uname -a", RO],
+    ["uname --bogus", UN],
+    ["hostname -s", RO],
+    ["hostname -F f", SC],
+    ["hostname --bogus", UN],
+    ["whoami --bogus", UN],
+    ["printenv -0 HOME", RO],
+    ["printenv --bogus", UN],
+    ["seq -w 1 3", RO],
+    ["seq -1 3", RO],
+    ["seq --bogus 3", UN],
+    ["sleep 1", RO],
+    ["sleep --bogus 1", UN],
+    ["ps -ef", RO],
+    ["ps --bogus", UN],
+    ["pgrep -fl x", RO],
+    ["pgrep --bogus x", UN],
+    ["nproc --all", RO],
+    ["nproc --bogus", UN],
+    ["uptime -p", RO],
+    ["uptime --bogus", UN],
+    ["pwd -P", RO],
+    ["pwd --bogus", UN],
+    ["which -a git", RO],
+    ["which --bogus git", UN],
+    ["type -a git", RO],
+    ["type -Q git", UN],
+    ["basename -s .ts a.ts", RO],
+    ["basename --bogus a", UN],
+    ["dirname --bogus a", UN],
+    ["realpath -e a", RO],
+    ["realpath --bogus a", UN],
+    ["readlink -f a", RO],
+    ["readlink --bogus a", UN],
+  ]);
+});
+
+Deno.test("flags: shell builtins", () => {
+  table([
+    ["cd -P d", RO],
+    ["cd -Q d", UN],
+    ["read -r x", RO],
+    ["read -Q x", UN],
+    ["export -n X", RO],
+    ["export -Q X", UN],
+    ["declare -p", RO],
+    ["declare -Q x", UN],
+    ["wait -n", RO],
+    ["wait -Q", UN],
+    ["hash -r", RO],
+    ["hash -Q", UN],
+    ["exit -1", RO],
+    ["echo -n hi", RO],
+    ["printf -- '%s' hi", RO],
+    ["test -f a", RO],
+    ["[ -f a ]", RO],
+  ]);
+});
+
+Deno.test("flags: find primaries, sed, awk, deno", () => {
+  table([
+    ["find . -name '*.ts' -type f -mtime -5 -maxdepth 2 -print0", RO],
+    ["find . -newermt 2026-01-01", RO],
+    ["find . -fprint out", SC],
+    ["find . -delete", SC],
+    ["find . -frobnicate", UN],
+    ["find . -exec echo {} \\;", ["read_only", "read_only"]],
+    ["sed -n p a", RO],
+    ["sed -i p a", SC],
+    ["sed --bogus p a", UN],
+    ["awk -F, '{print $1}' a", RO],
+    ["awk --bogus '{print}' a", UN],
+    ["deno lint", RO],
+    ["deno lint --fix", SC],
+    ["deno lint --json", RO],
+    ["deno lint --bogus", UN],
+    ["deno check --all main.ts", RO],
+    ["deno check --bogus main.ts", UN],
+    ["deno info --json", RO],
+    ["deno info --bogus", UN],
+    ["deno doc --json mod.ts", RO],
+    ["deno doc --html mod.ts", SC],
+    ["deno doc --output=docs mod.ts", SC],
+    ["deno doc --bogus mod.ts", UN],
+    ["deno fmt --check", RO],
+    ["deno fmt --check --bogus", UN],
+    ["deno fmt", SC],
+    ["curl --stderr err https://example.invalid/x", SC],
+  ]);
+});
+
+Deno.test("flags: time owns its -o/--output/-a/--append write; the payload is classified apart", () => {
+  table([
+    ["time -o out.txt ls", ["state_changing", "read_only"]],
+    ["time -oout.txt ls", ["state_changing", "read_only"]],
+    ["time --output=out.txt ls", ["state_changing", "read_only"]],
+    ["time --output out.txt ls", ["state_changing", "read_only"]],
+    ["time -a ls", ["state_changing", "read_only"]],
+    ["time --append ls", ["state_changing", "read_only"]],
+    ["time -ao out.txt ls", ["state_changing", "read_only"]],
+    ["time -o out.txt git push", ["state_changing", "state_changing"]],
+    ["time -o out.txt", ["state_changing", "unclassified"]],
+    ["time -p ls", RO],
+    ["time -v ls", RO],
+    ["time -f %e ls", RO],
+    ["time --format=%e ls", RO],
+    ["time --bogus ls", ["unclassified", "read_only"]],
+    ["nice time -o out.txt ls", ["state_changing", "read_only"]],
+    ["time -o out.txt nice ls", ["state_changing", "read_only"]],
+    ["for i in 1 2; do time -o out.txt ls; done", ["unclassified", "read_only"]],
+  ]);
+});
+
+Deno.test("flags: wrapper options are an allowlist (read, unknown)", () => {
+  table([
+    ["nice -n 5 ls", RO],
+    ["nice -5 ls", RO],
+    ["nice --adjustment=5 ls", RO],
+    ["nice --bogus ls", ["unclassified", "read_only"]],
+    ["nohup ls", RO],
+    ["nohup --bogus ls", ["unclassified", "read_only"]],
+    ["env -i A=1 ls", RO],
+    ["env -u A ls", RO],
+    ["env - ls", RO],
+    ["env --bogus ls", ["unclassified", "read_only"]],
+    ["timeout 5 ls", RO],
+    ["timeout -k 1 5 ls", RO],
+    ["timeout --signal=KILL 5 ls", RO],
+    ["timeout --bogus 5 ls", ["unclassified", "read_only"]],
+    ["command -p ls", RO],
+    ["command -Q ls", ["unclassified", "read_only"]],
+    ["command -v ls", RO],
+    ["stdbuf -oL ls", RO],
+    ["stdbuf -o L -e0 ls", RO],
+    ["stdbuf --bogus ls", ["unclassified", "read_only"]],
+    ["ionice -c 3 ls", RO],
+    ["ionice --bogus ls", ["unclassified", "read_only"]],
+    ["setsid -f ls", RO],
+    ["setsid --bogus ls", ["unclassified", "read_only"]],
+    ["exec -a x ls", RO],
+    ["exec -Q ls", ["unclassified", "read_only"]],
+    ["xargs -n1 echo", RO],
+    ["xargs --bogus echo", UN],
+    ["watch -n 1 ls", ["read_only"]],
+    ["watch --bogus ls", ["unclassified", "read_only"]],
+    ["taskset -c 0 ls", UN],
+    ["chrt -f 1 ls", UN],
+  ]);
+});

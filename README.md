@@ -40,6 +40,23 @@ write access to it); without them they skip with a message. They never touch the
 Locations are explicit: `--beads-dir` / `BATON_BEADS_DIR` for the task store, `--state-dir` /
 `BATON_HOME` (default `$HOME/.local/state/baton`) for logs.
 
+## tick and audit
+
+`baton tick` is script only (no LLM). For every worker session it works out what `next` would
+return. It notifies a session only when that is actionable (not `WAIT`/`STOP`) and the session is
+`idle`, once per pending decision, and records a `delivery` event in the action log. It records
+stall origins (`stall` events, requirement R6) and then runs the audit from its cursor. It needs a
+runtime adapter for `notify`/`state`; a build without one refuses to run `tick`.
+
+`baton audit` reads each session's Claude Code transcript from a cursor (`audit-cursor.json`) and
+appends to `audit.jsonl` in the state dir: human turns (a user turn that is neither a harness
+insertion nor matched by text hash to a delivery record) and state-changing commands that match no
+issued action (R10a). It detects only; it blocks nothing. `src/report/metrics.ts` holds the pure
+computations of R3, R6, R10, R13, R14 and R15; missing records give `unknown`, never a pass.
+
+**Threat model.** The audit detects mistakes in ordinary agent work. It does not resist an agent
+that deliberately evades it, and it must not be relied on as a security boundary.
+
 ## Runtime port
 
 `src/runtime/port.ts` is the only thing the core knows about a runtime: `create`, `send`, `state`,

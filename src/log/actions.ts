@@ -5,6 +5,7 @@
 // need no wall-clock timing.
 
 import type { ActionKind } from "../core/actions.ts";
+import { writeAll } from "./write_all.ts";
 
 export type Clock = () => Date;
 
@@ -54,7 +55,48 @@ export interface ExecEvent {
   detail?: string;
 }
 
-export type LogEvent = IssuedEvent | StartedEvent | DoneEvent | ExecEvent;
+/**
+ * A text baton delivered to a session (`send`, `notify`, dispatch prompt): spec §1 L1 "delivery
+ * record". `text_hash` is the sha256 hex of the trimmed text; the audit matches human turns
+ * against it. `decision_key` and `input` are set by `tick` for a notify: the key makes a notify
+ * idempotent, the input snapshot is what R14 compares.
+ */
+export interface DeliveryEvent {
+  type: "delivery";
+  id: string;
+  session: string;
+  channel: "notify" | "send" | "dispatch";
+  text_hash: string;
+  delivered_at: string;
+  decision?: string;
+  decision_key?: string;
+  input?: unknown;
+}
+
+/**
+ * Stall origin bookkeeping for R6, written by `tick`. `open`: `since` is the first instant a CAN
+ * action existed while the session was not executing one. `close`: the stall ended, either
+ * because an action started (`started_at`, `action`) or because the CAN action went away
+ * (`resolved: "cleared"`).
+ */
+export interface StallEvent {
+  type: "stall";
+  session: string;
+  phase: "open" | "close";
+  at: string;
+  since: string;
+  action?: string;
+  started_at?: string;
+  resolved?: "started" | "cleared";
+}
+
+export type LogEvent =
+  | IssuedEvent
+  | StartedEvent
+  | DoneEvent
+  | ExecEvent
+  | DeliveryEvent
+  | StallEvent;
 
 /** An action as folded from its events. */
 export interface ActionRecord extends Omit<IssuedEvent, "type"> {
@@ -104,7 +146,7 @@ export class ActionLog {
           prefix = complete ? "\n" : "\n" + JSON.stringify({ type: TORN_MARKER }) + "\n";
         }
       }
-      await f.write(new TextEncoder().encode(prefix + JSON.stringify(ev) + "\n"));
+      await writeAll(f, new TextEncoder().encode(prefix + JSON.stringify(ev) + "\n"));
     } finally {
       f.close();
     }
@@ -126,6 +168,14 @@ export class ActionLog {
 
   async exec(e: Omit<ExecEvent, "type" | "at">): Promise<void> {
     await this.#append({ type: "exec", ...e, at: this.now() });
+  }
+
+  async delivery(d: Omit<DeliveryEvent, "type">): Promise<void> {
+    await this.#append({ type: "delivery", ...d });
+  }
+
+  async stall(s: Omit<StallEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "stall", ...s, at: this.now() });
   }
 
   async events(): Promise<LogEvent[]> {
