@@ -4,6 +4,7 @@
 // All I/O arrives through `RunDispatchDeps`; the CLI wires them.
 
 import { textHash } from "../audit/hash.ts";
+import { acquireDirLock, type LockOptions } from "../log/lock.ts";
 import type { SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
@@ -26,6 +27,8 @@ export interface RunDispatchDeps extends NotifyDeps {
   writeFile(path: string, text: string): Promise<void>;
   /** Reads usage.json and dispatch-policy.json (default: the file system). */
   read?: (path: string) => Promise<string>;
+  /** Lock options (tests inject the clock, liveness and wait bound; defaults suit production). */
+  lock?: Omit<LockOptions, "dir" | "what">;
   /** A fresh UUID for a new worker's Claude session id (default `crypto.randomUUID`). */
   newUuid?(): string;
   /** The orchestrator's DISPATCH action this call executes, if one is open (marked started). */
@@ -56,6 +59,37 @@ const isTerminalState = (s: string) => s === "stopped" || s === "retired" || s =
 const RESERVED_SESSIONS: ReadonlySet<string> = new Set(["user", "orchestrator", "orch"]);
 
 export async function runDispatch(
+  deps: RunDispatchDeps,
+  a: RunDispatchArgs,
+): Promise<RunDispatchResult> {
+  // One dispatch per worker at a time: the checks (idle, no active task), the create and the
+  // handoff run under a per-worker lock, because the store's guarded update protects each task
+  // separately, not the worker's assignment slot. An id that fails validation never names a lock.
+  if (!validId(a.to) || RESERVED_SESSIONS.has(a.to.toLowerCase())) {
+    return await runDispatchLocked(deps, a);
+  }
+  let release: () => Promise<void>;
+  try {
+    release = await acquireDirLock({
+      ...deps.lock,
+      dir: `${deps.stateDir}/locks/dispatch-${a.to}.lock`,
+      what: `dispatch to ${a.to}`,
+    });
+  } catch (e) {
+    return {
+      code: 1,
+      out: [],
+      err: [`baton: dispatch: could not take the lock for ${a.to} (${msg(e)}); nothing written`],
+    };
+  }
+  try {
+    return await runDispatchLocked(deps, a);
+  } finally {
+    await release();
+  }
+}
+
+async function runDispatchLocked(
   deps: RunDispatchDeps,
   a: RunDispatchArgs,
 ): Promise<RunDispatchResult> {

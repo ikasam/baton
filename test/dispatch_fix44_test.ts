@@ -5,6 +5,44 @@ import { SessionRegistry } from "../src/log/sessions.ts";
 import { tempDir } from "./scratch_db.ts";
 import { FakeRuntime, FakeStore, harness, lastJson } from "./dispatch_support.ts";
 
+Deno.test("fix44: two dispatches of different tasks to one idle worker are serialized", async () => {
+  const stateDir = await tempDir();
+  try {
+    const registry = new SessionRegistry(`${stateDir}/sessions.json`);
+    const runtime = new FakeRuntime(registry);
+    const store = new FakeStore();
+    const h = harness({
+      stateDir,
+      beadsDir: "/beads-fake",
+      makeStore: (o) => store.forSession(o.session),
+      runtime,
+    });
+    await registry.upsert({
+      id: "w-1",
+      runtime: "fake",
+      handle: "h-w-1",
+      cwd: "/w",
+      env: {},
+      model: "sonnet",
+      agent_definition: "",
+      role: "worker",
+      state: "starting",
+    });
+    runtime.states.set("h-w-1", "idle");
+    store.add({ id: "t-1" });
+    store.add({ id: "t-2" });
+    const [a, b] = await Promise.all([
+      h.cli("dispatch", "t-1", "--to", "w-1"),
+      h.cli("dispatch", "t-2", "--to", "w-1"),
+    ]);
+    assertEquals([a.code, b.code].sort(), [0, 1], `${a.errs.join()} | ${b.errs.join()}`);
+    const owned = ["t-1", "t-2"].filter((t) => store.tasks.get(t)!.assignee === "w-1");
+    assertEquals(owned.length, 1, "exactly one task is assigned to the worker");
+  } finally {
+    await Deno.remove(stateDir, { recursive: true });
+  }
+});
+
 Deno.test("fix44: a stop active after the DISPATCH was printed blocks create and handoff", async () => {
   const stateDir = await tempDir();
   try {
