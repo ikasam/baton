@@ -37,6 +37,43 @@ export interface HerdrOptions {
   sendPolicy?: SendPolicy;
   /** Agent kind passed to `herdr agent start`. */
   kind?: string;
+  /** Directory for the per-session create locks. */
+  lockDir?: string;
+  /** The L6 sessions file; when `lockDir` is absent the locks go beside it. */
+  sessionsPath?: string;
+  /** Is this pid running? Default: `kill -0` semantics via the OS. */
+  isAlive?: (pid: number) => boolean;
+  /** Clock for the ownerless-lock grace only; never the wait bound. */
+  now?: () => number;
+  pid?: number;
+  /** Bound on lock polls (not wall-clock) and the sleep between them. */
+  lockPolls?: number;
+  lockPollMs?: number;
+  ownerGraceMs?: number;
+}
+
+function dirOf(path: string): string {
+  const slash = path.lastIndexOf("/");
+  return slash > 0 ? path.slice(0, slash) : ".";
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await Deno.stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Deno has no signal 0; SIGURG is ignored by default, so it probes without side effects. */
+function pidAlive(pid: number): boolean {
+  try {
+    Deno.kill(pid, "SIGURG" as Deno.Signal);
+    return true;
+  } catch (e) {
+    return !(e instanceof Deno.errors.NotFound);
+  }
 }
 
 /** A failed herdr call. `code` is herdr's own error code when it gave one. */
@@ -108,6 +145,13 @@ export class HerdrAdapter implements RuntimeAdapter {
   readonly #getEnv: (name: string) => string | undefined;
   readonly #policy: SendPolicy;
   readonly #kind: string;
+  readonly #lockDirOpt: string | undefined;
+  readonly #isAlive: (pid: number) => boolean;
+  readonly #now: () => number;
+  readonly #pid: number;
+  readonly #lockPolls: number;
+  readonly #lockPollMs: number;
+  readonly #ownerGraceMs: number;
 
   constructor(o: HerdrOptions) {
     this.#store = o.store;
@@ -116,6 +160,20 @@ export class HerdrAdapter implements RuntimeAdapter {
     this.#getEnv = o.getEnv ?? ((n) => Deno.env.get(n));
     this.#policy = o.sendPolicy ?? DEFAULT_SEND_POLICY;
     this.#kind = o.kind ?? "claude";
+    this.#lockDirOpt = o.lockDir ??
+      (o.sessionsPath ? `${dirOf(o.sessionsPath)}/session-locks` : undefined);
+    this.#isAlive = o.isAlive ?? pidAlive;
+    this.#now = o.now ?? Date.now;
+    this.#pid = o.pid ?? Deno.pid;
+    this.#lockPolls = o.lockPolls ?? 300;
+    this.#lockPollMs = o.lockPollMs ?? 100;
+    this.#ownerGraceMs = o.ownerGraceMs ?? 5000;
+  }
+
+  /** Never touched at import or construction; created on the first create. */
+  #lockDir(): string {
+    return this.#lockDirOpt ??
+      `${Deno.env.get("TMPDIR")?.replace(/\/$/, "") ?? "/tmp"}/baton-session-locks`;
   }
 
   // --- herdr calls -------------------------------------------------------------
@@ -284,6 +342,16 @@ export class HerdrAdapter implements RuntimeAdapter {
   }
 
   async create(spec: SessionSpec): Promise<CreateResult> {
+    // One create per session id at a time, across adapter instances and processes.
+    const release = await this.#lock(spec.id);
+    try {
+      return await this.#create(spec);
+    } finally {
+      await release();
+    }
+  }
+
+  async #create(spec: SessionSpec): Promise<CreateResult> {
     const existing = (await this.#store.get(spec.id)) as HerdrRecord | null;
     if (existing && existing.runtime === "herdr") {
       // The liveness check runs for `resume: true` too: a live session never gets a second tab.
@@ -296,8 +364,79 @@ export class HerdrAdapter implements RuntimeAdapter {
         }
         return { record: existing, prompt: "none" };
       }
+      // A replacement only after a positive "gone". `unknown` may be a transient failure of
+      // the check: the record stays as it is and nothing is spawned.
+      if (s !== "absent" && s !== "exited") {
+        throw new Error(
+          `create: the state of the existing session could not be determined (${s}); nothing spawned`,
+        );
+      }
     }
     return await this.#spawn(spec, "starting");
+  }
+
+  // --- per-session lock --------------------------------------------------------
+
+  /**
+   * Take the lock for `id`: an atomic `mkdir` of `<lockDir>/<id>.lock` holding an `owner`
+   * file with the holder's pid. A lock whose holder pid is dead is stolen (by an atomic
+   * rename, so only one stealer wins). A lock with no owner file yet is given
+   * `ownerGraceMs` of the injected clock before it counts as abandoned. The wait is a
+   * bounded number of polls, never a wall-clock deadline.
+   */
+  async #lock(id: string): Promise<() => Promise<void>> {
+    const root = this.#lockDir();
+    const dir = `${root}/${encodeURIComponent(id)}.lock`;
+    const token = crypto.randomUUID();
+    await Deno.mkdir(root, { recursive: true });
+    let ownerlessSince: number | null = null;
+    for (let i = 0; i <= this.#lockPolls; i++) {
+      try {
+        await Deno.mkdir(dir);
+        await Deno.writeTextFile(`${dir}/owner`, JSON.stringify({ pid: this.#pid, token }));
+        return async () => {
+          // Remove only a lock still ours (it could have been stolen after a long stall).
+          try {
+            const o = JSON.parse(await Deno.readTextFile(`${dir}/owner`));
+            if (o?.token !== token) return;
+          } catch {
+            return;
+          }
+          await Deno.remove(dir, { recursive: true }).catch(() => {});
+        };
+      } catch (e) {
+        if (!(e instanceof Deno.errors.AlreadyExists)) throw e;
+      }
+      let ownerPid: number | null = null;
+      try {
+        const o = JSON.parse(await Deno.readTextFile(`${dir}/owner`));
+        if (typeof o?.pid === "number") ownerPid = o.pid;
+      } catch (e) {
+        if (e instanceof Deno.errors.NotFound && !(await exists(dir))) continue; // released: retry now
+      }
+      let stale = false;
+      if (ownerPid !== null) {
+        ownerlessSince = null;
+        stale = !this.#isAlive(ownerPid);
+      } else {
+        const now = this.#now();
+        ownerlessSince ??= now;
+        stale = now - ownerlessSince >= this.#ownerGraceMs;
+      }
+      if (stale) {
+        const gone = `${dir}.stale.${crypto.randomUUID()}`;
+        try {
+          await Deno.rename(dir, gone);
+          await Deno.remove(gone, { recursive: true }).catch(() => {});
+        } catch { /* another process took it first */ }
+        continue;
+      }
+      await this.#sleep(this.#lockPollMs);
+    }
+    throw new Error(
+      `create: could not take the lock for the session within ${this.#lockPolls} polls; ` +
+        `another create holds ${dir}`,
+    );
   }
 
   async resume(target: string | SessionRecord): Promise<SessionRecord> {

@@ -2,10 +2,22 @@ import { assert, assertEquals, assertRejects } from "./deps.ts";
 import type { SessionRecord } from "../src/log/sessions.ts";
 import {
   agentName,
-  HerdrAdapter,
+  HerdrAdapter as BaseAdapter,
+  type HerdrOptions,
   type HerdrRecord,
   type SessionStore,
 } from "../src/runtime/herdr/adapter.ts";
+
+/** Every test adapter gets its own lock directory under `.scratch` (the only writable place). */
+class HerdrAdapter extends BaseAdapter {
+  constructor(o: HerdrOptions) {
+    super({
+      lockDir: `.scratch/test-locks/${crypto.randomUUID()}`,
+      isAlive: () => true,
+      ...o,
+    });
+  }
+}
 import type { Runner, RunResult } from "../src/runtime/herdr/run.ts";
 import {
   containsExpected,
@@ -588,4 +600,113 @@ Deno.test("errors never carry env values, whatever their length", async () => {
   const m = (e as Error).message;
   assert(!m.includes("=7") && !m.includes("=ab"));
   assert(m.includes("bad env"));
+});
+
+// --- create: replacement only after a positive "gone"; one create per id at a time ----
+
+Deno.test("create: an unknown state of the existing session spawns nothing and keeps the record", async () => {
+  // the check itself fails (transient), then an agent whose status herdr does not know
+  for (
+    const pane of [
+      () => fail('{"error":{"code":"busy","message":"try later"}}'),
+      () => ok(fx("pane_get_agent_working.json").replace('"working"', '"mystery"')),
+    ]
+  ) {
+    const h = fakeHerdr(creating({ "pane get": pane }));
+    const old = recordOf("agent");
+    const store = memStore([old]);
+    const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep });
+    await assertRejects(() => a.create(spec), Error, "could not be determined");
+    assertEquals(store.rows, [old]);
+    assert(!h.calls.some((c) => c[0] === "tab" && c[1] === "create"));
+  }
+});
+
+Deno.test("create: an absent or exited session is replaced", async () => {
+  const h = fakeHerdr(creating({ "pane get": () => fail(fx("pane_not_found.stderr.json")) }));
+  const store = memStore([recordOf("agent")]);
+  const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep });
+  await a.create(spec);
+  assertEquals(h.calls.filter((c) => c[0] === "tab" && c[1] === "create").length, 1);
+});
+
+const tabCreates = (h: { calls: string[][] }) =>
+  h.calls.filter((c) => c[0] === "tab" && c[1] === "create").length;
+const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const lockRoot = () => `.scratch/test-locks/${crypto.randomUUID()}`;
+
+Deno.test("create: two concurrent creates of one id (two adapters, one lock dir and L6) make one tab", async () => {
+  const h = fakeHerdr(creating({ "pane get": () => ok(fx("pane_get_agent_working.json")) }));
+  const store = memStore();
+  const lockDir = lockRoot();
+  const mk = () =>
+    new BaseAdapter({
+      store,
+      run: h.run,
+      sleep: realSleep,
+      lockDir,
+      isAlive: () => true,
+      lockPollMs: 1,
+      lockPolls: 2000,
+    });
+  const [x, y] = await Promise.all([mk().create(spec), mk().create(spec)]);
+  assertEquals(tabCreates(h), 1);
+  assertEquals(x.record.handle, y.record.handle);
+  assertEquals(store.rows.length, 1);
+  // released: the lock directory holds no lock any more
+  assertEquals([...Deno.readDirSync(lockDir)], []);
+});
+
+Deno.test("create: the lock is released when create fails", async () => {
+  const h = fakeHerdr({ "tab create": () => fail('{"error":{"code":"x","message":"no"}}') });
+  const lockDir = lockRoot();
+  const a = new BaseAdapter({ store: memStore(), run: h.run, sleep: noSleep, lockDir });
+  await assertRejects(() => a.create(spec));
+  assertEquals([...Deno.readDirSync(lockDir)], []);
+});
+
+Deno.test("create: a lock held by a live owner times out with a clear error, spawning nothing", async () => {
+  const h = fakeHerdr(creating());
+  const lockDir = lockRoot();
+  Deno.mkdirSync(`${lockDir}/${encodeURIComponent(UUID)}.lock`, { recursive: true });
+  Deno.writeTextFileSync(
+    `${lockDir}/${encodeURIComponent(UUID)}.lock/owner`,
+    JSON.stringify({ pid: 4242, token: "t" }),
+  );
+  const a = new BaseAdapter({
+    store: memStore(),
+    run: h.run,
+    sleep: noSleep,
+    lockDir,
+    isAlive: () => true,
+    lockPolls: 3,
+  });
+  await assertRejects(() => a.create(spec), Error, "could not take the lock");
+  assertEquals(h.calls, []);
+});
+
+Deno.test("create: a lock whose owner is dead, or never wrote its owner, is taken over (injected clock)", async () => {
+  for (const owner of [JSON.stringify({ pid: 4242, token: "t" }), null]) {
+    const h = fakeHerdr(creating());
+    const lockDir = lockRoot();
+    const dir = `${lockDir}/${encodeURIComponent(UUID)}.lock`;
+    Deno.mkdirSync(dir, { recursive: true });
+    if (owner) Deno.writeTextFileSync(`${dir}/owner`, owner);
+    let t = 0;
+    const a = new BaseAdapter({
+      store: memStore(),
+      run: h.run,
+      sleep: () => {
+        t += 10_000; // each poll advances the fake clock
+        return Promise.resolve();
+      },
+      lockDir,
+      isAlive: (pid) => pid !== 4242,
+      now: () => t,
+      ownerGraceMs: 5000,
+      lockPolls: 5,
+    });
+    await a.create(spec);
+    assertEquals(tabCreates(h), 1);
+  }
 });
