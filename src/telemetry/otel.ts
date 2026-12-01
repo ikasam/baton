@@ -26,6 +26,10 @@ export interface SessionUsage {
   tokens: Record<TokenType, number>;
   tokensTotal: number;
   costUsd: number;
+  /** True only when at least one usable token point was seen: `tokensTotal` 0 without it is unknown. */
+  tokensObserved: boolean;
+  /** True only when at least one usable cost point was seen: `costUsd` 0 without it is unknown. */
+  costObserved: boolean;
 }
 
 export interface Telemetry {
@@ -153,14 +157,19 @@ export function parseTelemetry(text: string): Telemetry {
         tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 },
         tokensTotal: 0,
         costUsd: 0,
+        tokensObserved: false,
+        costObserved: false,
       };
       sessions.set(s.session, u);
     }
     const value = s.delta + (s.cumulative?.value ?? 0);
-    if (s.metric === "cost") u.costUsd += value;
-    else {
+    if (s.metric === "cost") {
+      u.costUsd += value;
+      u.costObserved = true;
+    } else {
       u.tokens[s.type!] += value;
       u.tokensTotal += value;
+      u.tokensObserved = true;
     }
   }
   return { observed: sessions.size > 0, sessions, badLines, droppedPoints };
