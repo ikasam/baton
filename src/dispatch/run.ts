@@ -120,7 +120,13 @@ export async function runDispatch(
     } catch (e) {
       return fail(`dispatch: the state of ${a.to} could not be read (${msg(e)}); nothing written`);
     }
-    if (rt !== "idle") return fail(`dispatch: worker session ${a.to} is ${rt}, not idle`);
+    // A worker POSITIVELY gone (state read as absent or exited) may be recovered by `--create`:
+    // the adapter's create replaces the gone session. A live non-idle worker is still refused,
+    // and an unknown state is never treated as gone.
+    const gone = a.create && (rt === "absent" || rt === "exited");
+    if (rt !== "idle" && !gone) {
+      return fail(`dispatch: worker session ${a.to} is ${rt}, not idle`);
+    }
     let active: number;
     try {
       active = (await store.listSessionTasks()).length;

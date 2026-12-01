@@ -113,7 +113,10 @@ export const WAIT_EPIC_LIMIT = "epic_dispatch_limit";
 export const WAIT_USAGE_THROTTLED = "usage_throttled";
 export const WAIT_NO_CAPACITY = "no_capacity";
 export const WAIT_NO_CWD = "no_worker_cwd";
+/** The dispatch view could not be loaded (a store outage): `next` degrades to WAIT, never fails. */
+export const WAIT_DISPATCH_UNAVAILABLE = "dispatch_unavailable";
 export const DISPATCH_WAIT_REASONS: readonly string[] = [
+  WAIT_DISPATCH_UNAVAILABLE,
   WAIT_EPIC_LIMIT,
   WAIT_USAGE_THROTTLED,
   WAIT_NO_CAPACITY,

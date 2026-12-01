@@ -45,7 +45,12 @@ import { type AffectedDeps, notifyAffected, notifyOrchestrators } from "../dispa
 import { runDispatch } from "../dispatch/run.ts";
 import { describeUsage } from "../dispatch/usage.ts";
 import { dispatchInput, loadDispatchView, readDispatchTask } from "../dispatch/view.ts";
-import { DISPATCH_WAIT_REASONS, type DispatchView, WAIT_EPIC_LIMIT } from "../dispatch/types.ts";
+import {
+  DISPATCH_WAIT_REASONS,
+  type DispatchView,
+  WAIT_DISPATCH_UNAVAILABLE,
+  WAIT_EPIC_LIMIT,
+} from "../dispatch/types.ts";
 import { ineligibleReason } from "../dispatch/decide.ts";
 import { defaultRuntime } from "./runtime_default.ts";
 
@@ -574,26 +579,47 @@ async function orchestratorDecisionFor(
   const turns = (await new AuditStore(dirs.stateDir).records()).flatMap((r) =>
     r.type === "human_turn" ? [{ id: r.key, session: r.session, at: r.at }] : []
   );
-  // The dispatch queue is read only with a beads dir, and not under a stop (a stop is final).
+  // RECEIVE and the lifecycle stop need only the audit and L1: decide them first, so a task-store
+  // outage cannot keep them from being issued. The dispatch queue is read lazily, only when
+  // neither applies (and with a beads dir).
+  const receiveView = { session, turns, referenced };
+  let action = decideOrchestrator({ receive: receiveView, lifecycleStop: stop });
   let view: DispatchView | undefined;
-  if (dirs.beadsDir && !stop) {
-    view = await loadDispatchView({
-      session,
-      stateDir: dirs.stateDir,
-      clock: ctx.clock,
-      log,
-      sessions: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
-      makeStore: (s) => storeFor(ctx, dirs, s),
-      runtime: runtimeFor(ctx, dirs),
-      cwd: ctx.cwd?.(),
-      read: ctx.readFile,
-    });
+  if (action.kind === "WAIT" && dirs.beadsDir) {
+    try {
+      view = await loadDispatchView({
+        session,
+        stateDir: dirs.stateDir,
+        clock: ctx.clock,
+        log,
+        sessions: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+        makeStore: (s) => storeFor(ctx, dirs, s),
+        runtime: runtimeFor(ctx, dirs),
+        cwd: ctx.cwd?.(),
+        read: ctx.readFile,
+      });
+      action = decideOrchestrator({
+        receive: receiveView,
+        lifecycleStop: stop,
+        dispatch: view,
+      });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      ctx.err(
+        `WARNING: the dispatch queue could not be read (${m}); waiting (dispatch_unavailable)`,
+      );
+      try {
+        await log.exec({
+          id: null,
+          session,
+          command: "dispatch_view",
+          ok: false,
+          detail: m,
+        });
+      } catch { /* recording must not break `next` */ }
+      action = { kind: "WAIT", source: WAIT_DISPATCH_UNAVAILABLE, commands: [], accepts: ["none"] };
+    }
   }
-  const action = decideOrchestrator({
-    receive: { session, turns, referenced },
-    lifecycleStop: stop,
-    dispatch: view,
-  });
   const target = action.kind === "RECEIVE" ? action.target : undefined;
   const turn = turns.find((t) => t.id === target);
   let refs: string[] | undefined;
