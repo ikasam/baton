@@ -5,7 +5,7 @@ import type { ActionLog, Clock, LogEvent } from "../log/actions.ts";
 import type { SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { TaskStore } from "../store/port.ts";
-import { ineligibleReason } from "./decide.ts";
+import { ineligibleReason, isLiveRuntime } from "./decide.ts";
 import { readUsage, throttle } from "./usage.ts";
 import {
   DEFAULT_DISPATCH_POLICY,
@@ -196,5 +196,13 @@ export function dispatchInput(view: DispatchView | undefined): unknown {
       .map((t) => t.id)
       .sort(),
     epics: view.epicDispatches,
+    // The policy verdicts (not the raw limits): a lowered cap or EPIC limit changes the decision,
+    // so a wake that follows it is not empty; an unchanged verdict leaves the snapshot alone.
+    noCapacity: view.workers.filter((w) => isLiveRuntime(w.runtime)).length >=
+      view.policy.maxWorkers,
+    epicHeld: Object.entries(view.epicDispatches)
+      .filter(([, n]) => n >= view.policy.epicLimit)
+      .map(([e]) => e)
+      .sort(),
   };
 }

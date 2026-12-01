@@ -55,6 +55,23 @@ Deno.test("dispatch input: drift inside the same verdict does not change it", ()
   );
 });
 
+Deno.test("dispatch input: lowering the worker cap or the EPIC limit changes the snapshot", () => {
+  const q = [task("t-1")];
+  const busy = { id: "w-1", runtime: "working" as const, activeTasks: 1 };
+  const base = { ...view(usage(0.2), q), workers: [busy] };
+  const capped = { ...base, policy: { ...DEFAULT_DISPATCH_POLICY, maxWorkers: 1 } };
+  assertNotEquals(JSON.stringify(dispatchInput(base)), JSON.stringify(dispatchInput(capped)));
+  const withEpic = { ...base, epicDispatches: { "e-1": 2 } };
+  const lowered = {
+    ...withEpic,
+    policy: { ...DEFAULT_DISPATCH_POLICY, epicLimit: 2 },
+  };
+  assertNotEquals(JSON.stringify(dispatchInput(withEpic)), JSON.stringify(dispatchInput(lowered)));
+  // the same verdict leaves it alone
+  const roomier = { ...base, policy: { ...DEFAULT_DISPATCH_POLICY, maxWorkers: 5 } };
+  assertEquals(JSON.stringify(dispatchInput(base)), JSON.stringify(dispatchInput(roomier)));
+});
+
 Deno.test("dispatch input: a user-request task is never in the throttled list", () => {
   const q = [task("t-1", ["request"])];
   assertEquals(
