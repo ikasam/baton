@@ -44,13 +44,54 @@ export const SYSTEM_KINDS: readonly string[] = ["RECEIVE", "STOP", "WAIT"];
  * (one decision per role at a time). Only a `done` RULE_REVIEW clears; an issued one does not.
  */
 export function pendingReview(events: readonly ReviewEvent[]): PendingReview[] {
+  return scanReviews(events).pending;
+}
+
+/** Every decision that ever raised a review (cleared or not), in raise order. */
+export function raisedReviews(events: readonly ReviewEvent[]): PendingReview[] {
+  return scanReviews(events).raised;
+}
+
+/**
+ * The issued actions that broke "no new ladder decision while a review is pending" (routing.fsl
+ * D_review_before_next), by decision ref. The window of a decision runs from the time it became
+ * due to the issue of its RULE_REVIEW (naming it, or naming nothing); with no such RULE_REVIEW it
+ * is open. Any action of the session issued in the window other than RECEIVE, STOP, WAIT and
+ * RULE_REVIEW (SYSTEM_KINDS) counts, and it stays recorded after the review is done.
+ */
+export function reviewViolations(
+  events: readonly ReviewEvent[],
+): Map<string, IssuedEvent[]> {
+  const out = new Map<string, IssuedEvent[]>();
+  const issued = events.filter((e): e is IssuedEvent => e.type === "issued");
+  for (const p of raisedReviews(events)) {
+    const since = Date.parse(p.since);
+    const closes = issued.filter((e) =>
+      e.session === p.session && e.kind === "RULE_REVIEW" && Date.parse(e.issued_at) > since &&
+      (e.detail === undefined || e.detail === p.ref)
+    ).map((e) => Date.parse(e.issued_at));
+    const until = closes.length ? Math.min(...closes) : Infinity;
+    const bad = issued.filter((e) =>
+      e.session === p.session && !SYSTEM_KINDS.includes(e.kind) && e.kind !== "RULE_REVIEW" &&
+      Date.parse(e.issued_at) > since && Date.parse(e.issued_at) < until
+    );
+    if (bad.length) out.set(p.ref, bad);
+  }
+  return out;
+}
+
+function scanReviews(
+  events: readonly ReviewEvent[],
+): { pending: PendingReview[]; raised: PendingReview[] } {
   const issuedById = new Map<string, IssuedEvent>();
   const pending: PendingReview[] = [];
+  const raised: PendingReview[] = [];
   const seen = new Set<string>(); // every ref ever raised: a repeated trigger never re-raises
   const raise = (p: PendingReview) => {
     if (seen.has(p.ref)) return;
     seen.add(p.ref);
     pending.push(p);
+    raised.push(p);
   };
   for (const ev of events) {
     if (ev.type === "issued") {
@@ -71,7 +112,7 @@ export function pendingReview(events: readonly ReviewEvent[]): PendingReview[] {
       }
     }
   }
-  return pending;
+  return { pending, raised };
 }
 
 /** True while a decision awaits RULE_REVIEW (for `session`, or any session when omitted). */

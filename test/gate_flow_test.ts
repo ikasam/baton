@@ -664,6 +664,110 @@ Deno.test("the tick (notify path) is read-only: no precedent logged, no gate_clo
   }
 });
 
+async function idleOrchestrator(s: S) {
+  await s.registry.upsert({
+    id: "o1",
+    runtime: "fake",
+    handle: "h-o1",
+    cwd: "/work/project",
+    env: {},
+    model: "opus",
+    agent_definition: "orchestrator",
+    role: "orchestrator",
+    state: "working",
+  });
+  s.runtime.states.set("h-o1", "idle");
+}
+const tickOnce = async (s: S) => {
+  const t = await s.h.cli("tick", "--claude-dir", `${s.stateDir}/claude`);
+  assertEquals(t.code, 0, t.errs.join("\n"));
+};
+
+Deno.test("the tick wakes an idle orchestrator for an ASK, once per decision; a later RULE_REVIEW wakes it again", async () => {
+  const s = await setup();
+  try {
+    await otherTurn(s, "t1", 0, "h1");
+    await idleOrchestrator(s);
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, ["h-o1"]);
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, ["h-o1"], "the same pending ASK is not notified again");
+    const ask = await s.next();
+    assertEquals(ask.p.kind, "ASK");
+    const f = await s.file("ask.json", ASK_FILE);
+    assertEquals((await s.done(ask.p.id, "filled", "--file", f)).code, 0);
+    const gate = [...s.gates.recs.keys()].at(-1)!;
+    // the process exits between recording the answer and pulling its review
+    const a = await answerTurn(s, gate, "t2", 5, "A");
+    assertEquals(a.code, 0, a.errs.join("\n"));
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, ["h-o1", "h-o1"], "a new decision is notified");
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies.length, 2);
+    const delivered = (await s.events()).filter((e) => e.type === "delivery");
+    assertEquals(delivered.map((e) => e.type === "delivery" ? e.decision : ""), [
+      "ASK t1",
+      `RULE_REVIEW ${gate}`,
+    ]);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("the tick wakes an idle orchestrator for a pending RULE_REVIEW, read-only", async () => {
+  const s = await setup();
+  try {
+    const { gate } = await openGate(s);
+    const a = await answerTurn(s, gate, "t2", 5, "A");
+    assertEquals(a.code, 0, a.errs.join("\n"));
+    await idleOrchestrator(s);
+    const before = (await s.events()).length;
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, ["h-o1"]);
+    const added = (await s.events()).slice(before);
+    assertEquals(
+      added.filter((e) =>
+        e.type === "precedent" || e.type === "gate_closed" || e.type === "issued"
+      ),
+      [],
+    );
+    assertEquals((await s.next()).p.kind, "RULE_REVIEW");
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("a gate closed outside baton wakes the orchestrator before any gate_closed is written", async () => {
+  const s = await setup();
+  try {
+    const { gate } = await openGate(s);
+    s.gates.externalClose(gate);
+    await idleOrchestrator(s);
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, ["h-o1"]);
+    assertEquals((await s.kinds("gate_closed")).length, 0, "the notify path writes nothing");
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies.length, 1, "once per decision");
+    assertEquals((await s.next()).p.kind, "RULE_REVIEW");
+    assertEquals((await s.kinds("gate_closed")).length, 1);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("a stopped orchestrator is not woken for a pending ASK", async () => {
+  const s = await setup();
+  try {
+    await otherTurn(s, "t1", 0, "h1");
+    await idleOrchestrator(s);
+    await s.registry.upsert({ ...(await s.registry.get("o1"))!, state: "stopped" });
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, []);
+  } finally {
+    await s.cleanup();
+  }
+});
+
 // ---- stage 3: lock, an ASK whose own gate was closed outside, review order, layering ----------
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

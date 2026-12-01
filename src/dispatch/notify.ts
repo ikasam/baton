@@ -183,24 +183,39 @@ export async function orchestratorOwnerDecision(
   log: ActionLog,
   session: string,
   compute: (session: string) => Promise<{ action: Action; input: unknown }>,
+  /**
+   * Gates closed outside baton that have no `gate_closed` event yet (read-only): a RULE_REVIEW is
+   * due for each, though only `next` writes the sync. Empty or absent: none known.
+   */
+  reviewDue?: (session: string) => Promise<string[]>,
 ): Promise<OwnerDecision> {
   const { action, input } = await compute(session);
   const a = action;
-  // Only a DISPATCH is pushed to the orchestrator: RECEIVE comes from the user's own turn, and a
-  // WAIT or STOP has nothing to pull.
-  const actionable = a.kind === "DISPATCH";
+  const due = reviewDue ? [...await reviewDue(session)].sort() : [];
+  // The orchestrator is woken for DISPATCH, RULE_REVIEW and ASK. RECEIVE comes from the user's own
+  // turn (it is not pushed), and a WAIT or STOP has nothing to pull. A closed gate not yet synced
+  // makes a RULE_REVIEW due, which outranks a DISPATCH, an ASK or a WAIT (never RECEIVE or STOP).
+  const external = due.length > 0 &&
+    (a.kind === "DISPATCH" || a.kind === "ASK" || a.kind === "WAIT");
+  const kind: string = external ? "RULE_REVIEW" : a.kind;
+  const target = external
+    ? due[0]
+    : a.kind === "DISPATCH" || a.kind === "RULE_REVIEW" || a.kind === "ASK"
+    ? a.target
+    : null;
+  const actionable = kind === "DISPATCH" || kind === "RULE_REVIEW" || kind === "ASK";
   const fingerprint = JSON.stringify([
-    a.kind,
-    a.kind === "DISPATCH" ? a.target : null,
-    a.kind === "DISPATCH" ? a.to : null,
-    a.commands,
+    kind,
+    target,
+    !external && a.kind === "DISPATCH" ? a.to : null,
+    external ? [] : a.commands,
   ]);
   const done =
     [...(await log.actions()).values()].filter((x) => x.session === session && x.done_at).length;
   return {
     actionable,
-    kind: a.kind,
-    label: a.kind === "DISPATCH" ? `DISPATCH ${a.target}` : a.kind,
+    kind,
+    label: actionable && target ? `${kind} ${target}` : kind,
     key: await textHash(`${fingerprint}|done=${done}`),
     input,
   };
@@ -210,6 +225,8 @@ export interface AffectedDeps extends NotifyDeps, WorkerDecisionDeps {
   sessions: { list(): Promise<SessionRecord[]> };
   /** The orchestrator's `next` decision and input snapshot for a session (cached audit). */
   orchestratorDecision(session: string): Promise<{ action: Action; input: unknown }>;
+  /** Gates closed outside baton with no `gate_closed` event yet (read-only); default none. */
+  reviewDue?(session: string): Promise<string[]>;
   /** Earliest transcript activity of the session after `since` (R6 stall closure); default none. */
   activityAfter?(session: string, since: string): Promise<string | null>;
 }
@@ -266,7 +283,12 @@ export async function notifyAffected(
       // One owner failing (store, beads or log error) never skips the owners after it.
       try {
         const decision = rec.role === "orchestrator"
-          ? await orchestratorOwnerDecision(deps.log, rec.id, deps.orchestratorDecision)
+          ? await orchestratorOwnerDecision(
+            deps.log,
+            rec.id,
+            deps.orchestratorDecision,
+            deps.reviewDue,
+          )
           : await workerDecision(deps, rec.id);
         const r = await notifySession(deps, rec, decision);
         out.push({
@@ -303,13 +325,18 @@ async function orchestratorStall(deps: AffectedDeps, session: string, kind: stri
   } catch { /* the notify must not depend on the bookkeeping */ }
 }
 
-/** `baton tick`'s orchestrator pass: notify each registered orchestrator whose decision is DISPATCH. */
+/** `baton tick`'s orchestrator pass: notify each registered orchestrator whose decision is DISPATCH, RULE_REVIEW or ASK. */
 export async function notifyOrchestrators(deps: AffectedDeps): Promise<AffectedResult[]> {
   const out: AffectedResult[] = [];
   for (const rec of await deps.sessions.list()) {
     if (rec.role !== "orchestrator" || isGone(rec)) continue;
     try {
-      const d = await orchestratorOwnerDecision(deps.log, rec.id, deps.orchestratorDecision);
+      const d = await orchestratorOwnerDecision(
+        deps.log,
+        rec.id,
+        deps.orchestratorDecision,
+        deps.reviewDue,
+      );
       // R6: the orchestrator is not a tick worker, so this pass records its stall origin with the
       // same shared bookkeeping (a CAN action, DISPATCH or RECEIVE, not yet executing).
       await orchestratorStall(deps, rec.id, d.kind ?? "WAIT");

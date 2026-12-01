@@ -211,6 +211,63 @@ Deno.test("R5: pending is unknown, a skipped review or a result-less one is fail
   assertEquals(r5Review([closed(5), noDetail, done("r1", 7, "rule")]).status, "unknown");
 });
 
+Deno.test("R5: a decision started while the review was pending fails even when the review completes", () => {
+  const rv = [review("r1", "g1", 8), done("r1", 9, "no_rule")];
+  const table: { name: string; events: LogEvent[]; status: string; skipped: string[] }[] = [
+    {
+      name: "normal: gate_closed -> review -> done",
+      events: [closed(5), ...rv],
+      status: "pass",
+      skipped: [],
+    },
+    {
+      name: "gate_closed -> ASK -> review -> done(no_rule)",
+      events: [closed(5), issued("a2", { kind: "ASK", detail: "t9", issued_at: at(6) }), ...rv],
+      status: "fail",
+      skipped: ["gate:g1"],
+    },
+    {
+      name: "gate_closed -> WORK judge -> review -> done",
+      events: [closed(5), judge("j9", 6), ...rv],
+      status: "fail",
+      skipped: ["gate:g1"],
+    },
+    {
+      name: "an answer ref alone opens the window",
+      events: [answer(5), issued("a2", { kind: "ASK", detail: "t9", issued_at: at(6) }), ...rv],
+      status: "fail",
+      skipped: ["gate:g1"],
+    },
+    {
+      name: "RECEIVE / STOP / WAIT in between still pass",
+      events: [
+        closed(5),
+        issued("x1", { kind: "RECEIVE", detail: "t8", issued_at: at(6) }),
+        issued("x2", { kind: "STOP", issued_at: at(6) }),
+        issued("x3", { kind: "WAIT", issued_at: at(7) }),
+        ...rv,
+      ],
+      status: "pass",
+      skipped: [],
+    },
+    {
+      name: "an ASK after the review was issued is a new decision, not a violation",
+      events: [
+        closed(5),
+        review("r1", "g1", 6),
+        issued("a2", { kind: "ASK", issued_at: at(7) }),
+        done("r1", 9, "rule"),
+      ],
+      status: "pass",
+      skipped: [],
+    },
+  ];
+  for (const t of table) {
+    const r = r5Review(t.events);
+    assertEquals([r.status, r.skipped], [t.status, t.skipped], t.name);
+  }
+});
+
 Deno.test("R5: an answer whose gate_closed event is lost is still a decision", () => {
   assertEquals(r5Review([answer(5)]).status, "unknown");
   assertEquals(

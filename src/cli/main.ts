@@ -924,6 +924,27 @@ function affectedDeps(
       );
       return { action: d.action, input: d.input };
     },
+    // Read-only: a closed ASK gate with no `gate_closed` event yet makes a review due (the sync
+    // itself is `next`'s). A task-store outage means none known, never a failed notify.
+    reviewDue: async (s) => {
+      if (!dirs.beadsDir) return [];
+      const log = logFor(ctx, dirs);
+      const events = await log.events();
+      if (!gatesEverOpened(events)) return [];
+      const logged = new Set<string>();
+      for (const e of events) if (e.type === "gate_closed") logged.add(e.gate);
+      const actions = await log.actions();
+      try {
+        return (await gatePortFor(ctx, dirs, s).list())
+          .filter((v) =>
+            v.beadsStatus === "closed" && /^ASK:.+/.test(v.createdBy) && !logged.has(v.id) &&
+            (actions.get(v.createdBy.slice(4))?.session ?? s) === s
+          )
+          .map((v) => v.id);
+      } catch {
+        return [];
+      }
+    },
   };
 }
 

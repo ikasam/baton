@@ -5,7 +5,7 @@
 
 import type { DeliveryEvent, IssuedEvent, LogEvent, StallEvent } from "../log/actions.ts";
 import type { AuditRecord } from "../audit/audit.ts";
-import { nextIssuedExcludingSystem, pendingReview } from "../core/review.ts";
+import { nextIssuedExcludingSystem, pendingReview, reviewViolations } from "../core/review.ts";
 import type { Rule } from "../rules/store.ts";
 import { rulesAsOf } from "./facts.ts";
 
@@ -227,6 +227,7 @@ export function r5Review(events: readonly LogEvent[]): R5Result {
     else if (e.type === "gate_closed") decisions.add(`gate:${e.gate}`);
   }
   const pendingBy = new Map(pendingReview(events).map((p) => [p.ref, p]));
+  const violations = reviewViolations(events);
   const issued = new Map<string, IssuedEvent>();
   const resultOf = new Map<string, string>(); // decision ref -> result of its done RULE_REVIEW
   for (const e of events) {
@@ -251,7 +252,9 @@ export function r5Review(events: readonly LogEvent[]): R5Result {
   for (const ref of [...decisions].sort()) {
     const result = resultOf.get(ref);
     const p = pendingBy.get(ref);
-    if (result !== undefined) {
+    // A decision started while the review was pending stays a violation after the review is done.
+    if (violations.has(ref)) out.skipped.push(ref);
+    else if (result !== undefined) {
       if (REVIEW_RESULTS.includes(result)) out.reviewed.push(ref);
       else out.badResult.push(ref);
     } else if (!p) out.unmatched.push(ref);
