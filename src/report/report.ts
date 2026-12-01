@@ -53,8 +53,49 @@ export interface Supplied {
   baselineCostPerRequestUsd?: number;
   /** R11(5): baseline tokens per child task. */
   baselineTokensPerTask?: number;
-  /** R3/R15: every user-authored L3 event (gate answers, comments, ...) was observed. */
-  l3UserEventsObserved?: boolean;
+}
+
+/**
+ * A user-authored L3 event (gate answer, beads comment, approval, proxy operation ...), supplied
+ * by the evaluator or a `bd` export through `--l3-events`. R2, R3 and R15 consume the events
+ * themselves: a boolean claiming they were observed unlocks nothing.
+ */
+export interface L3Event {
+  id: string;
+  at: string;
+  kind: string;
+  task: string;
+  /** The request it belongs to, when the exporter knows it. */
+  request?: string;
+}
+
+/** Validates the `--l3-events` JSON: an array of well-formed events, else the input is unobserved. */
+export function validateL3Events(
+  raw: unknown,
+): { events: L3Event[] | undefined; invalid: string[] } {
+  if (raw === undefined) return { events: undefined, invalid: [] };
+  if (!Array.isArray(raw)) return { events: undefined, invalid: ["<not an array>"] };
+  const events: L3Event[] = [];
+  const invalid: string[] = [];
+  const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+  raw.forEach((e, i) => {
+    const o = e as Record<string, unknown> | null;
+    const ok = typeof o === "object" && o !== null && !Array.isArray(o) && str(o.id) &&
+      str(o.at) && Number.isFinite(Date.parse(o.at as string)) && str(o.kind) && str(o.task) &&
+      (o.request === undefined || str(o.request));
+    if (!ok) invalid.push(`[${i}]`);
+    else if (!events.some((x) => x.id === o.id)) {
+      events.push({
+        id: o.id as string,
+        at: o.at as string,
+        kind: o.kind as string,
+        task: o.task as string,
+        ...(o.request === undefined ? {} : { request: o.request as string }),
+      });
+    }
+  });
+  // One unreadable event means the set cannot be called complete.
+  return { events: invalid.length ? undefined : events, invalid };
 }
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -92,11 +133,8 @@ export function validateSupplied(raw: unknown): { supplied: Supplied; invalid: s
     if (pair(v)) supplied[k] = { before: v.before, after: v.after };
     else invalid.push(k);
   }
-  if ("l3UserEventsObserved" in o && o.l3UserEventsObserved !== undefined) {
-    if (typeof o.l3UserEventsObserved === "boolean") {
-      supplied.l3UserEventsObserved = o.l3UserEventsObserved;
-    } else invalid.push("l3UserEventsObserved");
-  }
+  // A boolean cannot stand in for the events: reported, never honored (the CLI rejects it).
+  if ("l3UserEventsObserved" in o) invalid.push("l3UserEventsObserved");
   return { supplied, invalid };
 }
 
@@ -121,6 +159,8 @@ export interface ReportInput {
   delays?: DispatchDelay[];
   /** Raw evaluator input: validated by computeReport (see validateSupplied). */
   supplied: Supplied | unknown;
+  /** User-authored L3 events (raw JSON, validated by validateL3Events); undefined = not supplied. */
+  l3Events?: unknown;
 }
 
 /** The class rule: a figure whose inputs were not all observed is `unknown`, never computed. */
@@ -145,6 +185,7 @@ export function interventionItems(
   audit: AuditRecord[],
   events: LogEvent[],
   requests: RequestView[] | undefined,
+  l3Events: L3Event[] = [],
 ): InterventionItem[] {
   const newRequestTurns = new Set<string>();
   const createdAt = new Map<string, string>();
@@ -154,16 +195,28 @@ export function interventionItems(
       if (e.request) createdAt.set(e.request, e.at);
     }
   }
-  return humanTurnItems(audit).map((i) => {
-    if (newRequestTurns.has(i.id)) return { ...i, newRequest: true };
-    if (!requests) return i;
-    const open = requests.filter((r) => {
-      const from = createdAt.get(r.id);
-      if (!r.valid || !from || ms(from) > ms(i.at)) return false;
-      return !(r.acceptedAt && ms(r.acceptedAt) < ms(i.at));
-    });
-    return open.length === 1 ? { ...i, request: open[0].id } : i;
-  });
+  const l3Items: InterventionItem[] = l3Events.map((e) => ({
+    id: e.id,
+    source: "l3_event" as const,
+    at: e.at,
+    // Matched only to a request the store knows (when it was read).
+    request: e.request !== undefined && (!requests || requests.some((r) => r.id === e.request))
+      ? e.request
+      : null,
+  }));
+  return [
+    ...humanTurnItems(audit).map((i) => {
+      if (newRequestTurns.has(i.id)) return { ...i, newRequest: true };
+      if (!requests) return i;
+      const open = requests.filter((r) => {
+        const from = createdAt.get(r.id);
+        if (!r.valid || !from || ms(from) > ms(i.at)) return false;
+        return !(r.acceptedAt && ms(r.acceptedAt) < ms(i.at));
+      });
+      return open.length === 1 ? { ...i, request: open[0].id } : i;
+    }),
+    ...l3Items,
+  ];
 }
 
 // ---- the report -------------------------------------------------------------------------
@@ -172,6 +225,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const { events, audit, requests, telemetry } = input;
   const { supplied, invalid: suppliedInvalid } = validateSupplied(input.supplied);
   const rows: ReportRow[] = [];
+  const l3 = validateL3Events(input.l3Events);
   const relevantInputs: Record<string, string[]> = {
     R3: ["l3UserEventsObserved"],
     R7: ["weeklyShare", "meteredUsdMonth"],
@@ -188,7 +242,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const cov = coverage({
     audit,
     sessions: input.sessions,
-    l3UserEventsObserved: supplied.l3UserEventsObserved,
+    l3Observed: l3.events !== undefined,
   });
   const rf = requestFacts(requests, events);
   const met: Record<Need, boolean> = {
@@ -202,7 +256,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
     audit: `audit coverage incomplete: ${
       cov.reasons.filter((r) => !r.startsWith("user-")).join("; ")
     }`,
-    l3: "user-authored L3 events not confirmed observed",
+    l3: l3.invalid.length
+      ? `the user-authored L3 events input is unusable: ${l3.invalid.join(", ")}`
+      : "user-authored L3 events were not supplied (--l3-events)",
     requests:
       "the request set was not fully observed (unread, an unusable task, or disagrees with L1)",
     cost: "the telemetry cost of every registered session was not observed",
@@ -235,7 +291,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
   // R3 first: R2 uses it.
   const { malformedLines, coverageComplete } = cov;
   const auditCovered = cov.auditComplete;
-  const r3 = r3Interventions(interventionItems(audit, events, requests), { coverageComplete });
+  const r3 = r3Interventions(interventionItems(audit, events, requests, l3.events), {
+    coverageComplete,
+  });
   // waiting_human entries count as interventions too (spec 3.2, R3: every entry into waiting_human).
   const whOver = rf.usable.filter((f) => (r3.perRequest[f.id] ?? 0) + f.view.state.wh > 1)
     .map((f) => f.id);
@@ -330,7 +388,8 @@ export function computeReport(input: ReportInput): ReportRow[] {
         malformedLines,
         unusableRequests: rf.unusable.length ? rf.unusable : undefined,
         unmatchedInterventions: r3.unmatched.length,
-        l3UserEventsObserved: supplied.l3UserEventsObserved === true,
+        l3UserEventsObserved: l3.events !== undefined,
+        l3Events: l3.events?.length,
         requestsWithUnknownCount: unknownCount,
         discrepancies: consistent ? undefined : cross,
         threshold: 0.99,
@@ -353,6 +412,8 @@ export function computeReport(input: ReportInput): ReportRow[] {
       perRequest: r3.perRequest,
       overLimit: r3.overLimit,
       unmatched: r3.unmatched.length,
+      unmatchedIds: r3.unmatched.map((u) => u.id),
+      l3Events: l3.events?.length,
       waitingHumanOver1: whOver,
       invalidRequests,
       malformedLines,
@@ -633,9 +694,22 @@ export function computeReport(input: ReportInput): ReportRow[] {
 
   const issued = issuedOf(events);
   const r15 = r15UserInputSeen(
-    audit.flatMap((a) =>
-      a.type === "human_turn" ? [{ id: a.key, owner: a.session, at: a.at }] : []
-    ),
+    [
+      ...audit.flatMap((a) =>
+        a.type === "human_turn" ? [{ id: a.key, owner: a.session, at: a.at }] : []
+      ),
+      // An L3 event's owner is the session of the first action issued for its task (or request)
+      // after it; with none yet, the event is pending.
+      ...(l3.events ?? []).map((e) => {
+        const next = issued
+          .filter((a) =>
+            ms(a.issued_at) > ms(e.at) &&
+            (a.task === e.task || (e.request !== undefined && a.request === e.request))
+          )
+          .sort((a, b) => ms(a.issued_at) - ms(b.issued_at))[0];
+        return { id: e.id, owner: next?.session ?? "", at: e.at };
+      }),
+    ],
     issued.map((e) => ({ session: e.session, issued_at: e.issued_at, refs: e.refs ?? [] })),
     { coverageComplete },
   );

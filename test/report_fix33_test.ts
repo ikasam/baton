@@ -46,7 +46,8 @@ const input = (registry: string[], audited: string[]): ReportInput => ({
   telemetry: undefined,
   sessions: registry.map((id) => ({ id, telemetryId: id })),
   ticksObserved: 0,
-  supplied: { l3UserEventsObserved: true },
+  supplied: {},
+  l3Events: [],
 });
 
 const value = (i: ReportInput, id: string) => computeReport(i).find((r) => r.id === id)!.value;

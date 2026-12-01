@@ -75,21 +75,27 @@ active (for the orchestrator `RECEIVE` precedes the stop, so the user's `return`
 the worker order is unchanged). The agent classifies the turn and reports
 `baton done <id> --result <token>`: `new_request --criteria <text> --due <RFC 3339 with zone>`
 creates the request (inline, no file; `--file <json>` still works); `away` / `day_end` write the
-lifecycle record and `return` releases `away`; `answer:<gate>` / `comment:<task>` only record a
-reference; `other` is recorded (`receive_other`) and listed as a `PENDING ASK` line in every
-orchestrator `next` until a later reference or `baton other-handled
-<turn> --session <name>`
-resolves it (the gate template and the rule store / Jev steps arrive with child 6). `due` must be
-RFC 3339 with an explicit zone. Every token is recorded in L1 (`receive_class`).
+lifecycle record (which holds several independent stop reasons: `away` is added beside `quota`, and
+refused while `day_end` is active) and `return` removes only `away`; `answer:<gate>` /
+`comment:<task>` only record a reference; `other` is recorded (`receive_other`) and listed as a
+`PENDING ASK` line in every orchestrator `next` until a later reference or
+`baton other-handled
+<turn> --session <name>` resolves it (the gate template and the rule store /
+Jev steps arrive with child 6). `due` must be RFC 3339 with an explicit zone. Every token is
+recorded in L1 (`receive_class`).
 
-`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]` prints
-R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge: it
-prints values and evidence, the evaluator decides. Anything unobserved or not supplied is `unknown`
-(never a pass): invalid `--supplied` values, request tasks that were not read, a store that
-disagrees with the L1 `RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is
-`n/a` only while `<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}`
-(absent file: `unknown`). `--telemetry` reads the file a local OpenTelemetry collector wrote (L7;
-example configuration in `src/telemetry/otelcol.example.yaml`; no collector is started by baton).
+`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]
+[--l3-events <json>]`
+prints R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge:
+it prints values and evidence, the evaluator decides. Anything unobserved or not supplied is
+`unknown` (never a pass). R2, R3 and R15 need the user-authored L3 events themselves (`--l3-events`:
+a JSON array of `{id, at, kind, task, request?}` from the evaluator or a `bd` export); a boolean
+claim (`l3UserEventsObserved` in `--supplied`) is rejected. Invalid `--supplied` values, request
+tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request` events, and
+partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json` says
+`{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
+file a local OpenTelemetry collector wrote (L7; example configuration in
+`src/telemetry/otelcol.example.yaml`; no collector is started by baton).
 
 ## Runtime port
 

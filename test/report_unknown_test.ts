@@ -136,8 +136,8 @@ function baseline(): ReportInput {
     sessions: [{ id: "o1", telemetryId: "t-o1" }, { id: "w1", telemetryId: "t-w1" }],
     ticksObserved: 5,
     delays: [],
+    l3Events: [],
     supplied: {
-      l3UserEventsObserved: true,
       weeklyShare: 0.5,
       meteredUsdMonth: 100,
       incidents: 0,
@@ -232,8 +232,8 @@ const removals: Removal[] = [
     affects: [...AUDIT_ROWS, "R8", "R11"],
   },
   {
-    name: "supplied l3UserEventsObserved",
-    apply: (i) => delete sup(i).l3UserEventsObserved,
+    name: "the user-authored L3 events input",
+    apply: (i) => i.l3Events = undefined,
     affects: ["R2", "R3", "R15"],
   },
   // ---- telemetry
@@ -343,7 +343,7 @@ const removals: Removal[] = [
   {
     name: "the whole supplied file",
     apply: (i) => i.supplied = undefined,
-    affects: ["R2", "R3", "R7", "R9", "R15", "R16"],
+    affects: ["R7", "R9", "R16"],
   },
 ];
 

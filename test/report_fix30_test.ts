@@ -56,7 +56,7 @@ const covered: AuditRecord = {
   sessions: [{ session: "o1", unclassified: 0 } as never],
   missing: [],
 };
-const complete = { audit: [covered], supplied: { l3UserEventsObserved: true } };
+const complete = { audit: [covered], l3Events: [] };
 
 Deno.test("R3: unknown when request tasks were never read or an invalid request exists", () => {
   assertEquals(value(base({ ...complete, requests: undefined }), "R3"), "unknown");
@@ -147,7 +147,7 @@ Deno.test("--supplied is validated: null, NaN, strings, negatives are unknown, n
   for (const junk of [null, [], "x", 5]) assertEquals(v(junk, "R9"), "unknown");
   assertEquals(
     value(
-      base({ ...complete, supplied: { l3UserEventsObserved: "true" }, requests: [request("r1")] }),
+      base({ ...complete, l3Events: "true", requests: [request("r1")] }),
       "R3",
     ),
     "unknown",
@@ -280,7 +280,7 @@ Deno.test("R15: an unresolved `other` turn is never a pass", () => {
     turn: "t1",
     at: at(2),
   };
-  const input = base({ audit: [covered, turn], supplied: { l3UserEventsObserved: true } });
+  const input = base({ audit: [covered, turn], l3Events: [] });
   assertEquals(value({ ...input, events: [issued] }, "R15"), "pass");
   assertEquals(value({ ...input, events: [issued, other] }, "R15"), "unknown");
 });

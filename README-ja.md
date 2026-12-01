@@ -76,24 +76,27 @@ user
 は、どのアクションも参照していない最初の人のターン（`audit.jsonl` から）に対して `RECEIVE` を 1
 回だけ発行する。agent はターンを分類して `baton done <id> --result <token>`
 で報告する。`new_request --criteria <text> --due <ゾーン付き RFC 3339>` はリクエストを作る（file
-不要。`--file <JSON>` も使える）。`away` / `day_end` は lifecycle 記録を書き、`return` は `away`
-を解除する。`away` / `day_end` の停止中でも、orchestrator では停止より先に `RECEIVE`
-を出す（利用者の `return` を受け取れるようにするため。worker の順序は変えない）。ターンごとに 1
-回ずつ出る。`answer:<gate>` / `comment:<task>` は参照を記録するだけ。`other`
-は記録（`receive_other`）し、後続の参照か `baton other-handled <turn> --session <name>`
-で解決されるまで、orchestrator の `next` ごとに `PENDING ASK` 行として出す（gate
-テンプレートと、判断の梯子のルールストア・Jev の段は子タスク 6 で入る）。`due` はタイムゾーン明示の
-RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
+不要。`--file <JSON>` も使える）。`away` / `day_end` は lifecycle
+記録を書く（記録は独立した複数の停止理由を持てる。`away` は `quota` と並べて追加し、`day_end`
+中は拒否する）。`return` は `away` だけを外す。`away` / `day_end` の停止中でも、orchestrator
+では停止より先に `RECEIVE` を出す（利用者の `return` を受け取れるようにするため。worker
+の順序は変えない）。ターンごとに 1 回ずつ出る。`answer:<gate>` / `comment:<task>`
+は参照を記録するだけ。`other` は記録（`receive_other`）し、後続の参照か
+`baton other-handled <turn> --session <name>` で解決されるまで、orchestrator の `next` ごとに
+`PENDING ASK` 行として出す（gate テンプレートと、判断の梯子のルールストア・Jev の段は子タスク 6
+で入る）。`due` はタイムゾーン明示の RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
 
-`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]` は
-R1-R16 を `{id, requirement, value, evidence}` で出す（JSON
+`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json>]`
+は R1-R16 を `{id, requirement, value, evidence}` で出す（JSON
 のあと短い表）。判定はしない。値と根拠を出し、評価者が決める。観測していない・渡されていないものは
-`unknown`（合格とは数えない）。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
-`RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12 は
-`<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
-（ファイルがなければ `unknown`）。`--telemetry` はローカルの OpenTelemetry collector
-が書いたファイルを読む（L7。設定例は `src/telemetry/otelcol.example.yaml`。baton は collector
-を起動しない）。
+`unknown`（合格とは数えない）。R2・R3・R15 は利用者が書いた L3
+イベントそのもの（`--l3-events`。評価者か `bd` export が渡す `{id, at, kind, task, request?}` の
+JSON 配列）を必要とする。真偽値での申告（`--supplied` の `l3UserEventsObserved`）は拒否する。不正な
+`--supplied` の値、読んでいない request タスク、ストアと L1 の `RECEIVE new_request`
+の不一致、部分的な telemetry は `unknown` になる。R12 は `<state-dir>/policy.json` が
+`{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a` （ファイルがなければ
+`unknown`）。`--telemetry` はローカルの OpenTelemetry collector が書いたファイルを読む（L7。設定例は
+`src/telemetry/otelcol.example.yaml`。baton は collector を起動しない）。
 
 ## ランタイムポート
 

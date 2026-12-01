@@ -71,7 +71,7 @@ const USAGE = [
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
-  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>]",
+  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file>]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton other-handled <turn> --session <name>   (resolve a pending `other` ASK marker)",
@@ -108,6 +108,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         due: { type: "string" },
         telemetry: { type: "string" },
         supplied: { type: "string" },
+        "l3-events": { type: "string" },
       },
     });
   } catch (e) {
@@ -149,6 +150,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
       return await cmdReport(ctx, dirs, {
         telemetry: values.telemetry,
         supplied: values.supplied,
+        l3Events: values["l3-events"],
       });
     case "task": {
       const [op, id] = rest;
@@ -255,7 +257,7 @@ function storeFor(ctx: CliContext, dirs: Dirs, session: string): TaskStore {
 async function cmdReport(
   ctx: CliContext,
   dirs: Dirs,
-  opts: { telemetry?: string; supplied?: string },
+  opts: { telemetry?: string; supplied?: string; l3Events?: string },
 ): Promise<number> {
   const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
   const log = logFor(ctx, dirs);
@@ -278,6 +280,24 @@ async function cmdReport(
     } catch {
       supplied = null;
     }
+    if (
+      typeof supplied === "object" && supplied !== null && "l3UserEventsObserved" in supplied
+    ) {
+      throw new UsageError(
+        "--supplied: l3UserEventsObserved is no longer accepted; pass the user-authored L3 " +
+          "events themselves with --l3-events <file.json> (a JSON array of " +
+          "{id, at, kind, task, request?})",
+      );
+    }
+  }
+  // The user-authored L3 events themselves; unreadable or unparseable = not observed (unknown rows).
+  let l3Events: unknown;
+  if (opts.l3Events) {
+    try {
+      l3Events = JSON.parse(await read(opts.l3Events));
+    } catch {
+      l3Events = null;
+    }
   }
   // policy.json: absent or unreadable = the flag is unknown.
   let policy: Policy | undefined;
@@ -295,6 +315,7 @@ async function cmdReport(
     sessions: registry.map((r) => ({ id: r.id, telemetryId: r.env["CLAUDE_SESSION_ID"] ?? r.id })),
     ticksObserved,
     supplied,
+    l3Events,
     policy,
   });
   ctx.out(JSON.stringify({ generated_at: ctx.clock().toISOString(), rows }));

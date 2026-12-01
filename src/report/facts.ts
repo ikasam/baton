@@ -24,7 +24,7 @@ export interface Coverage {
   registryKnown: boolean;
   /** Every L2 transcript of the registry was read, none partially (R10, and the L2 part of R3/R15). */
   auditComplete: boolean;
-  /** The evaluator confirmed every user-authored L3 event was observed. */
+  /** The user-authored L3 events themselves were supplied (a boolean claim is not accepted). */
   l3Observed: boolean;
   /** auditComplete and l3Observed: the interventions are all counted (R2, R3, R15). */
   coverageComplete: boolean;
@@ -32,7 +32,7 @@ export interface Coverage {
 }
 
 export function coverage(
-  input: { audit: AuditRecord[]; sessions: { id: string }[]; l3UserEventsObserved?: boolean },
+  input: { audit: AuditRecord[]; sessions: { id: string }[]; l3Observed?: boolean },
 ): Coverage {
   const runs = input.audit.filter((r) => r.type === "audit_run");
   const last = runs.at(-1);
@@ -60,8 +60,8 @@ export function coverage(
     reasons.push(`registered session(s) never audited: ${unauditedRegistered.join(", ")}`);
   }
   const auditComplete = reasons.length === 0;
-  const l3Observed = input.l3UserEventsObserved === true;
-  if (!l3Observed) reasons.push("user-authored L3 events not confirmed observed");
+  const l3Observed = input.l3Observed === true;
+  if (!l3Observed) reasons.push("user-authored L3 events were not supplied");
   return {
     auditRuns: runs.length,
     malformedLines,

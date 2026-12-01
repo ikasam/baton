@@ -77,7 +77,7 @@ Deno.test("R1 and R2 over request tasks", () => {
   ];
   const withR3 = {
     audit: [auditRun],
-    supplied: { l3UserEventsObserved: true },
+    l3Events: [],
     events: received(["r1", "r2"]),
   };
   // one of two needed a re-request
