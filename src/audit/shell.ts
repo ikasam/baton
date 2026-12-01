@@ -15,6 +15,15 @@ export function arithEnd(s: string, i: number): number {
   return inner.ok && s[inner.end + 1] === ")" ? inner.end + 2 : -1;
 }
 
+/**
+ * Whether an arithmetic expression contains anything but digits, operators and whitespace (hex
+ * literals aside): a variable name, `$`, or a backtick. The shell evaluates variable values as
+ * expressions again, so such an expression can run array-subscript substitutions.
+ */
+export function arithNamesVariable(expr: string): boolean {
+  return /[A-Za-z_$`\\'"]/.test(expr.replace(/\b0[xX][0-9a-fA-F]+\b/g, "0"));
+}
+
 /** `from` is the index just after `${`. */
 function scanBrace(src: string, from: number): Scan {
   let depth = 1;
@@ -440,6 +449,9 @@ export function tokenizeFull(command: string): Tokens {
     if (a >= 0) {
       const tb = cur.length;
       add(src.slice(i, a), q, i);
+      // The shell evaluates variable values in the expression recursively, running `$(...)`
+      // inside array subscripts: an expression that names a variable cannot be read.
+      if (arithNamesVariable(src.slice(i + 3, a - 2))) unparsed = true;
       takeExpansions(src.slice(i + 3, a - 2), i + 3, tb + 3);
       return a - 1;
     }
@@ -471,6 +483,9 @@ export function tokenizeFull(command: string): Tokens {
         quote = null;
       } else if (c === "$" && (ex = expansion(i, "d")) >= 0) {
         i = ex;
+      } else if (c === "$" && src[i + 1] === "[") {
+        unparsed = true; // `$[...]` is a legacy arithmetic expansion
+        add(c, "d", i);
       } else if (c === "$" && src[i + 1] === "(") {
         const s = scanParen(src, i + 2);
         sub(s, i, "d");
@@ -547,8 +562,12 @@ export function tokenizeFull(command: string): Tokens {
       endWord(i);
     } else if (c === "(") {
       // A subshell starts a command; anywhere else (`f()`, `case x in a)`) it is not readable.
-      if (!has && words.every((w) => KEYWORDS.has(w.text))) group++;
-      else unparsed = true;
+      if (!has && words.every((w) => KEYWORDS.has(w.text))) {
+        group++;
+        // `((...))` evaluates variable values recursively (subscript substitutions run): an
+        // expression naming a variable is not readable here.
+        if (src[i + 1] === "(" && arithNamesVariable(scanParen(src, i + 1).body)) unparsed = true;
+      } else unparsed = true;
       endWord(i);
     } else if (c === ")") {
       if (group > 0) {

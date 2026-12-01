@@ -575,7 +575,17 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       } else if (p.type === "human_turn" && p.session === s.id) {
         seenTurns.add(`${p.at}|${p.text_hash}`);
       } else if (p.type === "queued_turn" && p.session === s.id) {
-        seenTurns.add(`${p.at}|${p.text_hash}`);
+        // Trusted only with the evidence it stands for: the human turn, the delivery match, or the
+        // queued copy. A bare queued_turn (an append cut before the rest) does not account for
+        // the prompt; the turn is derived again (its user-line copy is still absorbed below).
+        const withEvidence = prior.some((e) =>
+          (e.type === "human_turn" && e.session === s.id && e.at === p.at &&
+            e.text_hash === p.text_hash) ||
+          (e.type === "delivery_match" && e.session === s.id && p.delivery !== undefined &&
+            e.delivery === p.delivery) ||
+          (e.type === "queued_copy" && e.session === s.id && e.queued === p.key)
+        );
+        if (withEvidence) seenTurns.add(`${p.at}|${p.text_hash}`);
       } else if (p.type === "queued_copy" && p.session === s.id) {
         const q = mineQueued.find((m) => m.key === p.queued);
         if (q) seenTurns.add(`${p.turn_at}|${q.text_hash}`);
@@ -677,17 +687,9 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       });
       consumedQueued.add(qkey);
     }
-    for (const t of prov.human) {
-      if (t.source !== "queued_command") continue;
-      records.push({
-        type: "queued_turn",
-        key: keyOf("q", t.at, t.hash),
-        session: s.id,
-        at: t.at,
-        text_hash: t.hash,
-      });
-    }
     summary.deliveriesMatched += prov.matched.length;
+    // The human evidence goes first: a queued_turn is trusted on replay only when the human_turn
+    // it stands for is in the log, so an append cut between the two re-derives the turn.
     prov.human.forEach((t) => {
       records.push({
         type: "human_turn",
@@ -697,6 +699,14 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         text_hash: t.hash,
         source: t.source,
         request: null,
+      });
+      if (t.source !== "queued_command") return;
+      records.push({
+        type: "queued_turn",
+        key: keyOf("q", t.at, t.hash),
+        session: s.id,
+        at: t.at,
+        text_hash: t.hash,
       });
     });
     summary.newHumanTurns += prov.human.length;

@@ -824,6 +824,34 @@ Deno.test("runAudit: a human prompt queued, then its user line in a later run, c
   }
 });
 
+Deno.test("runAudit: a queued_turn cut off from its human_turn does not drop the prompt on replay (fix27)", async () => {
+  const r = await auditRig();
+  try {
+    await Deno.writeTextFile(r.transcript, queued(20, "do something else") + "\n");
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 1);
+    const lines = (await Deno.readTextFile(r.store.logPath)).split("\n").filter((l) => l !== "");
+    const types = lines.map((l) => JSON.parse(l).type as string);
+    assert(
+      types.indexOf("human_turn") >= 0 &&
+        types.indexOf("human_turn") < types.indexOf("queued_turn"),
+      "the human evidence is written before the queued_turn",
+    );
+    // the append was cut after the queued_turn: the human_turn is lost
+    const kept = lines.filter((l) => JSON.parse(l).type !== "human_turn");
+    await Deno.writeTextFile(r.store.logPath, kept.join("\n") + "\n");
+    await Deno.remove(r.store.cursorPath);
+    await Deno.writeTextFile(r.transcript, user(21, "do something else") + "\n", { append: true });
+    const b = await runAudit(r.deps());
+    assertEquals(b.newHumanTurns, 1, "the intervention is derived again, exactly once");
+    const recs = await r.store.records();
+    assertEquals(recs.filter((x) => x.type === "human_turn").length, 1);
+    await Deno.remove(r.store.cursorPath);
+    assertEquals((await runAudit(r.deps())).newHumanTurns, 0, "a further replay counts nothing");
+  } finally {
+    await r.clean();
+  }
+});
+
 Deno.test("runAudit: an attachment and its user line in one batch, replayed before the cursor save (fix17)", async () => {
   const r = await auditRig();
   try {
