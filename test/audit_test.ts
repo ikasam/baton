@@ -13,6 +13,7 @@ import { analyzeCommand } from "../src/audit/classify.ts";
 import { textHash } from "../src/audit/hash.ts";
 import { claudeTranscriptPath, parseLines, readTranscript } from "../src/audit/transcript.ts";
 import { ActionLog, type ActionRecord } from "../src/log/actions.ts";
+import { r10NoJudgment } from "../src/report/metrics.ts";
 import { tempDir } from "./scratch_db.ts";
 
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
@@ -216,15 +217,16 @@ const writes = (cmd: string) =>
 
 Deno.test("classifier: a write inside a control structure is classified like the plain command", () => {
   const cases: [string, string[]][] = [
-    ["for x in a b; do bd close $x; done", ["bd close"]],
-    ["while true; do git push origin x; done", ["git push"]],
-    ["until false; do gh pr merge 3; done", ["gh pr merge"]],
+    // a loop body may run many times: unclassified, not a single state-changing execution (fix16)
+    ["for x in a b; do bd close $x; done", []],
+    ["while true; do git push origin x; done", []],
+    ["until false; do gh pr merge 3; done", []],
     ["if true; then bd close t-1; else git push; fi", ["bd close", "git push"]],
     ["if bd show t-1; then bd update t-1 --status x; fi", ["bd update"]],
     ["{ bd close t-1; }", ["bd close"]],
     ["( cd x && git push origin y )", ["git push"]],
     ["! git push origin x", ["git push"]],
-    ["for i in 1 2\ndo\n  bd close t-$i\ndone", ["bd close"]],
+    ["for i in 1 2\ndo\n  bd close t-$i\ndone", []],
     ["true && { git commit -m x; git push; }", ["git commit", "git push"]],
   ];
   for (const [cmd, want] of cases) assertEquals(writes(cmd), want, cmd);
@@ -303,7 +305,6 @@ Deno.test("audit: a write behind a structure, wrapper or substitution is flagged
   const actions = [act("a-1", 10, ["baton task start t-1 --session w1"])];
   for (
     const c of [
-      "for x in a; do bd close $x; done",
       "bash -c 'git push origin x'",
       "ID=$(bd create 'x')",
     ]
@@ -327,9 +328,12 @@ Deno.test("audit: a write behind a structure, wrapper or substitution is flagged
     analyzeCommand("ls | xargs grep foo").map((s) => s.cls.kind).includes("unclassified"),
     false,
   );
-  // and the printed line still matches when it runs inside the same constructs
+  // a loop body may run many times: even a printed line is not matched, the command is unknown (fix16)
   const ran = "for i in 1; do baton task start t-1 --session w1 --state-dir /s; done";
-  assertEquals(auditCommand(tu(20, ran), actions).offTable.length, 0);
+  const looped = auditCommand(tu(20, ran), actions);
+  assertEquals([looped.offTable.length, looped.matched, looped.unclassified], [0, 0, 1]);
+  const loopWrite = auditCommand(tu(20, "for x in a; do bd close $x; done"), actions);
+  assertEquals([loopWrite.offTable.length, loopWrite.unclassified], [0, 1]);
   assertEquals(
     auditCommand(tu(20, "timeout 9 baton task start t-1 --session w1"), actions).matched,
     1,
@@ -815,6 +819,106 @@ Deno.test("runAudit: a human prompt queued, then its user line in a later run, c
     // replay of everything (cursor lost): nothing is counted again
     await Deno.remove(r.store.cursorPath);
     assertEquals((await runAudit(r.deps())).newHumanTurns, 0);
+  } finally {
+    await r.clean();
+  }
+});
+
+// ---- fix16: repeated execution and persisted unclassified coverage ---------------------
+
+Deno.test("classifier: a state-changing command in a loop body is never a single execution (fix16)", () => {
+  const kinds = (cmd: string) =>
+    analyzeCommand(cmd).filter((s) => s.cls.program === "git" || s.cls.program === "bd").map((s) =>
+      s.cls.kind
+    );
+  for (
+    const c of [
+      "for x in a b; do git push origin main; done",
+      "while true; do git push origin main; done",
+      "until false; do git push origin main; done",
+      "select x in a b; do git push origin main; done",
+      "for i in 1 2\ndo\n  git push origin main\ndone",
+      "while git push origin main; do sleep 1; done",
+      "for x in a; do for y in b; do git push origin main; done; done",
+    ]
+  ) {
+    assertEquals(kinds(c), ["unclassified"], c);
+  }
+  // read-only commands in a loop stay read-only; a command after the loop is classified normally
+  assertEquals(kinds("for x in a b; do git status; done"), ["read_only"]);
+  assertEquals(kinds("for x in a b; do git status; done; git push origin main"), [
+    "read_only",
+    "state_changing",
+  ]);
+  assertEquals(kinds("git push origin main"), ["state_changing"]);
+});
+
+Deno.test("audit: a loop body does not consume one authorization as one execution (fix16)", () => {
+  const actions = [act("a-1", 10, ["git push origin main"])];
+  const loop = auditCommand(tu(20, "for x in a b; do git push origin main; done"), actions);
+  assertEquals([loop.matched, loop.offTable.length, loop.unclassified], [0, 0, 1]);
+  assertEquals(loop.consumed, []);
+  const plain = auditCommand(tu(21, "git push origin main"), actions);
+  assertEquals([plain.matched, plain.unclassified], [1, 0]);
+});
+
+const r10Of = async (store: AuditStore, log: ActionLog) =>
+  r10NoJudgment(await store.records(), await log.events());
+
+Deno.test("runAudit: an unrecognised command is unclassified and R10(a) is unknown, not pass (fix16)", async () => {
+  const r = await auditRig();
+  try {
+    await Deno.writeTextFile(
+      r.transcript,
+      bashId("tu-1", 5, `python3 -c "print(1)"`) + "\n",
+    );
+    const a = await runAudit(r.deps());
+    assertEquals([a.unclassified, a.newOffTable], [1, 0]);
+    const res = await r10Of(r.store, r.log);
+    assertEquals(res.status, "unknown");
+    assertEquals(res.unclassified, 1);
+    assert(res.reasons.some((x) => x.includes("unclassified")), res.reasons.join("; "));
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("runAudit: unclassified coverage is persisted with the occurrence and survives an interrupted append (fix16)", async () => {
+  const r = await auditRig();
+  try {
+    await Deno.writeTextFile(r.transcript, bashId("tu-1", 5, "git status") + "\n");
+    await runAudit(r.deps());
+    assertEquals((await r10Of(r.store, r.log)).unclassified, 0);
+    await Deno.writeTextFile(
+      r.transcript,
+      [bashId("tu-1", 5, "git status"), bashId("tu-2", 6, `python3 -c "print(1)"`)].join("\n") +
+        "\n",
+    );
+    await runAudit(r.deps());
+    const lines = (await Deno.readTextFile(r.store.logPath)).split("\n").filter((l) => l !== "");
+    const recs = lines.map((l) => JSON.parse(l));
+    const unc = recs.findIndex((x) => x.type === "unclassified");
+    const marker = recs.findIndex((x) =>
+      x.type === "tool_audited" && Array.isArray(x.evidence) &&
+      x.evidence.includes(recs[unc]?.key)
+    );
+    assert(unc >= 0 && marker > unc, "the record precedes the marker that lists it");
+    // the append stopped before the second audit_run: marker and record are there, the run is not
+    const lastRun = recs.map((x) => x.type).lastIndexOf("audit_run");
+    const kept = lines.filter((_, i) => i !== lastRun);
+    await Deno.writeTextFile(r.store.logPath, kept.join("\n") + "\n");
+    await Deno.remove(r.store.cursorPath);
+    await runAudit(r.deps()); // replay: the occurrence is trusted and skipped
+    const res = await r10Of(r.store, r.log);
+    assertEquals(res.status, "unknown");
+    assertEquals(res.unclassified, 1);
+    // a marker whose unclassified record was lost is not trusted: the occurrence is audited again
+    const noRec = (await Deno.readTextFile(r.store.logPath)).split("\n").filter((l) =>
+      l !== "" && JSON.parse(l).type !== "unclassified" && JSON.parse(l).type !== "audit_run"
+    );
+    await Deno.writeTextFile(r.store.logPath, noRec.join("\n") + "\n");
+    await Deno.remove(r.store.cursorPath);
+    assertEquals((await runAudit(r.deps())).unclassified, 1);
   } finally {
     await r.clean();
   }

@@ -35,6 +35,14 @@ export type AuditRecord =
     command: string;
   }
   | {
+    /** Commands of one occurrence the classifier could not read (R10(a) unknown); count only. */
+    type: "unclassified";
+    key: string;
+    session: string;
+    at: string;
+    count: number;
+  }
+  | {
     /** A printed command line consumed by one run command (at most once per action line). */
     type: "command_match";
     key: string;
@@ -497,6 +505,21 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           program: o.program,
           sub: o.sub,
           command,
+        });
+      }
+      // What the classifier could not read is evidence too: persisted with the occurrence, so an
+      // interrupted append can never leave a trusted marker without its uncertainty.
+      if (c.unclassified > 0) {
+        const key = idHash !== undefined
+          ? `unc:${s.id}:${idHash}`
+          : keyOf("unc", tu.at, await textHash(tu.command ?? ""));
+        evidence.push(key);
+        records.push({
+          type: "unclassified",
+          key,
+          session: s.id,
+          at: tu.at,
+          count: c.unclassified,
         });
       }
       // The completion marker goes last, after all of the occurrence's evidence.

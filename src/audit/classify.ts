@@ -27,7 +27,7 @@ export interface Segment {
    */
   redirect?: "state_changing" | "unclassified";
 }
-import { dropRedirections, peel, type Tok, tokenize, tokenizeFull } from "./shell.ts";
+import { dropRedirections, KEYWORDS, peel, type Tok, tokenize, tokenizeFull } from "./shell.ts";
 import { bdVerdict, classifyGh, classifyGhApi, GIT_FAMILIES, herdrVerdict } from "./families.ts";
 import { classifyProgram, redirectVerdict } from "./programs.ts";
 
@@ -414,6 +414,20 @@ function expand(raw: Tok[], depth: number): Segment[] {
   );
 }
 
+/**
+ * A segment that may run any number of times (loop body). An authorization
+ * covers one execution, and the count is not known here, so anything that is not read-only becomes
+ * `unclassified` (R10(a) unknown); a read-only command stays read-only.
+ */
+function repeated(s: Segment): Segment {
+  if (s.cls.kind === "read_only") return s;
+  return {
+    words: s.words,
+    normalized: s.normalized,
+    cls: { kind: "unclassified", category: s.cls.category, program: s.cls.program },
+  };
+}
+
 const XARGS_VALUE: ReadonlySet<string> = new Set([
   "-n",
   "-I",
@@ -503,8 +517,28 @@ function inner(command: string, depth: number): Segment[] {
 export function analyzeCommand(command: string, depth = 0): Segment[] {
   const t = tokenizeFull(command);
   const out: Segment[] = [];
-  for (const raw of t.toks) out.push(...expand(raw, depth));
-  for (const body of t.subs) out.push(...inner(body, depth + 1));
+  let loops = 0; // open `for`/`while`/`until`/`select` ... `done`
+  let everLooped = false;
+  for (const raw of t.toks) {
+    // Leading keywords of the segment: `while`/`until` and a `for`/`select` head open a loop (its
+    // header and condition repeat too); `done` closes one.
+    const texts = raw.map((x) => x.text);
+    let k = 0;
+    while (k < texts.length && KEYWORDS.has(texts[k])) {
+      if (texts[k] === "while" || texts[k] === "until") loops++;
+      else if (texts[k] === "done" && loops > 0) loops--;
+      k++;
+    }
+    if (texts[k] === "for" || texts[k] === "select") loops++;
+    if (loops > 0) everLooped = true;
+    const segs = expand(raw, depth);
+    out.push(...(loops > 0 ? segs.map(repeated) : segs));
+  }
+  // Substitution bodies carry no position here: once any loop was seen, they are treated as repeated.
+  for (const body of t.subs) {
+    const segs = inner(body, depth + 1);
+    out.push(...(everLooped ? segs.map(repeated) : segs));
+  }
   if (t.unparsed) out.push(opaque("<unparsed>"));
   return out;
 }

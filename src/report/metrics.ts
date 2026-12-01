@@ -204,16 +204,21 @@ export function r10NoJudgment(
   const offTable = audit.filter((r) => r.type === "offtable").length;
   const last = runs.at(-1);
   const missing = last?.type === "audit_run" ? last.missing : [];
-  let unclassified = 0;
+  // Coverage is read from the per-occurrence records (written with the occurrence, so it survives
+  // an append that stopped before `audit_run`); a run's own summary figure only adds to it.
+  let perOccurrence = 0;
+  for (const r of audit) if (r.type === "unclassified") perOccurrence += r.count;
+  let fromRuns = 0;
   let malformed = 0;
   for (const r of runs) {
     if (r.type === "audit_run") {
       for (const s of r.sessions) {
-        unclassified += s.unclassified;
+        fromRuns += s.unclassified;
         malformed += s.malformed ?? 0;
       }
     }
   }
+  const unclassified = Math.max(perOccurrence, fromRuns);
   const audited = last?.type === "audit_run" ? last.sessions.length : 0;
   let a: Verdict = "pass";
   if (offTable > 0) {
