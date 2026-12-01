@@ -185,13 +185,7 @@ export class BeadsStore implements TaskStore {
       return { ok: false, reason: `${action.name} is not implemented in the beads store yet` };
     }
     // A task another tool left inconsistent is never written to: refuse, read-only.
-    // One exception: a `block` that stopped after adding its dependency leaves an open
-    // blocker on a task that is not Blocked yet (I4 only); retrying that same block completes it.
-    let already = violatedInvariants(cur);
-    if (
-      action.name === "block" && already.length === 1 && already[0] === "I4" &&
-      openBlockers(issue).includes(opts.blocker ?? "")
-    ) already = [];
+    const already = violatedInvariants(cur);
     if (already.length > 0) {
       return { ok: false, reason: `task ${id} already violates ${already.join(",")}; not written` };
     }
@@ -209,12 +203,6 @@ export class BeadsStore implements TaskStore {
     if (!res.ok) return { ok: false, reason: res.reason };
 
     const plan = planUpdate(issue, cur, res.state, this.#id, opts.deferUntil);
-    // block: add the dependency first. If it fails nothing changed; the transient state (an
-    // open blocker on a task not yet Blocked) is the model's own recoverable window. A
-    // dependency that already exists (block is legal from Blocked) is not added twice.
-    if (action.name === "block" && !allBlockers(issue).includes(opts.blocker!)) {
-      await this.#bdOk(["dep", "add", id, opts.blocker!]);
-    }
     if (!plan.empty) {
       const w = await this.#bd(plan.args);
       if (w.code === EXIT_STALE_GUARD) {
@@ -225,6 +213,13 @@ export class BeadsStore implements TaskStore {
         };
       }
       if (w.code !== 0) throw new Error(`bd update failed (exit ${w.code}): ${w.stderr.trim()}`);
+    }
+    // block: the guarded status write comes first, so a concurrent change loses before any
+    // dependency is added. If the dependency add then fails, the task is Blocked with no open
+    // blocker (the model's own window: `block` is legal from Blocked, so a retry completes it,
+    // and `unblock` is issued otherwise). A dependency that already exists is not added twice.
+    if (action.name === "block" && !allBlockers(issue).includes(opts.blocker!)) {
+      await this.#bdOk(["dep", "add", id, opts.blocker!]);
     }
 
     // Re-read and verify; fail closed.

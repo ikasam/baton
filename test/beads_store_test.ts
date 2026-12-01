@@ -35,7 +35,7 @@ Deno.test("child bd env is a clean allowlist: other BEADS_*/BD_* of the parent a
 });
 
 Deno.test({
-  name: "a block that stopped after adding the dependency is completed by a retry",
+  name: "a block that stopped before adding the dependency is completed by a retry",
   ignore: !!skip,
   fn: async () => {
     const db = await scratchDb();
@@ -46,17 +46,13 @@ Deno.test({
       const blocker = await createIssue(db, "blocker");
       await bd(db, "update", t, "-s", "hooked", "-a", "w1");
       assert((await store.apply(t, { name: "start", params: { actor: "AgentA" } })).ok);
-      await bd(db, "dep", "add", t, blocker); // the first half of block, then a crash
+      // the first half of block (the guarded status write), then a crash before `dep add`
+      await bd(db, "update", t, "-s", "blocked");
+      assertEquals((await store.getTask(t))?.openBlockers, []);
       const r = await store.apply(t, { name: "block", params: { actor: "AgentA" } }, { blocker });
       assert(r.ok, r.ok ? "" : r.reason);
-      assertEquals((await store.getTask(t))?.state.status, "Blocked");
-      // an unrelated inconsistency is still refused
-      const other = await createIssue(db, "other");
-      await bd(db, "dep", "add", t, other);
-      const r2 = await store.apply(t, { name: "block", params: { actor: "AgentA" } }, {
-        blocker: other,
-      });
-      assert(r2.ok, "blocking again from Blocked is legal");
+      const v = await store.getTask(t);
+      assertEquals([v?.state.status, v?.openBlockers], ["Blocked", [blocker]]);
     } finally {
       await db.dispose();
     }
