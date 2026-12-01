@@ -1,0 +1,29 @@
+# Example OpenTelemetry Collector configuration for L7 (baton design spec section 1).
+# OTLP receiver -> file exporter: one OTLP JSON `ExportMetricsServiceRequest` per line, which
+# `readTelemetry()` in src/telemetry/otel.ts reads. Started at day start (step S9), stopped at day
+# end; baton itself starts nothing. Replace the path below with a directory you own.
+#
+# The harness side (documented by Claude Code, not set by baton):
+#   CLAUDE_CODE_ENABLE_TELEMETRY=1
+#   OTEL_METRICS_EXPORTER=otlp
+#   OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+#   (session.id is on by default: OTEL_METRICS_INCLUDE_SESSION_ID)
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+
+exporters:
+  file/metrics:
+    path: /path/to/baton-state/telemetry/metrics.jsonl
+    rotation:
+      max_megabytes: 50
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [file/metrics]

@@ -1,0 +1,131 @@
+// `baton done <id> --result <token>` for a RECEIVE action (spec §3.3): what each classification
+// token does. Effects first, then the classification in L1; the caller closes the action last, so
+// a crash in between is retried (creation is idempotent per action id).
+//
+//   new_request     create the request task (state Received) with criteria and due fixed
+//   away | day_end  write the lifecycle record;  return: release an `away` record
+//   answer:<gate>   only the reference (`receive_ref`); the gate flow is child 6
+//   comment:<task>  only the reference (`receive_ref`)
+//   other           `receive_other`: an ASK is not implemented in this build (never silent)
+
+import type { ActionLog, ActionRecord } from "../log/actions.ts";
+import { parseNewRequestFile, parseReceiveToken } from "./receive.ts";
+import { releaseAway, writeLifecycleStop } from "./lifecycle_write.ts";
+import type { RequestStore } from "./store.ts";
+
+export interface ReceiveDoneDeps {
+  log: ActionLog;
+  stateDir: string;
+  /** Opens the request store (needs a beads dir); only called for `new_request`. */
+  requestStore(session: string): RequestStore;
+  readFile(path: string): Promise<string>;
+}
+
+export type ReceiveDoneOutcome =
+  | { ok: true; messages: string[]; warn?: string[] }
+  | { ok: false; error: string };
+
+export async function handleReceiveDone(
+  deps: ReceiveDoneDeps,
+  a: ActionRecord,
+  result: string,
+  file: string | undefined,
+  inline: { criteria?: string; due?: string } = {},
+): Promise<ReceiveDoneOutcome> {
+  const token = parseReceiveToken(result);
+  if (!token) return { ok: false, error: `not a RECEIVE result: ${result}` };
+  const turn = a.refs?.[0] ?? a.task ?? "";
+  if (token.kind !== "new_request" && file !== undefined) {
+    return { ok: false, error: "--file is only for new_request" };
+  }
+  const hasInline = inline.criteria !== undefined || inline.due !== undefined;
+  if (token.kind !== "new_request" && hasInline) {
+    return { ok: false, error: "--criteria/--due are only for new_request" };
+  }
+  const { log } = deps;
+  const messages: string[] = [];
+  const warn: string[] = [];
+  let request: string | undefined;
+
+  switch (token.kind) {
+    case "new_request": {
+      if (hasInline && file !== undefined) {
+        return { ok: false, error: "give --criteria and --due, or --file, not both" };
+      }
+      if (file === undefined && !(inline.criteria !== undefined && inline.due !== undefined)) {
+        return { ok: false, error: "new_request needs --criteria <text> and --due <RFC 3339>" };
+      }
+      const parsed = file === undefined
+        ? parseNewRequestFile(JSON.stringify({ criteria: inline.criteria, due: inline.due }))
+        : parseNewRequestFile(await deps.readFile(file));
+      if (!parsed.ok) return { ok: false, error: parsed.reason };
+      const out = await deps.requestStore(a.session).receive({ ...parsed.value, action: a.id });
+      if (!out.ok) return { ok: false, error: out.reason };
+      request = out.view.id;
+      await log.exec({
+        id: a.id,
+        session: a.session,
+        command: `receive new_request ${request}`,
+        ok: true,
+      });
+      messages.push(`request ${request} created (state ${out.view.state.st})`);
+      break;
+    }
+    case "away":
+    case "day_end": {
+      const now = await writeLifecycleStop(deps.stateDir, token.kind);
+      await log.exec({
+        id: a.id,
+        session: a.session,
+        command: `lifecycle ${token.kind}`,
+        ok: true,
+      });
+      messages.push(`lifecycle record: ${now}`);
+      break;
+    }
+    case "return": {
+      const r = await releaseAway(deps.stateDir);
+      await log.exec({
+        id: a.id,
+        session: a.session,
+        command: "lifecycle return",
+        ok: true,
+        detail: typeof r === "string" ? r : `kept ${r.kept}`,
+      });
+      messages.push(
+        r === "released"
+          ? "away released"
+          : r === "none"
+          ? "no away record to release"
+          : `the ${r.kept} stop stays in force (return releases only away)`,
+      );
+      break;
+    }
+    case "answer":
+    case "comment": {
+      await log.receiveRef({
+        action: a.id,
+        session: a.session,
+        turn,
+        ref_kind: token.kind,
+        target: token.kind === "answer" ? token.gate : token.task,
+      });
+      messages.push(`recorded the reference of the turn (${token.kind})`);
+      break;
+    }
+    case "other": {
+      await log.receiveOther({ action: a.id, session: a.session, turn });
+      warn.push(
+        "ASK is not implemented in this build (the gate template arrives with child 6): " +
+          "the turn is recorded as `receive_other` and stays unresolved",
+      );
+      break;
+    }
+  }
+  // The classification token itself, for every kind (R10b: a later correction is visible).
+  const seen = (await log.events()).some((e) => e.type === "receive_class" && e.action === a.id);
+  if (!seen) {
+    await log.receiveClass({ action: a.id, session: a.session, turn, token: result, request });
+  }
+  return { ok: true, messages, warn };
+}

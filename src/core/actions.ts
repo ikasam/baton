@@ -55,16 +55,26 @@ export type Action =
   | ({ kind: "DISPATCH" | "MERGE" | "REPORT"; target: string } & Common)
   | ({ kind: "ROLLOVER" | "RETIRE" } & Common);
 
+/** Result tokens of RECEIVE (spec §3.3); `answer:<gate>` and `comment:<task>` are patterns. */
+export const RECEIVE_ACCEPTS = [
+  "new_request",
+  "away",
+  "return",
+  "day_end",
+  "answer:<gate>",
+  "comment:<task>",
+  "other",
+];
+
 /** True when `result` is one of the values the action accepts. */
 export function acceptsResult(action: Pick<Action, "accepts">, result: string): boolean {
   for (const a of action.accepts) {
     if (a === result) return true;
-    if (a === `${RESULT_BLOCKED_PREFIX}<task>`) {
-      if (
-        result.startsWith(RESULT_BLOCKED_PREFIX) && result.length > RESULT_BLOCKED_PREFIX.length
-      ) {
-        return true;
-      }
+    // A pattern `<prefix><name>` (`blocked:<task>`, `answer:<gate>`, `comment:<task>`).
+    const open = a.indexOf(":<");
+    if (open > 0 && a.endsWith(">")) {
+      const prefix = a.slice(0, open + 1);
+      if (result.startsWith(prefix) && result.length > prefix.length) return true;
     }
   }
   return false;

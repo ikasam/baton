@@ -261,7 +261,14 @@ const HERDR_WRITE = new Set([
 const HERDR_GROUPS = new Set(["pane", "tab", "workspace", "agent", "window", "session"]);
 const HERDR_READ = new Set(["read", "list", "get", "state", "status", "info", "show", "ls"]);
 
-const BATON_SELF = new Set(["next", "done", "task", "tick", "audit"]);
+const BATON_SELF = new Set([
+  "next",
+  "done",
+  "task",
+  "tick",
+  "audit",
+  "other-handled",
+]);
 
 function firstNonOption(words: string[], start: number, valueOpts: Set<string>): number {
   for (let i = start; i < words.length; i++) {

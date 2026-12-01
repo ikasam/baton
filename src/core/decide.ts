@@ -3,6 +3,7 @@
 
 import type { Action, StopReason } from "./actions.ts";
 import type { TaskState } from "./task.ts";
+import { decideReceive, type ReceiveView } from "../request/receive.ts";
 
 /** One task of the session, as the store reads it. */
 export interface TaskView {
@@ -25,6 +26,29 @@ export interface WorkerView {
 }
 
 export type Role = "worker";
+
+/** What the orchestrator role sees in this build: only the RECEIVE hook point (child 4). */
+export interface OrchestratorView {
+  receive: ReceiveView;
+  /** Active lifecycle stop record kind, if any (step 0). */
+  lifecycleStop?: StopReason;
+}
+
+/**
+ * Orchestrator order, as far as this build goes: RECEIVE for the first human turn that no action
+ * references (spec §3.3 hook point, before the stop); then the lifecycle stop; otherwise WAIT.
+ * TODO(child 5): dispatch, throttling and the rest of the orchestrator's CAN actions go between.
+ */
+export function decideOrchestrator(view: OrchestratorView): Action {
+  // Orchestrator only: RECEIVE precedes the stop (spec §3.3 hook point), or the user's `return`
+  // turn could never be received and `away` never released. The worker order is unchanged.
+  const receive = decideReceive(view.receive);
+  if (receive) return receive;
+  if (view.lifecycleStop) {
+    return { kind: "STOP", reason: view.lifecycleStop, commands: [], accepts: ["none"] };
+  }
+  return { kind: "WAIT", source: "none", commands: [], accepts: ["none"] };
+}
 
 const byId = (a: TaskView, b: TaskView) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 

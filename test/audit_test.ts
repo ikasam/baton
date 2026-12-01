@@ -160,6 +160,14 @@ Deno.test("audit: baton next|done|task|tick|audit calls always match", () => {
   }
 });
 
+Deno.test("audit: baton other-handled and report are not off-table; redirects and unknowns are", () => {
+  const ok = auditCommand(tu(5, "baton other-handled t1 --session o1"), []);
+  assertEquals([ok.offTable.length, ok.matched], [0, 1]);
+  assertEquals(auditCommand(tu(5, "baton report --telemetry t.jsonl"), []).offTable.length, 0);
+  assertEquals(auditCommand(tu(5, "baton other-handled t1 > f"), []).offTable.length, 1);
+  assertEquals(auditCommand(tu(5, "baton frobnicate"), []).offTable.length, 1);
+});
+
 Deno.test("audit: an off-table bd update or git push is flagged", () => {
   const actions = [act("a-1", 10, ["baton task start t-1 --session w1"])];
   const r = auditCommand(tu(20, "bd update t-1 --status closed && git push origin x"), actions);
