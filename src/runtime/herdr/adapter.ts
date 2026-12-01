@@ -109,12 +109,20 @@ export function agentName(id: string): string {
 /** The argv after `--` for the claude agent. Throws when a resume has no Claude session id. */
 export function claudeArgs(spec: SessionSpec): string[] {
   const out: string[] = [];
+  // The Claude session id: the spec's `CLAUDE_SESSION_ID` env entry when it is a UUID (what the
+  // transcript lookup reads first), else the session id itself when that is a UUID.
+  const fromEnv = spec.env?.["CLAUDE_SESSION_ID"];
+  const sid = fromEnv !== undefined && UUID.test(fromEnv)
+    ? fromEnv
+    : UUID.test(spec.id)
+    ? spec.id
+    : undefined;
   if (spec.resume) {
-    if (!UUID.test(spec.id)) {
+    if (!sid) {
       throw new Error("cannot resume: the session id is not a Claude session id (UUID)");
     }
-    out.push("--resume", spec.id);
-  } else if (UUID.test(spec.id)) out.push("--session-id", spec.id);
+    out.push("--resume", sid);
+  } else if (sid) out.push("--session-id", sid);
   if (spec.model) out.push("--model", spec.model);
   if (spec.agent_definition) out.push("--agent", spec.agent_definition);
   return out;

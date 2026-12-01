@@ -1,0 +1,215 @@
+// Shared fakes for the dispatch tests: a fake runtime (no Herdr), an in-memory task store and a
+// CLI context builder. Nothing here touches a real session or the shell's beads database.
+
+import { type CliContext, run } from "../src/cli/main.ts";
+import type { Status } from "../src/core/task.ts";
+import { INIT } from "../src/core/task.ts";
+import { type SessionRecord, SessionRegistry } from "../src/log/sessions.ts";
+import {
+  type CreateResult,
+  type RuntimeAdapter,
+  type RuntimeState,
+  type SendResult,
+  type SessionSpec,
+} from "../src/runtime/port.ts";
+import type { ApplyOutcome, DispatchTask, TaskStore, TaskView } from "../src/store/port.ts";
+import type { AuditSummary } from "../src/audit/audit.ts";
+
+export class FakeRuntime implements RuntimeAdapter {
+  states = new Map<string, RuntimeState>();
+  notifies: string[] = [];
+  created: SessionSpec[] = [];
+  failCreate = false;
+  /** The result of delivering the first prompt of a created session. */
+  promptResult: SendResult = "delivered";
+  /** The text of the prompt file each created session was given. */
+  promptTexts = new Map<string, string>();
+  /** State a freshly created session starts in (idle: ready for a notify at once). */
+  createdState: RuntimeState = "idle";
+  /** Like the real adapter: create of a registered live session answers `none` (no re-delivery). */
+  idempotentCreate = false;
+  /** Runs inside create (a test advances its clock here, as the real create takes time). */
+  onCreate?: () => void;
+  constructor(readonly registry: SessionRegistry) {}
+
+  async create(spec: SessionSpec): Promise<CreateResult> {
+    if (this.failCreate) throw new Error("herdr create failed");
+    this.created.push(spec);
+    this.onCreate?.();
+    const prior = this.idempotentCreate ? await this.registry.get(spec.id) : null;
+    if (prior) return { record: prior, prompt: "none" };
+    const record: SessionRecord = {
+      id: spec.id,
+      runtime: "fake",
+      handle: `h-${spec.id}`,
+      cwd: spec.cwd,
+      env: spec.env,
+      model: spec.model,
+      agent_definition: spec.agent_definition,
+      role: spec.role,
+      state: "starting",
+    };
+    await this.registry.upsert(record);
+    this.states.set(record.handle, this.createdState);
+    this.promptTexts.set(spec.id, spec.promptFile ? await Deno.readTextFile(spec.promptFile) : "");
+    return { record, prompt: spec.promptFile ? this.promptResult : "none" };
+  }
+  state(handle: string): Promise<RuntimeState> {
+    return Promise.resolve(this.states.get(handle) ?? "absent");
+  }
+  notify(handle: string): Promise<SendResult> {
+    if (this.states.get(handle) !== "idle") return Promise.resolve("busy_timeout");
+    this.notifies.push(handle);
+    return Promise.resolve("delivered");
+  }
+  send(): Promise<SendResult> {
+    throw new Error("not used");
+  }
+  resume(): Promise<SessionRecord> {
+    throw new Error("not used");
+  }
+  stop(): Promise<void> {
+    throw new Error("not used");
+  }
+}
+
+/** In-memory tasks implementing the worker flow and the dispatch reads and handoff. */
+export class FakeStore {
+  tasks = new Map<string, DispatchTask>();
+  /** Parked tasks: id -> who `wake_to` names (the assignee is cleared). */
+  wakeTo = new Map<string, "User" | "AgentA" | "AgentB" | "Orch">();
+  add(t: Partial<DispatchTask> & { id: string }): DispatchTask {
+    const full: DispatchTask = {
+      title: t.id,
+      type: "task",
+      status: "Open",
+      holder: "none",
+      assignee: "",
+      labels: [],
+      openBlockers: [],
+      chain: [],
+      ...t,
+    };
+    this.tasks.set(full.id, full);
+    return full;
+  }
+  setStatus(id: string, status: Status) {
+    this.tasks.get(id)!.status = status;
+  }
+  /** A store view for one acting session. */
+  forSession(session: string): TaskStore {
+    const view = (t: DispatchTask): TaskView => ({
+      id: t.id,
+      title: t.title,
+      state: {
+        ...INIT,
+        status: t.status,
+        assignee: t.assignee === session ? "AgentA" : t.assignee ? "AgentB" : "NoOne",
+        started: t.status === "InProgress",
+        wake_to: this.wakeTo.get(t.id) ?? "NoOne",
+      },
+      openBlockers: t.openBlockers,
+    });
+    return {
+      listSessionTasks: () =>
+        Promise.resolve(
+          [...this.tasks.values()].filter((t) => t.assignee === session && t.status !== "Closed")
+            .map(view),
+        ),
+      getTask: (id) => Promise.resolve(this.tasks.has(id) ? view(this.tasks.get(id)!) : null),
+      apply: (id, action): Promise<ApplyOutcome> => {
+        const t = this.tasks.get(id);
+        if (!t) return Promise.resolve({ ok: false, reason: "not found" });
+        if (action.name === "handoff") {
+          if (t.status !== "Open" || t.assignee !== "") {
+            return Promise.resolve({ ok: false, reason: "handoff: not open and unassigned" });
+          }
+          t.status = "Hooked";
+          t.assignee = session;
+          t.holder = "worker";
+        } else if (action.name === "close") {
+          t.status = "Closed";
+        } else if (action.name === "start") {
+          t.status = "InProgress";
+        } else {
+          return Promise.resolve({ ok: false, reason: `${action.name} unsupported in the fake` });
+        }
+        return Promise.resolve({ ok: true, view: view(t) });
+      },
+      listUnassignedOpen: () =>
+        Promise.resolve(
+          [...this.tasks.values()].filter((t) => t.status === "Open" && t.assignee === ""),
+        ),
+      getDispatchTask: (id) => Promise.resolve(this.tasks.get(id) ?? null),
+    };
+  }
+}
+
+export interface Harness {
+  stateDir: string;
+  beadsDir: string;
+  ctx: CliContext;
+  lines: string[];
+  errs: string[];
+  /** Run a printed `baton ...` line the way the agent would (it already carries its dirs). */
+  exec(line: string): Promise<{ code: number; lines: string[]; errs: string[] }>;
+  cli(...args: string[]): Promise<{ code: number; lines: string[]; errs: string[] }>;
+}
+
+export function harness(o: {
+  stateDir: string;
+  beadsDir: string;
+  makeStore: CliContext["makeStore"];
+  runtime?: RuntimeAdapter;
+}): Harness {
+  let tick = 0;
+  let ids = 0;
+  const h: Harness = {
+    stateDir: o.stateDir,
+    beadsDir: o.beadsDir,
+    lines: [],
+    errs: [],
+    ctx: undefined as unknown as CliContext,
+    exec: undefined as unknown as Harness["exec"],
+    cli: undefined as unknown as Harness["cli"],
+  };
+  h.ctx = {
+    out: (l) => h.lines.push(l),
+    err: (l) => h.errs.push(l),
+    env: () => undefined,
+    // 15 s per call keeps usage.json readings fresh and ordering strict
+    clock: () => new Date(Date.UTC(2026, 11, 2, 10, 0, 0) + 1000 * tick++),
+    newId: () => `a-${++ids}`,
+    makeStore: o.makeStore,
+    makeRuntime: o.runtime ? () => o.runtime! : undefined,
+    cwd: () => "/work/project",
+    runAudit: () => Promise.resolve({} as AuditSummary),
+  };
+  h.cli = async (...args) => {
+    h.lines = [];
+    h.errs = [];
+    const code = await run([...args, "--beads-dir", o.beadsDir, "--state-dir", o.stateDir], h.ctx);
+    return { code, lines: [...h.lines], errs: [...h.errs] };
+  };
+  h.exec = async (line) => {
+    const [bin, ...args] = line.split(" ").map((s) => s.replace(/^'|'$/g, ""));
+    if (bin !== "baton") throw new Error(`not a baton line: ${line}`);
+    h.lines = [];
+    h.errs = [];
+    const code = await run(args, h.ctx);
+    return { code, lines: [...h.lines], errs: [...h.errs] };
+  };
+  return h;
+}
+
+export interface Printed {
+  id: string;
+  kind: string;
+  task: string | null;
+  detail: string | null;
+  commands: string[];
+  accepts: string[];
+  done: string | null;
+}
+
+export const lastJson = (lines: string[]): Printed => JSON.parse(lines[lines.length - 1]);

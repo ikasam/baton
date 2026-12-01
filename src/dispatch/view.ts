@@ -1,0 +1,208 @@
+// Builds the pure `DispatchView` from the store, L6, the runtime, L1 and `usage.json`. All I/O of
+// the dispatch decision is here; decide.ts stays pure.
+
+import type { ActionLog, Clock, LogEvent } from "../log/actions.ts";
+import type { SessionRecord } from "../log/sessions.ts";
+import type { RuntimeAdapter } from "../runtime/port.ts";
+import type { TaskStore } from "../store/port.ts";
+import { ineligibleReason, isLiveRuntime } from "./decide.ts";
+import { readUsage, throttle } from "./usage.ts";
+import {
+  DEFAULT_DISPATCH_POLICY,
+  type DispatchPolicy,
+  type DispatchTask,
+  type DispatchView,
+  type Holder,
+  type WorkerSlot,
+} from "./types.ts";
+
+export interface ViewDeps {
+  /** The orchestrator session reading the queue. */
+  session: string;
+  stateDir: string;
+  clock: Clock;
+  log: ActionLog;
+  sessions: { list(): Promise<SessionRecord[]> };
+  /** A store for any session (reads are session-independent). */
+  makeStore(session: string): TaskStore;
+  runtime?: Pick<RuntimeAdapter, "state">;
+  /** Default working directory of a new worker. */
+  cwd?: string;
+  read?: (path: string) => Promise<string>;
+}
+
+/** The exec command and detail that make a dispatch count against its EPIC (R11(3)). */
+export const dispatchCommand = (task: string, to: string) => `dispatch ${task} --to ${to}`;
+export const epicDetail = (epic: string) => `epic=${epic}`;
+
+/**
+ * Dispatches recorded in L1 per EPIC within the sliding window ending at `now`: successful
+ * `dispatch` execs whose detail names the EPIC. `resetAt` is when the oldest counted dispatch of
+ * each EPIC leaves the window (the earliest moment its count can drop).
+ */
+export function epicDispatchWindow(
+  events: LogEvent[],
+  now: Date,
+  windowMs: number,
+): { counts: Record<string, number>; resetAt: Record<string, string> } {
+  const counts: Record<string, number> = {};
+  const oldest: Record<string, number> = {};
+  for (const e of events) {
+    if (e.type !== "exec" || !e.ok || !e.command.startsWith("dispatch ")) continue;
+    const m = /^epic=(\S+)$/.exec(e.detail ?? "");
+    if (!m) continue;
+    const at = Date.parse(e.at);
+    if (Number.isNaN(at) || now.getTime() - at >= windowMs) continue;
+    counts[m[1]] = (counts[m[1]] ?? 0) + 1;
+    oldest[m[1]] = Math.min(oldest[m[1]] ?? at, at);
+  }
+  const resetAt: Record<string, string> = {};
+  for (const [k, v] of Object.entries(oldest)) resetAt[k] = new Date(v + windowMs).toISOString();
+  return { counts, resetAt };
+}
+
+/**
+ * Fill `wakeHolder` of the open EPIC ancestors that nobody holds: a parked EPIC (assignee
+ * cleared, `wake_to` set by its owner) is read through the store's `wake_to`. `cache` is shared
+ * across tasks of one pass so each EPIC is read once. A read failure leaves the EPIC unmarked
+ * (never blocks the queue; the handoff itself is still guarded).
+ */
+export async function markParkedEpics<T extends DispatchTask>(
+  store: TaskStore,
+  tasks: T[],
+  cache: Map<string, Holder> = new Map(),
+): Promise<T[]> {
+  for (const t of tasks) {
+    for (const a of t.chain) {
+      if (a.type !== "epic" || a.status === "Closed" || a.holder !== "none") continue;
+      let h = cache.get(a.id);
+      if (h === undefined) {
+        h = "none";
+        try {
+          const w = (await store.getTask(a.id))?.state.wake_to;
+          h = w === "AgentA" || w === "AgentB" ? "worker" : w === "User" ? "user" : "none";
+        } catch { /* unreadable: leave unmarked */ }
+        cache.set(a.id, h);
+      }
+      a.wakeHolder = h;
+    }
+  }
+  return tasks;
+}
+
+/** One dispatch task with its parked EPIC ancestors marked. */
+export async function readDispatchTask(store: TaskStore, id: string): Promise<DispatchTask | null> {
+  const t = await store.getDispatchTask?.(id);
+  if (!t) return null;
+  await markParkedEpics(store, [t]);
+  return t;
+}
+
+/** `dispatch-policy.json` in the state dir may override fields of the default policy. */
+export async function readPolicy(
+  stateDir: string,
+  read: (path: string) => Promise<string> = (p) => Deno.readTextFile(p),
+): Promise<DispatchPolicy> {
+  const p: DispatchPolicy = {
+    ...DEFAULT_DISPATCH_POLICY,
+    modelByLabel: { ...DEFAULT_DISPATCH_POLICY.modelByLabel },
+  };
+  let o: Record<string, unknown>;
+  try {
+    const j = JSON.parse(await read(`${stateDir}/dispatch-policy.json`));
+    if (typeof j !== "object" || j === null || Array.isArray(j)) return p;
+    o = j as Record<string, unknown>;
+  } catch {
+    return p;
+  }
+  const posInt = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 1;
+  if (posInt(o.maxWorkers)) p.maxWorkers = o.maxWorkers as number;
+  if (posInt(o.epicLimit)) p.epicLimit = o.epicLimit as number;
+  if (typeof o.epicWindowHours === "number" && o.epicWindowHours > 0) {
+    p.epicWindowMs = o.epicWindowHours * 3_600_000;
+  }
+  if (typeof o.fiveHourLimit === "number" && o.fiveHourLimit > 0 && o.fiveHourLimit <= 1) {
+    p.fiveHourLimit = o.fiveHourLimit;
+  }
+  if (typeof o.defaultModel === "string" && o.defaultModel) p.defaultModel = o.defaultModel;
+  if (typeof o.cwd === "string" && o.cwd) p.cwd = o.cwd;
+  if (typeof o.modelByLabel === "object" && o.modelByLabel !== null) {
+    for (const [k, v] of Object.entries(o.modelByLabel)) {
+      if (typeof v === "string" && v) p.modelByLabel[k] = v;
+    }
+  }
+  return p;
+}
+
+/**
+ * The dispatch view, or undefined when the store cannot list the queue (a store that only serves
+ * the worker flow): the orchestrator then has nothing to dispatch.
+ */
+export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | undefined> {
+  const store = deps.makeStore(deps.session);
+  if (!store.listUnassignedOpen) return undefined;
+  const queue = await markParkedEpics(store, await store.listUnassignedOpen());
+  const workers: WorkerSlot[] = [];
+  for (const r of await deps.sessions.list()) {
+    if (r.role !== "worker") continue;
+    if (r.state === "stopped" || r.state === "retired" || r.state === "retiring") {
+      workers.push({ id: r.id, runtime: "stopped", activeTasks: 0 });
+      continue;
+    }
+    let runtime: WorkerSlot["runtime"] = "unknown";
+    if (deps.runtime) {
+      try {
+        runtime = await deps.runtime.state(r.handle);
+      } catch {
+        runtime = "unknown";
+      }
+    }
+    let activeTasks: number;
+    try {
+      activeTasks = (await deps.makeStore(r.id).listSessionTasks()).length;
+    } catch {
+      activeTasks = 1; // unreadable: treat the session as busy, never as free
+    }
+    workers.push({ id: r.id, runtime, activeTasks, promptPending: r.state === "planned" });
+  }
+  const policy = await readPolicy(deps.stateDir, deps.read);
+  if (policy.cwd === undefined && deps.cwd) policy.cwd = deps.cwd;
+  const win = epicDispatchWindow(await deps.log.events(), deps.clock(), policy.epicWindowMs);
+  return {
+    queue,
+    workers,
+    usage: await readUsage(deps.stateDir, deps.clock(), deps.read),
+    policy,
+    epicDispatches: win.counts,
+    epicResetAt: win.resetAt,
+  };
+}
+
+/** The part of the orchestrator's L1 input snapshot that comes from dispatch (R14 compares it). */
+export function dispatchInput(view: DispatchView | undefined): unknown {
+  if (!view) return null;
+  return {
+    eligible: view.queue.filter((t) => ineligibleReason(t) === undefined).map((t) => t.id).sort(),
+    workers: view.workers.map((w) => [w.id, w.runtime, w.activeTasks]).sort(),
+    usage: view.usage.known ? "known" : "unknown",
+    // The throttle verdict per eligible task, not the raw shares: a reading that crosses a
+    // threshold changes the decision (so a wake is not empty), while a drift inside the same
+    // verdict does not make every wake look like a change.
+    throttled: view.queue
+      .filter((t) =>
+        ineligibleReason(t) === undefined &&
+        throttle(view.usage, t, view.policy.fiveHourLimit).throttled
+      )
+      .map((t) => t.id)
+      .sort(),
+    epics: view.epicDispatches,
+    // The policy verdicts (not the raw limits): a lowered cap or EPIC limit changes the decision,
+    // so a wake that follows it is not empty; an unchanged verdict leaves the snapshot alone.
+    noCapacity: view.workers.filter((w) => isLiveRuntime(w.runtime)).length >=
+      view.policy.maxWorkers,
+    epicHeld: Object.entries(view.epicDispatches)
+      .filter(([, n]) => n >= view.policy.epicLimit)
+      .map(([e]) => e)
+      .sort(),
+  };
+}

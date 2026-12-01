@@ -52,7 +52,9 @@ export type Action =
     & { kind: "PLAN" | "CLOSE_EPIC" | "WRITE" | "ASK" | "RULE_REVIEW" | "RECEIVE"; target: string }
     & Common
   )
-  | ({ kind: "DISPATCH" | "MERGE" | "REPORT"; target: string } & Common)
+  // DISPATCH: `target` is the task, `to` the worker session that receives it.
+  | ({ kind: "DISPATCH"; target: string; to: string } & Common)
+  | ({ kind: "MERGE" | "REPORT"; target: string } & Common)
   | ({ kind: "ROLLOVER" | "RETIRE" } & Common);
 
 /** Result tokens of RECEIVE (spec §3.3); `answer:<gate>` and `comment:<task>` are patterns. */

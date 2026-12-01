@@ -33,8 +33,9 @@ write access to it); without them they skip with a message. They never touch the
 - `src/core/` action kinds, `decide()`, the task transition function
 - `src/store/` task store port and the beads implementation
 - `src/log/` action log (L1), session record (L6)
-- `src/cli/` the `baton` entry point (`next`, `done`, `task start|unblock`, `tick`, `audit`,
-  `report`)
+- `src/cli/` the `baton` entry point (`next`, `done`, `task start|unblock`, `dispatch`, `tick`,
+  `audit`, `report`)
+- `src/dispatch/` the pure dispatch decision, usage throttle, notify-and-pull, `baton dispatch`
 - `src/request/` request lifecycle, store and RECEIVE; `src/telemetry/` L7 reader; `src/report/`
 - `src/runtime/` runtime adapter port, the send protocol, resume spec; `herdr/` is the first adapter
 - `spec/` formal models and replay-conformance fixtures; `test/`; `docs/design/`
@@ -97,13 +98,59 @@ partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/polic
 file a local OpenTelemetry collector wrote (L7; example configuration in
 `src/telemetry/otelcol.example.yaml`; no collector is started by baton).
 
+## Dispatch, notify and throttle
+
+The orchestrator order is RECEIVE, then a lifecycle stop, then `DISPATCH`, then `WAIT`.
+`src/dispatch/decide.ts` (pure) issues at most one `DISPATCH` per `next`: the oldest eligible task
+by id. Eligible means an unassigned open task that is not a gate, a request, labeled `needs-reply`,
+blocked, or a child of an EPIC a worker holds or that its owner parked (assignee cleared, `wake_to`
+set). The target is an idle worker with no active task, else a new `w-<n>` session (up to 2 live
+workers by default) with a model from a label table (`model:opus` and so on, default `sonnet`).
+Context size is never an input. Optional overrides are read from `dispatch-policy.json` in the state
+dir (`maxWorkers`, `epicLimit`, `defaultModel`, `modelByLabel`, `cwd`, `epicWindowHours`,
+`fiveHourLimit`).
+
+The printed line is `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`. It
+checks that the task is still in the queue (otherwise exit 1, nothing written), then creates the
+session through the injected runtime (`CliContext.makeRuntime`; the default is built only in
+`src/cli/runtime_default.ts`), writes `handoff` through the store with the guarded `bd update`,
+records L6 and an L1 `dispatch` exec, and notifies the worker. If the handoff fails after a create,
+the new session stays registered and idle. Running it again for a task already handed to that
+session is a no-op. In both modes the target must be a registered worker that is idle with no active
+task (`--create` on a name L6 does not know creates it); `user`, `orchestrator` and any non-worker
+name are refused, and task and session ids may contain only letters, digits, `.`, `_` and `-`. The
+worker learns its session name and dirs only from the bootstrap prompt, so the create result is
+honoured: if that prompt is not delivered (`busy_timeout`, `dialog`, `gone`) the command prints the
+failure, exits 1, leaves the task unassigned and keeps the session registered as `planned`; the next
+decision prints the `--create` line for it again, which re-delivers the prompt once the session is
+idle. At most 3 dispatches per EPIC within a sliding 24 h window are issued (R11(3), `epicLimit` and
+`epicWindowHours`); past that, `next` returns `WAIT epic_dispatch_limit` and prints when the oldest
+counted dispatch leaves the window.
+
+Notify and pull: a write that changes another session's input (a dispatch, a worker's `done` close
+or block, a task unblock) notifies the owner session once, best-effort, with the fixed prompt
+`run baton next` and no content; the session pulls with `baton next`. A notify is sent only when the
+owner's decision is actionable and the session is `idle`; otherwise it is logged and left for
+`baton tick`, which now also notifies a registered orchestrator whose decision is a `DISPATCH`. An
+orchestrator whose `DISPATCH` stays unstarted is re-notified with the tick's bounded retry (10
+minutes, at most 3 repeats). Stopped and retired sessions are skipped, and one owner failing does
+not skip the others. There is no resident watcher.
+
+Throttling reads `usage.json` in the state dir (`week_share`, `five_hour_share` in 0..1,
+`observed_at` as an ISO time). At week share 0.90 or more (R7), or five-hour share 0.95 or more (a
+baton setting, not a spec number; policy `fiveHourLimit`), new dispatch of tasks that do not come
+from a direct user request (label `request` on the task or an ancestor) is withheld: `next` returns
+`WAIT usage_throttled`. A user request is never throttled. A missing, invalid or stale (over 15
+minutes) reading is `unknown`: it never throttles, and `next` prints `usage: unknown (...)`.
+
 ## Runtime port
 
 `src/runtime/port.ts` is the only thing the core knows about a runtime: `create`, `send`, `state`,
 `resume`, `stop`, `notify`, with closed result sets (`delivered | busy_timeout |
 dialog | gone`) and
 states (`absent | starting | idle | working | dialog | exited | unknown`). Nothing under `src/core`,
-`src/store`, `src/log` or `src/cli` imports a concrete adapter.
+`src/store`, `src/log` or `src/cli` imports a concrete adapter, except the composition root
+`src/cli/runtime_default.ts`.
 
 - `send.ts`: the send protocol shared by all adapters. It delivers only when `state` reads `idle`
   twice in a row, backs off (2 s, 5 s, 15 s) while the session is busy or `unknown`, and never sends

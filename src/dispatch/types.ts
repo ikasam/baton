@@ -1,0 +1,124 @@
+// Types of the orchestrator's dispatch decision (spec §3.2-§3.4). No I/O here.
+
+import type { Status } from "../core/task.ts";
+
+/** Who holds a task, from the point of view of dispatch (the store names it, never the agent). */
+export type Holder = "none" | "user" | "orchestrator" | "worker";
+
+/** One ancestor of a task (parent first), as far as dispatch eligibility and throttling need. */
+export interface AncestorInfo {
+  id: string;
+  /** The beads issue type (`epic`, `task`, `gate`, ...). */
+  type: string;
+  status: Status;
+  holder: Holder;
+  /** The raw assignee name ("" when unassigned). */
+  assignee: string;
+  labels: string[];
+  /**
+   * Who the task is parked for (`wake_to`, assignee cleared by a defer), or `none`. A parked EPIC
+   * still belongs to that holder, so its children are not dispatched around it. Absent = `none`.
+   */
+  wakeHolder?: Holder;
+}
+
+/** A task as the dispatch decision and `baton dispatch` read it. */
+export interface DispatchTask {
+  id: string;
+  title: string;
+  type: string;
+  status: Status;
+  holder: Holder;
+  /** The raw assignee name ("" when unassigned). */
+  assignee: string;
+  labels: string[];
+  /** Ids of blockers that are not closed. */
+  openBlockers: string[];
+  /** Parent first, then its parent, and so on. */
+  chain: AncestorInfo[];
+}
+
+/** A worker session of L6 with what the decision needs of it. */
+export interface WorkerSlot {
+  id: string;
+  /** The runtime state, or `stopped` when L6 says the session was stopped or retired. */
+  runtime:
+    | "absent"
+    | "starting"
+    | "idle"
+    | "working"
+    | "dialog"
+    | "exited"
+    | "unknown"
+    | "stopped";
+  /** Tasks assigned to the session that are not closed. */
+  activeTasks: number;
+  /**
+   * True when L6 says the session is `planned`: it was created but its bootstrap prompt was not
+   * delivered. It is reused only through the `--create` line, which re-delivers the prompt.
+   */
+  promptPending?: boolean;
+}
+
+/** The usage reading (`usage.json`); `unknown` never throttles. */
+export type UsageReading =
+  | { known: true; weekShare: number; fiveHourShare: number; observedAt: string }
+  | { known: false; reason: string };
+
+export interface DispatchPolicy {
+  /** Most worker sessions alive at once. */
+  maxWorkers: number;
+  /** Model of a new worker when no label of the task is in `modelByLabel`. */
+  defaultModel: string;
+  /** Task label -> model. The first label (sorted) found in the table wins. */
+  modelByLabel: Record<string, string>;
+  /** R11(3): dispatch actions per EPIC within `epicWindowMs`. */
+  epicLimit: number;
+  /** The sliding window (ms) over which the EPIC dispatches are counted. */
+  epicWindowMs: number;
+  /**
+   * Five-hour usage share at or above which non-user dispatch is withheld. This is a baton
+   * setting, NOT a number from the spec (the spec fixes only the weekly 90%, R7); override it in
+   * `dispatch-policy.json`.
+   */
+  fiveHourLimit: number;
+  /** Working directory of a new worker session. */
+  cwd?: string;
+}
+
+/** Documented defaults; `dispatch-policy.json` in the state dir overrides any field. */
+export const DEFAULT_DISPATCH_POLICY: DispatchPolicy = {
+  maxWorkers: 2,
+  defaultModel: "sonnet",
+  modelByLabel: { "model:opus": "opus", "model:sonnet": "sonnet", "model:haiku": "haiku" },
+  epicLimit: 3,
+  epicWindowMs: 24 * 3_600_000,
+  fiveHourLimit: 0.95,
+};
+
+export interface DispatchView {
+  /** The dispatch queue candidates: unassigned open tasks as the store lists them. */
+  queue: DispatchTask[];
+  workers: WorkerSlot[];
+  usage: UsageReading;
+  policy: DispatchPolicy;
+  /** Dispatches recorded in L1 within the policy window, per EPIC id (R11(3)). */
+  epicDispatches: Record<string, number>;
+  /** When the oldest counted dispatch of an EPIC leaves the window (ISO), per EPIC id. */
+  epicResetAt?: Record<string, string>;
+}
+
+/** The WAIT sources dispatch can return; each is a reason, never a silent drop. */
+export const WAIT_EPIC_LIMIT = "epic_dispatch_limit";
+export const WAIT_USAGE_THROTTLED = "usage_throttled";
+export const WAIT_NO_CAPACITY = "no_capacity";
+export const WAIT_NO_CWD = "no_worker_cwd";
+/** The dispatch view could not be loaded (a store outage): `next` degrades to WAIT, never fails. */
+export const WAIT_DISPATCH_UNAVAILABLE = "dispatch_unavailable";
+export const DISPATCH_WAIT_REASONS: readonly string[] = [
+  WAIT_DISPATCH_UNAVAILABLE,
+  WAIT_EPIC_LIMIT,
+  WAIT_USAGE_THROTTLED,
+  WAIT_NO_CAPACITY,
+  WAIT_NO_CWD,
+];

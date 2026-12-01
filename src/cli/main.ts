@@ -9,7 +9,13 @@
 // for L1/L6. The shell's BEADS_DIR is never consulted.
 
 import { parseArgs } from "node:util";
-import { acceptsResult, type Action, isTurnEnd, RESULT_BLOCKED_PREFIX } from "../core/actions.ts";
+import {
+  acceptsResult,
+  type Action,
+  isTurnEnd,
+  RESULT_BLOCKED_PREFIX,
+  type StopReason,
+} from "../core/actions.ts";
 import { decide, decideOrchestrator, type WorkerView } from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
 import { newRequestCommand } from "../request/receive.ts";
@@ -34,6 +40,19 @@ import { FileTickState } from "../tick/state.ts";
 import { openActionHolds } from "../tick/premise.ts";
 import { CAN_NOT, closeStalls, updateStall } from "../tick/stall.ts";
 import { type Notifier, runTick } from "../tick/tick.ts";
+import type { RuntimeAdapter } from "../runtime/port.ts";
+import { type AffectedDeps, notifyAffected, notifyOrchestrators } from "../dispatch/notify.ts";
+import { runDispatch } from "../dispatch/run.ts";
+import { describeUsage } from "../dispatch/usage.ts";
+import { dispatchInput, loadDispatchView, readDispatchTask } from "../dispatch/view.ts";
+import {
+  DISPATCH_WAIT_REASONS,
+  type DispatchView,
+  WAIT_DISPATCH_UNAVAILABLE,
+  WAIT_EPIC_LIMIT,
+} from "../dispatch/types.ts";
+import { ineligibleReason } from "../dispatch/decide.ts";
+import { defaultRuntime } from "./runtime_default.ts";
 
 export interface CliContext {
   out(line: string): void;
@@ -43,12 +62,23 @@ export interface CliContext {
   clock: Clock;
   newId(): string;
   makeStore(opts: { beadsDir: string; session: string }): TaskStore;
-  /** The runtime adapter's notify/state; absent in a build without an adapter (then `tick` refuses). */
+  /**
+   * The runtime adapter factory (create/send/state/notify), injected so tests use a fake. It
+   * serves `dispatch`, the notify after a write and (when `makeNotifier` is absent) `tick`.
+   */
+  makeRuntime?(opts: { stateDir: string }): RuntimeAdapter;
+  /** The working directory of a new worker session (default of `--cwd`). */
+  cwd?(): string;
+  /** Writes a file (the bootstrap prompt of a new worker); defaults to the filesystem. */
+  writeFile?(path: string, text: string): Promise<void>;
+  /** Overrides the notifier `tick` uses; by default it is the runtime from `makeRuntime`. */
   makeNotifier?(): Notifier;
   /** Reads a file the agent wrote (`--file`, `--supplied`); defaults to the filesystem. */
   readFile?(path: string): Promise<string>;
   /** The audit runner (tick, audit and the orchestrator's `next` refresh); defaults to `runAudit`. */
   runAudit?(deps: AuditDeps): Promise<AuditSummary>;
+  /** A fresh UUID for the Claude session id of a dispatched worker; default `crypto.randomUUID`. */
+  newUuid?(): string;
 }
 
 export function realContext(): CliContext {
@@ -59,6 +89,8 @@ export function realContext(): CliContext {
     clock: () => new Date(),
     newId: () => `a-${crypto.randomUUID()}`,
     makeStore: (o) => new BeadsStore(o),
+    makeRuntime: defaultRuntime,
+    cwd: () => Deno.cwd(),
   };
 }
 
@@ -75,6 +107,7 @@ const USAGE = [
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton other-handled <turn> --session <name>   (resolve a pending `other` ASK marker)",
+  "  baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>] [--beads-dir <dir>] [--state-dir <dir>]   (the line a DISPATCH action prints)",
 ].join("\n");
 
 export async function run(argv: string[], ctx: CliContext): Promise<number> {
@@ -109,6 +142,10 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         telemetry: { type: "string" },
         supplied: { type: "string" },
         "l3-events": { type: "string" },
+        to: { type: "string" },
+        create: { type: "boolean" },
+        model: { type: "string" },
+        cwd: { type: "string" },
       },
     });
   } catch (e) {
@@ -160,6 +197,19 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
       if (!values.session) throw new UsageError("task: --session is required");
       return await cmdTask(ctx, dirs, op, id, values.session);
     }
+    case "dispatch": {
+      if (rest.length !== 1 || !values.to) {
+        throw new UsageError("dispatch <task> --to <session> [--create --model <m> --cwd <dir>]");
+      }
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(values.to)) {
+        throw new UsageError("--to may contain only letters, digits, '.', '_' and '-'");
+      }
+      return await cmdDispatch(ctx, dirs, rest[0], values.to, {
+        create: values.create,
+        model: values.model,
+        cwd: values.cwd,
+      }, values["claude-dir"]);
+    }
     case "tick":
       return await cmdTick(ctx, dirs, values["claude-dir"]);
     case "audit":
@@ -201,7 +251,9 @@ async function cmdAudit(ctx: CliContext, dirs: Dirs, claude: string | undefined)
 }
 
 async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined): Promise<number> {
-  if (!ctx.makeNotifier) {
+  const runtime = runtimeFor(ctx, dirs);
+  const notifier: Notifier | undefined = ctx.makeNotifier?.() ?? runtime;
+  if (!notifier) {
     throw new Error("tick: this build has no runtime adapter to notify through");
   }
   const log = logFor(ctx, dirs);
@@ -216,7 +268,7 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     makeStore: (session) => storeFor(ctx, dirs, session),
     readStop: () => readLifecycleStop(dirs.stateDir),
     log,
-    notifier: ctx.makeNotifier(),
+    notifier,
     tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
     activityAfter: (session, since) => {
       const p = paths.get(session);
@@ -224,7 +276,12 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     },
     audit: async () => (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude)),
   });
-  ctx.out(JSON.stringify(result));
+  // The orchestrator is pushed too, but only when its decision is a DISPATCH (never for WAIT).
+  let orchestrators: unknown[] = [];
+  if (dirs.beadsDir && runtime) {
+    orchestrators = await notifyOrchestrators(affectedDeps(ctx, dirs, claude, runtime));
+  }
+  ctx.out(JSON.stringify(orchestrators.length ? { ...result, orchestrators } : result));
   return 0;
 }
 
@@ -391,6 +448,26 @@ async function cmdNext(
     await log.done(open.id, "superseded");
     open = null;
   }
+  // An open DISPATCH is re-printed only while its task is still in the dispatch queue; once the
+  // handoff happened (or the task left the queue another way) it is superseded the same way. The
+  // orchestrator does this AFTER the decision (below: it is re-printed only when the decision
+  // selects the same DISPATCH, else superseded), so no task-store read comes before RECEIVE.
+  if (open?.kind === "DISPATCH" && role !== "orchestrator" && dirs.beadsDir) {
+    const t = await readDispatchTask(storeFor(ctx, dirs, session), open.task ?? "");
+    if (!t || ineligibleReason(t) !== undefined) {
+      await log.done(open.id, "superseded");
+      open = null;
+    }
+  }
+  // A still-eligible open DISPATCH is not re-printed on its own: the normal decision (RECEIVE >
+  // stop > DISPATCH with the throttle and EPIC checks > WAIT) runs first, so a human turn, a stop
+  // or a usage threshold crossed since it was issued is never blocked behind it. The open one is
+  // re-printed only when that decision selects the very same DISPATCH again.
+  let reopen: typeof open = null;
+  if (open?.kind === "DISPATCH" && role === "orchestrator") {
+    reopen = open;
+    open = null;
+  }
   await nextStalls(ctx, dirs, claude, log, session, "before", { kind: "" });
   if (open && !isTurnEndKind(open.kind)) {
     await nextStalls(ctx, dirs, claude, log, session, "after", { kind: open.kind, open });
@@ -404,62 +481,23 @@ async function cmdNext(
   let action: Action;
   let input: unknown;
   let refs: string[] | undefined;
+  let usageNote: string | undefined;
   if (role === "orchestrator") {
-    // This build's orchestrator knows one CAN action: RECEIVE for an unreferenced human turn.
-    const events = await log.events();
-    const referenced = new Set<string>();
-    for (const e of events) {
-      if (e.type === "issued") {
-        // A RECEIVE's refs list every turn it accounts for (R15 evidence), but only its target is
-        // taken off the queue: each other turn still needs its own RECEIVE and token.
-        if (e.kind === "RECEIVE") { if (e.detail) referenced.add(e.detail); }
-        else for (const r of e.refs ?? []) referenced.add(r);
+    const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true);
+    action = d.action;
+    input = d.input;
+    refs = d.refs;
+    // The usage reading is reported on every orchestrator `next`; `unknown` is never silent.
+    if (d.view) {
+      usageNote = describeUsage(d.view.usage);
+      // A held-back EPIC says when its count can change (the window slides on the clock).
+      if (action.kind === "WAIT" && action.source === WAIT_EPIC_LIMIT) {
+        const reset = Object.values(d.view.epicResetAt ?? {}).sort()[0];
+        usageNote += `\nepic dispatch limit: ${d.view.policy.epicLimit} per ` +
+          `${d.view.policy.epicWindowMs / 3_600_000} h` +
+          (reset ? `; the oldest counted dispatch leaves the window at ${reset}` : "");
       }
-      if (e.type === "receive_class") referenced.add(e.turn);
     }
-    // Turns are read even with a stop active: RECEIVE comes before the stop (spec §3.3).
-    // The cached audit may predate the newest human turn: refresh it first. A failed refresh is
-    // not fatal: warn, record, and decide on the cached evidence.
-    try {
-      await (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude));
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      ctx.err(`WARNING: audit refresh failed (${msg}); using the cached audit evidence`);
-      try {
-        await log.exec({
-          id: null,
-          session,
-          command: "audit_refresh",
-          ok: false,
-          detail: msg,
-        });
-      } catch { /* recording must not break `next` */ }
-    }
-    const turns = (await new AuditStore(dirs.stateDir).records()).flatMap((r) =>
-      r.type === "human_turn" ? [{ id: r.key, session: r.session, at: r.at }] : []
-    );
-    action = decideOrchestrator({
-      receive: { session, turns, referenced },
-      lifecycleStop: stop,
-    });
-    const target = action.kind === "RECEIVE" ? action.target : undefined;
-    const turn = turns.find((t) => t.id === target);
-    if (turn) {
-      // The first RECEIVE issued after the arrivals accounts for every pending human turn of the
-      // session (R15 checks each turn against the first action after it), target first.
-      refs = [
-        turn.id,
-        ...turns.filter((t) => t.session === session && t.id !== turn.id && !referenced.has(t.id))
-          .map((t) => t.id),
-      ];
-    }
-    input = {
-      session,
-      lifecycle_stop: stop ?? null,
-      turn: turn?.id ?? null,
-      turn_at: turn?.at ?? null,
-      human_turns: turns.filter((t) => t.session === session).length,
-    };
   } else {
     const view: WorkerView = {
       session,
@@ -478,12 +516,27 @@ async function cmdNext(
       })),
     };
   }
+  if (reopen) {
+    if (
+      action.kind === "DISPATCH" && action.target === reopen.task && action.to === reopen.detail &&
+      action.commands.join("\n") === reopen.commands.join("\n")
+    ) {
+      await nextStalls(ctx, dirs, claude, log, session, "after", {
+        kind: reopen.kind,
+        open: reopen,
+      });
+      print(ctx, dirs, reopen, true, usageNote);
+      await printPendingOther(ctx, dirs, log);
+      return 0;
+    }
+    await log.done(reopen.id, "superseded");
+  }
   const id = ctx.newId();
   const rec = await log.issue({
     id,
     role,
     session,
-    task: "task" in action ? action.task : undefined,
+    task: "task" in action ? action.task : action.kind === "DISPATCH" ? action.target : undefined,
     kind: action.kind,
     detail: detailOf(action),
     commands: action.commands,
@@ -498,9 +551,177 @@ async function cmdNext(
     open: isTurnEnd(action) ? undefined : (await log.actions()).get(id),
   });
   const { type: _t, ...record } = rec;
-  print(ctx, dirs, record, false);
+  print(ctx, dirs, record, false, usageNote);
   if (role === "orchestrator") await printPendingOther(ctx, dirs, log);
   return 0;
+}
+
+/**
+ * What `next --as orchestrator` decides: RECEIVE, then the lifecycle stop, then DISPATCH, else
+ * WAIT. `refresh` re-runs the audit first (a `next`); the notify path decides on the cached
+ * evidence. The same function serves both, so the input snapshot of a notify equals the one `next`
+ * records (R14).
+ */
+async function orchestratorDecisionFor(
+  ctx: CliContext,
+  dirs: Dirs,
+  session: string,
+  claude: string | undefined,
+  stop: StopReason | undefined,
+  refresh: boolean,
+): Promise<{ action: Action; input: unknown; refs?: string[]; view?: DispatchView }> {
+  const log = logFor(ctx, dirs);
+  const events = await log.events();
+  const referenced = new Set<string>();
+  for (const e of events) {
+    if (e.type === "issued") {
+      // A RECEIVE's refs list every turn it accounts for (R15 evidence), but only its target is
+      // taken off the queue: each other turn still needs its own RECEIVE and token.
+      if (e.kind === "RECEIVE") { if (e.detail) referenced.add(e.detail); }
+      else for (const r of e.refs ?? []) referenced.add(r);
+    }
+    if (e.type === "receive_class") referenced.add(e.turn);
+  }
+  // Turns are read even with a stop active: RECEIVE comes before the stop (spec §3.3).
+  // The cached audit may predate the newest human turn: refresh it first. A failed refresh is
+  // not fatal: warn, record, and decide on the cached evidence.
+  if (refresh) {
+    try {
+      await (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      ctx.err(`WARNING: audit refresh failed (${msg}); using the cached audit evidence`);
+      try {
+        await log.exec({
+          id: null,
+          session,
+          command: "audit_refresh",
+          ok: false,
+          detail: msg,
+        });
+      } catch { /* recording must not break `next` */ }
+    }
+  }
+  const turns = (await new AuditStore(dirs.stateDir).records()).flatMap((r) =>
+    r.type === "human_turn" ? [{ id: r.key, session: r.session, at: r.at }] : []
+  );
+  // RECEIVE and the lifecycle stop need only the audit and L1: decide them first, so a task-store
+  // outage cannot keep them from being issued. The dispatch queue is read lazily, only when
+  // neither applies (and with a beads dir).
+  const receiveView = { session, turns, referenced };
+  let action = decideOrchestrator({ receive: receiveView, lifecycleStop: stop });
+  let view: DispatchView | undefined;
+  if (action.kind === "WAIT" && dirs.beadsDir) {
+    try {
+      view = await loadDispatchView({
+        session,
+        stateDir: dirs.stateDir,
+        clock: ctx.clock,
+        log,
+        sessions: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+        makeStore: (s) => storeFor(ctx, dirs, s),
+        runtime: runtimeFor(ctx, dirs),
+        cwd: ctx.cwd?.(),
+        read: ctx.readFile,
+      });
+      action = decideOrchestrator({
+        receive: receiveView,
+        lifecycleStop: stop,
+        dispatch: view,
+      });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      ctx.err(
+        `WARNING: the dispatch queue could not be read (${m}); waiting (dispatch_unavailable)`,
+      );
+      try {
+        await log.exec({
+          id: null,
+          session,
+          command: "dispatch_view",
+          ok: false,
+          detail: m,
+        });
+      } catch { /* recording must not break `next` */ }
+      action = { kind: "WAIT", source: WAIT_DISPATCH_UNAVAILABLE, commands: [], accepts: ["none"] };
+    }
+  }
+  const target = action.kind === "RECEIVE" ? action.target : undefined;
+  const turn = turns.find((t) => t.id === target);
+  let refs: string[] | undefined;
+  if (turn) {
+    // The first RECEIVE issued after the arrivals accounts for every pending human turn of the
+    // session (R15 checks each turn against the first action after it), target first.
+    refs = [
+      turn.id,
+      ...turns.filter((t) => t.session === session && t.id !== turn.id && !referenced.has(t.id))
+        .map((t) => t.id),
+    ];
+  }
+  const input: Record<string, unknown> = {
+    session,
+    lifecycle_stop: stop ?? null,
+    turn: turn?.id ?? null,
+    turn_at: turn?.at ?? null,
+    human_turns: turns.filter((t) => t.session === session).length,
+  };
+  if (view) input.dispatch = dispatchInput(view);
+  return { action, input, refs, view };
+}
+
+function runtimeFor(ctx: CliContext, dirs: Dirs): RuntimeAdapter | undefined {
+  return ctx.makeRuntime?.({ stateDir: dirs.stateDir });
+}
+
+/** Everything the notify-after-write and the tick's orchestrator pass need, from the context. */
+function affectedDeps(
+  ctx: CliContext,
+  dirs: Dirs,
+  claude: string | undefined,
+  runtime: RuntimeAdapter | undefined,
+): AffectedDeps {
+  return {
+    runtime,
+    log: logFor(ctx, dirs),
+    newId: ctx.newId,
+    clock: ctx.clock,
+    sessions: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+    makeStore: (s) => storeFor(ctx, dirs, s),
+    readStop: () => readLifecycleStop(dirs.stateDir),
+    activityAfter: async (s, since) => {
+      const rec = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list())
+        .find((r) => r.id === s);
+      return rec
+        ? await firstActivityAfter(transcriptPathFor(rec, claudeDir(ctx, claude)), since)
+        : null;
+    },
+    orchestratorDecision: async (s) => {
+      const d = await orchestratorDecisionFor(
+        ctx,
+        dirs,
+        s,
+        claude,
+        await readLifecycleStop(dirs.stateDir),
+        false,
+      );
+      return { action: d.action, input: d.input };
+    },
+  };
+}
+
+/** After a write that changes another session's input: notify the owners (best-effort). */
+async function notifyAfterWrite(
+  ctx: CliContext,
+  dirs: Dirs,
+  task: string,
+  actor: string,
+): Promise<void> {
+  if (!dirs.beadsDir) return;
+  const runtime = runtimeFor(ctx, dirs);
+  if (!runtime) return;
+  try {
+    await notifyAffected(affectedDeps(ctx, dirs, undefined, runtime), task, actor);
+  } catch { /* the write already happened; a notify never fails it */ }
 }
 
 /** `other` turns still without a later reference or an explicit handled record (never dropped). */
@@ -538,6 +759,7 @@ function detailOf(a: Action): string | undefined {
   if (a.kind === "WAIT") return a.source;
   if (a.kind === "STOP") return a.reason;
   if (a.kind === "RECEIVE") return a.target;
+  if (a.kind === "DISPATCH") return a.to;
   return undefined;
 }
 
@@ -561,12 +783,20 @@ export function receiveNewRequestTemplate(
   return withDirs(newRequestCommand(actionId, criteria, due), dirs);
 }
 
-function print(ctx: CliContext, dirs: Dirs, rec: ActionRecord, reprint: boolean): void {
+function print(
+  ctx: CliContext,
+  dirs: Dirs,
+  rec: ActionRecord,
+  reprint: boolean,
+  note?: string,
+): void {
   const a = { ...rec, commands: rec.commands.map((c) => withDirs(c, dirs)) };
   const head = a.task ? `${a.kind} ${a.task}` : a.detail ? `${a.kind} ${a.detail}` : a.kind;
   ctx.out(`ACTION ${head}${reprint ? "  (still open: same action as before)" : ""}`);
+  if (note) ctx.out(note);
   switch (a.kind) {
     case "RUN":
+    case "DISPATCH":
       ctx.out("Run exactly these lines, then report:");
       for (const c of a.commands) ctx.out(`  ${c}`);
       break;
@@ -594,7 +824,11 @@ function print(ctx: CliContext, dirs: Dirs, rec: ActionRecord, reprint: boolean)
       break;
     }
     case "WAIT":
-      ctx.out(`End your turn. You will be woken by: ${a.detail}`);
+      ctx.out(
+        DISPATCH_WAIT_REASONS.includes(a.detail ?? "")
+          ? `End your turn. Dispatch is held back: ${a.detail}. You will be woken when that changes.`
+          : `End your turn. You will be woken by: ${a.detail}`,
+      );
       break;
     case "STOP":
       ctx.out(`End your turn. Stop reason: ${a.detail}`);
@@ -682,6 +916,7 @@ async function cmdDone(
     for (const m of out.messages) ctx.out(m);
     for (const w of out.warn ?? []) ctx.err(`baton: ${w}`);
   }
+  let notifyTask: string | undefined;
   if (a.kind === "WORK") {
     if (result === "question") {
       ctx.err(
@@ -722,10 +957,14 @@ async function cmdDone(
       ok: true,
       detail: already ? "recovered: the store already reflected the result" : undefined,
     });
+    // A close or block changes what the orchestrator (and an EPIC owner) sees. A recovery
+    // re-log applied nothing, so it notifies nothing.
+    if (!already) notifyTask = task;
   }
   // RUN: the command already applied itself (`baton task ...`); WAIT/STOP: nothing to apply.
   await log.done(id, result);
   ctx.out(`recorded: ${id} = ${result}`);
+  if (notifyTask) await notifyAfterWrite(ctx, dirs, notifyTask, a.session);
   return 0;
 }
 
@@ -763,7 +1002,60 @@ async function cmdTask(
     return 1;
   }
   ctx.out(`ok: ${taskId} is now ${out.view.state.status}`);
+  // An unblock changes what the orchestrator and an EPIC owner see; `start` does not.
+  if (op === "unblock") await notifyAfterWrite(ctx, dirs, taskId, session);
   return 0;
+}
+
+// ---- dispatch -----------------------------------------------------------------
+
+async function cmdDispatch(
+  ctx: CliContext,
+  dirs: Dirs,
+  task: string,
+  to: string,
+  flags: { create?: boolean; model?: string; cwd?: string },
+  claude: string | undefined,
+): Promise<number> {
+  const beadsDir = requireBeadsDir(dirs);
+  const log = logFor(ctx, dirs);
+  const registry = new SessionRegistry(`${dirs.stateDir}/sessions.json`);
+  // The open DISPATCH action this call executes, if any: it is marked started like a RUN.
+  let under: { id: string; started: boolean } | undefined;
+  for (const a of (await log.actions()).values()) {
+    if (a.kind === "DISPATCH" && !a.done_at && a.task === task && a.detail === to) {
+      under = { id: a.id, started: !!a.started_at };
+    }
+  }
+  const write = ctx.writeFile ?? (async (p: string, t: string) => {
+    await Deno.mkdir(p.slice(0, p.lastIndexOf("/")), { recursive: true });
+    await Deno.writeTextFile(p, t);
+  });
+  const res = await runDispatch(
+    {
+      ...affectedDeps(ctx, dirs, claude, runtimeFor(ctx, dirs)),
+      stateDir: dirs.stateDir,
+      beadsDir,
+      registry,
+      runtime: runtimeFor(ctx, dirs),
+      writeFile: write,
+      read: ctx.readFile,
+      newUuid: ctx.newUuid ?? (() => crypto.randomUUID()),
+      underAction: under,
+    },
+    {
+      task,
+      to,
+      create: flags.create,
+      model: flags.model,
+      cwd: flags.cwd,
+      bootstrap: withDirs(`baton next --as worker --session ${to}`, dirs),
+    },
+  );
+  if (under && !under.started) await log.started(under.id);
+  for (const l of res.out) ctx.out(l);
+  for (const l of res.err) ctx.err(l);
+  return res.code;
 }
 
 if (import.meta.main) {

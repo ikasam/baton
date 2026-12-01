@@ -268,6 +268,7 @@ const BATON_SELF = new Set([
   "tick",
   "audit",
   "other-handled",
+  "dispatch",
 ]);
 
 function firstNonOption(words: string[], start: number, valueOpts: Set<string>): number {

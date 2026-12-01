@@ -4,8 +4,9 @@
 
 import type { TaskView } from "../core/decide.ts";
 import type { TaskAction } from "../core/task.ts";
+import type { DispatchTask } from "../dispatch/types.ts";
 
-export type { TaskView };
+export type { DispatchTask, TaskView };
 
 export interface ApplyOptions {
   /** The task id that blocks, for a `block` action. */
@@ -39,4 +40,24 @@ export interface TaskStore {
    * compare-and-set guards, re-read and verify the invariants.
    */
   apply(id: string, action: TaskAction, opts?: ApplyOptions): Promise<ApplyOutcome>;
+  /**
+   * The orchestrator's read side (child 5): open tasks nobody holds, with labels, type and
+   * ancestors. Optional so stores that only serve the worker flow need not implement it.
+   */
+  listUnassignedOpen?(): Promise<DispatchTask[]>;
+  /** Any task with its labels, type and ancestors, or null when it does not exist. */
+  getDispatchTask?(id: string): Promise<DispatchTask | null>;
+  /**
+   * The tasks that depend on `id` (`type` "blocks": `id` blocks them), or null when `id` does
+   * not exist. Used to find the sessions whose input a write to `id` changes.
+   */
+  getDependents?(id: string): Promise<Dependent[] | null>;
+}
+
+export interface Dependent {
+  id: string;
+  /** The raw beads status of the dependent. */
+  status: string;
+  /** The dependency type: `blocks`, `parent-child`, ... */
+  type: string;
 }

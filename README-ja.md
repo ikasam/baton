@@ -33,7 +33,9 @@ deno task test    # 単体、適合性、（任意で）beads を使うテスト
 - `src/core/` アクションの種類、`decide()`、タスク遷移関数
 - `src/store/` タスクストアのポートと beads 実装
 - `src/log/` アクションログ（L1）、セッション記録（L6）
-- `src/cli/` `baton` の入口（`next`、`done`、`task start|unblock`、`tick`、`audit`、`report`）
+- `src/cli/` `baton` の入口（`next`、`done`、`task start|unblock`、`dispatch`、`tick`、`audit`、
+  `report`）
+- `src/dispatch/` 純粋な dispatch 判断、使用量スロットリング、通知とプル、`baton dispatch`
 - `src/request/` リクエストの状態遷移、ストア、RECEIVE。`src/telemetry/` L7 リーダー。`src/report/`
 - `src/runtime/` ランタイムアダプターのポート、送信プロトコル、再開 spec。`herdr/`
   が最初のアダプター
@@ -98,12 +100,61 @@ JSON 配列）を必要とする。真偽値での申告（`--supplied` の `l3U
 `unknown`）。`--telemetry` はローカルの OpenTelemetry collector が書いたファイルを読む（L7。設定例は
 `src/telemetry/otelcol.example.yaml`。baton は collector を起動しない）。
 
+## dispatch、通知、スロットリング
+
+orchestrator の順序は、RECEIVE、lifecycle の停止、`DISPATCH`、`WAIT` の順。`src/dispatch/decide.ts`
+（純関数）は `next` 1 回につき `DISPATCH` を最大 1 つ出す。対象は id
+順で最も古い適格なタスク。適格とは、 担当者のいない open のタスクで、gate・request・`needs-reply`
+ラベル付き・blocker 付き・worker が 持っている EPIC または持ち主が保留にした EPIC（担当者を外し
+`wake_to` を設定済み）の子、のいずれでもないもの。宛先は、実行中のタスクが無い idle の
+worker。なければ新しい `w-<n>` セッション（既定で同時に生きる worker は 2
+つまで）で、モデルはラベル表（`model:opus` など、 既定は
+`sonnet`）で決める。コンテキストの大きさは入力にしない。状態ディレクトリの
+`dispatch-policy.json`（`maxWorkers`、`epicLimit`、`defaultModel`、`modelByLabel`、`cwd`、`epicWindowHours`、`fiveHourLimit`）で上書きできる。
+
+出力される行は
+`baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`。まずタスクが
+まだキューにあるか確認し（無ければ exit 1 で何も書かない）、注入されたランタイム
+（`CliContext.makeRuntime`。既定の実体は `src/cli/runtime_default.ts`
+だけで作る）でセッションを作り、 ストア経由でガード付き `bd update` により `handoff` を書き、L6 と
+L1 の `dispatch` exec を記録し、worker に通知する。create の後で handoff
+が失敗したときは、新しいセッションは登録されたまま idle
+で残る。すでにそのセッションへ渡したタスクに再実行しても何も起きない（成功を返す）。どちらのモードでも、
+宛先は登録済みで、idle かつ実行中のタスクが無い worker でなければならない（`--create` は L6
+に無い名前だけを作る）。`user`・`orchestrator`・worker 以外の名前は拒否し、タスク id
+とセッション名は英数字・`.`・`_`・`-` だけを許す。worker
+は自分のセッション名とディレクトリを最初のプロンプトでしか知らないので、 create
+の結果を見る。プロンプトが届かなかった（`busy_timeout`・`dialog`・`gone`）ときは、失敗を表示して
+exit 1 で終わり、タスクは未割り当てのまま、セッションは `planned`
+として登録されたまま残る。次の判断は そのセッションへの `--create` 行をもう一度出し、セッションが
+idle になってから実行するとプロンプトを再送する。EPIC あたりの dispatch は、スライディング 24
+時間枠の中で 3 回まで（R11(3)、`epicLimit` と `epicWindowHours`）で、超えると `next` は
+`WAIT epic_dispatch_limit` を返し、数えている最古の dispatch が枠から外れる時刻を表示する。
+
+通知とプル: 他のセッションの入力を変える書き込み（dispatch、worker の `done` による close /
+block、タスクの unblock）は、持ち主のセッションに 1 回だけ、ベストエフォートで、固定の文
+`run baton next` を内容なしで通知する。セッションは `baton next`
+で取りに行く。通知は、持ち主の判断が実行可能で、セッションが `idle`
+のときだけ送る。そうでなければ記録だけして `baton tick` に任せる。`baton tick` は、`DISPATCH`
+が出る状態の登録済み orchestrator にも通知する。`DISPATCH` が開始されないままの orchestrator
+には、tick と同じ上限付き再通知（10 分、再送は最大 3 回）を行う。stopped と retired
+のセッションは飛ばし、1 人の通知が失敗しても残りは飛ばさない。常駐の監視プロセスは無い。
+
+スロットリングは状態ディレクトリの `usage.json`（`week_share`・`five_hour_share` は
+0..1、`observed_at` は ISO 時刻）を読む。週の割合が 0.90 以上（R7）、または 5 時間枠の割合が 0.95
+以上（baton の設定で仕様の数値ではない。policy の `fiveHourLimit`）のとき、利用者の直接のリクエスト
+由来でない（タスクか祖先にラベル `request` が無い）タスクの新しい dispatch を保留し、`next` は
+`WAIT usage_throttled`
+を返す。利用者のリクエストは決してスロットルしない。読み取りが無い・不正・古い（15 分超）ときは
+`unknown` で、スロットルも dispatch の停止もせず、`next` が `usage: unknown (...)` を表示する。
+
 ## ランタイムポート
 
 `src/runtime/port.ts` が、コアがランタイムについて知る唯一のものである。操作は `create`、`send`、
 `state`、`resume`、`stop`、`notify`。結果は閉じた集合（`delivered | busy_timeout | dialog | gone`）、
 状態も同様（`absent | starting | idle | working | dialog | exited | unknown`）。`src/core`、
-`src/store`、`src/log`、`src/cli` は具体的なアダプターを import しない。
+`src/store`、`src/log`、`src/cli` は具体的なアダプターを import しない（組み立て用の
+`src/cli/runtime_default.ts` だけが例外）。
 
 - `send.ts`: 全アダプター共通の送信プロトコル。`state` が 2 回続けて `idle` のときだけ送り、
   セッションがビジー or `unknown` の間は待ち時間を増やしながら再試行し（2 秒、5 秒、15 秒）、
