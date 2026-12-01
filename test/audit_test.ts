@@ -237,8 +237,6 @@ Deno.test("classifier: a write behind a wrapper or an interpreter is classified 
     [`/bin/zsh -lc "gh pr merge 1"`, ["gh pr merge"]],
     [`bash -c "bash -c 'git push'"`, ["git push"]],
     [`eval "bd close t-1"`, ["bd close"]],
-    ["bd list | xargs -n1 bd close", ["bd close"]],
-    ["echo t-1 | xargs -I{} bd close {}", ["bd close"]],
     ["timeout 60 gh pr merge 3", ["gh pr merge"]],
     ["timeout -s KILL 5 git push", ["git push"]],
     ["env -u FOO git push", ["git push"]],
@@ -287,6 +285,10 @@ Deno.test("classifier: what it cannot read is unclassified, never read_only", ()
       `echo "unterminated`,
       "echo $(git push",
       "env -S 'git push'",
+      "bd list | xargs -n1 bd close",
+      "echo t-1 | xargs -I{} bd close {}",
+      "xargs rm",
+      "xargs bash -c 'x'",
     ]
   ) {
     assert(unclassified(c) > 0, c);
@@ -304,11 +306,27 @@ Deno.test("audit: a write behind a structure, wrapper or substitution is flagged
       "for x in a; do bd close $x; done",
       "bash -c 'git push origin x'",
       "ID=$(bd create 'x')",
-      "bd list | xargs bd close",
     ]
   ) {
     assertEquals(auditCommand(tu(20, c), actions).offTable.length, 1, c);
   }
+  // xargs is not a transparent wrapper (fix15): the payload gets extra arguments and may run
+  // many times, so even a printed line is never consumed through it; it is unclassified.
+  const viaXargs = auditCommand(
+    tu(20, "echo t-1 | xargs bd close"),
+    [act("a-2", 10, ["bd close t-1"])],
+  );
+  assertEquals(
+    [viaXargs.consumed.length, viaXargs.matched, viaXargs.offTable.length, viaXargs.unclassified],
+    [0, 0, 0, 1],
+  );
+  // a read-only payload stays read-only
+  const xr = analyzeCommand("find . -name x | xargs -0 -n1 echo");
+  assert(xr.every((s) => s.cls.kind !== "state_changing" && s.cls.kind !== "unclassified"));
+  assertEquals(
+    analyzeCommand("ls | xargs grep foo").map((s) => s.cls.kind).includes("unclassified"),
+    false,
+  );
   // and the printed line still matches when it runs inside the same constructs
   const ran = "for i in 1; do baton task start t-1 --session w1 --state-dir /s; done";
   assertEquals(auditCommand(tu(20, ran), actions).offTable.length, 0);
@@ -720,6 +738,43 @@ Deno.test("runAudit: a replayed transcript (cursor lost after the records were a
     assertEquals(recs.filter((x) => x.type === "tool_audited").length, 2);
   } finally {
     await r.clean();
+  }
+});
+
+Deno.test("runAudit: a completion marker without its evidence does not hide the command on replay (fix15)", async () => {
+  for (const mode of ["old-order", "evidence-lost"] as const) {
+    const r = await auditRig();
+    try {
+      await Deno.writeTextFile(
+        r.transcript,
+        [bashId("tu-1", 5, "git push origin x")].join("\n") + "\n",
+      );
+      const a = await runAudit(r.deps());
+      assertEquals(a.newOffTable, 1);
+      const lines = (await Deno.readTextFile(r.store.logPath)).split("\n").filter((l) => l !== "");
+      const recs = lines.map((l) => JSON.parse(l));
+      const marker = recs.findIndex((x) => x.type === "tool_audited");
+      const evidence = recs.findIndex((x) => x.type === "offtable");
+      assert(evidence >= 0 && marker > evidence, "the marker is written after its evidence");
+      // a torn append: the marker survived, the evidence did not
+      const kept = lines.filter((_, i) => i !== evidence);
+      if (mode === "old-order") {
+        const m = JSON.parse(kept[marker - 1]);
+        delete m.evidence; // an older marker carried no evidence list...
+        m.key = m.key.replace(/^tu2:/, "tu:"); // ...and had this key
+        kept[marker - 1] = JSON.stringify(m);
+      }
+      await Deno.writeTextFile(r.store.logPath, kept.join("\n") + "\n");
+      await Deno.remove(r.store.cursorPath);
+      const b = await runAudit(r.deps());
+      assertEquals(b.newOffTable, 1, `${mode}: the unauthorized command is flagged again`);
+      assertEquals((await r.store.records()).filter((x) => x.type === "offtable").length, 1);
+      // once complete, the marker is trusted: a further replay flags nothing
+      await Deno.remove(r.store.cursorPath);
+      assertEquals((await runAudit(r.deps())).newOffTable, 0, mode);
+    } finally {
+      await r.clean();
+    }
   }
 });
 

@@ -629,25 +629,6 @@ const WRAPPERS: Record<string, WrapperSpec> = {
   env: { value: new Set(["-u", "-C", "--unset", "--chdir"]) },
   timeout: { value: new Set(["-s", "-k", "--signal", "--kill-after"]), positional: 1 },
   stdbuf: { value: new Set(["-i", "-o", "-e", "--input", "--output", "--error"]) },
-  xargs: {
-    value: new Set([
-      "-n",
-      "-I",
-      "-L",
-      "-P",
-      "-d",
-      "-E",
-      "-s",
-      "-a",
-      "--max-args",
-      "--max-lines",
-      "--max-procs",
-      "--delimiter",
-      "--eof",
-      "--max-chars",
-      "--arg-file",
-    ]),
-  },
   watch: { value: new Set(["-n", "--interval"]) },
 };
 

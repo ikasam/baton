@@ -414,6 +414,24 @@ function expand(raw: Tok[], depth: number): Segment[] {
   );
 }
 
+const XARGS_VALUE: ReadonlySet<string> = new Set([
+  "-n",
+  "-I",
+  "-L",
+  "-P",
+  "-d",
+  "-E",
+  "-s",
+  "-a",
+  "--max-args",
+  "--max-lines",
+  "--max-procs",
+  "--delimiter",
+  "--eof",
+  "--max-chars",
+  "--arg-file",
+]);
+
 function expandCore(raw: Tok[], depth: number): Segment[] {
   const noRedir = dropRedirections(raw);
   const p = peel(noRedir.map((t) => t.text));
@@ -431,6 +449,30 @@ function expandCore(raw: Tok[], depth: number): Segment[] {
   }
   if (prog === "eval") {
     return words.length > 1 ? inner(payloadText(toks.slice(1)), depth + 1) : [];
+  }
+  if (prog === "xargs") {
+    // Not a transparent wrapper: the payload gets extra arguments from stdin and may run
+    // several times, so a printed line never equals what runs. Only a read-only payload passes.
+    let i = 1;
+    while (i < words.length) {
+      const x = words[i];
+      if (x === "--") {
+        i++;
+        break;
+      }
+      if (!x.startsWith("-") || x === "-") break;
+      i += XARGS_VALUE.has(x) ? 2 : 1;
+    }
+    const payload = words.slice(i);
+    if (payload.length === 0) return [];
+    if (/[$`]/.test(payload[0])) return [opaque("xargs")];
+    const base = payload[0].split("/").pop() ?? "";
+    if (OPAQUE.has(base) || SHELLS.has(base) || base === "eval" || base === "xargs") {
+      return [opaque("xargs")];
+    }
+    const cls = classifyWords(payload);
+    if (cls.kind !== "read_only") return [opaque("xargs")];
+    return [{ words: payload, normalized: normalizeWords(payload), cls }];
   }
   const out: Segment[] = [];
   if (prog === "find") {

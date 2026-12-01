@@ -51,6 +51,12 @@ export type AuditRecord =
     session: string;
     id_hash: string;
     at: string;
+    /**
+     * Keys of the evidence records (offtable / command_match) of this occurrence. The marker is
+     * written after them and is trusted only when every one of them is in the log; a marker
+     * without this list (older order) is never trusted.
+     */
+    evidence?: string[];
   }
   | {
     /** A queued prompt that was counted (matched to `delivery`, or human); hash only. */
@@ -413,8 +419,13 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
   }
 
   const seenTools = new Set<string>();
+  const priorKeys = new Set(prior.map((r) => r.key));
   for (const r of prior) {
-    if (r.type === "tool_audited") seenTools.add(`${r.session}|${r.id_hash}`);
+    // Trusted only with complete evidence; otherwise the occurrence is audited again.
+    if (
+      r.type === "tool_audited" && Array.isArray(r.evidence) &&
+      r.evidence.every((k) => priorKeys.has(k))
+    ) seenTools.add(`${r.session}|${r.id_hash}`);
   }
   const consumedQueued = new Set<string>();
   for (const r of prior) if (r.type === "queued_copy") consumedQueued.add(r.queued);
@@ -449,26 +460,23 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     for (const tu of r.toolUses) {
       // Replay safety: an occurrence audited before (crash between append and cursor save, or a
       // shortened file read again) is skipped before it can consume an allowance or be classified.
+      let idHash: string | undefined;
       if (tu.id !== undefined && tu.command !== undefined) {
-        const idHash = await textHash(`tool_use:${tu.id}`);
+        idHash = await textHash(`tool_use:${tu.id}`);
         const sk = `${s.id}|${idHash}`;
         if (seenTools.has(sk)) continue;
         seenTools.add(sk);
-        records.push({
-          type: "tool_audited",
-          key: `tu:${s.id}:${idHash}`,
-          session: s.id,
-          id_hash: idHash,
-          at: tu.at,
-        });
       }
       const c = auditCommand(tu, mine, { ...deps.match, used });
       matched += c.matched;
       unclassified += c.unclassified;
+      const evidence: string[] = [];
       for (const m of c.consumed) {
+        const key = keyOf("cm", tu.at, await textHash(`${m.action}|${m.line}`));
+        evidence.push(key);
         records.push({
           type: "command_match",
-          key: keyOf("cm", tu.at, await textHash(`${m.action}|${m.line}`)),
+          key,
           session: s.id,
           action: m.action,
           line_hash: await textHash(m.line),
@@ -478,15 +486,28 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       for (const o of c.offTable) {
         n++;
         const command = await textHash(o.normalized);
+        const key = keyOf("off", tu.at, command);
+        evidence.push(key);
         records.push({
           type: "offtable",
-          key: keyOf("off", tu.at, command),
+          key,
           session: s.id,
           at: tu.at,
           category: o.category,
           program: o.program,
           sub: o.sub,
           command,
+        });
+      }
+      // The completion marker goes last, after all of the occurrence's evidence.
+      if (idHash !== undefined) {
+        records.push({
+          type: "tool_audited",
+          key: `tu2:${s.id}:${idHash}`,
+          session: s.id,
+          id_hash: idHash,
+          at: tu.at,
+          evidence,
         });
       }
     }

@@ -423,9 +423,21 @@ function curlVerdict(args: string[]): CommandKind {
 
 function denoVerdict(args: string[]): CommandKind {
   const sub = args.find((a) => !a.startsWith("-"));
-  if (sub === "check" || sub === "test" || sub === "lint") return "read_only";
+  if (sub === undefined) {
+    return args.length === 1 && (args[0] === "--version" || args[0] === "-V")
+      ? "read_only"
+      : "unclassified";
+  }
+  if (sub === "check" || sub === "lint" || sub === "info" || sub === "doc") return "read_only";
   if (sub === "fmt") return args.includes("--check") ? "read_only" : "state_changing";
-  return "unclassified"; // run, eval, task, install, compile, repl...
+  // test, run, task, eval, bench... execute code under the permissions given.
+  if (
+    args.some((a) =>
+      a === "-A" || a === "--allow-all" || /^--allow-(write|run)(=|$)/.test(a) ||
+      /^-[A-Za-z]*A/.test(a) && !a.startsWith("--")
+    )
+  ) return "state_changing";
+  return "unclassified"; // test, run, eval, task, bench, install, compile, repl...
 }
 
 export function classifyProgram(prog: string, words: string[]): CommandKind {
