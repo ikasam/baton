@@ -21,7 +21,13 @@ import { readLifecycleStop } from "../log/lifecycle.ts";
 import { defaultStateDir, SessionRegistry } from "../log/sessions.ts";
 import { BeadsStore } from "../store/beads.ts";
 import type { TaskStore } from "../store/port.ts";
-import { AuditStore, firstActivityAfter, runAudit } from "../audit/audit.ts";
+import {
+  type AuditDeps,
+  AuditStore,
+  type AuditSummary,
+  firstActivityAfter,
+  runAudit,
+} from "../audit/audit.ts";
 import { transcriptPathFor } from "../audit/transcript.ts";
 import { FileTickState } from "../tick/state.ts";
 import { openActionHolds } from "../tick/premise.ts";
@@ -40,6 +46,8 @@ export interface CliContext {
   makeNotifier?(): Notifier;
   /** Reads a file the agent wrote (`--file`, `--supplied`); defaults to the filesystem. */
   readFile?(path: string): Promise<string>;
+  /** The audit runner (tick, audit and the orchestrator's `next` refresh); defaults to `runAudit`. */
+  runAudit?(deps: AuditDeps): Promise<AuditSummary>;
 }
 
 export function realContext(): CliContext {
@@ -180,7 +188,7 @@ async function auditDeps(ctx: CliContext, dirs: Dirs, claude: string | undefined
 }
 
 async function cmdAudit(ctx: CliContext, dirs: Dirs, claude: string | undefined): Promise<number> {
-  ctx.out(JSON.stringify(await runAudit(await auditDeps(ctx, dirs, claude))));
+  ctx.out(JSON.stringify(await (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude))));
   return 0;
 }
 
@@ -206,7 +214,7 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
       const p = paths.get(session);
       return p ? firstActivityAfter(p, since) : Promise.resolve(null);
     },
-    audit: async () => runAudit(await auditDeps(ctx, dirs, claude)),
+    audit: async () => (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude)),
   });
   ctx.out(JSON.stringify(result));
   return 0;
@@ -378,6 +386,23 @@ async function cmdNext(
       if (e.type === "receive_class") referenced.add(e.turn);
     }
     // Turns are read even with a stop active: RECEIVE comes before the stop (spec §3.3).
+    // The cached audit may predate the newest human turn: refresh it first. A failed refresh is
+    // not fatal: warn, record, and decide on the cached evidence.
+    try {
+      await (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      ctx.err(`WARNING: audit refresh failed (${msg}); using the cached audit evidence`);
+      try {
+        await log.exec({
+          id: null,
+          session,
+          command: "audit_refresh",
+          ok: false,
+          detail: msg,
+        });
+      } catch { /* recording must not break `next` */ }
+    }
     const turns = (await new AuditStore(dirs.stateDir).records()).flatMap((r) =>
       r.type === "human_turn" ? [{ id: r.key, session: r.session, at: r.at }] : []
     );

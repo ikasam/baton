@@ -70,7 +70,8 @@ interface Series {
   /** Remaining attributes, so two models or sources of one session are separate series. */
   key: string;
   delta: number;
-  cumulative?: { at: bigint; value: number };
+  /** Latest cumulative point per interval (keyed by start time). */
+  cumulative: Map<string, { at: bigint; value: number }>;
 }
 
 /** Parse the lines of an OTLP-JSON metrics file. Pure. */
@@ -133,13 +134,22 @@ export function parseTelemetry(text: string): Telemetry {
               .sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${k}=${x}`).join("|");
             const key = `${session}\0${kind}\0${type ?? ""}\0${rest}`;
             let s = series.get(key);
-            if (!s) series.set(key, s = { session, metric: kind, type, key, delta: 0 });
+            if (!s) {
+              series.set(
+                key,
+                s = { session, metric: kind, type, key, delta: 0, cumulative: new Map() },
+              );
+            }
             if (cumulative) {
               let at = 0n;
               try {
                 at = BigInt(String(p.timeUnixNano ?? 0));
               } catch { /* keep 0 */ }
-              if (!s.cumulative || at >= s.cumulative.at) s.cumulative = { at, value: v };
+              // A counter reset starts a new interval (new start time): its value ADDS to the
+              // earlier intervals; within one interval the latest cumulative value replaces.
+              const start = String(p.startTimeUnixNano ?? "");
+              const prev = s.cumulative.get(start);
+              if (!prev || at >= prev.at) s.cumulative.set(start, { at, value: v });
             } else {
               s.delta += v;
             }
@@ -162,7 +172,8 @@ export function parseTelemetry(text: string): Telemetry {
       };
       sessions.set(s.session, u);
     }
-    const value = s.delta + (s.cumulative?.value ?? 0);
+    let value = s.delta;
+    for (const c of s.cumulative.values()) value += c.value;
     if (s.metric === "cost") {
       u.costUsd += value;
       u.costObserved = true;
