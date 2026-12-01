@@ -1,0 +1,238 @@
+// `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]` (spec §3.3 DISPATCH):
+// the line the DISPATCH action prints. Validate, then (a) create the worker session, (b) write
+// the `handoff` through the store, (c) record L6 and L1, (d) notify the worker (best-effort).
+// All I/O arrives through `RunDispatchDeps`; the CLI wires them.
+
+import { textHash } from "../audit/hash.ts";
+import type { SessionRecord } from "../log/sessions.ts";
+import type { RuntimeAdapter } from "../runtime/port.ts";
+import type { TaskStore } from "../store/port.ts";
+import { epicOf, ineligibleReason, validId } from "./decide.ts";
+import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
+import { dispatchCommand, epicDetail, readDispatchTask } from "./view.ts";
+import type { StopReason } from "../core/actions.ts";
+
+export interface RunDispatchDeps extends NotifyDeps {
+  stateDir: string;
+  beadsDir: string;
+  registry: {
+    get(id: string): Promise<SessionRecord | null>;
+    upsert(rec: SessionRecord): Promise<void>;
+  };
+  makeStore(session: string): TaskStore;
+  readStop(): Promise<StopReason | undefined>;
+  runtime: RuntimeAdapter | undefined;
+  writeFile(path: string, text: string): Promise<void>;
+  /** The orchestrator's DISPATCH action this call executes, if one is open (marked started). */
+  underAction?: { id: string; started: boolean };
+}
+
+export interface RunDispatchArgs {
+  task: string;
+  to: string;
+  create?: boolean;
+  model?: string;
+  cwd?: string;
+  /** The text of the bootstrap prompt of a new session (the exact `baton next` line). */
+  bootstrap: string;
+}
+
+export interface RunDispatchResult {
+  code: number;
+  out: string[];
+  err: string[];
+}
+
+const msg = (e: unknown) => e instanceof Error ? e.message : String(e);
+
+/** Names that are never worker sessions (the user and the orchestrator). */
+const RESERVED_SESSIONS: ReadonlySet<string> = new Set(["user", "orchestrator", "orch"]);
+
+export async function runDispatch(
+  deps: RunDispatchDeps,
+  a: RunDispatchArgs,
+): Promise<RunDispatchResult> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const fail = (m: string): RunDispatchResult => {
+    err.push(`baton: ${m}`);
+    return { code: 1, out, err };
+  };
+
+  // Ids reach a shell line and the store: a strict pattern, and never a name that is not a worker.
+  if (!validId(a.task)) {
+    return fail("dispatch: the task id may contain only letters, digits, '.', '_' and '-'");
+  }
+  if (!validId(a.to)) {
+    return fail("dispatch: the session name may contain only letters, digits, '.', '_' and '-'");
+  }
+  if (RESERVED_SESSIONS.has(a.to.toLowerCase())) {
+    return fail(`dispatch: ${a.to} is a reserved name, not a worker session`);
+  }
+
+  const store = deps.makeStore(a.to);
+  if (!store.getDispatchTask) return fail("dispatch: this task store cannot read dispatch tasks");
+  const info = await readDispatchTask(store, a.task);
+  if (!info) return fail(`dispatch: task ${a.task} not found`);
+
+  // Idempotent retry: a task already handed to that session is a no-op success.
+  if (info.assignee === a.to && info.status !== "Closed" && info.status !== "Open") {
+    out.push(`ok: ${a.task} is already handed to ${a.to}; nothing to do`);
+    return { code: 0, out, err };
+  }
+  const why = ineligibleReason(info);
+  if (why) {
+    return fail(
+      `dispatch: ${a.task} is not an unassigned open dispatch-queue task (${why}); nothing written`,
+    );
+  }
+  if (a.create) {
+    if (!a.model || !a.cwd) return fail("dispatch: --create needs --model and --cwd");
+    if (!deps.runtime) {
+      return fail("dispatch: this build has no runtime adapter to create a session");
+    }
+  }
+  // The target, in BOTH modes (the adapter's create is idempotent per id and would hand back a
+  // live session as is): a registered worker, idle, with no active task. Only an id that L6 does
+  // not know may be created.
+  const rec = await deps.registry.get(a.to);
+  if (rec) {
+    if (rec.role !== "worker") return fail(`dispatch: ${a.to} is not a worker session`);
+    if (rec.state === "stopped" || rec.state === "retired" || rec.state === "retiring") {
+      return fail(`dispatch: worker session ${a.to} is ${rec.state}`);
+    }
+    if (!deps.runtime) {
+      return fail(`dispatch: cannot check that ${a.to} is idle (no runtime adapter)`);
+    }
+    let rt: string;
+    try {
+      rt = await deps.runtime.state(rec.handle);
+    } catch (e) {
+      return fail(`dispatch: the state of ${a.to} could not be read (${msg(e)}); nothing written`);
+    }
+    if (rt !== "idle") return fail(`dispatch: worker session ${a.to} is ${rt}, not idle`);
+    let active: number;
+    try {
+      active = (await store.listSessionTasks()).length;
+    } catch (e) {
+      return fail(`dispatch: the tasks of ${a.to} could not be read (${msg(e)}); nothing written`);
+    }
+    if (active > 0) {
+      return fail(`dispatch: worker session ${a.to} already has ${active} active task(s)`);
+    }
+  } else if (!a.create) {
+    return fail(`dispatch: ${a.to} is not a registered worker session`);
+  }
+
+  // (a) create the worker session. A failure here leaves nothing written.
+  let created = false;
+  if (a.create) {
+    const promptFile = `${deps.stateDir}/prompts/${a.to}.txt`;
+    try {
+      await deps.writeFile(promptFile, a.bootstrap + "\n");
+      const r = await deps.runtime!.create({
+        id: a.to,
+        cwd: a.cwd!,
+        env: { BATON_HOME: deps.stateDir, BATON_BEADS_DIR: deps.beadsDir },
+        model: a.model!,
+        agent_definition: "",
+        role: "worker",
+        promptFile,
+      });
+      created = true;
+      if (r.prompt !== "delivered") {
+        // The worker never saw its session name and dirs (they exist only in this prompt, later
+        // notifies are the bare "run baton next"). Do NOT hand it the task: keep the session
+        // registered, mark it `planned` (prompt pending, not free for a plain reuse), print the
+        // failure and leave the task unassigned. Re-running this same line, once the session is
+        // idle, re-delivers the pending prompt (the adapter's create is idempotent) and hands off.
+        try {
+          const cur = await deps.registry.get(a.to);
+          if (cur) await deps.registry.upsert({ ...cur, role: "worker", state: "planned" });
+        } catch { /* the failure below is what the caller needs */ }
+        await logExec(deps, a, false, `bootstrap prompt not delivered (${r.prompt})`);
+        return fail(
+          `dispatch: the bootstrap prompt of ${a.to} was not delivered (${r.prompt}); the task ` +
+            `${a.task} stays unassigned and the session stays registered; re-run the same ` +
+            `line when ${a.to} is idle to deliver it and hand the task over`,
+        );
+      }
+      // The bootstrap prompt is a baton-delivered text: record it so the audit does not read
+      // it as a human turn.
+      await deps.log.delivery({
+        id: deps.newId(),
+        session: a.to,
+        channel: "dispatch",
+        text_hash: await textHash(a.bootstrap),
+        delivered_at: deps.clock().toISOString(),
+      });
+    } catch (e) {
+      await logExec(deps, a, false, `create failed: ${msg(e)}`);
+      return fail(`dispatch: creating session ${a.to} failed: ${msg(e)}; nothing else changed`);
+    }
+  }
+
+  // (b) the guarded handoff write.
+  let outcome;
+  try {
+    outcome = await store.apply(a.task, {
+      name: "handoff",
+      params: { actor: "Orch", to: "AgentA" },
+    });
+  } catch (e) {
+    outcome = { ok: false as const, reason: msg(e) };
+  }
+  if (!outcome.ok) {
+    await logExec(deps, a, false, `handoff refused: ${outcome.reason}`);
+    return fail(
+      `dispatch: handoff of ${a.task} to ${a.to} refused: ${outcome.reason}` +
+        (created
+          ? `; the session ${a.to} stays registered and idle (no task was handed to it)`
+          : ""),
+    );
+  }
+
+  // (c) L6 and L1.
+  const epic = epicOf(info);
+  try {
+    const rec = await deps.registry.get(a.to);
+    if (rec) await deps.registry.upsert({ ...rec, role: "worker", state: "working" });
+  } catch (e) {
+    err.push(`baton: warning: L6 update for ${a.to} failed: ${msg(e)}`);
+  }
+  await deps.log.exec({
+    id: deps.underAction?.id ?? null,
+    session: a.to,
+    command: dispatchCommand(a.task, a.to),
+    ok: true,
+    detail: epic ? epicDetail(epic) : undefined,
+  });
+  out.push(`ok: ${a.task} is now ${outcome.view.state.status}, held by ${a.to}`);
+
+  // (d) notify, best-effort: a failed notify is logged and left for the next tick.
+  try {
+    const rec = await deps.registry.get(a.to);
+    if (!rec) {
+      out.push(`notify: ${a.to} is not registered; nothing sent`);
+    } else {
+      const d = await workerDecision(deps, a.to);
+      const r = await notifySession(deps, rec, d);
+      out.push(`notify ${a.to}: ${r.outcome}${"detail" in r ? ` (${r.detail})` : ""}`);
+    }
+  } catch (e) {
+    out.push(`notify ${a.to}: failed (${msg(e)}); left for the next tick`);
+  }
+  return { code: 0, out, err };
+}
+
+async function logExec(deps: RunDispatchDeps, a: RunDispatchArgs, ok: boolean, detail: string) {
+  try {
+    await deps.log.exec({
+      id: deps.underAction?.id ?? null,
+      session: a.to,
+      command: dispatchCommand(a.task, a.to),
+      ok,
+      detail,
+    });
+  } catch { /* the failure itself is reported to the caller */ }
+}

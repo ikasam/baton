@@ -4,6 +4,8 @@
 import type { Action, StopReason } from "./actions.ts";
 import type { TaskState } from "./task.ts";
 import { decideReceive, type ReceiveView } from "../request/receive.ts";
+import { decideDispatch } from "../dispatch/decide.ts";
+import type { DispatchView } from "../dispatch/types.ts";
 
 /** One task of the session, as the store reads it. */
 export interface TaskView {
@@ -27,17 +29,19 @@ export interface WorkerView {
 
 export type Role = "worker";
 
-/** What the orchestrator role sees in this build: only the RECEIVE hook point (child 4). */
+/** What the orchestrator role sees in this build: RECEIVE (child 4) and DISPATCH (child 5). */
 export interface OrchestratorView {
   receive: ReceiveView;
   /** Active lifecycle stop record kind, if any (step 0). */
   lifecycleStop?: StopReason;
+  /** The dispatch queue, workers, usage and policy; absent = nothing to dispatch. */
+  dispatch?: DispatchView;
 }
 
 /**
  * Orchestrator order, as far as this build goes: RECEIVE for the first human turn that no action
- * references (spec §3.3 hook point, before the stop); then the lifecycle stop; otherwise WAIT.
- * TODO(child 5): dispatch, throttling and the rest of the orchestrator's CAN actions go between.
+ * references (spec §3.3 hook point, before the stop); then the lifecycle stop; then DISPATCH
+ * (or the WAIT that says why work is held back); otherwise WAIT.
  */
 export function decideOrchestrator(view: OrchestratorView): Action {
   // Orchestrator only: RECEIVE precedes the stop (spec §3.3 hook point), or the user's `return`
@@ -47,6 +51,8 @@ export function decideOrchestrator(view: OrchestratorView): Action {
   if (view.lifecycleStop) {
     return { kind: "STOP", reason: view.lifecycleStop, commands: [], accepts: ["none"] };
   }
+  const dispatch = view.dispatch ? decideDispatch(view.dispatch) : null;
+  if (dispatch) return dispatch;
   return { kind: "WAIT", source: "none", commands: [], accepts: ["none"] };
 }
 

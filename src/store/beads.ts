@@ -6,8 +6,9 @@
 
 import { applyTask, type TaskAction, violatedInvariants } from "../core/task.ts";
 
-/** Transitions this store writes (the worker's one-task flow). */
-const WRITABLE: ReadonlySet<string> = new Set(["start", "unblock", "block", "close"]);
+/** Transitions this store writes: the worker's one-task flow and the orchestrator's `handoff`. */
+const WRITABLE: ReadonlySet<string> = new Set(["start", "unblock", "block", "close", "handoff"]);
+import type { AncestorInfo, DispatchTask, Holder } from "../dispatch/types.ts";
 import {
   type ApplyOptions,
   type ApplyOutcome,
@@ -167,6 +168,69 @@ export class BeadsStore implements TaskStore {
     return issue ? this.#view(issue) : null;
   }
 
+  #holder(assignee: string): Holder {
+    if (!assignee) return "none";
+    if (assignee === this.#id.user) return "user";
+    if (assignee === this.#id.orchestrator) return "orchestrator";
+    return "worker";
+  }
+
+  /** The ancestors of `issue`, parent first; a cycle or a depth over 16 ends the chain. */
+  async #chain(issue: BeadsIssue, known: Map<string, BeadsIssue>): Promise<AncestorInfo[]> {
+    const out: AncestorInfo[] = [];
+    const seen = new Set([issue.id]);
+    let parent = issue.parent;
+    while (parent && !seen.has(parent) && out.length < 16) {
+      seen.add(parent);
+      let p = known.get(parent) ?? null;
+      if (!p) {
+        p = await this.#showOne(parent);
+        if (p) known.set(parent, p);
+      }
+      if (!p) break;
+      out.push({
+        id: p.id,
+        type: p.type,
+        status: toTaskState(p, this.#id).status,
+        holder: this.#holder(p.assignee),
+        assignee: p.assignee,
+        labels: p.labels,
+      });
+      parent = p.parent;
+    }
+    return out;
+  }
+
+  async #dispatchTask(issue: BeadsIssue, known: Map<string, BeadsIssue>): Promise<DispatchTask> {
+    return {
+      id: issue.id,
+      title: issue.title,
+      type: issue.type,
+      status: toTaskState(issue, this.#id).status,
+      holder: this.#holder(issue.assignee),
+      assignee: issue.assignee,
+      labels: issue.labels,
+      openBlockers: openBlockers(issue),
+      chain: await this.#chain(issue, known),
+    };
+  }
+
+  async listUnassignedOpen(): Promise<DispatchTask[]> {
+    const ids = parseListIds(await this.#bdOk(["list", "--status", "open", "--limit", "0"]));
+    const issues = await this.#showAll(ids);
+    const known = new Map(issues.map((i) => [i.id, i]));
+    const out: DispatchTask[] = [];
+    for (const i of issues) {
+      if (i.status === "open" && i.assignee === "") out.push(await this.#dispatchTask(i, known));
+    }
+    return out;
+  }
+
+  async getDispatchTask(id: string): Promise<DispatchTask | null> {
+    const issue = await this.#showOne(id);
+    return issue ? await this.#dispatchTask(issue, new Map([[issue.id, issue]])) : null;
+  }
+
   async apply(id: string, action: TaskAction, opts: ApplyOptions = {}): Promise<ApplyOutcome> {
     const issue = await this.#showOne(id);
     if (!issue) return { ok: false, reason: `task ${id} not found` };
@@ -178,11 +242,16 @@ export class BeadsStore implements TaskStore {
         reason: "blockers_close is derived from the blocker's status, not written",
       };
     }
-    // Only the transitions the worker flow needs are written; the others have side effects
-    // beads does not model yet (ask_user's confirmation task) or need identities this port
-    // cannot name (release, takeback, handoff).
+    // Only the transitions the worker flow and the dispatch need are written; the others have
+    // side effects beads does not model yet (ask_user's confirmation task) or need identities
+    // this port cannot name (release, takeback).
     if (!WRITABLE.has(action.name)) {
       return { ok: false, reason: `${action.name} is not implemented in the beads store yet` };
+    }
+    // handoff names the receiving worker: only the acting session (AgentA) has a name here, so
+    // the store for a dispatch is built for the target worker.
+    if (action.name === "handoff" && action.params.to !== "AgentA") {
+      return { ok: false, reason: "handoff: the target must be the acting session (AgentA)" };
     }
     // A task another tool left inconsistent is never written to: refuse, read-only.
     const already = violatedInvariants(cur);
