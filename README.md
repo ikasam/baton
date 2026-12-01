@@ -33,7 +33,9 @@ write access to it); without them they skip with a message. They never touch the
 - `src/core/` action kinds, `decide()`, the task transition function
 - `src/store/` task store port and the beads implementation
 - `src/log/` action log (L1), session record (L6)
-- `src/cli/` the `baton` entry point (`next`, `done`, `task start|unblock`)
+- `src/cli/` the `baton` entry point (`next`, `done`, `task start|unblock`, `tick`, `audit`,
+  `report`)
+- `src/request/` request lifecycle, store and RECEIVE; `src/telemetry/` L7 reader; `src/report/`
 - `src/runtime/` runtime adapter port, the send protocol, resume spec; `herdr/` is the first adapter
 - `spec/` formal models and replay-conformance fixtures; `test/`; `docs/design/`
 
@@ -56,6 +58,38 @@ computations of R3, R6, R10, R13, R14 and R15; missing records give `unknown`, n
 
 **Threat model.** The audit detects mistakes in ordinary agent work. It does not resist an agent
 that deliberately evades it, and it must not be relied on as a security boundary.
+
+## Requests, RECEIVE and report
+
+A request (spec 3.2) is a beads task labeled `request`, created only by the `RECEIVE` action. Its
+original acceptance criteria and due date are fixed metadata (`request_criteria`, `request_due`):
+the store refuses any later write to them, also on `rejected -> planned`, and a request that
+`RECEIVE` did not create reads as invalid and is never written. Its state is `request_state`, moved
+only by `applyRequest` (`src/request/request.ts`, a 1:1 port of `spec/request.fsl`, checked against
+`fslc conformance` vectors in `spec/results/request-conformance-d12.json.gz`; regenerate with
+`deno task conformance:gen spec/request.fsl 12`).
+
+`baton next --as orchestrator --session <name>` issues `RECEIVE` for the first human turn (from
+`audit.jsonl`) that no action references, once per turn, also while an `away` / `day_end` stop is
+active (for the orchestrator `RECEIVE` precedes the stop, so the user's `return` can be received;
+the worker order is unchanged). The agent classifies the turn and reports
+`baton done <id> --result <token>`: `new_request --file <json with criteria and due>` creates the
+request; `away` / `day_end` write the lifecycle record and `return` releases `away`; `answer:<gate>`
+/ `comment:<task>` only record a reference; `other` is recorded (`receive_other`) and listed as a
+`PENDING ASK` line in every orchestrator `next` until a later reference or
+`baton other-handled
+<turn> --session <name>` resolves it (the gate template and the rule store /
+Jev steps arrive with child 6). `due` must be RFC 3339 with an explicit zone. Every token is
+recorded in L1 (`receive_class`).
+
+`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]` prints
+R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge: it
+prints values and evidence, the evaluator decides. Anything unobserved or not supplied is `unknown`
+(never a pass): invalid `--supplied` values, request tasks that were not read, a store that
+disagrees with the L1 `RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is
+`n/a` only while `<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}`
+(absent file: `unknown`). `--telemetry` reads the file a local OpenTelemetry collector wrote (L7;
+example configuration in `src/telemetry/otelcol.example.yaml`; no collector is started by baton).
 
 ## Runtime port
 

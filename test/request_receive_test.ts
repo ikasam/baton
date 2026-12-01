@@ -1,0 +1,178 @@
+// RECEIVE: which turn gets one, what each token does (no bd needed: new_request is covered by
+// the store tests against a scratch DB).
+
+import { assert, assertEquals } from "./deps.ts";
+import { acceptsResult } from "../src/core/actions.ts";
+import { decideOrchestrator } from "../src/core/decide.ts";
+import { ActionLog } from "../src/log/actions.ts";
+import { handleReceiveDone } from "../src/request/done.ts";
+import {
+  decideReceive,
+  type HumanTurn,
+  parseNewRequestFile,
+  parseReceiveToken,
+} from "../src/request/receive.ts";
+import { tempDir } from "./scratch_db.ts";
+import { readLifecycleStop } from "../src/log/lifecycle.ts";
+
+const turn = (id: string, at: string, session = "o1"): HumanTurn => ({ id, session, at });
+
+Deno.test("an unreferenced human turn issues RECEIVE once; a referenced one does not", () => {
+  const turns = [turn("t2", "2026-01-01T00:02:00Z"), turn("t1", "2026-01-01T00:01:00Z")];
+  const first = decideReceive({ session: "o1", turns, referenced: new Set() });
+  assertEquals(first?.kind === "RECEIVE" && first.target, "t1"); // the earliest first
+  const second = decideReceive({ session: "o1", turns, referenced: new Set(["t1"]) });
+  assertEquals(second?.kind === "RECEIVE" && second.target, "t2");
+  assertEquals(decideReceive({ session: "o1", turns, referenced: new Set(["t1", "t2"]) }), null);
+  // another session's turn is not this session's to receive
+  assertEquals(decideReceive({ session: "o2", turns, referenced: new Set() }), null);
+});
+
+Deno.test("orchestrator: RECEIVE before the stop, then the stop, else WAIT", () => {
+  const receive = {
+    session: "o1",
+    turns: [turn("t1", "2026-01-01T00:01:00Z")],
+    referenced: new Set<string>(),
+  };
+  assertEquals(decideOrchestrator({ receive }).kind, "RECEIVE");
+  // an unreferenced turn is received even while away/day_end is active
+  assertEquals(decideOrchestrator({ receive, lifecycleStop: "away" }).kind, "RECEIVE");
+  const stop = decideOrchestrator({
+    receive: { ...receive, referenced: new Set(["t1"]) },
+    lifecycleStop: "away",
+  });
+  assertEquals(stop.kind === "STOP" && stop.reason, "away");
+  assertEquals(
+    decideOrchestrator({ receive: { ...receive, referenced: new Set(["t1"]) } }).kind,
+    "WAIT",
+  );
+});
+
+Deno.test("RECEIVE result tokens: the closed set, with answer:<gate> and comment:<task>", () => {
+  const a = decideReceive({
+    session: "o1",
+    turns: [turn("t1", "2026-01-01T00:01:00Z")],
+    referenced: new Set(),
+  })!;
+  const table: [string, boolean][] = [
+    ["new_request", true],
+    ["away", true],
+    ["return", true],
+    ["day_end", true],
+    ["other", true],
+    ["answer:g1", true],
+    ["comment:t-9", true],
+    ["answer:", false],
+    ["comment:", false],
+    ["done", false],
+    ["blocked:x", false],
+    ["", false],
+  ];
+  for (const [r, ok] of table) assertEquals(acceptsResult(a, r), ok, r);
+  assertEquals(parseReceiveToken("answer:g1"), { kind: "answer", gate: "g1" });
+  assertEquals(parseReceiveToken("comment:t-9"), { kind: "comment", task: "t-9" });
+  assertEquals(parseReceiveToken("nope"), undefined);
+});
+
+Deno.test("new_request file: criteria and a parseable due are required", () => {
+  const bad = [
+    "not json",
+    "[]",
+    "{}",
+    JSON.stringify({ criteria: "  ", due: "2026-01-01T00:00:00Z" }),
+    JSON.stringify({ criteria: "c", due: "tomorrow-ish" }),
+    JSON.stringify({ criteria: "c" }),
+    JSON.stringify({ criteria: "c", due: "2026-01-01T00:00:00Z", title: 5 }),
+  ];
+  for (const t of bad) assertEquals(parseNewRequestFile(t).ok, false, t);
+  const ok = parseNewRequestFile(
+    JSON.stringify({ criteria: "ship it\nmore", due: "2026-01-01T00:00:00Z" }),
+  );
+  assert(ok.ok && ok.value.title === "ship it");
+});
+
+async function setup() {
+  const dir = await tempDir();
+  let n = 0;
+  const log = new ActionLog(`${dir}/actions.jsonl`, () => new Date(Date.UTC(2026, 0, 1, 0, n++)));
+  const issue = async (id: string) => {
+    await log.issue({
+      id,
+      role: "orchestrator",
+      session: "o1",
+      kind: "RECEIVE",
+      detail: "t1",
+      commands: [],
+      accepts: [],
+      input: {},
+      refs: ["t1"],
+    });
+    return (await log.actions()).get(id)!;
+  };
+  const deps = {
+    log,
+    stateDir: dir,
+    requestStore: () => {
+      throw new Error("no store expected");
+    },
+    readFile: (p: string) => Deno.readTextFile(p),
+  };
+  return { dir, log, issue, deps };
+}
+
+Deno.test("away / day_end write the lifecycle record, return releases only away", async () => {
+  const { dir, issue, deps, log } = await setup();
+  try {
+    const run = async (id: string, token: string) =>
+      handleReceiveDone(deps, await issue(id), token, undefined);
+    assertEquals((await run("a1", "away")).ok, true);
+    assertEquals(await readLifecycleStop(dir), "away");
+    await run("a2", "return");
+    assertEquals(await readLifecycleStop(dir), undefined);
+    await run("a3", "day_end");
+    assertEquals(await readLifecycleStop(dir), "day_end");
+    await run("a4", "away"); // never downgrades day_end
+    assertEquals(await readLifecycleStop(dir), "day_end");
+    const r = await run("a5", "return");
+    assert(r.ok && r.messages[0].includes("stays in force"));
+    assertEquals(await readLifecycleStop(dir), "day_end");
+    const classes = (await log.events()).filter((e) => e.type === "receive_class");
+    assertEquals(classes.map((e) => e.type === "receive_class" && e.token), [
+      "away",
+      "return",
+      "day_end",
+      "away",
+      "return",
+    ]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("answer and comment only record the reference; other is never dropped", async () => {
+  const { dir, issue, deps, log } = await setup();
+  try {
+    assert((await handleReceiveDone(deps, await issue("b1"), "answer:g1", undefined)).ok);
+    assert((await handleReceiveDone(deps, await issue("b2"), "comment:t-7", undefined)).ok);
+    const other = await handleReceiveDone(deps, await issue("b3"), "other", undefined);
+    assert(other.ok && (other.warn?.[0] ?? "").includes("ASK is not implemented"));
+    const ev = await log.events();
+    assertEquals(
+      ev.filter((e) => e.type === "receive_ref").map((e) =>
+        e.type === "receive_ref" && [e.ref_kind, e.target, e.turn]
+      ),
+      [["answer", "g1", "t1"], ["comment", "t-7", "t1"]],
+    );
+    assertEquals(ev.filter((e) => e.type === "receive_other").length, 1);
+    assertEquals(ev.filter((e) => e.type === "receive_class").length, 3);
+    assertEquals(await readLifecycleStop(dir), undefined); // nothing else happened
+    // --file belongs to new_request only; new_request without a file is refused, not dropped
+    assertEquals((await handleReceiveDone(deps, await issue("b4"), "other", "x.json")).ok, false);
+    assertEquals(
+      (await handleReceiveDone(deps, await issue("b5"), "new_request", undefined)).ok,
+      false,
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});

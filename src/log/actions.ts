@@ -26,6 +26,8 @@ export interface IssuedEvent {
   accepts: string[];
   /** Input snapshot (the view `decide()` saw); L4/L5 join in later children. */
   input: unknown;
+  /** Ids of the user inputs (human turn keys) this action references (R15). */
+  refs?: string[];
   issued_at: string;
 }
 
@@ -90,13 +92,51 @@ export interface StallEvent {
   resolved?: "started" | "cleared";
 }
 
+/**
+ * The classification a RECEIVE `done` carried (spec §3.3). Written for every RECEIVE, so a later
+ * correction to another kind is visible (R10b misclassification input). `turn` is the audit key
+ * of the human turn; `request` is the request task a `new_request` created.
+ */
+export interface ReceiveClassEvent {
+  type: "receive_class";
+  action: string;
+  session: string;
+  turn: string;
+  token: string;
+  request?: string;
+  at: string;
+}
+
+/** `answer:<gate>` / `comment:<task>`: only the reference, so audit and R15 see the turn handled. */
+export interface ReceiveRefEvent {
+  type: "receive_ref";
+  action: string;
+  session: string;
+  turn: string;
+  ref_kind: "answer" | "comment";
+  target: string;
+  at: string;
+}
+
+/** `other`: the turn needs an ASK, which is not implemented yet. Never a silent drop. */
+export interface ReceiveOtherEvent {
+  type: "receive_other";
+  action: string;
+  session: string;
+  turn: string;
+  at: string;
+}
+
 export type LogEvent =
   | IssuedEvent
   | StartedEvent
   | DoneEvent
   | ExecEvent
   | DeliveryEvent
-  | StallEvent;
+  | StallEvent
+  | ReceiveClassEvent
+  | ReceiveRefEvent
+  | ReceiveOtherEvent;
 
 /** An action as folded from its events. */
 export interface ActionRecord extends Omit<IssuedEvent, "type"> {
@@ -176,6 +216,18 @@ export class ActionLog {
 
   async stall(s: Omit<StallEvent, "type" | "at">): Promise<void> {
     await this.#append({ type: "stall", ...s, at: this.now() });
+  }
+
+  async receiveClass(e: Omit<ReceiveClassEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "receive_class", ...e, at: this.now() });
+  }
+
+  async receiveRef(e: Omit<ReceiveRefEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "receive_ref", ...e, at: this.now() });
+  }
+
+  async receiveOther(e: Omit<ReceiveOtherEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "receive_other", ...e, at: this.now() });
   }
 
   async events(): Promise<LogEvent[]> {
