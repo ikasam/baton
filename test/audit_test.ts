@@ -325,7 +325,7 @@ Deno.test("audit: a write behind a structure, wrapper or substitution is flagged
   const xr = analyzeCommand("find . -name x | xargs -0 -n1 echo");
   assert(xr.every((s) => s.cls.kind !== "state_changing" && s.cls.kind !== "unclassified"));
   assertEquals(
-    analyzeCommand("ls | xargs grep foo").map((s) => s.cls.kind).includes("unclassified"),
+    analyzeCommand("ls | xargs wc -l").map((s) => s.cls.kind).includes("unclassified"),
     false,
   );
   // a loop body may run many times: even a printed line is not matched, the command is unknown (fix16)
@@ -1044,6 +1044,11 @@ Deno.test("classifier: xargs payloads pass only for a tiny allowlist (fix18)", (
       "ls | xargs mytool",
       "ls | xargs grep -o foo",
       "ls | xargs cat --output=x",
+      // stdin can supply executable options (rg --pre runs a program per file)
+      "printf '%s\\n' --pre=./pre needle input.txt | xargs rg",
+      "ls | xargs rg foo",
+      "ls | xargs grep foo",
+      "ls | xargs file",
     ]
   ) {
     assert(kinds(c).includes("unclassified"), c);
@@ -1056,10 +1061,7 @@ Deno.test("classifier: xargs payloads pass only for a tiny allowlist (fix18)", (
       "ls | xargs wc -l",
       "ls | xargs head -n 1",
       "ls | xargs tail -n 1",
-      "ls | xargs grep foo",
-      "ls | xargs rg foo",
       "ls | xargs stat",
-      "ls | xargs file",
       "ls | xargs basename",
       "ls | xargs dirname",
       "ls | xargs realpath",
