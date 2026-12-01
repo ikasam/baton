@@ -135,8 +135,11 @@ const logFor = (ctx: CliContext, dirs: Dirs) =>
 async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<number> {
   const log = logFor(ctx, dirs);
 
+  // A lifecycle stop (spec §3.2 step 0) comes before any action, so it also comes before
+  // re-printing an open one; the open action stays open and `done` for it still works.
+  const stop = await readLifecycleStop(dirs.stateDir);
   // Idempotent while an action is open: print the same action again.
-  const open = await log.openAction(session);
+  const open = stop ? null : await log.openAction(session);
   if (open && !isTurnEndKind(open.kind)) {
     print(ctx, dirs, open, true);
     return 0;
@@ -146,7 +149,7 @@ async function cmdNext(ctx: CliContext, dirs: Dirs, session: string): Promise<nu
   const view: WorkerView = {
     session,
     tasks: await store.listSessionTasks(),
-    lifecycleStop: await readLifecycleStop(dirs.stateDir),
+    lifecycleStop: stop,
   };
   const action = decide("worker", view);
   const id = ctx.newId();

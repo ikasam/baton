@@ -78,6 +78,30 @@ Deno.test("a session name that is not shell-safe is refused (it is printed into 
   }
 });
 
+Deno.test("a lifecycle stop beats re-printing an open action; the action stays open", async () => {
+  const { dir, log } = await setup(fakeStore({ status: "InProgress" }, [], []));
+  try {
+    await Deno.writeTextFile(`${dir}/lifecycle.json`, '{"kind":"day_end"}');
+    const lines: string[] = [];
+    const code = await run(
+      ["next", "--as", "worker", "--session", "w1", "--beads-dir", "/x/.beads", "--state-dir", dir],
+      {
+        out: (l) => lines.push(l),
+        err: () => {},
+        env: () => undefined,
+        clock: () => new Date(0),
+        newId: () => "stop-1",
+        makeStore: () => fakeStore({ status: "InProgress" }, [], []),
+      },
+    );
+    assertEquals(code, 0);
+    assert(lines[0].startsWith("ACTION STOP"), lines[0]);
+    assertEquals((await log.actions()).get("a-1")?.done_at, undefined, "WORK stays open");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("done retry after a crash past the close: logs the result, does not re-apply", async () => {
   const applied: string[] = [];
   const { dir, log, done } = await setup(fakeStore({ status: "Closed" }, [], applied));
