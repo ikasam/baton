@@ -6,6 +6,7 @@
 // Detection only: nothing here blocks anything.
 
 import type { ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/actions.ts";
+import { writeAll } from "../log/write_all.ts";
 import { analyzeCommand, type Category, normalizePrinted } from "./classify.ts";
 import { textHash } from "./hash.ts";
 import { readTranscript, type ToolUse, type UserTurn } from "./transcript.ts";
@@ -339,7 +340,8 @@ export class AuditStore {
         await f.read(last);
         if (last[0] !== 0x0a) prefix = "\n"; // terminate a torn tail
       }
-      await f.write(
+      await writeAll(
+        f,
         new TextEncoder().encode(prefix + fresh.map((r) => JSON.stringify(r)).join("\n") + "\n"),
       );
     } finally {

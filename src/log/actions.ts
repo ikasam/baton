@@ -5,6 +5,7 @@
 // need no wall-clock timing.
 
 import type { ActionKind } from "../core/actions.ts";
+import { writeAll } from "./write_all.ts";
 
 export type Clock = () => Date;
 
@@ -145,7 +146,7 @@ export class ActionLog {
           prefix = complete ? "\n" : "\n" + JSON.stringify({ type: TORN_MARKER }) + "\n";
         }
       }
-      await f.write(new TextEncoder().encode(prefix + JSON.stringify(ev) + "\n"));
+      await writeAll(f, new TextEncoder().encode(prefix + JSON.stringify(ev) + "\n"));
     } finally {
       f.close();
     }
