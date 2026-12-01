@@ -159,6 +159,10 @@ export function openBlockers(issue: BeadsIssue): string[] {
   );
 }
 
+export function allBlockers(issue: BeadsIssue): string[] {
+  return issue.dependencies.filter((d) => d.type === "blocks").map((d) => d.id);
+}
+
 /** Beads issue -> model state. Throws on a status the model does not know. */
 export function toTaskState(issue: BeadsIssue, id: Identity): TaskState {
   const status = STATUS_FROM_BEADS[issue.status];

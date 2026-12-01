@@ -13,6 +13,7 @@ import {
   type TaskView,
 } from "./port.ts";
 import {
+  allBlockers,
   type BeadsIssue,
   DEFAULT_ORCHESTRATOR,
   DEFAULT_USER,
@@ -129,6 +130,7 @@ export class BeadsStore implements TaskStore {
       title: issue.title,
       state: toTaskState(issue, this.#id),
       openBlockers: openBlockers(issue),
+      allBlockers: allBlockers(issue),
     };
   }
 

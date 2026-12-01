@@ -7,8 +7,19 @@ import { INIT, type TaskState } from "../src/core/task.ts";
 import type { ApplyOutcome, TaskStore, TaskView } from "../src/store/port.ts";
 import { tempDir } from "./scratch_db.ts";
 
-function fakeStore(state: Partial<TaskState>, openBlockers: string[], applied: string[]) {
-  const view: TaskView = { id: "t-1", title: "t", state: { ...INIT, ...state }, openBlockers };
+function fakeStore(
+  state: Partial<TaskState>,
+  openBlockers: string[],
+  applied: string[],
+  allBlockers: string[] = openBlockers,
+) {
+  const view: TaskView = {
+    id: "t-1",
+    title: "t",
+    state: { ...INIT, ...state },
+    openBlockers,
+    allBlockers,
+  };
   const store: TaskStore = {
     listSessionTasks: () => Promise.resolve([view]),
     getTask: () => Promise.resolve(view),
@@ -75,11 +86,24 @@ Deno.test("done retry after a crash past the block: logs the result, does not re
 
 Deno.test("done retry after the blocker closed in between: still recovers", async () => {
   const applied: string[] = [];
-  const { dir, log, done } = await setup(fakeStore({ status: "Blocked" }, [], applied));
+  const { dir, log, done } = await setup(
+    fakeStore({ status: "Blocked" }, [], applied, ["t-2"]),
+  );
   try {
     assertEquals(await done("blocked:t-2"), 0);
     assertEquals(applied, []);
     assertEquals((await log.actions()).get("a-1")?.result, "blocked:t-2");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("a Blocked task without a dependency on that task is not recovered", async () => {
+  const applied: string[] = [];
+  const { dir, done } = await setup(fakeStore({ status: "Blocked" }, [], applied, ["t-9"]));
+  try {
+    assertEquals(await done("blocked:t-2"), 1); // goes to apply, which refuses
+    assertEquals(applied, ["block"]);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

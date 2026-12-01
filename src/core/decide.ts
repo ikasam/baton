@@ -11,6 +11,8 @@ export interface TaskView {
   state: TaskState;
   /** Ids of blockers that are not closed. */
   openBlockers: string[];
+  /** Ids of every `blocks` dependency, closed ones included (recovery of a blocked report). */
+  allBlockers?: string[];
 }
 
 export interface WorkerView {

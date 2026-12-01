@@ -272,9 +272,9 @@ async function cmdDone(ctx: CliContext, dirs: Dirs, id: string, result: string):
     const already = !!cur &&
       (result === "done"
         ? cur.state.status === "Closed"
-        // Blocked by it, or blocked with no open blocker left (it closed before the retry).
+        // Blocked with a dependency on exactly that task; it may have closed before the retry.
         : cur.state.status === "Blocked" &&
-          (cur.openBlockers.includes(blocker) || cur.openBlockers.length === 0));
+          (cur.allBlockers ?? cur.openBlockers).includes(blocker));
     if (!already) {
       const out = result === "done"
         ? await store.apply(task, {
