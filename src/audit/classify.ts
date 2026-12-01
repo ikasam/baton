@@ -304,14 +304,37 @@ export function classifyWords(words: string[]): Classified {
       const pos = words.slice(1).filter((w) => !w.startsWith("-"));
       const [g, op] = pos;
       if (g === "api") {
-        const m = words.findIndex((w) => w === "-X" || w === "--method");
-        const method = m >= 0 ? (words[m + 1] ?? "").toUpperCase() : "";
-        const hasBody = words.some((w) =>
-          ["-f", "-F", "--field", "--raw-field", "--input"].includes(w)
-        );
+        // Walk the flags: a method flag (`-X POST`, `-XPOST`, `--method POST`, `--method=POST`) or
+        // any request parameter flag (`-f k=v`, `-fk=v`, `--field=k=v`, `--input=file`...) decides.
+        let method = "";
+        let hasBody = false;
+        let unknown = false;
+        const apiAt = words.findIndex((w, k) => k > 0 && !w.startsWith("-"));
+        for (let j = apiAt + 1; j < words.length; j++) {
+          const w = words[j];
+          if (w === "--") break;
+          if (w === "-X" || w === "--method") {
+            method = (words[++j] ?? "").toUpperCase();
+          } else if (w.startsWith("--method=")) {
+            method = w.slice(9).toUpperCase();
+          } else if (w.startsWith("-X")) {
+            method = w.slice(2).replace(/^=/, "").toUpperCase();
+          } else if (["-f", "-F", "--field", "--raw-field", "--input"].includes(w)) {
+            hasBody = true;
+            j++;
+          } else if (/^--(field|raw-field|input)=/.test(w) || /^-[fF]./.test(w)) {
+            hasBody = true;
+          } else if (
+            ["-H", "--header", "-q", "--jq", "-t", "--template", "--hostname"].includes(w)
+          ) {
+            j++;
+          } else if (/^-[A-Za-z]{2,}$/.test(w) && !/^-[qtHp]/.test(w) && /[XfF]/.test(w)) {
+            unknown = true; // a cluster such as `-iXPOST`: not read
+          }
+        }
         const write = (method !== "" && method !== "GET" && method !== "HEAD") ||
           (method === "" && hasBody);
-        return mk(write ? "state_changing" : "read_only", "gh", "api");
+        return mk(write ? "state_changing" : unknown ? "unclassified" : "read_only", "gh", "api");
       }
       if (g && GH_WRITE[g]?.includes(op ?? "")) return mk("state_changing", "gh", `${g} ${op}`);
       if (!g || (op && GH_READ_OPS.has(op)) || g === "auth" || g === "status" || g === "search") {
