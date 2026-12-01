@@ -185,7 +185,13 @@ export class BeadsStore implements TaskStore {
       return { ok: false, reason: `${action.name} is not implemented in the beads store yet` };
     }
     // A task another tool left inconsistent is never written to: refuse, read-only.
-    const already = violatedInvariants(cur);
+    // One exception: a `block` that stopped after adding its dependency leaves an open
+    // blocker on a task that is not Blocked yet (I4 only); retrying that same block completes it.
+    let already = violatedInvariants(cur);
+    if (
+      action.name === "block" && already.length === 1 && already[0] === "I4" &&
+      openBlockers(issue).includes(opts.blocker ?? "")
+    ) already = [];
     if (already.length > 0) {
       return { ok: false, reason: `task ${id} already violates ${already.join(",")}; not written` };
     }
