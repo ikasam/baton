@@ -3,6 +3,8 @@
 // rename), so a reader never sees a half-written file. The path is a
 // constructor argument; nothing touches the disk at import time.
 
+import { acquireDirLock, type LockOptions } from "./lock.ts";
+
 export type SessionState =
   | "planned"
   | "starting"
@@ -33,9 +35,12 @@ interface FileShape {
 
 export class SessionRegistry {
   readonly #path: string;
+  readonly #lockOpts: Omit<LockOptions, "dir" | "what">;
 
-  constructor(path: string) {
+  /** `lock` injects the clock, pid liveness and wait bound (tests); defaults suit production. */
+  constructor(path: string, lock: Omit<LockOptions, "dir" | "what"> = {}) {
     this.#path = path;
+    this.#lockOpts = lock;
   }
 
   async #read(): Promise<FileShape> {
@@ -62,14 +67,23 @@ export class SessionRegistry {
   }
 
   /**
-   * Insert or replace one session. Read-modify-write without a lock: two
-   * processes writing at the same instant can lose one update (the file itself
-   * is never torn). A lock arrives with the runtime adapters (child 2).
+   * Insert or replace one session. The read-modify-write runs under a registry-wide lock
+   * (`<path>.lock`), so upserts of any ids, from any instance or process, never lose
+   * each other's records. Reads need no lock: the file is replaced atomically.
    */
   async upsert(rec: SessionRecord): Promise<void> {
-    const file = await this.#read();
-    file.sessions[rec.id] = rec;
-    await this.#write(file);
+    const release = await acquireDirLock({
+      ...this.#lockOpts,
+      dir: `${this.#path}.lock`,
+      what: "sessions registry",
+    });
+    try {
+      const file = await this.#read();
+      file.sessions[rec.id] = rec;
+      await this.#write(file);
+    } finally {
+      await release();
+    }
   }
 
   async #write(file: FileShape): Promise<void> {

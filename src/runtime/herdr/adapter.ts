@@ -8,6 +8,7 @@
 // session's own handle and nothing else. Env values travel as `--env K=V`
 // arguments; errors name keys only and scrub values.
 
+import { acquireDirLock, pidAlive } from "../../log/lock.ts";
 import type { SessionRecord } from "../../log/sessions.ts";
 import {
   type CreateResult,
@@ -55,25 +56,6 @@ export interface HerdrOptions {
 function dirOf(path: string): string {
   const slash = path.lastIndexOf("/");
   return slash > 0 ? path.slice(0, slash) : ".";
-}
-
-async function exists(path: string): Promise<boolean> {
-  try {
-    await Deno.stat(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Deno has no signal 0; SIGURG is ignored by default, so it probes without side effects. */
-function pidAlive(pid: number): boolean {
-  try {
-    Deno.kill(pid, "SIGURG" as Deno.Signal);
-    return true;
-  } catch (e) {
-    return !(e instanceof Deno.errors.NotFound);
-  }
 }
 
 /** A failed herdr call. `code` is herdr's own error code when it gave one. */
@@ -384,76 +366,49 @@ export class HerdrAdapter implements RuntimeAdapter {
    * `ownerGraceMs` of the injected clock before it counts as abandoned. The wait is a
    * bounded number of polls, never a wall-clock deadline.
    */
-  async #lock(id: string): Promise<() => Promise<void>> {
-    const root = this.#lockDir();
-    const dir = `${root}/${encodeURIComponent(id)}.lock`;
-    const token = crypto.randomUUID();
-    await Deno.mkdir(root, { recursive: true });
-    let ownerlessSince: number | null = null;
-    for (let i = 0; i <= this.#lockPolls; i++) {
-      try {
-        await Deno.mkdir(dir);
-        await Deno.writeTextFile(`${dir}/owner`, JSON.stringify({ pid: this.#pid, token }));
-        return async () => {
-          // Remove only a lock still ours (it could have been stolen after a long stall).
-          try {
-            const o = JSON.parse(await Deno.readTextFile(`${dir}/owner`));
-            if (o?.token !== token) return;
-          } catch {
-            return;
-          }
-          await Deno.remove(dir, { recursive: true }).catch(() => {});
-        };
-      } catch (e) {
-        if (!(e instanceof Deno.errors.AlreadyExists)) throw e;
-      }
-      let ownerPid: number | null = null;
-      try {
-        const o = JSON.parse(await Deno.readTextFile(`${dir}/owner`));
-        if (typeof o?.pid === "number") ownerPid = o.pid;
-      } catch (e) {
-        if (e instanceof Deno.errors.NotFound && !(await exists(dir))) continue; // released: retry now
-      }
-      let stale = false;
-      if (ownerPid !== null) {
-        ownerlessSince = null;
-        stale = !this.#isAlive(ownerPid);
-      } else {
-        const now = this.#now();
-        ownerlessSince ??= now;
-        stale = now - ownerlessSince >= this.#ownerGraceMs;
-      }
-      if (stale) {
-        const gone = `${dir}.stale.${crypto.randomUUID()}`;
-        try {
-          await Deno.rename(dir, gone);
-          await Deno.remove(gone, { recursive: true }).catch(() => {});
-        } catch { /* another process took it first */ }
-        continue;
-      }
-      await this.#sleep(this.#lockPollMs);
-    }
-    throw new Error(
-      `create: could not take the lock for the session within ${this.#lockPolls} polls; ` +
-        `another create holds ${dir}`,
-    );
+  #lock(id: string): Promise<() => Promise<void>> {
+    return acquireDirLock({
+      dir: `${this.#lockDir()}/${encodeURIComponent(id)}.lock`,
+      what: "session lock (create/resume)",
+      sleep: this.#sleep,
+      isAlive: this.#isAlive,
+      now: this.#now,
+      pid: this.#pid,
+      polls: this.#lockPolls,
+      pollMs: this.#lockPollMs,
+      ownerGraceMs: this.#ownerGraceMs,
+    });
   }
 
   async resume(target: string | SessionRecord): Promise<SessionRecord> {
-    let record: HerdrRecord | undefined;
+    // Find the session id without trusting a possibly stale record, then take the same
+    // per-session lock create() uses and re-resolve the CURRENT L6 record under it.
+    let id: string | undefined;
     if (typeof target === "string") {
       const all = (await this.#store.list()) as HerdrRecord[];
       // The id wins; the handle is consulted only when no id matches.
-      record = all.find((r) => r.id === target) ?? all.find((r) => r.handle === target);
-    } else record = target as HerdrRecord;
-    if (!record) throw new Error("resume: no session record for that handle");
-    const s = await this.state(record.handle);
-    if (s !== "absent" && s !== "exited") {
-      throw new Error(`resume: the old handle is still ${s}; stop it first`);
+      id = (all.find((r) => r.id === target) ?? all.find((r) => r.handle === target))?.id;
+    } else id = target.id;
+    if (!id) throw new Error("resume: no session record for that handle");
+    const release = await this.#lock(id);
+    try {
+      // The caller's object is a hint only; the stored record is the truth. The caller's copy
+      // is used only when L6 has no record for the id at all.
+      const record =
+        ((await this.#store.get(id)) ?? (typeof target === "string" ? null : target)) as
+          | HerdrRecord
+          | null;
+      if (!record) throw new Error("resume: no session record for that handle");
+      const s = await this.state(record.handle);
+      if (s !== "absent" && s !== "exited") {
+        throw new Error(`resume: the old handle is still ${s}; stop it first`);
+      }
+      const spec = { ...buildResumeSpec(record, this.#getEnv), launch: record.launch ?? "agent" };
+      // L6 keeps the record's own env, not the allowlisted process entries added for the spawn.
+      return (await this.#spawn(spec, "resuming", record.env)).record;
+    } finally {
+      await release();
     }
-    const spec = { ...buildResumeSpec(record, this.#getEnv), launch: record.launch ?? "agent" };
-    // L6 keeps the record's own env, not the allowlisted process entries added for the spawn.
-    return (await this.#spawn(spec, "resuming", record.env)).record;
   }
 
   async stop(handle: string): Promise<void> {

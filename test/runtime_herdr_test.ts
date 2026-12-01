@@ -710,3 +710,43 @@ Deno.test("create: a lock whose owner is dead, or never wrote its owner, is take
     assertEquals(tabCreates(h), 1);
   }
 });
+
+Deno.test("resume: the same stale record resumed twice at once starts exactly one session", async () => {
+  const h = fakeHerdr(creating({
+    "pane get w1:pOLD": () => fail(fx("pane_not_found.stderr.json")),
+    "pane get w1:pD9": () => ok(fx("pane_get_agent_working.json")),
+  }));
+  const store = memStore([stopped]);
+  const lockDir = lockRoot();
+  const mk = () =>
+    new BaseAdapter({
+      store,
+      run: h.run,
+      sleep: realSleep,
+      lockDir,
+      isAlive: () => true,
+      lockPollMs: 1,
+      lockPolls: 2000,
+      getEnv: () => undefined,
+    });
+  const results = await Promise.allSettled([mk().resume(stopped), mk().resume(stopped)]);
+  assertEquals(tabCreates(h), 1);
+  assertEquals(results.filter((r) => r.status === "fulfilled").length, 1);
+  const bad = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+  assert(String(bad.reason).includes("still"));
+  assertEquals(store.rows.length, 1);
+  assertEquals(store.rows[0].handle, "w1:pD9");
+  assertEquals([...Deno.readDirSync(lockDir)], []);
+});
+
+Deno.test("resume: a stale record object is replaced by the current L6 record", async () => {
+  const h = fakeHerdr(creating({
+    "pane get w1:pOLD": () => fail(fx("pane_not_found.stderr.json")),
+    "pane get w1:pNEW": () => ok(fx("pane_get_agent_working.json")),
+  }));
+  // L6 already holds a live replacement; the caller still has the old, stopped copy.
+  const store = memStore([{ ...stopped, handle: "w1:pNEW", state: "working" }]);
+  const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep, getEnv: () => undefined });
+  await assertRejects(() => a.resume(stopped), Error, "still working");
+  assertEquals(tabCreates(h), 0);
+});
