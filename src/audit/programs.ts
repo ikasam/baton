@@ -458,10 +458,43 @@ function denoVerdict(args: string[]): CommandKind {
   return "unclassified"; // test, run, eval, task, bench, install, compile, repl...
 }
 
+/** Builtins that evaluate their arguments as expressions or assignments. */
+const EVALUATING = new Set([
+  "test",
+  "[",
+  "[[",
+  "export",
+  "unset",
+  "local",
+  "declare",
+  "typeset",
+  "readonly",
+  "read",
+  "getopts",
+  "wait",
+  "hash",
+]);
+
+/** Text that makes the shell run code or evaluate a subscript, even inside single quotes. */
+const EVAL_TEXT = /\$\(|`|\$\{|\[[^\]]*\]/;
+
+/**
+ * `let` evaluates every argument as arithmetic. The others do so for assignment words, `-i`,
+ * `-v` and subscripts: any argument text (single quotes included) with a substitution, `${`,
+ * `$((` or an array subscript makes the call `unclassified`.
+ */
+function evaluatesArguments(prog: string, args: string[]): boolean {
+  if (prog === "let") return true;
+  const evaluating = EVALUATING.has(prog) ||
+    prog === "printf" && args.some((a) => /^-[A-Za-z]*v/.test(a) && !a.startsWith("--"));
+  return evaluating && args.some((a) => EVAL_TEXT.test(a));
+}
+
 export function classifyProgram(prog: string, words: string[]): CommandKind {
   const args = words.slice(1);
   if (WRITERS.has(prog)) return "state_changing";
   if (!READ_ONLY.has(prog)) return "unclassified";
+  if (evaluatesArguments(prog, args)) return "unclassified";
   const spec = Object.hasOwn(FLAG_SPECS, prog) ? FLAG_SPECS[prog] : undefined;
   if (!spec) return "unclassified"; // on the list but with no flag allowlist: never read_only
   return worse(fromFlags(scanFlags(args, spec)), classifyKnown(prog, args));
