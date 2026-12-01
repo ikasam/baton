@@ -1,0 +1,6578 @@
+[
+{
+"owner": "init",
+"op": "init_enum_swap:Running->RollingOver",
+"line": 65,
+"old": "    phase = Running",
+"new": "    phase = RollingOver",
+"id": 0
+},
+{
+"owner": "init",
+"op": "init_enum_swap:Running->S10",
+"line": 65,
+"old": "    phase = Running",
+"new": "    phase = S10",
+"id": 1
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 66,
+"old": "    rde = false",
+"new": "    rde = true",
+"id": 2
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 67,
+"old": "    raw = false",
+"new": "    raw = true",
+"id": 3
+},
+{
+"owner": "init",
+"op": "init_enum_swap:KNone->KDayEnd",
+"line": 68,
+"old": "    mode = KNone",
+"new": "    mode = KDayEnd",
+"id": 4
+},
+{
+"owner": "init",
+"op": "init_enum_swap:KNone->KAway",
+"line": 68,
+"old": "    mode = KNone",
+"new": "    mode = KAway",
+"id": 5
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 69,
+"old": "    ret = false",
+"new": "    ret = true",
+"id": 6
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 70,
+"old": "    trig = true",
+"new": "    trig = false",
+"id": 7
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 71,
+"old": "    coll = true",
+"new": "    coll = false",
+"id": 8
+},
+{
+"owner": "init",
+"op": "init_enum_swap:Prohibited->Allowed",
+"line": 72,
+"old": "    flag = Prohibited",
+"new": "    flag = Allowed",
+"id": 9
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 73,
+"old": "    rpend = false",
+"new": "    rpend = true",
+"id": 10
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 74,
+"old": "    ho = false",
+"new": "    ho = true",
+"id": 11
+},
+{
+"owner": "init",
+"op": "init_enum_swap:Active->Stopped",
+"line": 76,
+"old": "      l6[w] = Active",
+"new": "      l6[w] = Stopped",
+"id": 12
+},
+{
+"owner": "init",
+"op": "init_enum_swap:Idle->Absent",
+"line": 77,
+"old": "      ad[w] = Idle",
+"new": "      ad[w] = Absent",
+"id": 13
+},
+{
+"owner": "init",
+"op": "init_enum_swap:Idle->Working",
+"line": 77,
+"old": "      ad[w] = Idle",
+"new": "      ad[w] = Working",
+"id": 14
+},
+{
+"owner": "init",
+"op": "init_enum_swap:AtNext->Acting",
+"line": 78,
+"old": "      turn[w] = AtNext",
+"new": "      turn[w] = Acting",
+"id": 15
+},
+{
+"owner": "init",
+"op": "init_enum_swap:LNone->LCan",
+"line": 79,
+"old": "      last[w] = LNone",
+"new": "      last[w] = LCan",
+"id": 16
+},
+{
+"owner": "init",
+"op": "init_enum_swap:LNone->LWait",
+"line": 79,
+"old": "      last[w] = LNone",
+"new": "      last[w] = LWait",
+"id": 17
+},
+{
+"owner": "init",
+"op": "init_enum_swap:LNone->LStopDE",
+"line": 79,
+"old": "      last[w] = LNone",
+"new": "      last[w] = LStopDE",
+"id": 18
+},
+{
+"owner": "init",
+"op": "init_enum_swap:LNone->LStopAway",
+"line": 79,
+"old": "      last[w] = LNone",
+"new": "      last[w] = LStopAway",
+"id": 19
+},
+{
+"owner": "init",
+"op": "init_enum_swap:LNone->LRoll",
+"line": 79,
+"old": "      last[w] = LNone",
+"new": "      last[w] = LRoll",
+"id": 20
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 80,
+"old": "      can[w] = false",
+"new": "      can[w] = true",
+"id": 21
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 81,
+"old": "      held[w] = false",
+"new": "      held[w] = true",
+"id": 22
+},
+{
+"owner": "init",
+"op": "init_enum_swap:Unknown->Far",
+"line": 82,
+"old": "      ctx[w] = Unknown",
+"new": "      ctx[w] = Far",
+"id": 23
+},
+{
+"owner": "init",
+"op": "init_enum_swap:Unknown->Near",
+"line": 82,
+"old": "      ctx[w] = Unknown",
+"new": "      ctx[w] = Near",
+"id": 24
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 83,
+"old": "      nt[w] = false",
+"new": "      nt[w] = true",
+"id": 25
+},
+{
+"owner": "init",
+"op": "init_int_plus1",
+"line": 84,
+"old": "      tries[w] = 0",
+"new": "      tries[w] = 1",
+"id": 26
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 85,
+"old": "      done6[w] = false",
+"new": "      done6[w] = true",
+"id": 27
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 86,
+"old": "      astop[w] = false",
+"new": "      astop[w] = true",
+"id": 28
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 87,
+"old": "      woke[w] = false",
+"new": "      woke[w] = true",
+"id": 29
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 88,
+"old": "      chg[w] = false",
+"new": "      chg[w] = true",
+"id": 30
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 90,
+"old": "    to4 = false",
+"new": "    to4 = true",
+"id": 31
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 91,
+"old": "    de_done = false",
+"new": "    de_done = true",
+"id": 32
+},
+{
+"owner": "init",
+"op": "init_bool_flip",
+"line": 92,
+"old": "    ret_done = false",
+"new": "    ret_done = true",
+"id": 33
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopDE->DStopAway",
+"line": 101,
+"old": "    if rde then DStopDE",
+"new": "    if rde then DStopAway",
+"id": 34
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopDE->DCan",
+"line": 101,
+"old": "    if rde then DStopDE",
+"new": "    if rde then DCan",
+"id": 35
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopDE->DRoll",
+"line": 101,
+"old": "    if rde then DStopDE",
+"new": "    if rde then DRoll",
+"id": 36
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopDE->DWait",
+"line": 101,
+"old": "    if rde then DStopDE",
+"new": "    if rde then DWait",
+"id": 37
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopAway->DStopDE",
+"line": 102,
+"old": "    else if raw then DStopAway",
+"new": "    else if raw then DStopDE",
+"id": 38
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopAway->DCan",
+"line": 102,
+"old": "    else if raw then DStopAway",
+"new": "    else if raw then DCan",
+"id": 39
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopAway->DRoll",
+"line": 102,
+"old": "    else if raw then DStopAway",
+"new": "    else if raw then DRoll",
+"id": 40
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DStopAway->DWait",
+"line": 102,
+"old": "    else if raw then DStopAway",
+"new": "    else if raw then DWait",
+"id": 41
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DCan->DStopDE",
+"line": 103,
+"old": "    else if can[w] then DCan",
+"new": "    else if can[w] then DStopDE",
+"id": 42
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DCan->DStopAway",
+"line": 103,
+"old": "    else if can[w] then DCan",
+"new": "    else if can[w] then DStopAway",
+"id": 43
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DCan->DRoll",
+"line": 103,
+"old": "    else if can[w] then DCan",
+"new": "    else if can[w] then DRoll",
+"id": 44
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DCan->DWait",
+"line": 103,
+"old": "    else if can[w] then DCan",
+"new": "    else if can[w] then DWait",
+"id": 45
+},
+{
+"owner": "def:dec",
+"op": "eq_flip",
+"line": 104,
+"old": "    else if ctx[w] == Near then DRoll",
+"new": "    else if ctx[w] != Near then DRoll",
+"id": 46
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:Near->Unknown",
+"line": 104,
+"old": "    else if ctx[w] == Near then DRoll",
+"new": "    else if ctx[w] == Unknown then DRoll",
+"id": 47
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:Near->Far",
+"line": 104,
+"old": "    else if ctx[w] == Near then DRoll",
+"new": "    else if ctx[w] == Far then DRoll",
+"id": 48
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DStopDE",
+"line": 104,
+"old": "    else if ctx[w] == Near then DRoll",
+"new": "    else if ctx[w] == Near then DStopDE",
+"id": 49
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DStopAway",
+"line": 104,
+"old": "    else if ctx[w] == Near then DRoll",
+"new": "    else if ctx[w] == Near then DStopAway",
+"id": 50
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DCan",
+"line": 104,
+"old": "    else if ctx[w] == Near then DRoll",
+"new": "    else if ctx[w] == Near then DCan",
+"id": 51
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DWait",
+"line": 104,
+"old": "    else if ctx[w] == Near then DRoll",
+"new": "    else if ctx[w] == Near then DWait",
+"id": 52
+},
+{
+"owner": "def:dec",
+"op": "not_remove",
+"line": 105,
+"old": "    else if not held[w] then DRoll",
+"new": "    else if held[w] then DRoll",
+"id": 53
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DStopDE",
+"line": 105,
+"old": "    else if not held[w] then DRoll",
+"new": "    else if not held[w] then DStopDE",
+"id": 54
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DStopAway",
+"line": 105,
+"old": "    else if not held[w] then DRoll",
+"new": "    else if not held[w] then DStopAway",
+"id": 55
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DCan",
+"line": 105,
+"old": "    else if not held[w] then DRoll",
+"new": "    else if not held[w] then DCan",
+"id": 56
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DRoll->DWait",
+"line": 105,
+"old": "    else if not held[w] then DRoll",
+"new": "    else if not held[w] then DWait",
+"id": 57
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DWait->DStopDE",
+"line": 106,
+"old": "    else DWait",
+"new": "    else DStopDE",
+"id": 58
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DWait->DStopAway",
+"line": 106,
+"old": "    else DWait",
+"new": "    else DStopAway",
+"id": 59
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DWait->DCan",
+"line": 106,
+"old": "    else DWait",
+"new": "    else DCan",
+"id": 60
+},
+{
+"owner": "def:dec",
+"op": "enum_swap:DWait->DRoll",
+"line": 106,
+"old": "    else DWait",
+"new": "    else DRoll",
+"id": 61
+},
+{
+"owner": "def:actionable",
+"op": "eq_flip",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) != DCan or dec(w) == DRoll",
+"id": 62
+},
+{
+"owner": "def:actionable",
+"op": "eq_flip",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DCan or dec(w) != DRoll",
+"id": 63
+},
+{
+"owner": "def:actionable",
+"op": "andor_swap",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DCan and dec(w) == DRoll",
+"id": 64
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DCan->DStopDE",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DStopDE or dec(w) == DRoll",
+"id": 65
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DCan->DStopAway",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DStopAway or dec(w) == DRoll",
+"id": 66
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DCan->DRoll",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DRoll or dec(w) == DRoll",
+"id": 67
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DCan->DWait",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DWait or dec(w) == DRoll",
+"id": 68
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DRoll->DStopDE",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DStopDE",
+"id": 69
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DRoll->DStopAway",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DStopAway",
+"id": 70
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DRoll->DCan",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DCan",
+"id": 71
+},
+{
+"owner": "def:actionable",
+"op": "enum_swap:DRoll->DWait",
+"line": 109,
+"old": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DRoll",
+"new": "  def actionable(w: W) = dec(w) == DCan or dec(w) == DWait",
+"id": 72
+},
+{
+"owner": "def:anyRec",
+"op": "andor_swap",
+"line": 110,
+"old": "  def anyRec() = rde or raw",
+"new": "  def anyRec() = rde and raw",
+"id": 73
+},
+{
+"owner": "def:stopk",
+"op": "eq_flip",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] != LStopDE) or (raw and last[w] == LStopAway)",
+"id": 74
+},
+{
+"owner": "def:stopk",
+"op": "eq_flip",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] != LStopAway)",
+"id": 75
+},
+{
+"owner": "def:stopk",
+"op": "andor_swap",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde or last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"id": 76
+},
+{
+"owner": "def:stopk",
+"op": "andor_swap",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw or last[w] == LStopAway)",
+"id": 77
+},
+{
+"owner": "def:stopk",
+"op": "andor_swap",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) and (raw and last[w] == LStopAway)",
+"id": 78
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopDE->LNone",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LNone) or (raw and last[w] == LStopAway)",
+"id": 79
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopDE->LCan",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LCan) or (raw and last[w] == LStopAway)",
+"id": 80
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopDE->LWait",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LWait) or (raw and last[w] == LStopAway)",
+"id": 81
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopDE->LStopAway",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopAway) or (raw and last[w] == LStopAway)",
+"id": 82
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopDE->LRoll",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LRoll) or (raw and last[w] == LStopAway)",
+"id": 83
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopAway->LNone",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LNone)",
+"id": 84
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopAway->LCan",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LCan)",
+"id": 85
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopAway->LWait",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LWait)",
+"id": 86
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopAway->LStopDE",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopDE)",
+"id": 87
+},
+{
+"owner": "def:stopk",
+"op": "enum_swap:LStopAway->LRoll",
+"line": 112,
+"old": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LStopAway)",
+"new": "  def stopk(w: W) = (rde and last[w] == LStopDE) or (raw and last[w] == LRoll)",
+"id": 88
+},
+{
+"owner": "def:allStopped",
+"op": "eq_flip",
+"line": 113,
+"old": "  def allStopped() = forall w: W { l6[w] == Stopped }",
+"new": "  def allStopped() = forall w: W { l6[w] != Stopped }",
+"id": 89
+},
+{
+"owner": "def:allStopped",
+"op": "enum_swap:Stopped->Active",
+"line": 113,
+"old": "  def allStopped() = forall w: W { l6[w] == Stopped }",
+"new": "  def allStopped() = forall w: W { l6[w] == Active }",
+"id": 90
+},
+{
+"owner": "env",
+"op": "assignment_remove",
+"line": 137,
+"old": "    can[w] = c",
+"new": "",
+"id": 91
+},
+{
+"owner": "env",
+"op": "assignment_remove",
+"line": 138,
+"old": "    held[w] = h",
+"new": "",
+"id": 92
+},
+{
+"owner": "env",
+"op": "assignment_remove",
+"line": 139,
+"old": "    ctx[w] = x",
+"new": "",
+"id": 93
+},
+{
+"owner": "env",
+"op": "assignment_remove",
+"line": 140,
+"old": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x != ctx[w]",
+"new": "",
+"id": 94
+},
+{
+"owner": "env",
+"op": "eq_flip",
+"line": 140,
+"old": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x != ctx[w]",
+"new": "    chg[w] = chg[w] or c == can[w] or h != held[w] or x != ctx[w]",
+"id": 95
+},
+{
+"owner": "env",
+"op": "eq_flip",
+"line": 140,
+"old": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x != ctx[w]",
+"new": "    chg[w] = chg[w] or c != can[w] or h == held[w] or x != ctx[w]",
+"id": 96
+},
+{
+"owner": "env",
+"op": "eq_flip",
+"line": 140,
+"old": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x != ctx[w]",
+"new": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x == ctx[w]",
+"id": 97
+},
+{
+"owner": "env",
+"op": "andor_swap",
+"line": 140,
+"old": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x != ctx[w]",
+"new": "    chg[w] = chg[w] and c != can[w] or h != held[w] or x != ctx[w]",
+"id": 98
+},
+{
+"owner": "env",
+"op": "andor_swap",
+"line": 140,
+"old": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x != ctx[w]",
+"new": "    chg[w] = chg[w] or c != can[w] and h != held[w] or x != ctx[w]",
+"id": 99
+},
+{
+"owner": "env",
+"op": "andor_swap",
+"line": 140,
+"old": "    chg[w] = chg[w] or c != can[w] or h != held[w] or x != ctx[w]",
+"new": "    chg[w] = chg[w] or c != can[w] or h != held[w] and x != ctx[w]",
+"id": 100
+},
+{
+"owner": "crash",
+"op": "requires_remove",
+"line": 145,
+"old": "    requires ad[w] != Absent",
+"new": "",
+"id": 101
+},
+{
+"owner": "crash",
+"op": "requires_negate",
+"line": 145,
+"old": "    requires ad[w] != Absent",
+"new": "    requires not (ad[w] != Absent)",
+"id": 102
+},
+{
+"owner": "crash",
+"op": "eq_flip",
+"line": 145,
+"old": "    requires ad[w] != Absent",
+"new": "    requires ad[w] == Absent",
+"id": 103
+},
+{
+"owner": "crash",
+"op": "enum_swap:Absent->Idle",
+"line": 145,
+"old": "    requires ad[w] != Absent",
+"new": "    requires ad[w] != Idle",
+"id": 104
+},
+{
+"owner": "crash",
+"op": "enum_swap:Absent->Working",
+"line": 145,
+"old": "    requires ad[w] != Absent",
+"new": "    requires ad[w] != Working",
+"id": 105
+},
+{
+"owner": "crash",
+"op": "assignment_remove",
+"line": 146,
+"old": "    ad[w] = Absent",
+"new": "",
+"id": 106
+},
+{
+"owner": "crash",
+"op": "enum_swap:Absent->Idle",
+"line": 146,
+"old": "    ad[w] = Absent",
+"new": "    ad[w] = Idle",
+"id": 107
+},
+{
+"owner": "crash",
+"op": "enum_swap:Absent->Working",
+"line": 146,
+"old": "    ad[w] = Absent",
+"new": "    ad[w] = Working",
+"id": 108
+},
+{
+"owner": "crash",
+"op": "assignment_remove",
+"line": 147,
+"old": "    woke[w] = false",
+"new": "",
+"id": 109
+},
+{
+"owner": "crash",
+"op": "bool_flip",
+"line": 147,
+"old": "    woke[w] = false",
+"new": "    woke[w] = true",
+"id": 110
+},
+{
+"owner": "orch_dies",
+"op": "requires_remove",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "",
+"id": 111
+},
+{
+"owner": "orch_dies",
+"op": "requires_negate",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires not (phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7)",
+"id": 112
+},
+{
+"owner": "orch_dies",
+"op": "eq_flip",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase != E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 113
+},
+{
+"owner": "orch_dies",
+"op": "eq_flip",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase != E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 114
+},
+{
+"owner": "orch_dies",
+"op": "eq_flip",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase != E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 115
+},
+{
+"owner": "orch_dies",
+"op": "eq_flip",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase != E5 or phase == E6 or phase == E7",
+"id": 116
+},
+{
+"owner": "orch_dies",
+"op": "eq_flip",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase != E6 or phase == E7",
+"id": 117
+},
+{
+"owner": "orch_dies",
+"op": "eq_flip",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase != E7",
+"id": 118
+},
+{
+"owner": "orch_dies",
+"op": "andor_swap",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 and phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 119
+},
+{
+"owner": "orch_dies",
+"op": "andor_swap",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 and phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 120
+},
+{
+"owner": "orch_dies",
+"op": "andor_swap",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 and phase == E5 or phase == E6 or phase == E7",
+"id": 121
+},
+{
+"owner": "orch_dies",
+"op": "andor_swap",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 and phase == E6 or phase == E7",
+"id": 122
+},
+{
+"owner": "orch_dies",
+"op": "andor_swap",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 and phase == E7",
+"id": 123
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E2->E1",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E1 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 124
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E2->E3",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E3 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 125
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E2->Running",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == Running or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 126
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E3->E2",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E2 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 127
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E3->E4",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E4 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 128
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E3->Running",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == Running or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"id": 129
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E4->E3",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E3 or phase == E5 or phase == E6 or phase == E7",
+"id": 130
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E4->E5",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E5 or phase == E5 or phase == E6 or phase == E7",
+"id": 131
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E4->Running",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == Running or phase == E5 or phase == E6 or phase == E7",
+"id": 132
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E5->E4",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E4 or phase == E6 or phase == E7",
+"id": 133
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E5->E6",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E6 or phase == E6 or phase == E7",
+"id": 134
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E5->Running",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == Running or phase == E6 or phase == E7",
+"id": 135
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E6->E5",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E5 or phase == E7",
+"id": 136
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E6->E7",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E7 or phase == E7",
+"id": 137
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E6->Running",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == Running or phase == E7",
+"id": 138
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E7->E6",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E6",
+"id": 139
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E7->E8",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E8",
+"id": 140
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:E7->Running",
+"line": 153,
+"old": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7",
+"new": "    requires phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == Running",
+"id": 141
+},
+{
+"owner": "orch_dies",
+"op": "assignment_remove",
+"line": 154,
+"old": "    phase = Off",
+"new": "",
+"id": 142
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:Off->Away",
+"line": 154,
+"old": "    phase = Off",
+"new": "    phase = Away",
+"id": 143
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:Off->Running",
+"line": 154,
+"old": "    phase = Off",
+"new": "    phase = Running",
+"id": 144
+},
+{
+"owner": "orch_dies",
+"op": "enum_swap:Off->S1",
+"line": 154,
+"old": "    phase = Off",
+"new": "    phase = S1",
+"id": 145
+},
+{
+"owner": "tick_notify",
+"op": "fair_remove",
+"line": 160,
+"old": "  fair action tick_notify(w: W) {",
+"new": "  action tick_notify(w: W) {",
+"id": 146
+},
+{
+"owner": "tick_notify",
+"op": "requires_remove",
+"line": 161,
+"old": "    requires trig",
+"new": "",
+"id": 147
+},
+{
+"owner": "tick_notify",
+"op": "requires_negate",
+"line": 161,
+"old": "    requires trig",
+"new": "    requires not (trig)",
+"id": 148
+},
+{
+"owner": "tick_notify",
+"op": "requires_remove",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "",
+"id": 149
+},
+{
+"owner": "tick_notify",
+"op": "requires_negate",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "    requires not (l6[w] == Active and ad[w] == Idle)",
+"id": 150
+},
+{
+"owner": "tick_notify",
+"op": "eq_flip",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "    requires l6[w] != Active and ad[w] == Idle",
+"id": 151
+},
+{
+"owner": "tick_notify",
+"op": "eq_flip",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "    requires l6[w] == Active and ad[w] != Idle",
+"id": 152
+},
+{
+"owner": "tick_notify",
+"op": "andor_swap",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "    requires l6[w] == Active or ad[w] == Idle",
+"id": 153
+},
+{
+"owner": "tick_notify",
+"op": "enum_swap:Active->Stopped",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "    requires l6[w] == Stopped and ad[w] == Idle",
+"id": 154
+},
+{
+"owner": "tick_notify",
+"op": "enum_swap:Idle->Absent",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "    requires l6[w] == Active and ad[w] == Absent",
+"id": 155
+},
+{
+"owner": "tick_notify",
+"op": "enum_swap:Idle->Working",
+"line": 162,
+"old": "    requires l6[w] == Active and ad[w] == Idle",
+"new": "    requires l6[w] == Active and ad[w] == Working",
+"id": 156
+},
+{
+"owner": "tick_notify",
+"op": "requires_remove",
+"line": 163,
+"old": "    requires actionable(w)",
+"new": "",
+"id": 157
+},
+{
+"owner": "tick_notify",
+"op": "requires_negate",
+"line": 163,
+"old": "    requires actionable(w)",
+"new": "    requires not (actionable(w))",
+"id": 158
+},
+{
+"owner": "tick_notify",
+"op": "assignment_remove",
+"line": 164,
+"old": "    ad[w] = Working",
+"new": "",
+"id": 159
+},
+{
+"owner": "tick_notify",
+"op": "enum_swap:Working->Absent",
+"line": 164,
+"old": "    ad[w] = Working",
+"new": "    ad[w] = Absent",
+"id": 160
+},
+{
+"owner": "tick_notify",
+"op": "enum_swap:Working->Idle",
+"line": 164,
+"old": "    ad[w] = Working",
+"new": "    ad[w] = Idle",
+"id": 161
+},
+{
+"owner": "tick_notify",
+"op": "assignment_remove",
+"line": 165,
+"old": "    turn[w] = AtNext",
+"new": "",
+"id": 162
+},
+{
+"owner": "tick_notify",
+"op": "enum_swap:AtNext->Acting",
+"line": 165,
+"old": "    turn[w] = AtNext",
+"new": "    turn[w] = Acting",
+"id": 163
+},
+{
+"owner": "tick_notify",
+"op": "assignment_remove",
+"line": 166,
+"old": "    woke[w] = true",
+"new": "",
+"id": 164
+},
+{
+"owner": "tick_notify",
+"op": "bool_flip",
+"line": 166,
+"old": "    woke[w] = true",
+"new": "    woke[w] = false",
+"id": 165
+},
+{
+"owner": "tick_notify",
+"op": "assignment_remove",
+"line": 167,
+"old": "    chg[w] = false",
+"new": "",
+"id": 166
+},
+{
+"owner": "tick_notify",
+"op": "bool_flip",
+"line": 167,
+"old": "    chg[w] = false",
+"new": "    chg[w] = true",
+"id": 167
+},
+{
+"owner": "next_can",
+"op": "fair_remove",
+"line": 170,
+"old": "  fair action next_can(w: W) {",
+"new": "  action next_can(w: W) {",
+"id": 168
+},
+{
+"owner": "next_can",
+"op": "requires_remove",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "",
+"id": 169
+},
+{
+"owner": "next_can",
+"op": "requires_negate",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires not (l6[w] == Active and ad[w] == Working and turn[w] == AtNext)",
+"id": 170
+},
+{
+"owner": "next_can",
+"op": "eq_flip",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] != Active and ad[w] == Working and turn[w] == AtNext",
+"id": 171
+},
+{
+"owner": "next_can",
+"op": "eq_flip",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] != Working and turn[w] == AtNext",
+"id": 172
+},
+{
+"owner": "next_can",
+"op": "eq_flip",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] != AtNext",
+"id": 173
+},
+{
+"owner": "next_can",
+"op": "andor_swap",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active or ad[w] == Working and turn[w] == AtNext",
+"id": 174
+},
+{
+"owner": "next_can",
+"op": "andor_swap",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working or turn[w] == AtNext",
+"id": 175
+},
+{
+"owner": "next_can",
+"op": "enum_swap:Active->Stopped",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Stopped and ad[w] == Working and turn[w] == AtNext",
+"id": 176
+},
+{
+"owner": "next_can",
+"op": "enum_swap:Working->Absent",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Absent and turn[w] == AtNext",
+"id": 177
+},
+{
+"owner": "next_can",
+"op": "enum_swap:Working->Idle",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Idle and turn[w] == AtNext",
+"id": 178
+},
+{
+"owner": "next_can",
+"op": "enum_swap:AtNext->Acting",
+"line": 171,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] == Acting",
+"id": 179
+},
+{
+"owner": "next_can",
+"op": "requires_remove",
+"line": 172,
+"old": "    requires dec(w) == DCan",
+"new": "",
+"id": 180
+},
+{
+"owner": "next_can",
+"op": "requires_negate",
+"line": 172,
+"old": "    requires dec(w) == DCan",
+"new": "    requires not (dec(w) == DCan)",
+"id": 181
+},
+{
+"owner": "next_can",
+"op": "eq_flip",
+"line": 172,
+"old": "    requires dec(w) == DCan",
+"new": "    requires dec(w) != DCan",
+"id": 182
+},
+{
+"owner": "next_can",
+"op": "enum_swap:DCan->DStopDE",
+"line": 172,
+"old": "    requires dec(w) == DCan",
+"new": "    requires dec(w) == DStopDE",
+"id": 183
+},
+{
+"owner": "next_can",
+"op": "enum_swap:DCan->DStopAway",
+"line": 172,
+"old": "    requires dec(w) == DCan",
+"new": "    requires dec(w) == DStopAway",
+"id": 184
+},
+{
+"owner": "next_can",
+"op": "enum_swap:DCan->DRoll",
+"line": 172,
+"old": "    requires dec(w) == DCan",
+"new": "    requires dec(w) == DRoll",
+"id": 185
+},
+{
+"owner": "next_can",
+"op": "enum_swap:DCan->DWait",
+"line": 172,
+"old": "    requires dec(w) == DCan",
+"new": "    requires dec(w) == DWait",
+"id": 186
+},
+{
+"owner": "next_can",
+"op": "assignment_remove",
+"line": 173,
+"old": "    turn[w] = Acting",
+"new": "",
+"id": 187
+},
+{
+"owner": "next_can",
+"op": "enum_swap:Acting->AtNext",
+"line": 173,
+"old": "    turn[w] = Acting",
+"new": "    turn[w] = AtNext",
+"id": 188
+},
+{
+"owner": "next_can",
+"op": "assignment_remove",
+"line": 174,
+"old": "    last[w] = LCan",
+"new": "",
+"id": 189
+},
+{
+"owner": "next_can",
+"op": "enum_swap:LCan->LNone",
+"line": 174,
+"old": "    last[w] = LCan",
+"new": "    last[w] = LNone",
+"id": 190
+},
+{
+"owner": "next_can",
+"op": "enum_swap:LCan->LWait",
+"line": 174,
+"old": "    last[w] = LCan",
+"new": "    last[w] = LWait",
+"id": 191
+},
+{
+"owner": "next_can",
+"op": "enum_swap:LCan->LStopDE",
+"line": 174,
+"old": "    last[w] = LCan",
+"new": "    last[w] = LStopDE",
+"id": 192
+},
+{
+"owner": "next_can",
+"op": "enum_swap:LCan->LStopAway",
+"line": 174,
+"old": "    last[w] = LCan",
+"new": "    last[w] = LStopAway",
+"id": 193
+},
+{
+"owner": "next_can",
+"op": "enum_swap:LCan->LRoll",
+"line": 174,
+"old": "    last[w] = LCan",
+"new": "    last[w] = LRoll",
+"id": 194
+},
+{
+"owner": "next_can",
+"op": "assignment_remove",
+"line": 175,
+"old": "    woke[w] = false",
+"new": "",
+"id": 195
+},
+{
+"owner": "next_can",
+"op": "bool_flip",
+"line": 175,
+"old": "    woke[w] = false",
+"new": "    woke[w] = true",
+"id": 196
+},
+{
+"owner": "next_wait",
+"op": "fair_remove",
+"line": 178,
+"old": "  fair action next_wait(w: W) {",
+"new": "  action next_wait(w: W) {",
+"id": 197
+},
+{
+"owner": "next_wait",
+"op": "requires_remove",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "",
+"id": 198
+},
+{
+"owner": "next_wait",
+"op": "requires_negate",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires not (l6[w] == Active and ad[w] == Working and turn[w] == AtNext)",
+"id": 199
+},
+{
+"owner": "next_wait",
+"op": "eq_flip",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] != Active and ad[w] == Working and turn[w] == AtNext",
+"id": 200
+},
+{
+"owner": "next_wait",
+"op": "eq_flip",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] != Working and turn[w] == AtNext",
+"id": 201
+},
+{
+"owner": "next_wait",
+"op": "eq_flip",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] != AtNext",
+"id": 202
+},
+{
+"owner": "next_wait",
+"op": "andor_swap",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active or ad[w] == Working and turn[w] == AtNext",
+"id": 203
+},
+{
+"owner": "next_wait",
+"op": "andor_swap",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working or turn[w] == AtNext",
+"id": 204
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:Active->Stopped",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Stopped and ad[w] == Working and turn[w] == AtNext",
+"id": 205
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:Working->Absent",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Absent and turn[w] == AtNext",
+"id": 206
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:Working->Idle",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Idle and turn[w] == AtNext",
+"id": 207
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:AtNext->Acting",
+"line": 179,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] == Acting",
+"id": 208
+},
+{
+"owner": "next_wait",
+"op": "requires_remove",
+"line": 180,
+"old": "    requires dec(w) == DWait",
+"new": "",
+"id": 209
+},
+{
+"owner": "next_wait",
+"op": "requires_negate",
+"line": 180,
+"old": "    requires dec(w) == DWait",
+"new": "    requires not (dec(w) == DWait)",
+"id": 210
+},
+{
+"owner": "next_wait",
+"op": "eq_flip",
+"line": 180,
+"old": "    requires dec(w) == DWait",
+"new": "    requires dec(w) != DWait",
+"id": 211
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:DWait->DStopDE",
+"line": 180,
+"old": "    requires dec(w) == DWait",
+"new": "    requires dec(w) == DStopDE",
+"id": 212
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:DWait->DStopAway",
+"line": 180,
+"old": "    requires dec(w) == DWait",
+"new": "    requires dec(w) == DStopAway",
+"id": 213
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:DWait->DCan",
+"line": 180,
+"old": "    requires dec(w) == DWait",
+"new": "    requires dec(w) == DCan",
+"id": 214
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:DWait->DRoll",
+"line": 180,
+"old": "    requires dec(w) == DWait",
+"new": "    requires dec(w) == DRoll",
+"id": 215
+},
+{
+"owner": "next_wait",
+"op": "assignment_remove",
+"line": 181,
+"old": "    ad[w] = Idle",
+"new": "",
+"id": 216
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:Idle->Absent",
+"line": 181,
+"old": "    ad[w] = Idle",
+"new": "    ad[w] = Absent",
+"id": 217
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:Idle->Working",
+"line": 181,
+"old": "    ad[w] = Idle",
+"new": "    ad[w] = Working",
+"id": 218
+},
+{
+"owner": "next_wait",
+"op": "assignment_remove",
+"line": 182,
+"old": "    last[w] = LWait",
+"new": "",
+"id": 219
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:LWait->LNone",
+"line": 182,
+"old": "    last[w] = LWait",
+"new": "    last[w] = LNone",
+"id": 220
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:LWait->LCan",
+"line": 182,
+"old": "    last[w] = LWait",
+"new": "    last[w] = LCan",
+"id": 221
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:LWait->LStopDE",
+"line": 182,
+"old": "    last[w] = LWait",
+"new": "    last[w] = LStopDE",
+"id": 222
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:LWait->LStopAway",
+"line": 182,
+"old": "    last[w] = LWait",
+"new": "    last[w] = LStopAway",
+"id": 223
+},
+{
+"owner": "next_wait",
+"op": "enum_swap:LWait->LRoll",
+"line": 182,
+"old": "    last[w] = LWait",
+"new": "    last[w] = LRoll",
+"id": 224
+},
+{
+"owner": "next_wait",
+"op": "assignment_remove",
+"line": 183,
+"old": "    woke[w] = false",
+"new": "",
+"id": 225
+},
+{
+"owner": "next_wait",
+"op": "bool_flip",
+"line": 183,
+"old": "    woke[w] = false",
+"new": "    woke[w] = true",
+"id": 226
+},
+{
+"owner": "next_stop",
+"op": "fair_remove",
+"line": 186,
+"old": "  fair action next_stop(w: W) {",
+"new": "  action next_stop(w: W) {",
+"id": 227
+},
+{
+"owner": "next_stop",
+"op": "requires_remove",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "",
+"id": 228
+},
+{
+"owner": "next_stop",
+"op": "requires_negate",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires not (l6[w] == Active and ad[w] == Working and turn[w] == AtNext)",
+"id": 229
+},
+{
+"owner": "next_stop",
+"op": "eq_flip",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] != Active and ad[w] == Working and turn[w] == AtNext",
+"id": 230
+},
+{
+"owner": "next_stop",
+"op": "eq_flip",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] != Working and turn[w] == AtNext",
+"id": 231
+},
+{
+"owner": "next_stop",
+"op": "eq_flip",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] != AtNext",
+"id": 232
+},
+{
+"owner": "next_stop",
+"op": "andor_swap",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active or ad[w] == Working and turn[w] == AtNext",
+"id": 233
+},
+{
+"owner": "next_stop",
+"op": "andor_swap",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working or turn[w] == AtNext",
+"id": 234
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:Active->Stopped",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Stopped and ad[w] == Working and turn[w] == AtNext",
+"id": 235
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:Working->Absent",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Absent and turn[w] == AtNext",
+"id": 236
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:Working->Idle",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Idle and turn[w] == AtNext",
+"id": 237
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:AtNext->Acting",
+"line": 187,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] == Acting",
+"id": 238
+},
+{
+"owner": "next_stop",
+"op": "requires_remove",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "",
+"id": 239
+},
+{
+"owner": "next_stop",
+"op": "requires_negate",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires not (dec(w) == DStopDE or dec(w) == DStopAway)",
+"id": 240
+},
+{
+"owner": "next_stop",
+"op": "eq_flip",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) != DStopDE or dec(w) == DStopAway",
+"id": 241
+},
+{
+"owner": "next_stop",
+"op": "eq_flip",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DStopDE or dec(w) != DStopAway",
+"id": 242
+},
+{
+"owner": "next_stop",
+"op": "andor_swap",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DStopDE and dec(w) == DStopAway",
+"id": 243
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DStopAway",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DStopAway or dec(w) == DStopAway",
+"id": 244
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DCan",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DCan or dec(w) == DStopAway",
+"id": 245
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DRoll",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DRoll or dec(w) == DStopAway",
+"id": 246
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DWait",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DWait or dec(w) == DStopAway",
+"id": 247
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopAway->DStopDE",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DStopDE or dec(w) == DStopDE",
+"id": 248
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopAway->DCan",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DStopDE or dec(w) == DCan",
+"id": 249
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopAway->DRoll",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DStopDE or dec(w) == DRoll",
+"id": 250
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopAway->DWait",
+"line": 188,
+"old": "    requires dec(w) == DStopDE or dec(w) == DStopAway",
+"new": "    requires dec(w) == DStopDE or dec(w) == DWait",
+"id": 251
+},
+{
+"owner": "next_stop",
+"op": "assignment_remove",
+"line": 189,
+"old": "    ad[w] = Idle",
+"new": "",
+"id": 252
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:Idle->Absent",
+"line": 189,
+"old": "    ad[w] = Idle",
+"new": "    ad[w] = Absent",
+"id": 253
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:Idle->Working",
+"line": 189,
+"old": "    ad[w] = Idle",
+"new": "    ad[w] = Working",
+"id": 254
+},
+{
+"owner": "next_stop",
+"op": "assignment_remove",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "",
+"id": 255
+},
+{
+"owner": "next_stop",
+"op": "eq_flip",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) != DStopDE then LStopDE else LStopAway",
+"id": 256
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DStopAway",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopAway then LStopDE else LStopAway",
+"id": 257
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DCan",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DCan then LStopDE else LStopAway",
+"id": 258
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DRoll",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DRoll then LStopDE else LStopAway",
+"id": 259
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:DStopDE->DWait",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DWait then LStopDE else LStopAway",
+"id": 260
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopDE->LNone",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LNone else LStopAway",
+"id": 261
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopDE->LCan",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LCan else LStopAway",
+"id": 262
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopDE->LWait",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LWait else LStopAway",
+"id": 263
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopDE->LStopAway",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LStopAway else LStopAway",
+"id": 264
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopDE->LRoll",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LRoll else LStopAway",
+"id": 265
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopAway->LNone",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LStopDE else LNone",
+"id": 266
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopAway->LCan",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LStopDE else LCan",
+"id": 267
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopAway->LWait",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LStopDE else LWait",
+"id": 268
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopAway->LStopDE",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopDE",
+"id": 269
+},
+{
+"owner": "next_stop",
+"op": "enum_swap:LStopAway->LRoll",
+"line": 190,
+"old": "    last[w] = if dec(w) == DStopDE then LStopDE else LStopAway",
+"new": "    last[w] = if dec(w) == DStopDE then LStopDE else LRoll",
+"id": 270
+},
+{
+"owner": "next_stop",
+"op": "assignment_remove",
+"line": 191,
+"old": "    woke[w] = false",
+"new": "",
+"id": 271
+},
+{
+"owner": "next_stop",
+"op": "bool_flip",
+"line": 191,
+"old": "    woke[w] = false",
+"new": "    woke[w] = true",
+"id": 272
+},
+{
+"owner": "next_roll",
+"op": "fair_remove",
+"line": 195,
+"old": "  fair action next_roll(w: W) {",
+"new": "  action next_roll(w: W) {",
+"id": 273
+},
+{
+"owner": "next_roll",
+"op": "requires_remove",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "",
+"id": 274
+},
+{
+"owner": "next_roll",
+"op": "requires_negate",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires not (l6[w] == Active and ad[w] == Working and turn[w] == AtNext)",
+"id": 275
+},
+{
+"owner": "next_roll",
+"op": "eq_flip",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] != Active and ad[w] == Working and turn[w] == AtNext",
+"id": 276
+},
+{
+"owner": "next_roll",
+"op": "eq_flip",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] != Working and turn[w] == AtNext",
+"id": 277
+},
+{
+"owner": "next_roll",
+"op": "eq_flip",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] != AtNext",
+"id": 278
+},
+{
+"owner": "next_roll",
+"op": "andor_swap",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active or ad[w] == Working and turn[w] == AtNext",
+"id": 279
+},
+{
+"owner": "next_roll",
+"op": "andor_swap",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working or turn[w] == AtNext",
+"id": 280
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:Active->Stopped",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Stopped and ad[w] == Working and turn[w] == AtNext",
+"id": 281
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:Working->Absent",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Absent and turn[w] == AtNext",
+"id": 282
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:Working->Idle",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Idle and turn[w] == AtNext",
+"id": 283
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:AtNext->Acting",
+"line": 196,
+"old": "    requires l6[w] == Active and ad[w] == Working and turn[w] == AtNext",
+"new": "    requires l6[w] == Active and ad[w] == Working and turn[w] == Acting",
+"id": 284
+},
+{
+"owner": "next_roll",
+"op": "requires_remove",
+"line": 197,
+"old": "    requires dec(w) == DRoll",
+"new": "",
+"id": 285
+},
+{
+"owner": "next_roll",
+"op": "requires_negate",
+"line": 197,
+"old": "    requires dec(w) == DRoll",
+"new": "    requires not (dec(w) == DRoll)",
+"id": 286
+},
+{
+"owner": "next_roll",
+"op": "eq_flip",
+"line": 197,
+"old": "    requires dec(w) == DRoll",
+"new": "    requires dec(w) != DRoll",
+"id": 287
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:DRoll->DStopDE",
+"line": 197,
+"old": "    requires dec(w) == DRoll",
+"new": "    requires dec(w) == DStopDE",
+"id": 288
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:DRoll->DStopAway",
+"line": 197,
+"old": "    requires dec(w) == DRoll",
+"new": "    requires dec(w) == DStopAway",
+"id": 289
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:DRoll->DCan",
+"line": 197,
+"old": "    requires dec(w) == DRoll",
+"new": "    requires dec(w) == DCan",
+"id": 290
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:DRoll->DWait",
+"line": 197,
+"old": "    requires dec(w) == DRoll",
+"new": "    requires dec(w) == DWait",
+"id": 291
+},
+{
+"owner": "next_roll",
+"op": "assignment_remove",
+"line": 198,
+"old": "    ad[w] = Idle",
+"new": "",
+"id": 292
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:Idle->Absent",
+"line": 198,
+"old": "    ad[w] = Idle",
+"new": "    ad[w] = Absent",
+"id": 293
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:Idle->Working",
+"line": 198,
+"old": "    ad[w] = Idle",
+"new": "    ad[w] = Working",
+"id": 294
+},
+{
+"owner": "next_roll",
+"op": "assignment_remove",
+"line": 199,
+"old": "    last[w] = LRoll",
+"new": "",
+"id": 295
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:LRoll->LNone",
+"line": 199,
+"old": "    last[w] = LRoll",
+"new": "    last[w] = LNone",
+"id": 296
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:LRoll->LCan",
+"line": 199,
+"old": "    last[w] = LRoll",
+"new": "    last[w] = LCan",
+"id": 297
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:LRoll->LWait",
+"line": 199,
+"old": "    last[w] = LRoll",
+"new": "    last[w] = LWait",
+"id": 298
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:LRoll->LStopDE",
+"line": 199,
+"old": "    last[w] = LRoll",
+"new": "    last[w] = LStopDE",
+"id": 299
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:LRoll->LStopAway",
+"line": 199,
+"old": "    last[w] = LRoll",
+"new": "    last[w] = LStopAway",
+"id": 300
+},
+{
+"owner": "next_roll",
+"op": "assignment_remove",
+"line": 200,
+"old": "    ctx[w] = Unknown",
+"new": "",
+"id": 301
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:Unknown->Far",
+"line": 200,
+"old": "    ctx[w] = Unknown",
+"new": "    ctx[w] = Far",
+"id": 302
+},
+{
+"owner": "next_roll",
+"op": "enum_swap:Unknown->Near",
+"line": 200,
+"old": "    ctx[w] = Unknown",
+"new": "    ctx[w] = Near",
+"id": 303
+},
+{
+"owner": "next_roll",
+"op": "assignment_remove",
+"line": 201,
+"old": "    woke[w] = false",
+"new": "",
+"id": 304
+},
+{
+"owner": "next_roll",
+"op": "bool_flip",
+"line": 201,
+"old": "    woke[w] = false",
+"new": "    woke[w] = true",
+"id": 305
+},
+{
+"owner": "done",
+"op": "fair_remove",
+"line": 204,
+"old": "  fair action done(w: W) {",
+"new": "  action done(w: W) {",
+"id": 306
+},
+{
+"owner": "done",
+"op": "requires_remove",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "",
+"id": 307
+},
+{
+"owner": "done",
+"op": "requires_negate",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "    requires not (ad[w] == Working and turn[w] == Acting)",
+"id": 308
+},
+{
+"owner": "done",
+"op": "eq_flip",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "    requires ad[w] != Working and turn[w] == Acting",
+"id": 309
+},
+{
+"owner": "done",
+"op": "eq_flip",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "    requires ad[w] == Working and turn[w] != Acting",
+"id": 310
+},
+{
+"owner": "done",
+"op": "andor_swap",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "    requires ad[w] == Working or turn[w] == Acting",
+"id": 311
+},
+{
+"owner": "done",
+"op": "enum_swap:Working->Absent",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "    requires ad[w] == Absent and turn[w] == Acting",
+"id": 312
+},
+{
+"owner": "done",
+"op": "enum_swap:Working->Idle",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "    requires ad[w] == Idle and turn[w] == Acting",
+"id": 313
+},
+{
+"owner": "done",
+"op": "enum_swap:Acting->AtNext",
+"line": 205,
+"old": "    requires ad[w] == Working and turn[w] == Acting",
+"new": "    requires ad[w] == Working and turn[w] == AtNext",
+"id": 314
+},
+{
+"owner": "done",
+"op": "assignment_remove",
+"line": 206,
+"old": "    turn[w] = AtNext",
+"new": "",
+"id": 315
+},
+{
+"owner": "done",
+"op": "enum_swap:AtNext->Acting",
+"line": 206,
+"old": "    turn[w] = AtNext",
+"new": "    turn[w] = Acting",
+"id": 316
+},
+{
+"owner": "begin_day_end",
+"op": "requires_remove",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "",
+"id": 317
+},
+{
+"owner": "begin_day_end",
+"op": "requires_negate",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires not (phase == Running or phase == Away)",
+"id": 318
+},
+{
+"owner": "begin_day_end",
+"op": "eq_flip",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase != Running or phase == Away",
+"id": 319
+},
+{
+"owner": "begin_day_end",
+"op": "eq_flip",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase == Running or phase != Away",
+"id": 320
+},
+{
+"owner": "begin_day_end",
+"op": "andor_swap",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase == Running and phase == Away",
+"id": 321
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:Running->RollingOver",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase == RollingOver or phase == Away",
+"id": 322
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:Running->S10",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase == S10 or phase == Away",
+"id": 323
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:Away->E8",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase == Running or phase == E8",
+"id": 324
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:Away->Off",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase == Running or phase == Off",
+"id": 325
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:Away->Running",
+"line": 212,
+"old": "    requires phase == Running or phase == Away",
+"new": "    requires phase == Running or phase == Running",
+"id": 326
+},
+{
+"owner": "begin_day_end",
+"op": "assignment_remove",
+"line": 213,
+"old": "    phase = E1",
+"new": "",
+"id": 327
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:E1->E2",
+"line": 213,
+"old": "    phase = E1",
+"new": "    phase = E2",
+"id": 328
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:E1->RollingOver",
+"line": 213,
+"old": "    phase = E1",
+"new": "    phase = RollingOver",
+"id": 329
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:E1->Running",
+"line": 213,
+"old": "    phase = E1",
+"new": "    phase = Running",
+"id": 330
+},
+{
+"owner": "begin_day_end",
+"op": "assignment_remove",
+"line": 214,
+"old": "    mode = KDayEnd",
+"new": "",
+"id": 331
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:KDayEnd->KNone",
+"line": 214,
+"old": "    mode = KDayEnd",
+"new": "    mode = KNone",
+"id": 332
+},
+{
+"owner": "begin_day_end",
+"op": "enum_swap:KDayEnd->KAway",
+"line": 214,
+"old": "    mode = KDayEnd",
+"new": "    mode = KAway",
+"id": 333
+},
+{
+"owner": "begin_day_end",
+"op": "assignment_remove",
+"line": 215,
+"old": "    ret = false",
+"new": "",
+"id": 334
+},
+{
+"owner": "begin_day_end",
+"op": "bool_flip",
+"line": 215,
+"old": "    ret = false",
+"new": "    ret = true",
+"id": 335
+},
+{
+"owner": "begin_away",
+"op": "requires_remove",
+"line": 219,
+"old": "    requires phase == Running",
+"new": "",
+"id": 336
+},
+{
+"owner": "begin_away",
+"op": "requires_negate",
+"line": 219,
+"old": "    requires phase == Running",
+"new": "    requires not (phase == Running)",
+"id": 337
+},
+{
+"owner": "begin_away",
+"op": "eq_flip",
+"line": 219,
+"old": "    requires phase == Running",
+"new": "    requires phase != Running",
+"id": 338
+},
+{
+"owner": "begin_away",
+"op": "enum_swap:Running->RollingOver",
+"line": 219,
+"old": "    requires phase == Running",
+"new": "    requires phase == RollingOver",
+"id": 339
+},
+{
+"owner": "begin_away",
+"op": "enum_swap:Running->S10",
+"line": 219,
+"old": "    requires phase == Running",
+"new": "    requires phase == S10",
+"id": 340
+},
+{
+"owner": "begin_away",
+"op": "assignment_remove",
+"line": 220,
+"old": "    phase = E1",
+"new": "",
+"id": 341
+},
+{
+"owner": "begin_away",
+"op": "enum_swap:E1->E2",
+"line": 220,
+"old": "    phase = E1",
+"new": "    phase = E2",
+"id": 342
+},
+{
+"owner": "begin_away",
+"op": "enum_swap:E1->RollingOver",
+"line": 220,
+"old": "    phase = E1",
+"new": "    phase = RollingOver",
+"id": 343
+},
+{
+"owner": "begin_away",
+"op": "enum_swap:E1->Running",
+"line": 220,
+"old": "    phase = E1",
+"new": "    phase = Running",
+"id": 344
+},
+{
+"owner": "begin_away",
+"op": "assignment_remove",
+"line": 221,
+"old": "    mode = KAway",
+"new": "",
+"id": 345
+},
+{
+"owner": "begin_away",
+"op": "enum_swap:KAway->KNone",
+"line": 221,
+"old": "    mode = KAway",
+"new": "    mode = KNone",
+"id": 346
+},
+{
+"owner": "begin_away",
+"op": "enum_swap:KAway->KDayEnd",
+"line": 221,
+"old": "    mode = KAway",
+"new": "    mode = KDayEnd",
+"id": 347
+},
+{
+"owner": "begin_away",
+"op": "assignment_remove",
+"line": 222,
+"old": "    ret = false",
+"new": "",
+"id": 348
+},
+{
+"owner": "begin_away",
+"op": "bool_flip",
+"line": 222,
+"old": "    ret = false",
+"new": "    ret = true",
+"id": 349
+},
+{
+"owner": "e1",
+"op": "fair_remove",
+"line": 226,
+"old": "  fair action e1() {",
+"new": "  action e1() {",
+"id": 350
+},
+{
+"owner": "e1",
+"op": "requires_remove",
+"line": 227,
+"old": "    requires phase == E1",
+"new": "",
+"id": 351
+},
+{
+"owner": "e1",
+"op": "requires_negate",
+"line": 227,
+"old": "    requires phase == E1",
+"new": "    requires not (phase == E1)",
+"id": 352
+},
+{
+"owner": "e1",
+"op": "eq_flip",
+"line": 227,
+"old": "    requires phase == E1",
+"new": "    requires phase != E1",
+"id": 353
+},
+{
+"owner": "e1",
+"op": "enum_swap:E1->E2",
+"line": 227,
+"old": "    requires phase == E1",
+"new": "    requires phase == E2",
+"id": 354
+},
+{
+"owner": "e1",
+"op": "enum_swap:E1->RollingOver",
+"line": 227,
+"old": "    requires phase == E1",
+"new": "    requires phase == RollingOver",
+"id": 355
+},
+{
+"owner": "e1",
+"op": "enum_swap:E1->Running",
+"line": 227,
+"old": "    requires phase == E1",
+"new": "    requires phase == Running",
+"id": 356
+},
+{
+"owner": "e1",
+"op": "assignment_remove",
+"line": 228,
+"old": "    phase = E2",
+"new": "",
+"id": 357
+},
+{
+"owner": "e1",
+"op": "enum_swap:E2->E1",
+"line": 228,
+"old": "    phase = E2",
+"new": "    phase = E1",
+"id": 358
+},
+{
+"owner": "e1",
+"op": "enum_swap:E2->E3",
+"line": 228,
+"old": "    phase = E2",
+"new": "    phase = E3",
+"id": 359
+},
+{
+"owner": "e1",
+"op": "enum_swap:E2->Running",
+"line": 228,
+"old": "    phase = E2",
+"new": "    phase = Running",
+"id": 360
+},
+{
+"owner": "e1",
+"op": "assignment_remove",
+"line": 229,
+"old": "    rde = mode == KDayEnd",
+"new": "",
+"id": 361
+},
+{
+"owner": "e1",
+"op": "eq_flip",
+"line": 229,
+"old": "    rde = mode == KDayEnd",
+"new": "    rde = mode != KDayEnd",
+"id": 362
+},
+{
+"owner": "e1",
+"op": "enum_swap:KDayEnd->KNone",
+"line": 229,
+"old": "    rde = mode == KDayEnd",
+"new": "    rde = mode == KNone",
+"id": 363
+},
+{
+"owner": "e1",
+"op": "enum_swap:KDayEnd->KAway",
+"line": 229,
+"old": "    rde = mode == KDayEnd",
+"new": "    rde = mode == KAway",
+"id": 364
+},
+{
+"owner": "e1",
+"op": "assignment_remove",
+"line": 230,
+"old": "    raw = mode == KAway",
+"new": "",
+"id": 365
+},
+{
+"owner": "e1",
+"op": "eq_flip",
+"line": 230,
+"old": "    raw = mode == KAway",
+"new": "    raw = mode != KAway",
+"id": 366
+},
+{
+"owner": "e1",
+"op": "enum_swap:KAway->KNone",
+"line": 230,
+"old": "    raw = mode == KAway",
+"new": "    raw = mode == KNone",
+"id": 367
+},
+{
+"owner": "e1",
+"op": "enum_swap:KAway->KDayEnd",
+"line": 230,
+"old": "    raw = mode == KAway",
+"new": "    raw = mode == KDayEnd",
+"id": 368
+},
+{
+"owner": "e1",
+"op": "assignment_remove",
+"line": 232,
+"old": "      nt[w] = false",
+"new": "",
+"id": 369
+},
+{
+"owner": "e1",
+"op": "bool_flip",
+"line": 232,
+"old": "      nt[w] = false",
+"new": "      nt[w] = true",
+"id": 370
+},
+{
+"owner": "e1",
+"op": "assignment_remove",
+"line": 233,
+"old": "      chg[w] = true",
+"new": "",
+"id": 371
+},
+{
+"owner": "e1",
+"op": "bool_flip",
+"line": 233,
+"old": "      chg[w] = true",
+"new": "      chg[w] = false",
+"id": 372
+},
+{
+"owner": "e2_notify",
+"op": "fair_remove",
+"line": 238,
+"old": "  fair action e2_notify(w: W) {",
+"new": "  action e2_notify(w: W) {",
+"id": 373
+},
+{
+"owner": "e2_notify",
+"op": "requires_remove",
+"line": 239,
+"old": "    requires phase == E2",
+"new": "",
+"id": 374
+},
+{
+"owner": "e2_notify",
+"op": "requires_negate",
+"line": 239,
+"old": "    requires phase == E2",
+"new": "    requires not (phase == E2)",
+"id": 375
+},
+{
+"owner": "e2_notify",
+"op": "eq_flip",
+"line": 239,
+"old": "    requires phase == E2",
+"new": "    requires phase != E2",
+"id": 376
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:E2->E1",
+"line": 239,
+"old": "    requires phase == E2",
+"new": "    requires phase == E1",
+"id": 377
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:E2->E3",
+"line": 239,
+"old": "    requires phase == E2",
+"new": "    requires phase == E3",
+"id": 378
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:E2->Running",
+"line": 239,
+"old": "    requires phase == E2",
+"new": "    requires phase == Running",
+"id": 379
+},
+{
+"owner": "e2_notify",
+"op": "requires_remove",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "",
+"id": 380
+},
+{
+"owner": "e2_notify",
+"op": "requires_negate",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires not (l6[w] == Active and ad[w] == Idle and not nt[w])",
+"id": 381
+},
+{
+"owner": "e2_notify",
+"op": "eq_flip",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] != Active and ad[w] == Idle and not nt[w]",
+"id": 382
+},
+{
+"owner": "e2_notify",
+"op": "eq_flip",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] == Active and ad[w] != Idle and not nt[w]",
+"id": 383
+},
+{
+"owner": "e2_notify",
+"op": "andor_swap",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] == Active or ad[w] == Idle and not nt[w]",
+"id": 384
+},
+{
+"owner": "e2_notify",
+"op": "andor_swap",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] == Active and ad[w] == Idle or not nt[w]",
+"id": 385
+},
+{
+"owner": "e2_notify",
+"op": "not_remove",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] == Active and ad[w] == Idle and nt[w]",
+"id": 386
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:Active->Stopped",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] == Stopped and ad[w] == Idle and not nt[w]",
+"id": 387
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:Idle->Absent",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] == Active and ad[w] == Absent and not nt[w]",
+"id": 388
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:Idle->Working",
+"line": 240,
+"old": "    requires l6[w] == Active and ad[w] == Idle and not nt[w]",
+"new": "    requires l6[w] == Active and ad[w] == Working and not nt[w]",
+"id": 389
+},
+{
+"owner": "e2_notify",
+"op": "assignment_remove",
+"line": 241,
+"old": "    nt[w] = true",
+"new": "",
+"id": 390
+},
+{
+"owner": "e2_notify",
+"op": "bool_flip",
+"line": 241,
+"old": "    nt[w] = true",
+"new": "    nt[w] = false",
+"id": 391
+},
+{
+"owner": "e2_notify",
+"op": "assignment_remove",
+"line": 242,
+"old": "    ad[w] = Working",
+"new": "",
+"id": 392
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:Working->Absent",
+"line": 242,
+"old": "    ad[w] = Working",
+"new": "    ad[w] = Absent",
+"id": 393
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:Working->Idle",
+"line": 242,
+"old": "    ad[w] = Working",
+"new": "    ad[w] = Idle",
+"id": 394
+},
+{
+"owner": "e2_notify",
+"op": "assignment_remove",
+"line": 243,
+"old": "    turn[w] = AtNext",
+"new": "",
+"id": 395
+},
+{
+"owner": "e2_notify",
+"op": "enum_swap:AtNext->Acting",
+"line": 243,
+"old": "    turn[w] = AtNext",
+"new": "    turn[w] = Acting",
+"id": 396
+},
+{
+"owner": "e2_notify",
+"op": "assignment_remove",
+"line": 244,
+"old": "    woke[w] = true",
+"new": "",
+"id": 397
+},
+{
+"owner": "e2_notify",
+"op": "bool_flip",
+"line": 244,
+"old": "    woke[w] = true",
+"new": "    woke[w] = false",
+"id": 398
+},
+{
+"owner": "e2_notify",
+"op": "assignment_remove",
+"line": 245,
+"old": "    chg[w] = false",
+"new": "",
+"id": 399
+},
+{
+"owner": "e2_notify",
+"op": "bool_flip",
+"line": 245,
+"old": "    chg[w] = false",
+"new": "    chg[w] = true",
+"id": 400
+},
+{
+"owner": "e2_done",
+"op": "fair_remove",
+"line": 248,
+"old": "  fair action e2_done() {",
+"new": "  action e2_done() {",
+"id": 401
+},
+{
+"owner": "e2_done",
+"op": "requires_remove",
+"line": 249,
+"old": "    requires phase == E2",
+"new": "",
+"id": 402
+},
+{
+"owner": "e2_done",
+"op": "requires_negate",
+"line": 249,
+"old": "    requires phase == E2",
+"new": "    requires not (phase == E2)",
+"id": 403
+},
+{
+"owner": "e2_done",
+"op": "eq_flip",
+"line": 249,
+"old": "    requires phase == E2",
+"new": "    requires phase != E2",
+"id": 404
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:E2->E1",
+"line": 249,
+"old": "    requires phase == E2",
+"new": "    requires phase == E1",
+"id": 405
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:E2->E3",
+"line": 249,
+"old": "    requires phase == E2",
+"new": "    requires phase == E3",
+"id": 406
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:E2->Running",
+"line": 249,
+"old": "    requires phase == E2",
+"new": "    requires phase == Running",
+"id": 407
+},
+{
+"owner": "e2_done",
+"op": "requires_remove",
+"line": 250,
+"old": "    requires forall w: W { ad[w] != Idle or nt[w] }",
+"new": "",
+"id": 408
+},
+{
+"owner": "e2_done",
+"op": "requires_negate",
+"line": 250,
+"old": "    requires forall w: W { ad[w] != Idle or nt[w] }",
+"new": "    requires not (forall w: W { ad[w] != Idle or nt[w] })",
+"id": 409
+},
+{
+"owner": "e2_done",
+"op": "eq_flip",
+"line": 250,
+"old": "    requires forall w: W { ad[w] != Idle or nt[w] }",
+"new": "    requires forall w: W { ad[w] == Idle or nt[w] }",
+"id": 410
+},
+{
+"owner": "e2_done",
+"op": "andor_swap",
+"line": 250,
+"old": "    requires forall w: W { ad[w] != Idle or nt[w] }",
+"new": "    requires forall w: W { ad[w] != Idle and nt[w] }",
+"id": 411
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:Idle->Absent",
+"line": 250,
+"old": "    requires forall w: W { ad[w] != Idle or nt[w] }",
+"new": "    requires forall w: W { ad[w] != Absent or nt[w] }",
+"id": 412
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:Idle->Working",
+"line": 250,
+"old": "    requires forall w: W { ad[w] != Idle or nt[w] }",
+"new": "    requires forall w: W { ad[w] != Working or nt[w] }",
+"id": 413
+},
+{
+"owner": "e2_done",
+"op": "assignment_remove",
+"line": 251,
+"old": "    phase = E3",
+"new": "",
+"id": 414
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:E3->E2",
+"line": 251,
+"old": "    phase = E3",
+"new": "    phase = E2",
+"id": 415
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:E3->E4",
+"line": 251,
+"old": "    phase = E3",
+"new": "    phase = E4",
+"id": 416
+},
+{
+"owner": "e2_done",
+"op": "enum_swap:E3->Running",
+"line": 251,
+"old": "    phase = E3",
+"new": "    phase = Running",
+"id": 417
+},
+{
+"owner": "e3_mark",
+"op": "fair_remove",
+"line": 255,
+"old": "  fair action e3_mark(w: W) {",
+"new": "  action e3_mark(w: W) {",
+"id": 418
+},
+{
+"owner": "e3_mark",
+"op": "requires_remove",
+"line": 256,
+"old": "    requires phase == E3",
+"new": "",
+"id": 419
+},
+{
+"owner": "e3_mark",
+"op": "requires_negate",
+"line": 256,
+"old": "    requires phase == E3",
+"new": "    requires not (phase == E3)",
+"id": 420
+},
+{
+"owner": "e3_mark",
+"op": "eq_flip",
+"line": 256,
+"old": "    requires phase == E3",
+"new": "    requires phase != E3",
+"id": 421
+},
+{
+"owner": "e3_mark",
+"op": "enum_swap:E3->E2",
+"line": 256,
+"old": "    requires phase == E3",
+"new": "    requires phase == E2",
+"id": 422
+},
+{
+"owner": "e3_mark",
+"op": "enum_swap:E3->E4",
+"line": 256,
+"old": "    requires phase == E3",
+"new": "    requires phase == E4",
+"id": 423
+},
+{
+"owner": "e3_mark",
+"op": "enum_swap:E3->Running",
+"line": 256,
+"old": "    requires phase == E3",
+"new": "    requires phase == Running",
+"id": 424
+},
+{
+"owner": "e3_mark",
+"op": "requires_remove",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "",
+"id": 425
+},
+{
+"owner": "e3_mark",
+"op": "requires_negate",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires not (l6[w] == Active and ad[w] == Absent)",
+"id": 426
+},
+{
+"owner": "e3_mark",
+"op": "eq_flip",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] != Active and ad[w] == Absent",
+"id": 427
+},
+{
+"owner": "e3_mark",
+"op": "eq_flip",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active and ad[w] != Absent",
+"id": 428
+},
+{
+"owner": "e3_mark",
+"op": "andor_swap",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active or ad[w] == Absent",
+"id": 429
+},
+{
+"owner": "e3_mark",
+"op": "enum_swap:Active->Stopped",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Stopped and ad[w] == Absent",
+"id": 430
+},
+{
+"owner": "e3_mark",
+"op": "enum_swap:Absent->Idle",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active and ad[w] == Idle",
+"id": 431
+},
+{
+"owner": "e3_mark",
+"op": "enum_swap:Absent->Working",
+"line": 257,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active and ad[w] == Working",
+"id": 432
+},
+{
+"owner": "e3_mark",
+"op": "assignment_remove",
+"line": 258,
+"old": "    l6[w] = Stopped",
+"new": "",
+"id": 433
+},
+{
+"owner": "e3_mark",
+"op": "enum_swap:Stopped->Active",
+"line": 258,
+"old": "    l6[w] = Stopped",
+"new": "    l6[w] = Active",
+"id": 434
+},
+{
+"owner": "e3_stop",
+"op": "fair_remove",
+"line": 264,
+"old": "  fair action e3_stop(w: W) {",
+"new": "  action e3_stop(w: W) {",
+"id": 435
+},
+{
+"owner": "e3_stop",
+"op": "requires_remove",
+"line": 265,
+"old": "    requires phase == E3",
+"new": "",
+"id": 436
+},
+{
+"owner": "e3_stop",
+"op": "requires_negate",
+"line": 265,
+"old": "    requires phase == E3",
+"new": "    requires not (phase == E3)",
+"id": 437
+},
+{
+"owner": "e3_stop",
+"op": "eq_flip",
+"line": 265,
+"old": "    requires phase == E3",
+"new": "    requires phase != E3",
+"id": 438
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:E3->E2",
+"line": 265,
+"old": "    requires phase == E3",
+"new": "    requires phase == E2",
+"id": 439
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:E3->E4",
+"line": 265,
+"old": "    requires phase == E3",
+"new": "    requires phase == E4",
+"id": 440
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:E3->Running",
+"line": 265,
+"old": "    requires phase == E3",
+"new": "    requires phase == Running",
+"id": 441
+},
+{
+"owner": "e3_stop",
+"op": "requires_remove",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "",
+"id": 442
+},
+{
+"owner": "e3_stop",
+"op": "requires_negate",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires not (l6[w] == Active and ad[w] == Idle and stopk(w))",
+"id": 443
+},
+{
+"owner": "e3_stop",
+"op": "eq_flip",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires l6[w] != Active and ad[w] == Idle and stopk(w)",
+"id": 444
+},
+{
+"owner": "e3_stop",
+"op": "eq_flip",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires l6[w] == Active and ad[w] != Idle and stopk(w)",
+"id": 445
+},
+{
+"owner": "e3_stop",
+"op": "andor_swap",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires l6[w] == Active or ad[w] == Idle and stopk(w)",
+"id": 446
+},
+{
+"owner": "e3_stop",
+"op": "andor_swap",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires l6[w] == Active and ad[w] == Idle or stopk(w)",
+"id": 447
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:Active->Stopped",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires l6[w] == Stopped and ad[w] == Idle and stopk(w)",
+"id": 448
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:Idle->Absent",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires l6[w] == Active and ad[w] == Absent and stopk(w)",
+"id": 449
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:Idle->Working",
+"line": 266,
+"old": "    requires l6[w] == Active and ad[w] == Idle and stopk(w)",
+"new": "    requires l6[w] == Active and ad[w] == Working and stopk(w)",
+"id": 450
+},
+{
+"owner": "e3_stop",
+"op": "assignment_remove",
+"line": 267,
+"old": "    ad[w] = Absent",
+"new": "",
+"id": 451
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:Absent->Idle",
+"line": 267,
+"old": "    ad[w] = Absent",
+"new": "    ad[w] = Idle",
+"id": 452
+},
+{
+"owner": "e3_stop",
+"op": "enum_swap:Absent->Working",
+"line": 267,
+"old": "    ad[w] = Absent",
+"new": "    ad[w] = Working",
+"id": 453
+},
+{
+"owner": "e3_stop",
+"op": "assignment_remove",
+"line": 268,
+"old": "    astop[w] = true",
+"new": "",
+"id": 454
+},
+{
+"owner": "e3_stop",
+"op": "bool_flip",
+"line": 268,
+"old": "    astop[w] = true",
+"new": "    astop[w] = false",
+"id": 455
+},
+{
+"owner": "e3_complete",
+"op": "fair_remove",
+"line": 271,
+"old": "  fair action e3_complete() {",
+"new": "  action e3_complete() {",
+"id": 456
+},
+{
+"owner": "e3_complete",
+"op": "requires_remove",
+"line": 272,
+"old": "    requires phase == E3",
+"new": "",
+"id": 457
+},
+{
+"owner": "e3_complete",
+"op": "requires_negate",
+"line": 272,
+"old": "    requires phase == E3",
+"new": "    requires not (phase == E3)",
+"id": 458
+},
+{
+"owner": "e3_complete",
+"op": "eq_flip",
+"line": 272,
+"old": "    requires phase == E3",
+"new": "    requires phase != E3",
+"id": 459
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:E3->E2",
+"line": 272,
+"old": "    requires phase == E3",
+"new": "    requires phase == E2",
+"id": 460
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:E3->E4",
+"line": 272,
+"old": "    requires phase == E3",
+"new": "    requires phase == E4",
+"id": 461
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:E3->Running",
+"line": 272,
+"old": "    requires phase == E3",
+"new": "    requires phase == Running",
+"id": 462
+},
+{
+"owner": "e3_complete",
+"op": "requires_remove",
+"line": 273,
+"old": "    requires allStopped()",
+"new": "",
+"id": 463
+},
+{
+"owner": "e3_complete",
+"op": "requires_negate",
+"line": 273,
+"old": "    requires allStopped()",
+"new": "    requires not (allStopped())",
+"id": 464
+},
+{
+"owner": "e3_complete",
+"op": "assignment_remove",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "",
+"id": 465
+},
+{
+"owner": "e3_complete",
+"op": "eq_flip",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode != KAway then Away else E5",
+"id": 466
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:KAway->KNone",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KNone then Away else E5",
+"id": 467
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:KAway->KDayEnd",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KDayEnd then Away else E5",
+"id": 468
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:Away->E8",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then E8 else E5",
+"id": 469
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:Away->Off",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Off else E5",
+"id": 470
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:Away->Running",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Running else E5",
+"id": 471
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:E5->E4",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Away else E4",
+"id": 472
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:E5->E6",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Away else E6",
+"id": 473
+},
+{
+"owner": "e3_complete",
+"op": "enum_swap:E5->Running",
+"line": 274,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Away else Running",
+"id": 474
+},
+{
+"owner": "e3_timeout",
+"op": "requires_remove",
+"line": 279,
+"old": "    requires phase == E3",
+"new": "",
+"id": 475
+},
+{
+"owner": "e3_timeout",
+"op": "requires_negate",
+"line": 279,
+"old": "    requires phase == E3",
+"new": "    requires not (phase == E3)",
+"id": 476
+},
+{
+"owner": "e3_timeout",
+"op": "eq_flip",
+"line": 279,
+"old": "    requires phase == E3",
+"new": "    requires phase != E3",
+"id": 477
+},
+{
+"owner": "e3_timeout",
+"op": "enum_swap:E3->E2",
+"line": 279,
+"old": "    requires phase == E3",
+"new": "    requires phase == E2",
+"id": 478
+},
+{
+"owner": "e3_timeout",
+"op": "enum_swap:E3->E4",
+"line": 279,
+"old": "    requires phase == E3",
+"new": "    requires phase == E4",
+"id": 479
+},
+{
+"owner": "e3_timeout",
+"op": "enum_swap:E3->Running",
+"line": 279,
+"old": "    requires phase == E3",
+"new": "    requires phase == Running",
+"id": 480
+},
+{
+"owner": "e3_timeout",
+"op": "requires_remove",
+"line": 280,
+"old": "    requires not allStopped()",
+"new": "",
+"id": 481
+},
+{
+"owner": "e3_timeout",
+"op": "requires_negate",
+"line": 280,
+"old": "    requires not allStopped()",
+"new": "    requires not (not allStopped())",
+"id": 482
+},
+{
+"owner": "e3_timeout",
+"op": "not_remove",
+"line": 280,
+"old": "    requires not allStopped()",
+"new": "    requires allStopped()",
+"id": 483
+},
+{
+"owner": "e3_timeout",
+"op": "assignment_remove",
+"line": 281,
+"old": "    phase = E4",
+"new": "",
+"id": 484
+},
+{
+"owner": "e3_timeout",
+"op": "enum_swap:E4->E3",
+"line": 281,
+"old": "    phase = E4",
+"new": "    phase = E3",
+"id": 485
+},
+{
+"owner": "e3_timeout",
+"op": "enum_swap:E4->E5",
+"line": 281,
+"old": "    phase = E4",
+"new": "    phase = E5",
+"id": 486
+},
+{
+"owner": "e3_timeout",
+"op": "enum_swap:E4->Running",
+"line": 281,
+"old": "    phase = E4",
+"new": "    phase = Running",
+"id": 487
+},
+{
+"owner": "e3_timeout",
+"op": "assignment_remove",
+"line": 282,
+"old": "    to4 = true",
+"new": "",
+"id": 488
+},
+{
+"owner": "e3_timeout",
+"op": "bool_flip",
+"line": 282,
+"old": "    to4 = true",
+"new": "    to4 = false",
+"id": 489
+},
+{
+"owner": "e4",
+"op": "fair_remove",
+"line": 286,
+"old": "  fair action e4() {",
+"new": "  action e4() {",
+"id": 490
+},
+{
+"owner": "e4",
+"op": "requires_remove",
+"line": 287,
+"old": "    requires phase == E4",
+"new": "",
+"id": 491
+},
+{
+"owner": "e4",
+"op": "requires_negate",
+"line": 287,
+"old": "    requires phase == E4",
+"new": "    requires not (phase == E4)",
+"id": 492
+},
+{
+"owner": "e4",
+"op": "eq_flip",
+"line": 287,
+"old": "    requires phase == E4",
+"new": "    requires phase != E4",
+"id": 493
+},
+{
+"owner": "e4",
+"op": "enum_swap:E4->E3",
+"line": 287,
+"old": "    requires phase == E4",
+"new": "    requires phase == E3",
+"id": 494
+},
+{
+"owner": "e4",
+"op": "enum_swap:E4->E5",
+"line": 287,
+"old": "    requires phase == E4",
+"new": "    requires phase == E5",
+"id": 495
+},
+{
+"owner": "e4",
+"op": "enum_swap:E4->Running",
+"line": 287,
+"old": "    requires phase == E4",
+"new": "    requires phase == Running",
+"id": 496
+},
+{
+"owner": "e4",
+"op": "assignment_remove",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "",
+"id": 497
+},
+{
+"owner": "e4",
+"op": "eq_flip",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode != KAway then Away else E5",
+"id": 498
+},
+{
+"owner": "e4",
+"op": "enum_swap:KAway->KNone",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KNone then Away else E5",
+"id": 499
+},
+{
+"owner": "e4",
+"op": "enum_swap:KAway->KDayEnd",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KDayEnd then Away else E5",
+"id": 500
+},
+{
+"owner": "e4",
+"op": "enum_swap:Away->E8",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then E8 else E5",
+"id": 501
+},
+{
+"owner": "e4",
+"op": "enum_swap:Away->Off",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Off else E5",
+"id": 502
+},
+{
+"owner": "e4",
+"op": "enum_swap:Away->Running",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Running else E5",
+"id": 503
+},
+{
+"owner": "e4",
+"op": "enum_swap:E5->E4",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Away else E4",
+"id": 504
+},
+{
+"owner": "e4",
+"op": "enum_swap:E5->E6",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Away else E6",
+"id": 505
+},
+{
+"owner": "e4",
+"op": "enum_swap:E5->Running",
+"line": 288,
+"old": "    phase = if mode == KAway then Away else E5",
+"new": "    phase = if mode == KAway then Away else Running",
+"id": 506
+},
+{
+"owner": "e5",
+"op": "fair_remove",
+"line": 291,
+"old": "  fair action e5() {",
+"new": "  action e5() {",
+"id": 507
+},
+{
+"owner": "e5",
+"op": "requires_remove",
+"line": 292,
+"old": "    requires phase == E5",
+"new": "",
+"id": 508
+},
+{
+"owner": "e5",
+"op": "requires_negate",
+"line": 292,
+"old": "    requires phase == E5",
+"new": "    requires not (phase == E5)",
+"id": 509
+},
+{
+"owner": "e5",
+"op": "eq_flip",
+"line": 292,
+"old": "    requires phase == E5",
+"new": "    requires phase != E5",
+"id": 510
+},
+{
+"owner": "e5",
+"op": "enum_swap:E5->E4",
+"line": 292,
+"old": "    requires phase == E5",
+"new": "    requires phase == E4",
+"id": 511
+},
+{
+"owner": "e5",
+"op": "enum_swap:E5->E6",
+"line": 292,
+"old": "    requires phase == E5",
+"new": "    requires phase == E6",
+"id": 512
+},
+{
+"owner": "e5",
+"op": "enum_swap:E5->Running",
+"line": 292,
+"old": "    requires phase == E5",
+"new": "    requires phase == Running",
+"id": 513
+},
+{
+"owner": "e5",
+"op": "assignment_remove",
+"line": 293,
+"old": "    phase = E6",
+"new": "",
+"id": 514
+},
+{
+"owner": "e5",
+"op": "enum_swap:E6->E5",
+"line": 293,
+"old": "    phase = E6",
+"new": "    phase = E5",
+"id": 515
+},
+{
+"owner": "e5",
+"op": "enum_swap:E6->E7",
+"line": 293,
+"old": "    phase = E6",
+"new": "    phase = E7",
+"id": 516
+},
+{
+"owner": "e5",
+"op": "enum_swap:E6->Running",
+"line": 293,
+"old": "    phase = E6",
+"new": "    phase = Running",
+"id": 517
+},
+{
+"owner": "e6",
+"op": "fair_remove",
+"line": 297,
+"old": "  fair action e6(items: Bool) {",
+"new": "  action e6(items: Bool) {",
+"id": 518
+},
+{
+"owner": "e6",
+"op": "requires_remove",
+"line": 298,
+"old": "    requires phase == E6",
+"new": "",
+"id": 519
+},
+{
+"owner": "e6",
+"op": "requires_negate",
+"line": 298,
+"old": "    requires phase == E6",
+"new": "    requires not (phase == E6)",
+"id": 520
+},
+{
+"owner": "e6",
+"op": "eq_flip",
+"line": 298,
+"old": "    requires phase == E6",
+"new": "    requires phase != E6",
+"id": 521
+},
+{
+"owner": "e6",
+"op": "enum_swap:E6->E5",
+"line": 298,
+"old": "    requires phase == E6",
+"new": "    requires phase == E5",
+"id": 522
+},
+{
+"owner": "e6",
+"op": "enum_swap:E6->E7",
+"line": 298,
+"old": "    requires phase == E6",
+"new": "    requires phase == E7",
+"id": 523
+},
+{
+"owner": "e6",
+"op": "enum_swap:E6->Running",
+"line": 298,
+"old": "    requires phase == E6",
+"new": "    requires phase == Running",
+"id": 524
+},
+{
+"owner": "e6",
+"op": "assignment_remove",
+"line": 299,
+"old": "    phase = E7",
+"new": "",
+"id": 525
+},
+{
+"owner": "e6",
+"op": "enum_swap:E7->E6",
+"line": 299,
+"old": "    phase = E7",
+"new": "    phase = E6",
+"id": 526
+},
+{
+"owner": "e6",
+"op": "enum_swap:E7->E8",
+"line": 299,
+"old": "    phase = E7",
+"new": "    phase = E8",
+"id": 527
+},
+{
+"owner": "e6",
+"op": "enum_swap:E7->Running",
+"line": 299,
+"old": "    phase = E7",
+"new": "    phase = Running",
+"id": 528
+},
+{
+"owner": "e6",
+"op": "assignment_remove",
+"line": 300,
+"old": "    ho = ho or items",
+"new": "",
+"id": 529
+},
+{
+"owner": "e6",
+"op": "andor_swap",
+"line": 300,
+"old": "    ho = ho or items",
+"new": "    ho = ho and items",
+"id": 530
+},
+{
+"owner": "e7",
+"op": "fair_remove",
+"line": 304,
+"old": "  fair action e7() {",
+"new": "  action e7() {",
+"id": 531
+},
+{
+"owner": "e7",
+"op": "requires_remove",
+"line": 305,
+"old": "    requires phase == E7",
+"new": "",
+"id": 532
+},
+{
+"owner": "e7",
+"op": "requires_negate",
+"line": 305,
+"old": "    requires phase == E7",
+"new": "    requires not (phase == E7)",
+"id": 533
+},
+{
+"owner": "e7",
+"op": "eq_flip",
+"line": 305,
+"old": "    requires phase == E7",
+"new": "    requires phase != E7",
+"id": 534
+},
+{
+"owner": "e7",
+"op": "enum_swap:E7->E6",
+"line": 305,
+"old": "    requires phase == E7",
+"new": "    requires phase == E6",
+"id": 535
+},
+{
+"owner": "e7",
+"op": "enum_swap:E7->E8",
+"line": 305,
+"old": "    requires phase == E7",
+"new": "    requires phase == E8",
+"id": 536
+},
+{
+"owner": "e7",
+"op": "enum_swap:E7->Running",
+"line": 305,
+"old": "    requires phase == E7",
+"new": "    requires phase == Running",
+"id": 537
+},
+{
+"owner": "e7",
+"op": "assignment_remove",
+"line": 306,
+"old": "    phase = E8",
+"new": "",
+"id": 538
+},
+{
+"owner": "e7",
+"op": "enum_swap:E8->Away",
+"line": 306,
+"old": "    phase = E8",
+"new": "    phase = Away",
+"id": 539
+},
+{
+"owner": "e7",
+"op": "enum_swap:E8->E7",
+"line": 306,
+"old": "    phase = E8",
+"new": "    phase = E7",
+"id": 540
+},
+{
+"owner": "e7",
+"op": "enum_swap:E8->Running",
+"line": 306,
+"old": "    phase = E8",
+"new": "    phase = Running",
+"id": 541
+},
+{
+"owner": "e7",
+"op": "assignment_remove",
+"line": 307,
+"old": "    trig = false",
+"new": "",
+"id": 542
+},
+{
+"owner": "e7",
+"op": "bool_flip",
+"line": 307,
+"old": "    trig = false",
+"new": "    trig = true",
+"id": 543
+},
+{
+"owner": "e7",
+"op": "assignment_remove",
+"line": 308,
+"old": "    coll = false",
+"new": "",
+"id": 544
+},
+{
+"owner": "e7",
+"op": "bool_flip",
+"line": 308,
+"old": "    coll = false",
+"new": "    coll = true",
+"id": 545
+},
+{
+"owner": "e8",
+"op": "fair_remove",
+"line": 311,
+"old": "  fair action e8() {",
+"new": "  action e8() {",
+"id": 546
+},
+{
+"owner": "e8",
+"op": "requires_remove",
+"line": 312,
+"old": "    requires phase == E8",
+"new": "",
+"id": 547
+},
+{
+"owner": "e8",
+"op": "requires_negate",
+"line": 312,
+"old": "    requires phase == E8",
+"new": "    requires not (phase == E8)",
+"id": 548
+},
+{
+"owner": "e8",
+"op": "eq_flip",
+"line": 312,
+"old": "    requires phase == E8",
+"new": "    requires phase != E8",
+"id": 549
+},
+{
+"owner": "e8",
+"op": "enum_swap:E8->Away",
+"line": 312,
+"old": "    requires phase == E8",
+"new": "    requires phase == Away",
+"id": 550
+},
+{
+"owner": "e8",
+"op": "enum_swap:E8->E7",
+"line": 312,
+"old": "    requires phase == E8",
+"new": "    requires phase == E7",
+"id": 551
+},
+{
+"owner": "e8",
+"op": "enum_swap:E8->Running",
+"line": 312,
+"old": "    requires phase == E8",
+"new": "    requires phase == Running",
+"id": 552
+},
+{
+"owner": "e8",
+"op": "assignment_remove",
+"line": 313,
+"old": "    phase = Off",
+"new": "",
+"id": 553
+},
+{
+"owner": "e8",
+"op": "enum_swap:Off->Away",
+"line": 313,
+"old": "    phase = Off",
+"new": "    phase = Away",
+"id": 554
+},
+{
+"owner": "e8",
+"op": "enum_swap:Off->Running",
+"line": 313,
+"old": "    phase = Off",
+"new": "    phase = Running",
+"id": 555
+},
+{
+"owner": "e8",
+"op": "enum_swap:Off->S1",
+"line": 313,
+"old": "    phase = Off",
+"new": "    phase = S1",
+"id": 556
+},
+{
+"owner": "e8",
+"op": "assignment_remove",
+"line": 314,
+"old": "    de_done = true",
+"new": "",
+"id": 557
+},
+{
+"owner": "e8",
+"op": "bool_flip",
+"line": 314,
+"old": "    de_done = true",
+"new": "    de_done = false",
+"id": 558
+},
+{
+"owner": "start",
+"op": "requires_remove",
+"line": 320,
+"old": "    requires phase == Off",
+"new": "",
+"id": 559
+},
+{
+"owner": "start",
+"op": "requires_negate",
+"line": 320,
+"old": "    requires phase == Off",
+"new": "    requires not (phase == Off)",
+"id": 560
+},
+{
+"owner": "start",
+"op": "eq_flip",
+"line": 320,
+"old": "    requires phase == Off",
+"new": "    requires phase != Off",
+"id": 561
+},
+{
+"owner": "start",
+"op": "enum_swap:Off->Away",
+"line": 320,
+"old": "    requires phase == Off",
+"new": "    requires phase == Away",
+"id": 562
+},
+{
+"owner": "start",
+"op": "enum_swap:Off->Running",
+"line": 320,
+"old": "    requires phase == Off",
+"new": "    requires phase == Running",
+"id": 563
+},
+{
+"owner": "start",
+"op": "enum_swap:Off->S1",
+"line": 320,
+"old": "    requires phase == Off",
+"new": "    requires phase == S1",
+"id": 564
+},
+{
+"owner": "start",
+"op": "assignment_remove",
+"line": 321,
+"old": "    phase = S1",
+"new": "",
+"id": 565
+},
+{
+"owner": "start",
+"op": "enum_swap:S1->Off",
+"line": 321,
+"old": "    phase = S1",
+"new": "    phase = Off",
+"id": 566
+},
+{
+"owner": "start",
+"op": "enum_swap:S1->Running",
+"line": 321,
+"old": "    phase = S1",
+"new": "    phase = Running",
+"id": 567
+},
+{
+"owner": "start",
+"op": "enum_swap:S1->S2",
+"line": 321,
+"old": "    phase = S1",
+"new": "    phase = S2",
+"id": 568
+},
+{
+"owner": "start",
+"op": "assignment_remove",
+"line": 322,
+"old": "    ret = false",
+"new": "",
+"id": 569
+},
+{
+"owner": "start",
+"op": "bool_flip",
+"line": 322,
+"old": "    ret = false",
+"new": "    ret = true",
+"id": 570
+},
+{
+"owner": "begin_return",
+"op": "requires_remove",
+"line": 327,
+"old": "    requires phase == Away",
+"new": "",
+"id": 571
+},
+{
+"owner": "begin_return",
+"op": "requires_negate",
+"line": 327,
+"old": "    requires phase == Away",
+"new": "    requires not (phase == Away)",
+"id": 572
+},
+{
+"owner": "begin_return",
+"op": "eq_flip",
+"line": 327,
+"old": "    requires phase == Away",
+"new": "    requires phase != Away",
+"id": 573
+},
+{
+"owner": "begin_return",
+"op": "enum_swap:Away->E8",
+"line": 327,
+"old": "    requires phase == Away",
+"new": "    requires phase == E8",
+"id": 574
+},
+{
+"owner": "begin_return",
+"op": "enum_swap:Away->Off",
+"line": 327,
+"old": "    requires phase == Away",
+"new": "    requires phase == Off",
+"id": 575
+},
+{
+"owner": "begin_return",
+"op": "enum_swap:Away->Running",
+"line": 327,
+"old": "    requires phase == Away",
+"new": "    requires phase == Running",
+"id": 576
+},
+{
+"owner": "begin_return",
+"op": "assignment_remove",
+"line": 328,
+"old": "    phase = S2",
+"new": "",
+"id": 577
+},
+{
+"owner": "begin_return",
+"op": "enum_swap:S2->Running",
+"line": 328,
+"old": "    phase = S2",
+"new": "    phase = Running",
+"id": 578
+},
+{
+"owner": "begin_return",
+"op": "enum_swap:S2->S1",
+"line": 328,
+"old": "    phase = S2",
+"new": "    phase = S1",
+"id": 579
+},
+{
+"owner": "begin_return",
+"op": "enum_swap:S2->S3",
+"line": 328,
+"old": "    phase = S2",
+"new": "    phase = S3",
+"id": 580
+},
+{
+"owner": "begin_return",
+"op": "assignment_remove",
+"line": 329,
+"old": "    ret = true",
+"new": "",
+"id": 581
+},
+{
+"owner": "begin_return",
+"op": "bool_flip",
+"line": 329,
+"old": "    ret = true",
+"new": "    ret = false",
+"id": 582
+},
+{
+"owner": "s1",
+"op": "fair_remove",
+"line": 332,
+"old": "  fair action s1() {",
+"new": "  action s1() {",
+"id": 583
+},
+{
+"owner": "s1",
+"op": "requires_remove",
+"line": 333,
+"old": "    requires phase == S1",
+"new": "",
+"id": 584
+},
+{
+"owner": "s1",
+"op": "requires_negate",
+"line": 333,
+"old": "    requires phase == S1",
+"new": "    requires not (phase == S1)",
+"id": 585
+},
+{
+"owner": "s1",
+"op": "eq_flip",
+"line": 333,
+"old": "    requires phase == S1",
+"new": "    requires phase != S1",
+"id": 586
+},
+{
+"owner": "s1",
+"op": "enum_swap:S1->Off",
+"line": 333,
+"old": "    requires phase == S1",
+"new": "    requires phase == Off",
+"id": 587
+},
+{
+"owner": "s1",
+"op": "enum_swap:S1->Running",
+"line": 333,
+"old": "    requires phase == S1",
+"new": "    requires phase == Running",
+"id": 588
+},
+{
+"owner": "s1",
+"op": "enum_swap:S1->S2",
+"line": 333,
+"old": "    requires phase == S1",
+"new": "    requires phase == S2",
+"id": 589
+},
+{
+"owner": "s1",
+"op": "assignment_remove",
+"line": 334,
+"old": "    phase = S2",
+"new": "",
+"id": 590
+},
+{
+"owner": "s1",
+"op": "enum_swap:S2->Running",
+"line": 334,
+"old": "    phase = S2",
+"new": "    phase = Running",
+"id": 591
+},
+{
+"owner": "s1",
+"op": "enum_swap:S2->S1",
+"line": 334,
+"old": "    phase = S2",
+"new": "    phase = S1",
+"id": 592
+},
+{
+"owner": "s1",
+"op": "enum_swap:S2->S3",
+"line": 334,
+"old": "    phase = S2",
+"new": "    phase = S3",
+"id": 593
+},
+{
+"owner": "s2",
+"op": "fair_remove",
+"line": 338,
+"old": "  fair action s2() {",
+"new": "  action s2() {",
+"id": 594
+},
+{
+"owner": "s2",
+"op": "requires_remove",
+"line": 339,
+"old": "    requires phase == S2",
+"new": "",
+"id": 595
+},
+{
+"owner": "s2",
+"op": "requires_negate",
+"line": 339,
+"old": "    requires phase == S2",
+"new": "    requires not (phase == S2)",
+"id": 596
+},
+{
+"owner": "s2",
+"op": "eq_flip",
+"line": 339,
+"old": "    requires phase == S2",
+"new": "    requires phase != S2",
+"id": 597
+},
+{
+"owner": "s2",
+"op": "enum_swap:S2->Running",
+"line": 339,
+"old": "    requires phase == S2",
+"new": "    requires phase == Running",
+"id": 598
+},
+{
+"owner": "s2",
+"op": "enum_swap:S2->S1",
+"line": 339,
+"old": "    requires phase == S2",
+"new": "    requires phase == S1",
+"id": 599
+},
+{
+"owner": "s2",
+"op": "enum_swap:S2->S3",
+"line": 339,
+"old": "    requires phase == S2",
+"new": "    requires phase == S3",
+"id": 600
+},
+{
+"owner": "s2",
+"op": "assignment_remove",
+"line": 340,
+"old": "    phase = S3",
+"new": "",
+"id": 601
+},
+{
+"owner": "s2",
+"op": "enum_swap:S3->Running",
+"line": 340,
+"old": "    phase = S3",
+"new": "    phase = Running",
+"id": 602
+},
+{
+"owner": "s2",
+"op": "enum_swap:S3->S2",
+"line": 340,
+"old": "    phase = S3",
+"new": "    phase = S2",
+"id": 603
+},
+{
+"owner": "s2",
+"op": "enum_swap:S3->S4",
+"line": 340,
+"old": "    phase = S3",
+"new": "    phase = S4",
+"id": 604
+},
+{
+"owner": "s2",
+"op": "assignment_remove",
+"line": 341,
+"old": "    rde = false",
+"new": "",
+"id": 605
+},
+{
+"owner": "s2",
+"op": "bool_flip",
+"line": 341,
+"old": "    rde = false",
+"new": "    rde = true",
+"id": 606
+},
+{
+"owner": "s2",
+"op": "assignment_remove",
+"line": 342,
+"old": "    raw = false",
+"new": "",
+"id": 607
+},
+{
+"owner": "s2",
+"op": "bool_flip",
+"line": 342,
+"old": "    raw = false",
+"new": "    raw = true",
+"id": 608
+},
+{
+"owner": "s2",
+"op": "assignment_remove",
+"line": 344,
+"old": "      tries[w] = 0",
+"new": "",
+"id": 609
+},
+{
+"owner": "s2",
+"op": "int_plus1",
+"line": 344,
+"old": "      tries[w] = 0",
+"new": "      tries[w] = 1",
+"id": 610
+},
+{
+"owner": "s2",
+"op": "assignment_remove",
+"line": 345,
+"old": "      done6[w] = false",
+"new": "",
+"id": 611
+},
+{
+"owner": "s2",
+"op": "bool_flip",
+"line": 345,
+"old": "      done6[w] = false",
+"new": "      done6[w] = true",
+"id": 612
+},
+{
+"owner": "s2",
+"op": "assignment_remove",
+"line": 346,
+"old": "      chg[w] = true",
+"new": "",
+"id": 613
+},
+{
+"owner": "s2",
+"op": "bool_flip",
+"line": 346,
+"old": "      chg[w] = true",
+"new": "      chg[w] = false",
+"id": 614
+},
+{
+"owner": "s3",
+"op": "fair_remove",
+"line": 350,
+"old": "  fair action s3() {",
+"new": "  action s3() {",
+"id": 615
+},
+{
+"owner": "s3",
+"op": "requires_remove",
+"line": 351,
+"old": "    requires phase == S3",
+"new": "",
+"id": 616
+},
+{
+"owner": "s3",
+"op": "requires_negate",
+"line": 351,
+"old": "    requires phase == S3",
+"new": "    requires not (phase == S3)",
+"id": 617
+},
+{
+"owner": "s3",
+"op": "eq_flip",
+"line": 351,
+"old": "    requires phase == S3",
+"new": "    requires phase != S3",
+"id": 618
+},
+{
+"owner": "s3",
+"op": "enum_swap:S3->Running",
+"line": 351,
+"old": "    requires phase == S3",
+"new": "    requires phase == Running",
+"id": 619
+},
+{
+"owner": "s3",
+"op": "enum_swap:S3->S2",
+"line": 351,
+"old": "    requires phase == S3",
+"new": "    requires phase == S2",
+"id": 620
+},
+{
+"owner": "s3",
+"op": "enum_swap:S3->S4",
+"line": 351,
+"old": "    requires phase == S3",
+"new": "    requires phase == S4",
+"id": 621
+},
+{
+"owner": "s3",
+"op": "assignment_remove",
+"line": 352,
+"old": "    phase = S4",
+"new": "",
+"id": 622
+},
+{
+"owner": "s3",
+"op": "enum_swap:S4->Running",
+"line": 352,
+"old": "    phase = S4",
+"new": "    phase = Running",
+"id": 623
+},
+{
+"owner": "s3",
+"op": "enum_swap:S4->S3",
+"line": 352,
+"old": "    phase = S4",
+"new": "    phase = S3",
+"id": 624
+},
+{
+"owner": "s3",
+"op": "enum_swap:S4->S5",
+"line": 352,
+"old": "    phase = S4",
+"new": "    phase = S5",
+"id": 625
+},
+{
+"owner": "s4",
+"op": "fair_remove",
+"line": 355,
+"old": "  fair action s4() {",
+"new": "  action s4() {",
+"id": 626
+},
+{
+"owner": "s4",
+"op": "requires_remove",
+"line": 356,
+"old": "    requires phase == S4",
+"new": "",
+"id": 627
+},
+{
+"owner": "s4",
+"op": "requires_negate",
+"line": 356,
+"old": "    requires phase == S4",
+"new": "    requires not (phase == S4)",
+"id": 628
+},
+{
+"owner": "s4",
+"op": "eq_flip",
+"line": 356,
+"old": "    requires phase == S4",
+"new": "    requires phase != S4",
+"id": 629
+},
+{
+"owner": "s4",
+"op": "enum_swap:S4->Running",
+"line": 356,
+"old": "    requires phase == S4",
+"new": "    requires phase == Running",
+"id": 630
+},
+{
+"owner": "s4",
+"op": "enum_swap:S4->S3",
+"line": 356,
+"old": "    requires phase == S4",
+"new": "    requires phase == S3",
+"id": 631
+},
+{
+"owner": "s4",
+"op": "enum_swap:S4->S5",
+"line": 356,
+"old": "    requires phase == S4",
+"new": "    requires phase == S5",
+"id": 632
+},
+{
+"owner": "s4",
+"op": "assignment_remove",
+"line": 357,
+"old": "    phase = S5",
+"new": "",
+"id": 633
+},
+{
+"owner": "s4",
+"op": "enum_swap:S5->Running",
+"line": 357,
+"old": "    phase = S5",
+"new": "    phase = Running",
+"id": 634
+},
+{
+"owner": "s4",
+"op": "enum_swap:S5->S4",
+"line": 357,
+"old": "    phase = S5",
+"new": "    phase = S4",
+"id": 635
+},
+{
+"owner": "s4",
+"op": "enum_swap:S5->S6",
+"line": 357,
+"old": "    phase = S5",
+"new": "    phase = S6",
+"id": 636
+},
+{
+"owner": "s5",
+"op": "fair_remove",
+"line": 360,
+"old": "  fair action s5() {",
+"new": "  action s5() {",
+"id": 637
+},
+{
+"owner": "s5",
+"op": "requires_remove",
+"line": 361,
+"old": "    requires phase == S5",
+"new": "",
+"id": 638
+},
+{
+"owner": "s5",
+"op": "requires_negate",
+"line": 361,
+"old": "    requires phase == S5",
+"new": "    requires not (phase == S5)",
+"id": 639
+},
+{
+"owner": "s5",
+"op": "eq_flip",
+"line": 361,
+"old": "    requires phase == S5",
+"new": "    requires phase != S5",
+"id": 640
+},
+{
+"owner": "s5",
+"op": "enum_swap:S5->Running",
+"line": 361,
+"old": "    requires phase == S5",
+"new": "    requires phase == Running",
+"id": 641
+},
+{
+"owner": "s5",
+"op": "enum_swap:S5->S4",
+"line": 361,
+"old": "    requires phase == S5",
+"new": "    requires phase == S4",
+"id": 642
+},
+{
+"owner": "s5",
+"op": "enum_swap:S5->S6",
+"line": 361,
+"old": "    requires phase == S5",
+"new": "    requires phase == S6",
+"id": 643
+},
+{
+"owner": "s5",
+"op": "assignment_remove",
+"line": 362,
+"old": "    phase = S6",
+"new": "",
+"id": 644
+},
+{
+"owner": "s5",
+"op": "enum_swap:S6->Running",
+"line": 362,
+"old": "    phase = S6",
+"new": "    phase = Running",
+"id": 645
+},
+{
+"owner": "s5",
+"op": "enum_swap:S6->S5",
+"line": 362,
+"old": "    phase = S6",
+"new": "    phase = S5",
+"id": 646
+},
+{
+"owner": "s5",
+"op": "enum_swap:S6->S7",
+"line": 362,
+"old": "    phase = S6",
+"new": "    phase = S7",
+"id": 647
+},
+{
+"owner": "s6_resume",
+"op": "fair_remove",
+"line": 368,
+"old": "  fair action s6_resume(w: W, ok: Bool) {",
+"new": "  action s6_resume(w: W, ok: Bool) {",
+"id": 648
+},
+{
+"owner": "s6_resume",
+"op": "requires_remove",
+"line": 369,
+"old": "    requires phase == S6",
+"new": "",
+"id": 649
+},
+{
+"owner": "s6_resume",
+"op": "requires_negate",
+"line": 369,
+"old": "    requires phase == S6",
+"new": "    requires not (phase == S6)",
+"id": 650
+},
+{
+"owner": "s6_resume",
+"op": "eq_flip",
+"line": 369,
+"old": "    requires phase == S6",
+"new": "    requires phase != S6",
+"id": 651
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:S6->Running",
+"line": 369,
+"old": "    requires phase == S6",
+"new": "    requires phase == Running",
+"id": 652
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:S6->S5",
+"line": 369,
+"old": "    requires phase == S6",
+"new": "    requires phase == S5",
+"id": 653
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:S6->S7",
+"line": 369,
+"old": "    requires phase == S6",
+"new": "    requires phase == S7",
+"id": 654
+},
+{
+"owner": "s6_resume",
+"op": "requires_remove",
+"line": 370,
+"old": "    requires l6[w] == Stopped and not done6[w]",
+"new": "",
+"id": 655
+},
+{
+"owner": "s6_resume",
+"op": "requires_negate",
+"line": 370,
+"old": "    requires l6[w] == Stopped and not done6[w]",
+"new": "    requires not (l6[w] == Stopped and not done6[w])",
+"id": 656
+},
+{
+"owner": "s6_resume",
+"op": "eq_flip",
+"line": 370,
+"old": "    requires l6[w] == Stopped and not done6[w]",
+"new": "    requires l6[w] != Stopped and not done6[w]",
+"id": 657
+},
+{
+"owner": "s6_resume",
+"op": "andor_swap",
+"line": 370,
+"old": "    requires l6[w] == Stopped and not done6[w]",
+"new": "    requires l6[w] == Stopped or not done6[w]",
+"id": 658
+},
+{
+"owner": "s6_resume",
+"op": "not_remove",
+"line": 370,
+"old": "    requires l6[w] == Stopped and not done6[w]",
+"new": "    requires l6[w] == Stopped and done6[w]",
+"id": 659
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:Stopped->Active",
+"line": 370,
+"old": "    requires l6[w] == Stopped and not done6[w]",
+"new": "    requires l6[w] == Active and not done6[w]",
+"id": 660
+},
+{
+"owner": "s6_resume",
+"op": "assignment_remove",
+"line": 371,
+"old": "    l6[w] = if ok then Active else Stopped",
+"new": "",
+"id": 661
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:Active->Stopped",
+"line": 371,
+"old": "    l6[w] = if ok then Active else Stopped",
+"new": "    l6[w] = if ok then Stopped else Stopped",
+"id": 662
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:Stopped->Active",
+"line": 371,
+"old": "    l6[w] = if ok then Active else Stopped",
+"new": "    l6[w] = if ok then Active else Active",
+"id": 663
+},
+{
+"owner": "s6_resume",
+"op": "assignment_remove",
+"line": 372,
+"old": "    ad[w] = if ok then Idle else Absent",
+"new": "",
+"id": 664
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:Idle->Absent",
+"line": 372,
+"old": "    ad[w] = if ok then Idle else Absent",
+"new": "    ad[w] = if ok then Absent else Absent",
+"id": 665
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:Idle->Working",
+"line": 372,
+"old": "    ad[w] = if ok then Idle else Absent",
+"new": "    ad[w] = if ok then Working else Absent",
+"id": 666
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:Absent->Idle",
+"line": 372,
+"old": "    ad[w] = if ok then Idle else Absent",
+"new": "    ad[w] = if ok then Idle else Idle",
+"id": 667
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:Absent->Working",
+"line": 372,
+"old": "    ad[w] = if ok then Idle else Absent",
+"new": "    ad[w] = if ok then Idle else Working",
+"id": 668
+},
+{
+"owner": "s6_resume",
+"op": "assignment_remove",
+"line": 373,
+"old": "    turn[w] = AtNext",
+"new": "",
+"id": 669
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:AtNext->Acting",
+"line": 373,
+"old": "    turn[w] = AtNext",
+"new": "    turn[w] = Acting",
+"id": 670
+},
+{
+"owner": "s6_resume",
+"op": "assignment_remove",
+"line": 374,
+"old": "    last[w] = if ok then LNone else last[w]",
+"new": "",
+"id": 671
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:LNone->LCan",
+"line": 374,
+"old": "    last[w] = if ok then LNone else last[w]",
+"new": "    last[w] = if ok then LCan else last[w]",
+"id": 672
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:LNone->LWait",
+"line": 374,
+"old": "    last[w] = if ok then LNone else last[w]",
+"new": "    last[w] = if ok then LWait else last[w]",
+"id": 673
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:LNone->LStopDE",
+"line": 374,
+"old": "    last[w] = if ok then LNone else last[w]",
+"new": "    last[w] = if ok then LStopDE else last[w]",
+"id": 674
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:LNone->LStopAway",
+"line": 374,
+"old": "    last[w] = if ok then LNone else last[w]",
+"new": "    last[w] = if ok then LStopAway else last[w]",
+"id": 675
+},
+{
+"owner": "s6_resume",
+"op": "enum_swap:LNone->LRoll",
+"line": 374,
+"old": "    last[w] = if ok then LNone else last[w]",
+"new": "    last[w] = if ok then LRoll else last[w]",
+"id": 676
+},
+{
+"owner": "s6_resume",
+"op": "assignment_remove",
+"line": 375,
+"old": "    astop[w] = if ok then false else astop[w]",
+"new": "",
+"id": 677
+},
+{
+"owner": "s6_resume",
+"op": "bool_flip",
+"line": 375,
+"old": "    astop[w] = if ok then false else astop[w]",
+"new": "    astop[w] = if ok then true else astop[w]",
+"id": 678
+},
+{
+"owner": "s6_resume",
+"op": "assignment_remove",
+"line": 376,
+"old": "    tries[w] = if ok then tries[w] else tries[w] + 1",
+"new": "",
+"id": 679
+},
+{
+"owner": "s6_resume",
+"op": "int_plus1",
+"line": 376,
+"old": "    tries[w] = if ok then tries[w] else tries[w] + 1",
+"new": "    tries[w] = if ok then tries[w] else tries[w] + 2",
+"id": 680
+},
+{
+"owner": "s6_resume",
+"op": "assignment_remove",
+"line": 377,
+"old": "    done6[w] = ok or tries[w] + 1 == 3",
+"new": "",
+"id": 681
+},
+{
+"owner": "s6_resume",
+"op": "eq_flip",
+"line": 377,
+"old": "    done6[w] = ok or tries[w] + 1 == 3",
+"new": "    done6[w] = ok or tries[w] + 1 != 3",
+"id": 682
+},
+{
+"owner": "s6_resume",
+"op": "andor_swap",
+"line": 377,
+"old": "    done6[w] = ok or tries[w] + 1 == 3",
+"new": "    done6[w] = ok and tries[w] + 1 == 3",
+"id": 683
+},
+{
+"owner": "s6_resume",
+"op": "int_plus1",
+"line": 377,
+"old": "    done6[w] = ok or tries[w] + 1 == 3",
+"new": "    done6[w] = ok or tries[w] + 2 == 3",
+"id": 684
+},
+{
+"owner": "s6_resume",
+"op": "int_plus1",
+"line": 377,
+"old": "    done6[w] = ok or tries[w] + 1 == 3",
+"new": "    done6[w] = ok or tries[w] + 1 == 4",
+"id": 685
+},
+{
+"owner": "s6_reconcile",
+"op": "fair_remove",
+"line": 383,
+"old": "  fair action s6_reconcile(w: W) {",
+"new": "  action s6_reconcile(w: W) {",
+"id": 686
+},
+{
+"owner": "s6_reconcile",
+"op": "requires_remove",
+"line": 384,
+"old": "    requires phase == S6",
+"new": "",
+"id": 687
+},
+{
+"owner": "s6_reconcile",
+"op": "requires_negate",
+"line": 384,
+"old": "    requires phase == S6",
+"new": "    requires not (phase == S6)",
+"id": 688
+},
+{
+"owner": "s6_reconcile",
+"op": "eq_flip",
+"line": 384,
+"old": "    requires phase == S6",
+"new": "    requires phase != S6",
+"id": 689
+},
+{
+"owner": "s6_reconcile",
+"op": "enum_swap:S6->Running",
+"line": 384,
+"old": "    requires phase == S6",
+"new": "    requires phase == Running",
+"id": 690
+},
+{
+"owner": "s6_reconcile",
+"op": "enum_swap:S6->S5",
+"line": 384,
+"old": "    requires phase == S6",
+"new": "    requires phase == S5",
+"id": 691
+},
+{
+"owner": "s6_reconcile",
+"op": "enum_swap:S6->S7",
+"line": 384,
+"old": "    requires phase == S6",
+"new": "    requires phase == S7",
+"id": 692
+},
+{
+"owner": "s6_reconcile",
+"op": "requires_remove",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "",
+"id": 693
+},
+{
+"owner": "s6_reconcile",
+"op": "requires_negate",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires not (l6[w] == Active and ad[w] == Absent)",
+"id": 694
+},
+{
+"owner": "s6_reconcile",
+"op": "eq_flip",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] != Active and ad[w] == Absent",
+"id": 695
+},
+{
+"owner": "s6_reconcile",
+"op": "eq_flip",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active and ad[w] != Absent",
+"id": 696
+},
+{
+"owner": "s6_reconcile",
+"op": "andor_swap",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active or ad[w] == Absent",
+"id": 697
+},
+{
+"owner": "s6_reconcile",
+"op": "enum_swap:Active->Stopped",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Stopped and ad[w] == Absent",
+"id": 698
+},
+{
+"owner": "s6_reconcile",
+"op": "enum_swap:Absent->Idle",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active and ad[w] == Idle",
+"id": 699
+},
+{
+"owner": "s6_reconcile",
+"op": "enum_swap:Absent->Working",
+"line": 385,
+"old": "    requires l6[w] == Active and ad[w] == Absent",
+"new": "    requires l6[w] == Active and ad[w] == Working",
+"id": 700
+},
+{
+"owner": "s6_reconcile",
+"op": "assignment_remove",
+"line": 386,
+"old": "    l6[w] = Stopped",
+"new": "",
+"id": 701
+},
+{
+"owner": "s6_reconcile",
+"op": "enum_swap:Stopped->Active",
+"line": 386,
+"old": "    l6[w] = Stopped",
+"new": "    l6[w] = Active",
+"id": 702
+},
+{
+"owner": "s6_done",
+"op": "fair_remove",
+"line": 389,
+"old": "  fair action s6_done() {",
+"new": "  action s6_done() {",
+"id": 703
+},
+{
+"owner": "s6_done",
+"op": "requires_remove",
+"line": 390,
+"old": "    requires phase == S6",
+"new": "",
+"id": 704
+},
+{
+"owner": "s6_done",
+"op": "requires_negate",
+"line": 390,
+"old": "    requires phase == S6",
+"new": "    requires not (phase == S6)",
+"id": 705
+},
+{
+"owner": "s6_done",
+"op": "eq_flip",
+"line": 390,
+"old": "    requires phase == S6",
+"new": "    requires phase != S6",
+"id": 706
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:S6->Running",
+"line": 390,
+"old": "    requires phase == S6",
+"new": "    requires phase == Running",
+"id": 707
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:S6->S5",
+"line": 390,
+"old": "    requires phase == S6",
+"new": "    requires phase == S5",
+"id": 708
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:S6->S7",
+"line": 390,
+"old": "    requires phase == S6",
+"new": "    requires phase == S7",
+"id": 709
+},
+{
+"owner": "s6_done",
+"op": "requires_remove",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "",
+"id": 710
+},
+{
+"owner": "s6_done",
+"op": "requires_negate",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires not (forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) })",
+"id": 711
+},
+{
+"owner": "s6_done",
+"op": "eq_flip",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] != Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"id": 712
+},
+{
+"owner": "s6_done",
+"op": "eq_flip",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] != Active => ad[w] != Absent) }",
+"id": 713
+},
+{
+"owner": "s6_done",
+"op": "eq_flip",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] == Absent) }",
+"id": 714
+},
+{
+"owner": "s6_done",
+"op": "andor_swap",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] == Stopped => done6[w]) or (l6[w] == Active => ad[w] != Absent) }",
+"id": 715
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:Stopped->Active",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] == Active => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"id": 716
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:Active->Stopped",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Stopped => ad[w] != Absent) }",
+"id": 717
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:Absent->Idle",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Idle) }",
+"id": 718
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:Absent->Working",
+"line": 391,
+"old": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }",
+"new": "    requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Working) }",
+"id": 719
+},
+{
+"owner": "s6_done",
+"op": "assignment_remove",
+"line": 392,
+"old": "    phase = if ret then Running else S7",
+"new": "",
+"id": 720
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:Running->RollingOver",
+"line": 392,
+"old": "    phase = if ret then Running else S7",
+"new": "    phase = if ret then RollingOver else S7",
+"id": 721
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:Running->S10",
+"line": 392,
+"old": "    phase = if ret then Running else S7",
+"new": "    phase = if ret then S10 else S7",
+"id": 722
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:S7->Running",
+"line": 392,
+"old": "    phase = if ret then Running else S7",
+"new": "    phase = if ret then Running else Running",
+"id": 723
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:S7->S6",
+"line": 392,
+"old": "    phase = if ret then Running else S7",
+"new": "    phase = if ret then Running else S6",
+"id": 724
+},
+{
+"owner": "s6_done",
+"op": "enum_swap:S7->S8",
+"line": 392,
+"old": "    phase = if ret then Running else S7",
+"new": "    phase = if ret then Running else S8",
+"id": 725
+},
+{
+"owner": "s6_done",
+"op": "assignment_remove",
+"line": 393,
+"old": "    ret_done = ret_done or ret",
+"new": "",
+"id": 726
+},
+{
+"owner": "s6_done",
+"op": "andor_swap",
+"line": 393,
+"old": "    ret_done = ret_done or ret",
+"new": "    ret_done = ret_done and ret",
+"id": 727
+},
+{
+"owner": "s7",
+"op": "fair_remove",
+"line": 397,
+"old": "  fair action s7() {",
+"new": "  action s7() {",
+"id": 728
+},
+{
+"owner": "s7",
+"op": "requires_remove",
+"line": 398,
+"old": "    requires phase == S7",
+"new": "",
+"id": 729
+},
+{
+"owner": "s7",
+"op": "requires_negate",
+"line": 398,
+"old": "    requires phase == S7",
+"new": "    requires not (phase == S7)",
+"id": 730
+},
+{
+"owner": "s7",
+"op": "eq_flip",
+"line": 398,
+"old": "    requires phase == S7",
+"new": "    requires phase != S7",
+"id": 731
+},
+{
+"owner": "s7",
+"op": "enum_swap:S7->Running",
+"line": 398,
+"old": "    requires phase == S7",
+"new": "    requires phase == Running",
+"id": 732
+},
+{
+"owner": "s7",
+"op": "enum_swap:S7->S6",
+"line": 398,
+"old": "    requires phase == S7",
+"new": "    requires phase == S6",
+"id": 733
+},
+{
+"owner": "s7",
+"op": "enum_swap:S7->S8",
+"line": 398,
+"old": "    requires phase == S7",
+"new": "    requires phase == S8",
+"id": 734
+},
+{
+"owner": "s7",
+"op": "assignment_remove",
+"line": 399,
+"old": "    phase = S8",
+"new": "",
+"id": 735
+},
+{
+"owner": "s7",
+"op": "enum_swap:S8->Running",
+"line": 399,
+"old": "    phase = S8",
+"new": "    phase = Running",
+"id": 736
+},
+{
+"owner": "s7",
+"op": "enum_swap:S8->S7",
+"line": 399,
+"old": "    phase = S8",
+"new": "    phase = S7",
+"id": 737
+},
+{
+"owner": "s7",
+"op": "enum_swap:S8->S9",
+"line": 399,
+"old": "    phase = S8",
+"new": "    phase = S9",
+"id": 738
+},
+{
+"owner": "s7",
+"op": "assignment_remove",
+"line": 400,
+"old": "    rpend = false",
+"new": "",
+"id": 739
+},
+{
+"owner": "s7",
+"op": "bool_flip",
+"line": 400,
+"old": "    rpend = false",
+"new": "    rpend = true",
+"id": 740
+},
+{
+"owner": "s8_item",
+"op": "fair_remove",
+"line": 404,
+"old": "  fair action s8_item() {",
+"new": "  action s8_item() {",
+"id": 741
+},
+{
+"owner": "s8_item",
+"op": "requires_remove",
+"line": 405,
+"old": "    requires phase == S8",
+"new": "",
+"id": 742
+},
+{
+"owner": "s8_item",
+"op": "requires_negate",
+"line": 405,
+"old": "    requires phase == S8",
+"new": "    requires not (phase == S8)",
+"id": 743
+},
+{
+"owner": "s8_item",
+"op": "eq_flip",
+"line": 405,
+"old": "    requires phase == S8",
+"new": "    requires phase != S8",
+"id": 744
+},
+{
+"owner": "s8_item",
+"op": "enum_swap:S8->Running",
+"line": 405,
+"old": "    requires phase == S8",
+"new": "    requires phase == Running",
+"id": 745
+},
+{
+"owner": "s8_item",
+"op": "enum_swap:S8->S7",
+"line": 405,
+"old": "    requires phase == S8",
+"new": "    requires phase == S7",
+"id": 746
+},
+{
+"owner": "s8_item",
+"op": "enum_swap:S8->S9",
+"line": 405,
+"old": "    requires phase == S8",
+"new": "    requires phase == S9",
+"id": 747
+},
+{
+"owner": "s8_item",
+"op": "requires_remove",
+"line": 406,
+"old": "    requires ho",
+"new": "",
+"id": 748
+},
+{
+"owner": "s8_item",
+"op": "requires_negate",
+"line": 406,
+"old": "    requires ho",
+"new": "    requires not (ho)",
+"id": 749
+},
+{
+"owner": "s8_item",
+"op": "assignment_remove",
+"line": 407,
+"old": "    ho = false",
+"new": "",
+"id": 750
+},
+{
+"owner": "s8_item",
+"op": "bool_flip",
+"line": 407,
+"old": "    ho = false",
+"new": "    ho = true",
+"id": 751
+},
+{
+"owner": "s8_done",
+"op": "fair_remove",
+"line": 410,
+"old": "  fair action s8_done() {",
+"new": "  action s8_done() {",
+"id": 752
+},
+{
+"owner": "s8_done",
+"op": "requires_remove",
+"line": 411,
+"old": "    requires phase == S8",
+"new": "",
+"id": 753
+},
+{
+"owner": "s8_done",
+"op": "requires_negate",
+"line": 411,
+"old": "    requires phase == S8",
+"new": "    requires not (phase == S8)",
+"id": 754
+},
+{
+"owner": "s8_done",
+"op": "eq_flip",
+"line": 411,
+"old": "    requires phase == S8",
+"new": "    requires phase != S8",
+"id": 755
+},
+{
+"owner": "s8_done",
+"op": "enum_swap:S8->Running",
+"line": 411,
+"old": "    requires phase == S8",
+"new": "    requires phase == Running",
+"id": 756
+},
+{
+"owner": "s8_done",
+"op": "enum_swap:S8->S7",
+"line": 411,
+"old": "    requires phase == S8",
+"new": "    requires phase == S7",
+"id": 757
+},
+{
+"owner": "s8_done",
+"op": "enum_swap:S8->S9",
+"line": 411,
+"old": "    requires phase == S8",
+"new": "    requires phase == S9",
+"id": 758
+},
+{
+"owner": "s8_done",
+"op": "requires_remove",
+"line": 412,
+"old": "    requires not ho",
+"new": "",
+"id": 759
+},
+{
+"owner": "s8_done",
+"op": "requires_negate",
+"line": 412,
+"old": "    requires not ho",
+"new": "    requires not (not ho)",
+"id": 760
+},
+{
+"owner": "s8_done",
+"op": "not_remove",
+"line": 412,
+"old": "    requires not ho",
+"new": "    requires ho",
+"id": 761
+},
+{
+"owner": "s8_done",
+"op": "assignment_remove",
+"line": 413,
+"old": "    phase = S9",
+"new": "",
+"id": 762
+},
+{
+"owner": "s8_done",
+"op": "enum_swap:S9->Running",
+"line": 413,
+"old": "    phase = S9",
+"new": "    phase = Running",
+"id": 763
+},
+{
+"owner": "s8_done",
+"op": "enum_swap:S9->S10",
+"line": 413,
+"old": "    phase = S9",
+"new": "    phase = S10",
+"id": 764
+},
+{
+"owner": "s8_done",
+"op": "enum_swap:S9->S8",
+"line": 413,
+"old": "    phase = S9",
+"new": "    phase = S8",
+"id": 765
+},
+{
+"owner": "s9",
+"op": "fair_remove",
+"line": 417,
+"old": "  fair action s9() {",
+"new": "  action s9() {",
+"id": 766
+},
+{
+"owner": "s9",
+"op": "requires_remove",
+"line": 418,
+"old": "    requires phase == S9",
+"new": "",
+"id": 767
+},
+{
+"owner": "s9",
+"op": "requires_negate",
+"line": 418,
+"old": "    requires phase == S9",
+"new": "    requires not (phase == S9)",
+"id": 768
+},
+{
+"owner": "s9",
+"op": "eq_flip",
+"line": 418,
+"old": "    requires phase == S9",
+"new": "    requires phase != S9",
+"id": 769
+},
+{
+"owner": "s9",
+"op": "enum_swap:S9->Running",
+"line": 418,
+"old": "    requires phase == S9",
+"new": "    requires phase == Running",
+"id": 770
+},
+{
+"owner": "s9",
+"op": "enum_swap:S9->S10",
+"line": 418,
+"old": "    requires phase == S9",
+"new": "    requires phase == S10",
+"id": 771
+},
+{
+"owner": "s9",
+"op": "enum_swap:S9->S8",
+"line": 418,
+"old": "    requires phase == S9",
+"new": "    requires phase == S8",
+"id": 772
+},
+{
+"owner": "s9",
+"op": "assignment_remove",
+"line": 419,
+"old": "    phase = S10",
+"new": "",
+"id": 773
+},
+{
+"owner": "s9",
+"op": "enum_swap:S10->Running",
+"line": 419,
+"old": "    phase = S10",
+"new": "    phase = Running",
+"id": 774
+},
+{
+"owner": "s9",
+"op": "enum_swap:S10->S9",
+"line": 419,
+"old": "    phase = S10",
+"new": "    phase = S9",
+"id": 775
+},
+{
+"owner": "s9",
+"op": "assignment_remove",
+"line": 420,
+"old": "    trig = true",
+"new": "",
+"id": 776
+},
+{
+"owner": "s9",
+"op": "bool_flip",
+"line": 420,
+"old": "    trig = true",
+"new": "    trig = false",
+"id": 777
+},
+{
+"owner": "s9",
+"op": "assignment_remove",
+"line": 421,
+"old": "    coll = true",
+"new": "",
+"id": 778
+},
+{
+"owner": "s9",
+"op": "bool_flip",
+"line": 421,
+"old": "    coll = true",
+"new": "    coll = false",
+"id": 779
+},
+{
+"owner": "s10",
+"op": "fair_remove",
+"line": 424,
+"old": "  fair action s10() {",
+"new": "  action s10() {",
+"id": 780
+},
+{
+"owner": "s10",
+"op": "requires_remove",
+"line": 425,
+"old": "    requires phase == S10",
+"new": "",
+"id": 781
+},
+{
+"owner": "s10",
+"op": "requires_negate",
+"line": 425,
+"old": "    requires phase == S10",
+"new": "    requires not (phase == S10)",
+"id": 782
+},
+{
+"owner": "s10",
+"op": "eq_flip",
+"line": 425,
+"old": "    requires phase == S10",
+"new": "    requires phase != S10",
+"id": 783
+},
+{
+"owner": "s10",
+"op": "enum_swap:S10->Running",
+"line": 425,
+"old": "    requires phase == S10",
+"new": "    requires phase == Running",
+"id": 784
+},
+{
+"owner": "s10",
+"op": "enum_swap:S10->S9",
+"line": 425,
+"old": "    requires phase == S10",
+"new": "    requires phase == S9",
+"id": 785
+},
+{
+"owner": "s10",
+"op": "assignment_remove",
+"line": 426,
+"old": "    phase = Running",
+"new": "",
+"id": 786
+},
+{
+"owner": "s10",
+"op": "enum_swap:Running->RollingOver",
+"line": 426,
+"old": "    phase = Running",
+"new": "    phase = RollingOver",
+"id": 787
+},
+{
+"owner": "s10",
+"op": "enum_swap:Running->S10",
+"line": 426,
+"old": "    phase = Running",
+"new": "    phase = S10",
+"id": 788
+},
+{
+"owner": "set_flag",
+"op": "requires_remove",
+"line": 433,
+"old": "    requires phase != RollingOver",
+"new": "",
+"id": 789
+},
+{
+"owner": "set_flag",
+"op": "requires_negate",
+"line": 433,
+"old": "    requires phase != RollingOver",
+"new": "    requires not (phase != RollingOver)",
+"id": 790
+},
+{
+"owner": "set_flag",
+"op": "eq_flip",
+"line": 433,
+"old": "    requires phase != RollingOver",
+"new": "    requires phase == RollingOver",
+"id": 791
+},
+{
+"owner": "set_flag",
+"op": "enum_swap:RollingOver->E1",
+"line": 433,
+"old": "    requires phase != RollingOver",
+"new": "    requires phase != E1",
+"id": 792
+},
+{
+"owner": "set_flag",
+"op": "enum_swap:RollingOver->Running",
+"line": 433,
+"old": "    requires phase != RollingOver",
+"new": "    requires phase != Running",
+"id": 793
+},
+{
+"owner": "set_flag",
+"op": "assignment_remove",
+"line": 434,
+"old": "    flag = f",
+"new": "",
+"id": 794
+},
+{
+"owner": "orch_threshold",
+"op": "requires_remove",
+"line": 441,
+"old": "    requires phase == Running",
+"new": "",
+"id": 795
+},
+{
+"owner": "orch_threshold",
+"op": "requires_negate",
+"line": 441,
+"old": "    requires phase == Running",
+"new": "    requires not (phase == Running)",
+"id": 796
+},
+{
+"owner": "orch_threshold",
+"op": "eq_flip",
+"line": 441,
+"old": "    requires phase == Running",
+"new": "    requires phase != Running",
+"id": 797
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:Running->RollingOver",
+"line": 441,
+"old": "    requires phase == Running",
+"new": "    requires phase == RollingOver",
+"id": 798
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:Running->S10",
+"line": 441,
+"old": "    requires phase == Running",
+"new": "    requires phase == S10",
+"id": 799
+},
+{
+"owner": "orch_threshold",
+"op": "assignment_remove",
+"line": 442,
+"old": "    phase = if flag == Allowed then RollingOver else Running",
+"new": "",
+"id": 800
+},
+{
+"owner": "orch_threshold",
+"op": "eq_flip",
+"line": 442,
+"old": "    phase = if flag == Allowed then RollingOver else Running",
+"new": "    phase = if flag != Allowed then RollingOver else Running",
+"id": 801
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:Allowed->Prohibited",
+"line": 442,
+"old": "    phase = if flag == Allowed then RollingOver else Running",
+"new": "    phase = if flag == Prohibited then RollingOver else Running",
+"id": 802
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:RollingOver->E1",
+"line": 442,
+"old": "    phase = if flag == Allowed then RollingOver else Running",
+"new": "    phase = if flag == Allowed then E1 else Running",
+"id": 803
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:RollingOver->Running",
+"line": 442,
+"old": "    phase = if flag == Allowed then RollingOver else Running",
+"new": "    phase = if flag == Allowed then Running else Running",
+"id": 804
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:Running->RollingOver",
+"line": 442,
+"old": "    phase = if flag == Allowed then RollingOver else Running",
+"new": "    phase = if flag == Allowed then RollingOver else RollingOver",
+"id": 805
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:Running->S10",
+"line": 442,
+"old": "    phase = if flag == Allowed then RollingOver else Running",
+"new": "    phase = if flag == Allowed then RollingOver else S10",
+"id": 806
+},
+{
+"owner": "orch_threshold",
+"op": "assignment_remove",
+"line": 443,
+"old": "    rpend = if flag == Allowed then rpend else true",
+"new": "",
+"id": 807
+},
+{
+"owner": "orch_threshold",
+"op": "eq_flip",
+"line": 443,
+"old": "    rpend = if flag == Allowed then rpend else true",
+"new": "    rpend = if flag != Allowed then rpend else true",
+"id": 808
+},
+{
+"owner": "orch_threshold",
+"op": "bool_flip",
+"line": 443,
+"old": "    rpend = if flag == Allowed then rpend else true",
+"new": "    rpend = if flag == Allowed then rpend else false",
+"id": 809
+},
+{
+"owner": "orch_threshold",
+"op": "enum_swap:Allowed->Prohibited",
+"line": 443,
+"old": "    rpend = if flag == Allowed then rpend else true",
+"new": "    rpend = if flag == Prohibited then rpend else true",
+"id": 810
+},
+{
+"owner": "orch_rollover_done",
+"op": "fair_remove",
+"line": 446,
+"old": "  fair action orch_rollover_done() {",
+"new": "  action orch_rollover_done() {",
+"id": 811
+},
+{
+"owner": "orch_rollover_done",
+"op": "requires_remove",
+"line": 447,
+"old": "    requires phase == RollingOver",
+"new": "",
+"id": 812
+},
+{
+"owner": "orch_rollover_done",
+"op": "requires_negate",
+"line": 447,
+"old": "    requires phase == RollingOver",
+"new": "    requires not (phase == RollingOver)",
+"id": 813
+},
+{
+"owner": "orch_rollover_done",
+"op": "eq_flip",
+"line": 447,
+"old": "    requires phase == RollingOver",
+"new": "    requires phase != RollingOver",
+"id": 814
+},
+{
+"owner": "orch_rollover_done",
+"op": "enum_swap:RollingOver->E1",
+"line": 447,
+"old": "    requires phase == RollingOver",
+"new": "    requires phase == E1",
+"id": 815
+},
+{
+"owner": "orch_rollover_done",
+"op": "enum_swap:RollingOver->Running",
+"line": 447,
+"old": "    requires phase == RollingOver",
+"new": "    requires phase == Running",
+"id": 816
+},
+{
+"owner": "orch_rollover_done",
+"op": "assignment_remove",
+"line": 448,
+"old": "    phase = Running",
+"new": "",
+"id": 817
+},
+{
+"owner": "orch_rollover_done",
+"op": "enum_swap:Running->RollingOver",
+"line": 448,
+"old": "    phase = Running",
+"new": "    phase = RollingOver",
+"id": 818
+},
+{
+"owner": "orch_rollover_done",
+"op": "enum_swap:Running->S10",
+"line": 448,
+"old": "    phase = Running",
+"new": "    phase = S10",
+"id": 819
+},
+{
+"owner": "orch_rollover_done",
+"op": "assignment_remove",
+"line": 449,
+"old": "    rpend = false",
+"new": "",
+"id": 820
+},
+{
+"owner": "orch_rollover_done",
+"op": "bool_flip",
+"line": 449,
+"old": "    rpend = false",
+"new": "    rpend = true",
+"id": 821
+}
+]

@@ -1,0 +1,74 @@
+[
+ {
+  "id": 376,
+  "variant": "away-w1-d8",
+  "owner": "e1",
+  "op": "assignment_remove",
+  "old": "sr[w] = false",
+  "applied_in": "s2",
+  "status": "killed"
+ },
+ {
+  "id": 376,
+  "variant": "run-w1-d8",
+  "owner": "e1",
+  "op": "assignment_remove",
+  "old": "sr[w] = false",
+  "applied_in": "s2",
+  "status": "killed"
+ },
+ {
+  "id": 377,
+  "variant": "away-w1-d8",
+  "owner": "e1",
+  "op": "bool_flip",
+  "old": "sr[w] = false",
+  "applied_in": "s2",
+  "status": "killed"
+ },
+ {
+  "id": 377,
+  "variant": "run-w1-d8",
+  "owner": "e1",
+  "op": "bool_flip",
+  "old": "sr[w] = false",
+  "applied_in": "s2",
+  "status": "killed"
+ },
+ {
+  "id": 423,
+  "variant": "e3w-w1-d8",
+  "owner": "e2_done",
+  "op": "assignment_remove",
+  "old": "phase = E3",
+  "applied_in": "init",
+  "status": "killed"
+ },
+ {
+  "id": 424,
+  "variant": "e3w-w1-d8",
+  "owner": "e2_done",
+  "op": "enum_swap:E3->E2",
+  "old": "phase = E3",
+  "applied_in": "init",
+  "status": "survived"
+ },
+ {
+  "id": 425,
+  "variant": "e3w-w1-d8",
+  "owner": "e2_done",
+  "op": "enum_swap:E3->E4",
+  "old": "phase = E3",
+  "applied_in": "init",
+  "status": "killed"
+ },
+ {
+  "id": 426,
+  "variant": "e3w-w1-d8",
+  "owner": "e2_done",
+  "op": "enum_swap:E3->Running",
+  "old": "phase = E3",
+  "applied_in": "init",
+  "status": "killed"
+ }
+]

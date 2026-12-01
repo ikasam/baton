@@ -1,0 +1,1846 @@
+# command: fslc verify spec/request.fsl --engine induction --depth 16 --vacuity error
+# fslc version: fslc 4.12.0
+{
+  "fsl": "1.0",
+  "spec": "Request",
+  "result": "proved",
+  "engine": "induction",
+  "completeness": "unbounded",
+  "not_covered": [
+    "int_overflow"
+  ],
+  "checked_to_depth": 16,
+  "k_used": {
+    "Q_created_by_receive": 1,
+    "Q_no_counts_before_receive": 1,
+    "Q_rejected_counted": 1,
+    "Q_wh_counted": 1,
+    "_bounds_crit": 1,
+    "_bounds_due": 1,
+    "_bounds_rejections": 1,
+    "_bounds_st": 1,
+    "_bounds_wh": 1
+  },
+  "base_depth": 16,
+  "invariants_checked": [
+    "_bounds_st",
+    "_bounds_crit",
+    "_bounds_due",
+    "_bounds_rejections",
+    "_bounds_wh",
+    "Q_created_by_receive",
+    "Q_no_counts_before_receive",
+    "Q_rejected_counted",
+    "Q_wh_counted"
+  ],
+  "transitions_checked": [
+    "Q_edges",
+    "Q_accepted_final",
+    "Q_fixed_fields",
+    "Q_wh_entry_counted",
+    "Q_wh_only_on_entry",
+    "Q_rejection_counted",
+    "Q_rejection_only_on_reject",
+    "Q_receive_not_intervention"
+  ],
+  "action_coverage": {
+    "accept": true,
+    "elsewhere": true,
+    "plan": true,
+    "receive": true,
+    "reject": true,
+    "replan": true,
+    "resume_work": true,
+    "start_work": true,
+    "submit": true,
+    "wait_human": true
+  },
+  "reachables": {
+    "R_accepted_first_time": {
+      "witnessed_at_step": 5,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "crit": 0,
+            "due": 0,
+            "received": false,
+            "rejections": 0,
+            "st": "NoReq",
+            "wh": 0
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Received",
+            "wh": 0
+          },
+          "action": {
+            "name": "receive",
+            "params": {
+              "c": 1,
+              "d": 0
+            },
+            "loc": {
+              "line": 37,
+              "column": 3
+            }
+          },
+          "changes": {
+            "crit": {
+              "from": 0,
+              "to": 1
+            },
+            "received": {
+              "from": false,
+              "to": true
+            },
+            "st": {
+              "from": "NoReq",
+              "to": "Received"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "plan",
+            "params": {},
+            "loc": {
+              "line": 51,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Received",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 0
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "AwaitingAcceptance",
+            "wh": 0
+          },
+          "action": {
+            "name": "submit",
+            "params": {},
+            "loc": {
+              "line": 75,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "AwaitingAcceptance"
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Accepted",
+            "wh": 0
+          },
+          "action": {
+            "name": "accept",
+            "params": {},
+            "loc": {
+              "line": 80,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "AwaitingAcceptance",
+              "to": "Accepted"
+            }
+          }
+        }
+      ]
+    },
+    "R_counts_saturate": {
+      "witnessed_at_step": 13,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "crit": 0,
+            "due": 0,
+            "received": false,
+            "rejections": 0,
+            "st": "NoReq",
+            "wh": 0
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 0,
+            "st": "Received",
+            "wh": 0
+          },
+          "action": {
+            "name": "receive",
+            "params": {
+              "c": 1,
+              "d": 2
+            },
+            "loc": {
+              "line": 37,
+              "column": 3
+            }
+          },
+          "changes": {
+            "crit": {
+              "from": 0,
+              "to": 1
+            },
+            "due": {
+              "from": 0,
+              "to": 2
+            },
+            "received": {
+              "from": false,
+              "to": true
+            },
+            "st": {
+              "from": "NoReq",
+              "to": "Received"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 0,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "plan",
+            "params": {},
+            "loc": {
+              "line": 51,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Received",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 0
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 0,
+            "st": "WaitingHuman",
+            "wh": 1
+          },
+          "action": {
+            "name": "wait_human",
+            "params": {},
+            "loc": {
+              "line": 63,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "WaitingHuman"
+            },
+            "wh": {
+              "from": 0,
+              "to": 1
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 1
+          },
+          "action": {
+            "name": "resume_work",
+            "params": {},
+            "loc": {
+              "line": 70,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "WaitingHuman",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 6,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 0,
+            "st": "AwaitingAcceptance",
+            "wh": 1
+          },
+          "action": {
+            "name": "submit",
+            "params": {},
+            "loc": {
+              "line": 75,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "AwaitingAcceptance"
+            }
+          }
+        },
+        {
+          "step": 7,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 1,
+            "st": "Rejected",
+            "wh": 1
+          },
+          "action": {
+            "name": "reject",
+            "params": {},
+            "loc": {
+              "line": 85,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rejections": {
+              "from": 0,
+              "to": 1
+            },
+            "st": {
+              "from": "AwaitingAcceptance",
+              "to": "Rejected"
+            }
+          }
+        },
+        {
+          "step": 8,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 1,
+            "st": "Planned",
+            "wh": 1
+          },
+          "action": {
+            "name": "replan",
+            "params": {},
+            "loc": {
+              "line": 93,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Rejected",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 9,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 1,
+            "st": "Working",
+            "wh": 1
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 10,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 1,
+            "st": "WaitingHuman",
+            "wh": 2
+          },
+          "action": {
+            "name": "wait_human",
+            "params": {},
+            "loc": {
+              "line": 63,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "WaitingHuman"
+            },
+            "wh": {
+              "from": 1,
+              "to": 2
+            }
+          }
+        },
+        {
+          "step": 11,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 1,
+            "st": "Working",
+            "wh": 2
+          },
+          "action": {
+            "name": "resume_work",
+            "params": {},
+            "loc": {
+              "line": 70,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "WaitingHuman",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 12,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 1,
+            "st": "AwaitingAcceptance",
+            "wh": 2
+          },
+          "action": {
+            "name": "submit",
+            "params": {},
+            "loc": {
+              "line": 75,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "AwaitingAcceptance"
+            }
+          }
+        },
+        {
+          "step": 13,
+          "state": {
+            "crit": 1,
+            "due": 2,
+            "received": true,
+            "rejections": 2,
+            "st": "Rejected",
+            "wh": 2
+          },
+          "action": {
+            "name": "reject",
+            "params": {},
+            "loc": {
+              "line": 85,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rejections": {
+              "from": 1,
+              "to": 2
+            },
+            "st": {
+              "from": "AwaitingAcceptance",
+              "to": "Rejected"
+            }
+          }
+        }
+      ]
+    },
+    "R_reject_replan_accept": {
+      "witnessed_at_step": 9,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "crit": 0,
+            "due": 0,
+            "received": false,
+            "rejections": 0,
+            "st": "NoReq",
+            "wh": 0
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Received",
+            "wh": 0
+          },
+          "action": {
+            "name": "receive",
+            "params": {
+              "c": 2,
+              "d": 0
+            },
+            "loc": {
+              "line": 37,
+              "column": 3
+            }
+          },
+          "changes": {
+            "crit": {
+              "from": 0,
+              "to": 2
+            },
+            "received": {
+              "from": false,
+              "to": true
+            },
+            "st": {
+              "from": "NoReq",
+              "to": "Received"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "plan",
+            "params": {},
+            "loc": {
+              "line": 51,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Received",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 0
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "AwaitingAcceptance",
+            "wh": 0
+          },
+          "action": {
+            "name": "submit",
+            "params": {},
+            "loc": {
+              "line": 75,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "AwaitingAcceptance"
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 1,
+            "st": "Rejected",
+            "wh": 0
+          },
+          "action": {
+            "name": "reject",
+            "params": {},
+            "loc": {
+              "line": 85,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rejections": {
+              "from": 0,
+              "to": 1
+            },
+            "st": {
+              "from": "AwaitingAcceptance",
+              "to": "Rejected"
+            }
+          }
+        },
+        {
+          "step": 6,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 1,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "replan",
+            "params": {},
+            "loc": {
+              "line": 93,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Rejected",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 7,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 1,
+            "st": "Working",
+            "wh": 0
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 8,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 1,
+            "st": "AwaitingAcceptance",
+            "wh": 0
+          },
+          "action": {
+            "name": "submit",
+            "params": {},
+            "loc": {
+              "line": 75,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "AwaitingAcceptance"
+            }
+          }
+        },
+        {
+          "step": 9,
+          "state": {
+            "crit": 2,
+            "due": 0,
+            "received": true,
+            "rejections": 1,
+            "st": "Accepted",
+            "wh": 0
+          },
+          "action": {
+            "name": "accept",
+            "params": {},
+            "loc": {
+              "line": 80,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "AwaitingAcceptance",
+              "to": "Accepted"
+            }
+          }
+        }
+      ]
+    },
+    "R_reject_then_replan": {
+      "witnessed_at_step": 6,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "crit": 0,
+            "due": 0,
+            "received": false,
+            "rejections": 0,
+            "st": "NoReq",
+            "wh": 0
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "crit": 1,
+            "due": 1,
+            "received": true,
+            "rejections": 0,
+            "st": "Received",
+            "wh": 0
+          },
+          "action": {
+            "name": "receive",
+            "params": {
+              "c": 1,
+              "d": 1
+            },
+            "loc": {
+              "line": 37,
+              "column": 3
+            }
+          },
+          "changes": {
+            "crit": {
+              "from": 0,
+              "to": 1
+            },
+            "due": {
+              "from": 0,
+              "to": 1
+            },
+            "received": {
+              "from": false,
+              "to": true
+            },
+            "st": {
+              "from": "NoReq",
+              "to": "Received"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "crit": 1,
+            "due": 1,
+            "received": true,
+            "rejections": 0,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "plan",
+            "params": {},
+            "loc": {
+              "line": 51,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Received",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "crit": 1,
+            "due": 1,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 0
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "crit": 1,
+            "due": 1,
+            "received": true,
+            "rejections": 0,
+            "st": "AwaitingAcceptance",
+            "wh": 0
+          },
+          "action": {
+            "name": "submit",
+            "params": {},
+            "loc": {
+              "line": 75,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "AwaitingAcceptance"
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "crit": 1,
+            "due": 1,
+            "received": true,
+            "rejections": 1,
+            "st": "Rejected",
+            "wh": 0
+          },
+          "action": {
+            "name": "reject",
+            "params": {},
+            "loc": {
+              "line": 85,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rejections": {
+              "from": 0,
+              "to": 1
+            },
+            "st": {
+              "from": "AwaitingAcceptance",
+              "to": "Rejected"
+            }
+          }
+        },
+        {
+          "step": 6,
+          "state": {
+            "crit": 1,
+            "due": 1,
+            "received": true,
+            "rejections": 1,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "replan",
+            "params": {},
+            "loc": {
+              "line": 93,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Rejected",
+              "to": "Planned"
+            }
+          }
+        }
+      ]
+    },
+    "R_rejected": {
+      "witnessed_at_step": 5,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "crit": 0,
+            "due": 0,
+            "received": false,
+            "rejections": 0,
+            "st": "NoReq",
+            "wh": 0
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Received",
+            "wh": 0
+          },
+          "action": {
+            "name": "receive",
+            "params": {
+              "c": 1,
+              "d": 0
+            },
+            "loc": {
+              "line": 37,
+              "column": 3
+            }
+          },
+          "changes": {
+            "crit": {
+              "from": 0,
+              "to": 1
+            },
+            "received": {
+              "from": false,
+              "to": true
+            },
+            "st": {
+              "from": "NoReq",
+              "to": "Received"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "plan",
+            "params": {},
+            "loc": {
+              "line": 51,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Received",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 0
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "AwaitingAcceptance",
+            "wh": 0
+          },
+          "action": {
+            "name": "submit",
+            "params": {},
+            "loc": {
+              "line": 75,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "AwaitingAcceptance"
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 1,
+            "st": "Rejected",
+            "wh": 0
+          },
+          "action": {
+            "name": "reject",
+            "params": {},
+            "loc": {
+              "line": 85,
+              "column": 3
+            }
+          },
+          "changes": {
+            "rejections": {
+              "from": 0,
+              "to": 1
+            },
+            "st": {
+              "from": "AwaitingAcceptance",
+              "to": "Rejected"
+            }
+          }
+        }
+      ]
+    },
+    "R_waiting_then_working": {
+      "witnessed_at_step": 5,
+      "witness": [
+        {
+          "step": 0,
+          "state": {
+            "crit": 0,
+            "due": 0,
+            "received": false,
+            "rejections": 0,
+            "st": "NoReq",
+            "wh": 0
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Received",
+            "wh": 0
+          },
+          "action": {
+            "name": "receive",
+            "params": {
+              "c": 1,
+              "d": 0
+            },
+            "loc": {
+              "line": 37,
+              "column": 3
+            }
+          },
+          "changes": {
+            "crit": {
+              "from": 0,
+              "to": 1
+            },
+            "received": {
+              "from": false,
+              "to": true
+            },
+            "st": {
+              "from": "NoReq",
+              "to": "Received"
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Planned",
+            "wh": 0
+          },
+          "action": {
+            "name": "plan",
+            "params": {},
+            "loc": {
+              "line": 51,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Received",
+              "to": "Planned"
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 0
+          },
+          "action": {
+            "name": "start_work",
+            "params": {},
+            "loc": {
+              "line": 57,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Planned",
+              "to": "Working"
+            }
+          }
+        },
+        {
+          "step": 4,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "WaitingHuman",
+            "wh": 1
+          },
+          "action": {
+            "name": "wait_human",
+            "params": {},
+            "loc": {
+              "line": 63,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "Working",
+              "to": "WaitingHuman"
+            },
+            "wh": {
+              "from": 0,
+              "to": 1
+            }
+          }
+        },
+        {
+          "step": 5,
+          "state": {
+            "crit": 1,
+            "due": 0,
+            "received": true,
+            "rejections": 0,
+            "st": "Working",
+            "wh": 1
+          },
+          "action": {
+            "name": "resume_work",
+            "params": {},
+            "loc": {
+              "line": 70,
+              "column": 3
+            }
+          },
+          "changes": {
+            "st": {
+              "from": "WaitingHuman",
+              "to": "Working"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "warnings": [],
+  "leads_to": {
+    "L_received_planned": {
+      "checked_to_depth": 16,
+      "proved": true,
+      "completeness": "unbounded",
+      "proof": "ranking",
+      "decreases": "1",
+      "helpful": [
+        "plan()"
+      ]
+    },
+    "L_planned_working": {
+      "checked_to_depth": 16,
+      "proved": true,
+      "completeness": "unbounded",
+      "proof": "ranking",
+      "decreases": "1",
+      "helpful": [
+        "start_work()"
+      ]
+    },
+    "L_rejected_replanned": {
+      "checked_to_depth": 16,
+      "proved": true,
+      "completeness": "unbounded",
+      "proof": "ranking",
+      "decreases": "1",
+      "helpful": [
+        "replan()"
+      ]
+    }
+  },
+  "note": "invariants and ranked leadsTo proved for all depths",
+  "cost": {
+    "elapsed_s": 0.448171333,
+    "solver": {
+      "checks": 1409,
+      "check_elapsed_s": 0.3865327780000009,
+      "conflicts": 4232,
+      "decisions": 13558,
+      "propagations": 532909,
+      "memory_mb": 33.84
+    },
+    "properties": [
+      {
+        "kind": "action_coverage",
+        "name": "accept",
+        "checks": 5,
+        "elapsed_s": 0.0012326659999999999
+      },
+      {
+        "kind": "action_coverage",
+        "name": "elsewhere",
+        "checks": 1,
+        "elapsed_s": 3.708e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "plan",
+        "checks": 2,
+        "elapsed_s": 0.000038459000000000006
+      },
+      {
+        "kind": "action_coverage",
+        "name": "receive",
+        "checks": 1,
+        "elapsed_s": 0.000010208
+      },
+      {
+        "kind": "action_coverage",
+        "name": "reject",
+        "checks": 5,
+        "elapsed_s": 0.001597833
+      },
+      {
+        "kind": "action_coverage",
+        "name": "replan",
+        "checks": 6,
+        "elapsed_s": 0.001603208
+      },
+      {
+        "kind": "action_coverage",
+        "name": "resume_work",
+        "checks": 5,
+        "elapsed_s": 0.000756876
+      },
+      {
+        "kind": "action_coverage",
+        "name": "start_work",
+        "checks": 3,
+        "elapsed_s": 0.000156959
+      },
+      {
+        "kind": "action_coverage",
+        "name": "submit",
+        "checks": 4,
+        "elapsed_s": 0.000582082
+      },
+      {
+        "kind": "action_coverage",
+        "name": "wait_human",
+        "checks": 4,
+        "elapsed_s": 0.000519792
+      },
+      {
+        "kind": "init",
+        "name": "initial_state",
+        "checks": 1,
+        "elapsed_s": 0.000634833
+      },
+      {
+        "kind": "invariant",
+        "name": "Q_created_by_receive",
+        "checks": 18,
+        "elapsed_s": 0.0055519589999999995
+      },
+      {
+        "kind": "invariant",
+        "name": "Q_no_counts_before_receive",
+        "checks": 18,
+        "elapsed_s": 0.010557372999999998
+      },
+      {
+        "kind": "invariant",
+        "name": "Q_rejected_counted",
+        "checks": 18,
+        "elapsed_s": 0.013898708999999999
+      },
+      {
+        "kind": "invariant",
+        "name": "Q_wh_counted",
+        "checks": 18,
+        "elapsed_s": 0.013949374
+      },
+      {
+        "kind": "leadsTo",
+        "name": "L_planned_working",
+        "checks": 153,
+        "elapsed_s": 0.00010179000000000003
+      },
+      {
+        "kind": "leadsTo",
+        "name": "L_received_planned",
+        "checks": 153,
+        "elapsed_s": 0.00010188400000000006
+      },
+      {
+        "kind": "leadsTo",
+        "name": "L_rejected_replanned",
+        "checks": 153,
+        "elapsed_s": 0.00009266900000000002
+      },
+      {
+        "kind": "leadsTo_rank",
+        "name": "L_planned_working",
+        "checks": 40,
+        "elapsed_s": 0.000863955
+      },
+      {
+        "kind": "leadsTo_rank",
+        "name": "L_received_planned",
+        "checks": 40,
+        "elapsed_s": 0.000971586
+      },
+      {
+        "kind": "leadsTo_rank",
+        "name": "L_rejected_replanned",
+        "checks": 40,
+        "elapsed_s": 0.000840836
+      },
+      {
+        "kind": "partial_op",
+        "name": "L_planned_working",
+        "checks": 34,
+        "elapsed_s": 0.000020038999999999996
+      },
+      {
+        "kind": "partial_op",
+        "name": "L_received_planned",
+        "checks": 34,
+        "elapsed_s": 0.000022248999999999997
+      },
+      {
+        "kind": "partial_op",
+        "name": "L_rejected_replanned",
+        "checks": 34,
+        "elapsed_s": 0.00001954
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_accepted_final",
+        "checks": 16,
+        "elapsed_s": 0.000014873
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_created_by_receive",
+        "checks": 17,
+        "elapsed_s": 0.000013626
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_edges",
+        "checks": 16,
+        "elapsed_s": 0.000015043000000000001
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_fixed_fields",
+        "checks": 16,
+        "elapsed_s": 0.000012499999999999999
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_no_counts_before_receive",
+        "checks": 17,
+        "elapsed_s": 0.000015414999999999997
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_receive_not_intervention",
+        "checks": 16,
+        "elapsed_s": 0.000012122999999999997
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_rejected_counted",
+        "checks": 17,
+        "elapsed_s": 0.000013999999999999998
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_rejection_counted",
+        "checks": 16,
+        "elapsed_s": 0.00051575
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_rejection_only_on_reject",
+        "checks": 16,
+        "elapsed_s": 0.000012501999999999998
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_wh_counted",
+        "checks": 17,
+        "elapsed_s": 0.000014959
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_wh_entry_counted",
+        "checks": 16,
+        "elapsed_s": 0.000584749
+      },
+      {
+        "kind": "partial_op",
+        "name": "Q_wh_only_on_entry",
+        "checks": 16,
+        "elapsed_s": 0.000013709
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_accepted_first_time",
+        "checks": 6,
+        "elapsed_s": 4.999e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_counts_saturate",
+        "checks": 14,
+        "elapsed_s": 0.000010293000000000001
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_reject_replan_accept",
+        "checks": 10,
+        "elapsed_s": 6.832000000000001e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_reject_then_replan",
+        "checks": 7,
+        "elapsed_s": 9.665e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_rejected",
+        "checks": 6,
+        "elapsed_s": 3.916e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "R_waiting_then_working",
+        "checks": 6,
+        "elapsed_s": 3.916e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "actions",
+        "checks": 32,
+        "elapsed_s": 0.0062238300000000005
+      },
+      {
+        "kind": "partial_op",
+        "name": "terminal",
+        "checks": 34,
+        "elapsed_s": 0.00004199500000000001
+      },
+      {
+        "kind": "reachable",
+        "name": "R_accepted_first_time",
+        "checks": 7,
+        "elapsed_s": 0.0033292499999999997
+      },
+      {
+        "kind": "reachable",
+        "name": "R_counts_saturate",
+        "checks": 15,
+        "elapsed_s": 0.121105543
+      },
+      {
+        "kind": "reachable",
+        "name": "R_reject_replan_accept",
+        "checks": 11,
+        "elapsed_s": 0.021816626000000002
+      },
+      {
+        "kind": "reachable",
+        "name": "R_reject_then_replan",
+        "checks": 8,
+        "elapsed_s": 0.005753207000000001
+      },
+      {
+        "kind": "reachable",
+        "name": "R_rejected",
+        "checks": 7,
+        "elapsed_s": 0.002267622
+      },
+      {
+        "kind": "reachable",
+        "name": "R_waiting_then_working",
+        "checks": 7,
+        "elapsed_s": 0.001545
+      },
+      {
+        "kind": "trans",
+        "name": "Q_accepted_final",
+        "checks": 17,
+        "elapsed_s": 0.002126332
+      },
+      {
+        "kind": "trans",
+        "name": "Q_edges",
+        "checks": 17,
+        "elapsed_s": 0.007247916
+      },
+      {
+        "kind": "trans",
+        "name": "Q_fixed_fields",
+        "checks": 17,
+        "elapsed_s": 0.0024032100000000002
+      },
+      {
+        "kind": "trans",
+        "name": "Q_receive_not_intervention",
+        "checks": 17,
+        "elapsed_s": 0.003774999
+      },
+      {
+        "kind": "trans",
+        "name": "Q_rejection_counted",
+        "checks": 17,
+        "elapsed_s": 0.003373
+      },
+      {
+        "kind": "trans",
+        "name": "Q_rejection_only_on_reject",
+        "checks": 17,
+        "elapsed_s": 0.00058196
+      },
+      {
+        "kind": "trans",
+        "name": "Q_wh_entry_counted",
+        "checks": 17,
+        "elapsed_s": 0.0038724149999999997
+      },
+      {
+        "kind": "trans",
+        "name": "Q_wh_only_on_entry",
+        "checks": 17,
+        "elapsed_s": 0.000608876
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_crit",
+        "checks": 18,
+        "elapsed_s": 0.010932164999999999
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_due",
+        "checks": 18,
+        "elapsed_s": 0.008076417
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_received",
+        "checks": 17,
+        "elapsed_s": 0.000022042000000000003
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_rejections",
+        "checks": 18,
+        "elapsed_s": 0.010976081999999998
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_st",
+        "checks": 18,
+        "elapsed_s": 0.07316345999999999
+      },
+      {
+        "kind": "type_bound",
+        "name": "_bounds_wh",
+        "checks": 18,
+        "elapsed_s": 0.015575665999999998
+      },
+      {
+        "kind": "vacuity",
+        "name": "accept",
+        "checks": 1,
+        "elapsed_s": 0.0012515
+      },
+      {
+        "kind": "vacuity",
+        "name": "plan",
+        "checks": 1,
+        "elapsed_s": 0.001350041
+      },
+      {
+        "kind": "vacuity",
+        "name": "receive",
+        "checks": 1,
+        "elapsed_s": 0.001330667
+      },
+      {
+        "kind": "vacuity",
+        "name": "reject",
+        "checks": 1,
+        "elapsed_s": 0.001276292
+      },
+      {
+        "kind": "vacuity",
+        "name": "replan",
+        "checks": 1,
+        "elapsed_s": 0.001362333
+      },
+      {
+        "kind": "vacuity",
+        "name": "resume_work",
+        "checks": 1,
+        "elapsed_s": 0.001263833
+      },
+      {
+        "kind": "vacuity",
+        "name": "session",
+        "checks": 1,
+        "elapsed_s": 0.014450083
+      },
+      {
+        "kind": "vacuity",
+        "name": "start_work",
+        "checks": 1,
+        "elapsed_s": 0.001383834
+      },
+      {
+        "kind": "vacuity",
+        "name": "submit",
+        "checks": 1,
+        "elapsed_s": 0.001306542
+      },
+      {
+        "kind": "vacuity",
+        "name": "wait_human",
+        "checks": 1,
+        "elapsed_s": 0.001332583
+      }
+    ]
+  },
+  "versions": {
+    "verifier": {
+      "name": "fslc-rust",
+      "version": "4.12.0"
+    },
+    "core": {
+      "name": "fsl-core",
+      "version": "4.12.0"
+    },
+    "solver": {
+      "name": "z3",
+      "backend": "native-z3",
+      "version": "Z3 4.16.0.0"
+    }
+  }
+}
+
+# exit code: 0
+# wall time: 0.5 s

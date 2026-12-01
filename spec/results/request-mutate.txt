@@ -1,0 +1,2441 @@
+# command: fslc mutate spec/request.fsl --depth 14 --max-mutants 5000
+# fslc version: fslc 4.12.0
+{
+  "fsl": "1.0",
+  "result": "mutated",
+  "spec": "Request",
+  "depth": 14,
+  "baseline": "verified",
+  "mutants": [
+    {
+      "op": "type_bound_lo_minus1",
+      "loc": null,
+      "target": "type Due lo",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_lo_plus1",
+      "loc": null,
+      "target": "type Due lo",
+      "status": "killed",
+      "killed_by": "_bounds_due",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_minus1",
+      "loc": null,
+      "target": "type Due hi",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_plus1",
+      "loc": null,
+      "target": "type Due hi",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_lo_minus1",
+      "loc": null,
+      "target": "type Crit lo",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_lo_plus1",
+      "loc": null,
+      "target": "type Crit lo",
+      "status": "killed",
+      "killed_by": "_bounds_crit",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_minus1",
+      "loc": null,
+      "target": "type Crit hi",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_plus1",
+      "loc": null,
+      "target": "type Crit hi",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_lo_minus1",
+      "loc": null,
+      "target": "type Count lo",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_lo_plus1",
+      "loc": null,
+      "target": "type Count lo",
+      "status": "killed",
+      "killed_by": "_bounds_rejections",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_minus1",
+      "loc": null,
+      "target": "type Count hi",
+      "status": "killed",
+      "killed_by": "_bounds_wh",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "type_bound_hi_plus1",
+      "loc": null,
+      "target": "type Count hi",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_st",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment NoReq->Received",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment NoReq->Planned",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment NoReq->Working",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment NoReq->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment NoReq->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment NoReq->Accepted",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 25,
+        "column": 5
+      },
+      "target": "init assignment NoReq->Rejected",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 26,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_crit",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_minus1",
+      "loc": {
+        "line": 26,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_crit",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_plus1",
+      "loc": {
+        "line": 26,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_due",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_minus1",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_due",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_plus1",
+      "loc": {
+        "line": 27,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_rejections",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_minus1",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_rejections",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_plus1",
+      "loc": {
+        "line": 28,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "Q_no_counts_before_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 29,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_wh",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_minus1",
+      "loc": {
+        "line": 29,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "_bounds_wh",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "integer_literal_plus1",
+      "loc": {
+        "line": 29,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "killed",
+      "killed_by": "Q_no_counts_before_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 30,
+        "column": 5
+      },
+      "target": "init assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1",
+      "status": "killed",
+      "killed_by": "Q_fixed_fields",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1 NoReq->Received",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1 NoReq->Planned",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1 NoReq->Working",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1 NoReq->WaitingHuman",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1 NoReq->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1 NoReq->Accepted",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 38,
+        "column": 5
+      },
+      "target": "receive requires #1 NoReq->Rejected",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment Received->NoReq",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment Received->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment Received->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment Received->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment Received->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment Received->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 39,
+        "column": 5
+      },
+      "target": "receive assignment Received->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 40,
+        "column": 5
+      },
+      "target": "receive assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 41,
+        "column": 5
+      },
+      "target": "receive assignment",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 42,
+        "column": 5
+      },
+      "target": "receive assignment",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1 Received->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1 Received->Planned",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1 Received->Working",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1 Received->WaitingHuman",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1 Received->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1 Received->Accepted",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 52,
+        "column": 5
+      },
+      "target": "plan requires #1 Received->Rejected",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment Planned->NoReq",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment Planned->Received",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment Planned->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment Planned->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment Planned->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment Planned->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 53,
+        "column": 5
+      },
+      "target": "plan assignment Planned->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 51,
+        "column": 3
+      },
+      "target": "plan fair",
+      "status": "killed",
+      "killed_by": "L_received_planned",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1 Planned->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1 Planned->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1 Planned->Working",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1 Planned->WaitingHuman",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1 Planned->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1 Planned->Accepted",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 58,
+        "column": 5
+      },
+      "target": "start_work requires #1 Planned->Rejected",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment Working->NoReq",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment Working->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment Working->Planned",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment Working->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment Working->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment Working->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 59,
+        "column": 5
+      },
+      "target": "start_work assignment Working->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 57,
+        "column": 3
+      },
+      "target": "start_work fair",
+      "status": "killed",
+      "killed_by": "L_planned_working",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1 Working->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1 Working->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1 Working->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1 Working->WaitingHuman",
+      "status": "killed",
+      "killed_by": "R_waiting_then_working",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1 Working->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1 Working->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 64,
+        "column": 5
+      },
+      "target": "wait_human requires #1 Working->Rejected",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment",
+      "status": "killed",
+      "killed_by": "Q_wh_only_on_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment WaitingHuman->NoReq",
+      "status": "killed",
+      "killed_by": "Q_no_counts_before_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment WaitingHuman->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment WaitingHuman->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment WaitingHuman->Working",
+      "status": "killed",
+      "killed_by": "Q_wh_only_on_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment WaitingHuman->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_wh_only_on_entry",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment WaitingHuman->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 65,
+        "column": 5
+      },
+      "target": "wait_human assignment WaitingHuman->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 66,
+        "column": 5
+      },
+      "target": "wait_human assignment",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1 WaitingHuman->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1 WaitingHuman->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1 WaitingHuman->Planned",
+      "status": "killed",
+      "killed_by": "R_waiting_then_working",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1 WaitingHuman->Working",
+      "status": "killed",
+      "killed_by": "R_waiting_then_working",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1 WaitingHuman->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1 WaitingHuman->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 71,
+        "column": 5
+      },
+      "target": "resume_work requires #1 WaitingHuman->Rejected",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment",
+      "status": "killed",
+      "killed_by": "R_waiting_then_working",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment Working->NoReq",
+      "status": "killed",
+      "killed_by": "Q_no_counts_before_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment Working->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment Working->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment Working->WaitingHuman",
+      "status": "killed",
+      "killed_by": "R_waiting_then_working",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment Working->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment Working->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 72,
+        "column": 5
+      },
+      "target": "resume_work assignment Working->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1 Working->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1 Working->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1 Working->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1 Working->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1 Working->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1 Working->Accepted",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 76,
+        "column": 5
+      },
+      "target": "submit requires #1 Working->Rejected",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment AwaitingAcceptance->NoReq",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment AwaitingAcceptance->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment AwaitingAcceptance->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment AwaitingAcceptance->Working",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment AwaitingAcceptance->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment AwaitingAcceptance->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 77,
+        "column": 5
+      },
+      "target": "submit assignment AwaitingAcceptance->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1 AwaitingAcceptance->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1 AwaitingAcceptance->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1 AwaitingAcceptance->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1 AwaitingAcceptance->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1 AwaitingAcceptance->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1 AwaitingAcceptance->Accepted",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 81,
+        "column": 5
+      },
+      "target": "accept requires #1 AwaitingAcceptance->Rejected",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment Accepted->NoReq",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment Accepted->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment Accepted->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment Accepted->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment Accepted->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment Accepted->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "R_accepted_first_time",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 82,
+        "column": 5
+      },
+      "target": "accept assignment Accepted->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1 AwaitingAcceptance->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1 AwaitingAcceptance->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1 AwaitingAcceptance->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1 AwaitingAcceptance->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1 AwaitingAcceptance->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1 AwaitingAcceptance->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 86,
+        "column": 5
+      },
+      "target": "reject requires #1 AwaitingAcceptance->Rejected",
+      "status": "killed",
+      "killed_by": "R_rejected",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment",
+      "status": "killed",
+      "killed_by": "Q_rejection_only_on_reject",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment Rejected->NoReq",
+      "status": "killed",
+      "killed_by": "Q_no_counts_before_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment Rejected->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment Rejected->Planned",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment Rejected->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment Rejected->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment Rejected->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_rejection_only_on_reject",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 87,
+        "column": 5
+      },
+      "target": "reject assignment Rejected->Accepted",
+      "status": "killed",
+      "killed_by": "Q_rejection_only_on_reject",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 88,
+        "column": 5
+      },
+      "target": "reject assignment",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Received",
+      "status": "killed",
+      "killed_by": "R_reject_then_replan",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Planned",
+      "status": "killed",
+      "killed_by": "R_reject_then_replan",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment",
+      "status": "killed",
+      "killed_by": "R_reject_then_replan",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment Planned->NoReq",
+      "status": "killed",
+      "killed_by": "Q_no_counts_before_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment Planned->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment Planned->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment Planned->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment Planned->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment Planned->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "replan assignment Planned->Rejected",
+      "status": "killed",
+      "killed_by": "R_reject_then_replan",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "fair_remove",
+      "loc": {
+        "line": 93,
+        "column": 3
+      },
+      "target": "replan fair",
+      "status": "killed",
+      "killed_by": "L_rejected_replanned",
+      "requirement": null,
+      "source": "builtin"
+    }
+  ],
+  "summary": {
+    "total": 203,
+    "killed": 190,
+    "survived": 13,
+    "invalid": 0,
+    "kill_rate": 0.936,
+    "by_source": {
+      "builtin": {
+        "total": 203,
+        "killed": 190,
+        "survived": 13,
+        "invalid": 0,
+        "kill_rate": 0.936
+      },
+      "external": {
+        "total": 0,
+        "killed": 0,
+        "survived": 0,
+        "invalid": 0,
+        "kill_rate": null
+      }
+    }
+  },
+  "by_requirement": {},
+  "notes": [
+    "possible equivalent mutants should be reviewed manually; survivors are a review queue, not a hard failure"
+  ]
+}
+
+# exit code: 0
+# wall time: 278.6 s

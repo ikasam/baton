@@ -1,0 +1,471 @@
+// Task status and assignee transitions: baton design spec section 3.2 (Task),
+// section 4. Port of the current skill's status_rules.fsl: the actions and
+// invariants I1-I10 (I5 unused) are kept as in the reference. Added here:
+// a ghost of the last step's actor and arguments, transition properties for
+// the authority rules the reference documents, status-edge properties and two
+// progress properties. Not run at runtime. Commands: spec/README.md.
+spec Task {
+  enum Status { Open, Hooked, InProgress, Blocked, Deferred, Closed }
+  // NoOne = unassigned; User = the human; Orch = an orchestrator;
+  // AgentA / AgentB stand for any two worker sessions.
+  enum Who { NoOne, User, AgentA, AgentB, Orch }
+  // The executed action (ghost), for witnesses and action postconditions.
+  enum Op { ONone, OHandoff, OGiveUser, OStart, OAskUser, OBlock, OBlockersClose, OUnblock, ORelease, OTakeback, ODefer, OWake, OUndefer, OClose, ODrop, OReopen, OMarkUserFeedback }
+
+  state {
+    status: Status,
+    assignee: Who,
+    needs_reply: Bool,        // label needs-reply
+    open_blocker: Bool,       // at least one open blocker (gate or task)
+    started: Bool,            // the assignee has started it at least once
+    user_feedback: Bool,      // label user-feedback
+    confirm_asked: Bool,      // a confirmation task was created since the last start or reopen
+    snoozed: Bool,            // deferred with a date (--until): bd returns it to open by itself
+    wake_to: Who,             // the agent a dated defer returns the task to (NoOne = none)
+    // ghosts: the arguments of the step that produced this state. act = NoOne
+    // marks an event outside the wrapper (no action takes NoOne as actor).
+    act: Who,
+    gone: Bool,               // the step ran with holder_gone
+    rc: Bool,                 // the step ran with a non-empty recheck
+    op: Op                    // the action that produced this state (ONone at init)
+  }
+
+  init {
+    status = Open
+    assignee = NoOne
+    needs_reply = false
+    open_blocker = false
+    started = false
+    user_feedback = false
+    confirm_asked = false
+    snoozed = false
+    wake_to = NoOne
+    act = NoOne
+    gone = false
+    rc = false
+    op = ONone
+  }
+
+  def isAgent(w: Who) = w == AgentA or w == AgentB or w == Orch
+  def isWorker(w: Who) = w == AgentA or w == AgentB
+  def active(s: Status) = s == Open or s == Hooked or s == InProgress
+
+  // The orchestrator hands an unassigned task to a worker.
+  action handoff(actor: Who, to: Who) {
+    requires actor == Orch
+    requires isWorker(to)
+    requires status == Open
+    requires assignee == NoOne or assignee == User
+    requires not open_blocker
+    status = Hooked
+    assignee = to
+    started = false
+    needs_reply = false
+    wake_to = NoOne
+    act = actor
+    op = OHandoff
+    gone = false
+    rc = false
+  }
+
+  // A task is given to the user (created for them, or assigned while open and
+  // unassigned). An event outside the wrapper; reply = it carries needs-reply.
+  action give_user(reply: Bool) {
+    requires status == Open
+    requires assignee == NoOne
+    requires not open_blocker
+    assignee = User
+    needs_reply = reply
+    wake_to = NoOne
+    act = NoOne
+    op = OGiveUser
+    gone = false
+    rc = false
+  }
+
+  // The assignee starts; an agent may also take an unassigned open task, or an
+  // open task that names it as assignee (unreachable under I6).
+  action start(actor: Who) {
+    requires isAgent(actor)
+    requires status == Hooked or status == Open
+    requires not open_blocker
+    requires (status == Hooked and assignee == actor) or (status == Open and (assignee == NoOne or assignee == actor))
+    status = InProgress
+    assignee = actor
+    started = true
+    needs_reply = false
+    confirm_asked = false
+    wake_to = NoOne
+    act = actor
+    op = OStart
+    gone = false
+    rc = false
+  }
+
+  // The assignee hands finished work to the user for confirmation: a separate
+  // confirmation task (open, held by the user, needs-reply; not modeled) is
+  // created and the work task is closed in the same command.
+  action ask_user(actor: Who, recheck: Bool) {
+    requires isAgent(actor)
+    requires status == InProgress or status == Hooked
+    requires assignee == actor
+    requires not open_blocker
+    requires not user_feedback or recheck
+    status = Closed
+    confirm_asked = true
+    act = actor
+    op = OAskUser
+    gone = false
+    rc = recheck
+  }
+
+  // A blocker is added (always an open one). Only the assignee or an
+  // orchestrator blocks a task.
+  action block(actor: Who) {
+    requires isAgent(actor)
+    requires active(status) or status == Blocked
+    requires actor == assignee or actor == Orch
+    status = Blocked
+    open_blocker = true
+    act = actor
+    op = OBlock
+    gone = false
+    rc = false
+  }
+
+  // The last blocker closes (an event outside the wrapper).
+  action blockers_close() {
+    requires open_blocker
+    open_blocker = false
+    act = NoOne
+    op = OBlockersClose
+    gone = false
+    rc = false
+  }
+
+  // Back from blocked once no blocker is open: in_progress if started,
+  // hooked if handed over but not started, open if unassigned or the user's.
+  // Fair: baton issues it once no blocker is open (section 3.3 event table).
+  fair action unblock(actor: Who) {
+    requires isAgent(actor)
+    requires status == Blocked
+    requires not open_blocker
+    status = if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
+    act = actor
+    op = OUnblock
+    gone = false
+    rc = false
+  }
+
+  // A hooked or in-progress task goes back to the dispatch queue, and so does
+  // an open or deferred task that still has an agent as assignee; the user's
+  // is never released. A deferred task stays deferred. A blocked task of a
+  // verified gone agent may be unassigned by the orchestrator, keeping its
+  // blocked state and start record.
+  action release(actor: Who, holder_gone: Bool) {
+    requires isAgent(actor)
+    requires status == Hooked or status == InProgress or ((status == Open or status == Deferred) and isAgent(assignee)) or (status == Blocked and isAgent(assignee) and actor == Orch and holder_gone)
+    requires actor == assignee or holder_gone
+    status = if status == Blocked or status == Deferred then status else Open
+    assignee = NoOne
+    started = if status == Blocked then started else false
+    act = actor
+    op = ORelease
+    gone = holder_gone
+    rc = false
+  }
+
+  // Give a task to another worker (the old holder is gone, or it had not started).
+  action takeback(actor: Who, to: Who, holder_gone: Bool) {
+    requires actor == Orch
+    requires isWorker(to)
+    requires status == Hooked or status == InProgress
+    requires to != assignee
+    requires status == Hooked or holder_gone
+    status = Hooked
+    assignee = to
+    started = false
+    act = actor
+    op = OTakeback
+    gone = holder_gone
+    rc = false
+  }
+
+  // A dated wait (spec 3.2: a usage wait carries the usage reset as its date;
+  // a dated park), never a wait on another task (that is blocked). The
+  // reference's undated usage defer (until = false) is no longer allowed, so
+  // every defer is dated. A task held by the user is deferred only by an
+  // orchestrator (I8). An agent's task is parked with nobody as assignee and
+  // the holder recorded in wake_to (I10). A worker defers only a task it holds
+  // (3.2, tightened); the orchestrator may defer any active task.
+  action defer(actor: Who) {
+    requires isAgent(actor)
+    requires active(status)
+    requires not isWorker(actor) or actor == assignee   // so a user-held task only by the orchestrator
+    status = Deferred
+    snoozed = true
+    wake_to = if isAgent(assignee) then assignee else NoOne
+    assignee = if isAgent(assignee) then NoOne else assignee
+    act = actor
+    op = ODefer
+    gone = false
+    rc = false
+  }
+
+  // The date passed: bd's next ready-front read returns the task to open (an
+  // event outside the wrapper). Fair: bd does it by itself once the date passes.
+  fair action wake() {
+    requires status == Deferred
+    requires snoozed
+    status = if open_blocker then Blocked else if wake_to != NoOne then Open else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
+    snoozed = false
+    act = NoOne
+    op = OWake
+    gone = false
+    rc = false
+  }
+
+  // A worker undefers only a task it holds or that is parked for it (3.2).
+  action undefer(actor: Who) {
+    requires isAgent(actor)
+    requires status == Deferred or (status == Open and wake_to != NoOne)
+    requires not isWorker(actor) or actor == assignee or actor == wake_to
+    status = if open_blocker then Blocked else if wake_to != NoOne then Hooked else if assignee == NoOne or assignee == User then Open else if started then InProgress else Hooked
+    assignee = if wake_to != NoOne then wake_to else assignee
+    started = if wake_to != NoOne then false else started
+    wake_to = NoOne
+    snoozed = false
+    act = actor
+    op = OUndefer
+    gone = false
+    rc = false
+  }
+
+  // Close finished work. A live worker's task is closed only by that worker;
+  // an orchestrator also closes a task held by nobody, the user, an
+  // orchestrator, or a gone holder. A user-feedback task closed by an agent
+  // carries a recheck.
+  action close(actor: Who, holder_gone: Bool, recheck: Bool) {
+    requires isAgent(actor) or actor == User
+    requires status != Closed
+    requires actor == User or actor == assignee or (actor == Orch and (assignee == NoOne or assignee == User or assignee == Orch or holder_gone))
+    requires actor == User or started or assignee == User or actor == Orch
+    requires not user_feedback or actor == User or recheck
+    requires not open_blocker
+    status = Closed
+    needs_reply = false
+    snoozed = false
+    wake_to = NoOne
+    act = actor
+    op = OClose
+    gone = holder_gone
+    rc = recheck
+  }
+
+  // Close work that is no longer needed (not started). A user-feedback task
+  // needs a recorded recheck here too (3.2, tightened; R15).
+  action drop(actor: Who, recheck: Bool) {
+    requires actor == Orch or actor == assignee
+    requires isAgent(actor)
+    requires status == Open or status == Hooked or status == Blocked or status == Deferred
+    requires not started
+    requires not open_blocker
+    requires not user_feedback or recheck
+    status = Closed
+    needs_reply = false
+    snoozed = false
+    wake_to = NoOne
+    act = actor
+    op = ODrop
+    gone = false
+    rc = recheck
+  }
+
+  action reopen(actor: Who) {
+    requires isAgent(actor) or actor == User
+    requires status == Closed
+    status = Open
+    assignee = NoOne
+    started = false
+    needs_reply = false
+    confirm_asked = false
+    snoozed = false
+    wake_to = NoOne
+    act = actor
+    op = OReopen
+    gone = false
+    rc = false
+  }
+
+  action mark_user_feedback() {
+    requires status != Closed
+    user_feedback = true
+    act = NoOne
+    op = OMarkUserFeedback
+    gone = false
+    rc = false
+  }
+
+  // ---- invariants I1-I10 of the reference (I5 unused) ----
+
+  // I1: hooked / in_progress always has an agent assignee.
+  invariant I1 { (status == Hooked or status == InProgress) => isAgent(assignee) }
+  // I2: a task assigned to the user is open, blocked or deferred.
+  invariant I2 { (assignee == User and status != Closed) => (status == Open or status == Blocked or status == Deferred) }
+  // I3: needs-reply means it waits for the user.
+  invariant I3 { needs_reply => (assignee == User and (status == Open or status == Blocked or status == Deferred)) }
+  // I4: an open blocker keeps the task blocked (the converse does not hold:
+  // the window after the last blocker closes and before unblock runs).
+  invariant I4 { open_blocker => status == Blocked }
+  // I6: open is held by nobody or by the user (handed work is hooked).
+  invariant I6 { status == Open => (assignee == NoOne or assignee == User) }
+  // I7: a closed task does not wait for a reply.
+  invariant I7 { status == Closed => not needs_reply }
+  // I8: a deferred task of the user always has a date.
+  invariant I8 { (status == Deferred and assignee == User) => snoozed }
+  // I9: only a deferred task is snoozed.
+  invariant I9 { snoozed => status == Deferred }
+  // I10: a remembered holder goes with a task nobody holds that is parked with
+  // a date, or open / blocked after bd's own wake.
+  invariant I10 { wake_to != NoOne => (assignee == NoOne and ((status == Deferred and snoozed) or status == Open or status == Blocked)) }
+  // Helper for the induction proof (not in the reference).
+  invariant AUX_wake_to_agent { wake_to == NoOne or isAgent(wake_to) }
+
+  // ---- authority: who may cause which change (reference wrapper rules) ----
+
+  // A1 dispatch: only the orchestrator gives a task to a new holder as hooked
+  // (undefer handing it back to its remembered holder is not a dispatch).
+  trans A1_dispatch_by_orch { (status == Hooked and assignee != old(assignee) and assignee != old(wake_to)) => act == Orch }
+  // A2 start: in_progress is entered from open / hooked only by the agent that
+  // becomes the holder, and only on its own or an unassigned task.
+  trans A2_start_by_holder { (status == InProgress and (old(status) == Open or old(status) == Hooked)) => (act == assignee and isAgent(act) and (old(assignee) == act or old(assignee) == NoOne)) }
+  // A3 a worker never takes or reassigns another live worker's (not closed) task.
+  trans A3_no_steal { (isWorker(act) and isWorker(old(assignee)) and old(status) != Closed and old(assignee) != act and assignee != old(assignee)) => gone }
+  // A3b a worker changes the status of another live worker's task never
+  // (3.2: defer / undefer only a task it holds), except the mechanical unblock.
+  trans A3b_worker_scope { (isWorker(act) and isWorker(old(assignee)) and old(assignee) != act and old(status) != Closed and status != old(status)) => (gone or (old(status) == Blocked and not old(open_blocker))) }
+  // A3c a worker brings a deferred or parked task back only if it holds it or
+  // is its remembered holder (3.2: undefer only a task it holds).
+  trans A3c_worker_undefer_own { (isWorker(act) and old(status) == Deferred and status != Deferred) => (act == old(assignee) or act == old(wake_to)) }
+  trans A3c_handback_by_holder { (isWorker(act) and old(wake_to) != NoOne and assignee == old(wake_to) and assignee != old(assignee)) => act == old(wake_to) }
+  // A4 the user's open task leaves the user only by an orchestrator.
+  trans A4_user_task_kept { (old(assignee) == User and assignee != User and old(status) != Closed) => act == Orch }
+  // A5 closing: by the user, the holder or an orchestrator; an orchestrator
+  // closes a started task of a live worker never.
+  trans A5_close_authority { (status == Closed and old(status) != Closed) => (act == User or act == old(assignee) or act == Orch) }
+  trans A5_close_live_worker { (status == Closed and old(status) != Closed and act == Orch and isWorker(old(assignee)) and old(started)) => gone }
+  // A6 closing or dropping a user-feedback task records a recheck (3.2, R15).
+  // The user closing their own feedback is exempt (reading of the spec; see
+  // README).
+  trans A6_feedback_recheck { (status == Closed and old(status) != Closed and old(user_feedback) and act != User) => rc }
+  // A7 the user only closes or reopens.
+  trans A7_user_acts { act == User => ((status == Closed and old(status) != Closed) or (old(status) == Closed and status == Open)) }
+  // A8 a blocker is added only by the holder or an orchestrator.
+  trans A8_block_authority { (open_blocker and not old(open_blocker)) => (act == old(assignee) or act == Orch) }
+  // A9 a task is deferred only by an agent; the user's only by an
+  // orchestrator with a date.
+  trans A9_defer_authority { (status == Deferred and old(status) != Deferred) => (isAgent(act) and (old(assignee) != User or (act == Orch and snoozed))) }
+  // A10 events outside the wrapper never change the holder (except giving an
+  // unassigned open task to the user) and change the status only by a dated wake.
+  trans A10_external_events { act == NoOne => ((assignee == old(assignee) or (old(assignee) == NoOne and assignee == User and old(status) == Open)) and (status == old(status) or (old(status) == Deferred and old(snoozed) and not snoozed))) }
+  // A12 asking the user for confirmation closes the work task, which was
+  // hooked or in progress and held by the asking agent.
+  trans A12_ask_user_closes { (confirm_asked and not old(confirm_asked)) => (status == Closed and act == old(assignee) and (old(status) == InProgress or old(status) == Hooked)) }
+  // A13 a started task of a live worker leaves that worker only by its own
+  // release, once the holder is verified gone, or parked with a date that
+  // remembers it (wake_to).
+  trans A13_started_task_kept { (old(status) == InProgress and isWorker(old(assignee)) and assignee != old(assignee) and old(status) != Closed) => (act == old(assignee) or gone or wake_to == old(assignee)) }
+  // A11 needs-reply is set only when a task is given to the user.
+  trans A11_needs_reply_origin { (needs_reply and not old(needs_reply)) => (act == NoOne and assignee == User) }
+
+  // ---- operation contracts (the reference wrapper's operations, stated on
+  // the executed operation op, so another path to the same state cannot
+  // stand in for a wrong one) ----
+  // Every step records the operation it performed (ONone only at init).
+  trans C_op_recorded { op != ONone }
+  trans C_handoff { op == OHandoff => (old(status) == Open and (old(assignee) == NoOne or old(assignee) == User) and status == Hooked) }
+  trans C_give_user { op == OGiveUser => (act == NoOne and old(status) == Open and old(assignee) == NoOne and assignee == User) }
+  trans C_start { op == OStart => ((old(status) == Open or old(status) == Hooked) and (old(assignee) == act or old(assignee) == NoOne) and status == InProgress) }
+  // Ask the user: the holder closes its own hooked / in-progress work task
+  // and records the confirmation; a user-feedback task needs a recheck.
+  trans C_ask_user { op == OAskUser => ((old(status) == InProgress or old(status) == Hooked) and old(assignee) == act and isAgent(act) and status == Closed and confirm_asked and (old(user_feedback) => rc)) }
+  // Block: the holder or an orchestrator adds an open blocker to an active or
+  // blocked task.
+  trans C_block { op == OBlock => ((active(old(status)) or old(status) == Blocked) and (act == old(assignee) or act == Orch) and status == Blocked and open_blocker) }
+  trans C_blockers_close { op == OBlockersClose => (act == NoOne and old(open_blocker) and not open_blocker) }
+  // Unblock: only once no blocker is open, back to the status the holder and
+  // the start record give.
+  trans C_unblock { op == OUnblock => (old(status) == Blocked and not old(open_blocker) and status == (if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)) }
+  // Takeback: only the orchestrator, to another worker, of a hooked task or
+  // an in-progress task of a verified gone holder; the new holder starts fresh.
+  trans C_takeback { op == OTakeback => (act == Orch and (old(status) == Hooked or (old(status) == InProgress and gone)) and isWorker(assignee) and assignee != old(assignee) and status == Hooked and not started) }
+  // Defer: an active task gets a date; a worker defers only its own task; an
+  // agent's task is parked with its holder remembered.
+  trans C_defer { op == ODefer => (active(old(status)) and isAgent(act) and (isWorker(act) => act == old(assignee)) and status == Deferred and snoozed and (isAgent(old(assignee)) => (assignee == NoOne and wake_to == old(assignee))) and (not isAgent(old(assignee)) => (assignee == old(assignee) and wake_to == NoOne))) }
+  // Close finished work: a worker closes only work it started (or a task of
+  // the user); drop only work that was not started; neither on a closed task.
+  trans C_close { op == OClose => (old(status) != Closed and (act == User or act == Orch or old(started) or old(assignee) == User) and status == Closed) }
+  trans C_drop { op == ODrop => ((old(status) == Open or old(status) == Hooked or old(status) == Blocked or old(status) == Deferred) and not old(started) and (act == Orch or act == old(assignee)) and status == Closed) }
+  trans C_mark_feedback { op == OMarkUserFeedback => (act == NoOne and old(status) != Closed and user_feedback and status == old(status) and assignee == old(assignee)) }
+  // Release: an agent-held, not closed task goes back to the queue; blocked
+  // and deferred keep their status; the start record survives only on a
+  // blocked task. A blocked task is released only by an orchestrator, and only
+  // for a verified gone holder.
+  trans C_release { op == ORelease => (old(status) != Closed and isAgent(old(assignee)) and assignee == NoOne and status == (if old(status) == Blocked or old(status) == Deferred then old(status) else Open) and started == (old(status) == Blocked and old(started)) and (old(status) == Blocked => (act == Orch and gone))) }
+  // Wake / undefer restore the status the task had before it was parked.
+  trans C_wake { op == OWake => (act == NoOne and old(status) == Deferred and old(snoozed) and not snoozed and status == (if old(wake_to) != NoOne then Open else if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)) }
+  trans C_undefer { op == OUndefer => ((old(status) == Deferred or (old(status) == Open and old(wake_to) != NoOne)) and (old(wake_to) == NoOne => (assignee == old(assignee) and started == old(started) and status == (if old(assignee) == NoOne or old(assignee) == User then Open else if old(started) then InProgress else Hooked)))) }
+  trans C_reopen { op == OReopen => (old(status) == Closed and status == Open and assignee == NoOne and not started and not confirm_asked) }
+
+  // ---- status edges and start record ----
+
+  // E1 a closed task only reopens, as open, unassigned and not started.
+  trans E1_reopen_fresh { (old(status) == Closed and status != Closed) => (status == Open and assignee == NoOne and not started and wake_to == NoOne) }
+  // E2 a blocked task is never deferred directly; a deferred task is entered
+  // only from open / hooked / in_progress.
+  trans E2_defer_entry { (status == Deferred and old(status) != Deferred) => active(old(status)) }
+  // E3 started is set only by the holder starting the task.
+  trans E3_started_origin { (started and not old(started)) => (status == InProgress and act == assignee) }
+  // E4 a new agent holder starts fresh unless it starts the task itself.
+  trans E4_new_holder_fresh { (assignee != old(assignee) and isAgent(assignee)) => (not started or (status == InProgress and act == assignee)) }
+
+  // U1 undefer restores a task, never closes or re-parks it; a parked task
+  // goes back to its remembered holder as hooked (3.2; reference undefer).
+  trans U1_undefer_restores { op == OUndefer => (status != Closed and status != Deferred and (old(wake_to) != NoOne => (assignee == old(wake_to) and status == Hooked))) }
+  // E5 taking work back from an in-progress holder always changes the holder.
+  trans E5_takeback_changes_holder { (old(status) == InProgress and status == Hooked) => assignee != old(assignee) }
+  // E6 a new worker holder gets the task hooked or in progress.
+  trans E6_new_worker_holder_active { (assignee != old(assignee) and isWorker(assignee)) => (status == Hooked or status == InProgress) }
+  // E7 in_progress means started; hooked means not started yet.
+  // E8 deferred is a dated wait (3.2): every deferred task has a date, and
+  // none waits on another task (no open blocker, I4).
+  invariant E8_deferred_dated { status == Deferred => (snoozed and not open_blocker) }
+  invariant E7_started_matches { (status == InProgress => started) and (status == Hooked => not started) }
+
+  // ---- progress (fairness: wake and unblock are fair actions) ----
+
+  // A dated defer returns by itself (the reason for I8).
+  leadsTo L_snooze_returns { snoozed ~> not snoozed decreases 1 helpful wake() }
+  // The blocked window ends: once no blocker is open the task leaves blocked
+  // (or gets a new blocker).
+  leadsTo L_unblock_window { (status == Blocked and not open_blocker) ~> (status != Blocked or open_blocker) }
+
+  // ---- reachability ----
+  reachable R_confirm_asked { status == Closed and confirm_asked and user_feedback }
+  reachable R_unblock_window { status == Blocked and not open_blocker }
+  reachable R_feedback_closed { status == Closed and user_feedback }
+  reachable R_user_blocked { assignee == User and status == Blocked and open_blocker and needs_reply }
+  reachable R_user_snoozed { assignee == User and status == Deferred and snoozed }
+  reachable R_user_unblock_window { assignee == User and status == Blocked and not open_blocker }
+  reachable R_takeback_gone { op == OTakeback and status == Hooked and act == Orch and gone }
+  // Positive authority cases (each permission is actually usable).
+  reachable R_user_closes { op == OClose and status == Closed and act == User }
+  reachable R_user_reopens { op == OReopen and status == Open and act == User }
+  reachable R_orch_closes_unheld { op == OClose and status == Closed and act == Orch and assignee == NoOne }
+  reachable R_orch_closes_user_task { op == OClose and status == Closed and act == Orch and assignee == User }
+  reachable R_orch_dates_worker_task { op == ODefer and status == Deferred and snoozed and isWorker(wake_to) and act == Orch }
+  reachable R_worker_undefers { op == OUndefer and status == Hooked and isWorker(act) and assignee == act }
+  reachable R_worker_drops_own { op == ODrop and status == Closed and isWorker(act) and not started }
+  // A dated park of an agent's task (spec 3.2) is still possible.
+  reachable R_agent_task_parked { op == ODefer and status == Deferred and snoozed and wake_to != NoOne }
+}

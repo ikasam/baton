@@ -1,0 +1,149 @@
+// Request lifecycle: baton design spec section 3.2 (Request), section 1 (R1-R3)
+// and section 4 (states only; intervention matching itself is `baton audit`).
+// One request. Commands: spec/README.md.
+//
+// Counters saturate at 2 instead of blocking the transition, so the bound
+// never removes behaviour (a third rejection is still possible; the counter
+// just stays at 2).
+spec Request {
+  type Due = 0..2
+  type Crit = 0..2
+  type Count = 0..2
+
+  enum St { NoReq, Received, Planned, Working, WaitingHuman, AwaitingAcceptance, Accepted, Rejected }
+
+  state {
+    st: St,
+    crit: Crit,         // original acceptance criteria (fixed field written by RECEIVE)
+    due: Due,           // original due date (fixed field written by RECEIVE)
+    rejections: Count,  // rejections so far (a re-request for R1)
+    wh: Count,          // entries into waiting_human: interventions (R3)
+    received: Bool      // ghost: RECEIVE has run (it is the only creator)
+  }
+
+  init {
+    st = NoReq
+    crit = 0
+    due = 0
+    rejections = 0
+    wh = 0
+    received = false
+  }
+
+  def inc(n: Count) = if n == 2 then 2 else n + 1
+
+  // RECEIVE classifies a user turn as new_request and writes the record with
+  // its fixed fields. That turn starts the request and is not an intervention.
+  action receive(c: Crit, d: Due) {
+    requires st == NoReq
+    st = Received
+    crit = c
+    due = d
+    received = true
+  }
+
+  // Time passes (other requests, other roles act). Never fair; it makes the
+  // fairness of plan / start_work / replan matter for the leadsTo properties.
+  action elsewhere() {
+  }
+
+  // PLAN: the child list is accepted. baton issues it (fair).
+  fair action plan() {
+    requires st == Received
+    st = Planned
+  }
+
+  // Dispatch of the planned children. baton issues it (fair).
+  fair action start_work() {
+    requires st == Planned
+    st = Working
+  }
+
+  // Every entry into waiting_human is an intervention (R3).
+  action wait_human() {
+    requires st == Working
+    st = WaitingHuman
+    wh = inc(wh)
+  }
+
+  // The human answered.
+  action resume_work() {
+    requires st == WaitingHuman
+    st = Working
+  }
+
+  action submit() {
+    requires st == Working
+    st = AwaitingAcceptance
+  }
+
+  action accept() {
+    requires st == AwaitingAcceptance
+    st = Accepted
+  }
+
+  action reject() {
+    requires st == AwaitingAcceptance
+    st = Rejected
+    rejections = inc(rejections)
+  }
+
+  // rejected returns to planned and keeps the original criteria and due date.
+  // baton issues it (fair).
+  fair action replan() {
+    requires st == Rejected
+    st = Planned
+  }
+
+  def edge_ok(p: St, s: St) =
+    p == s
+    or (p == NoReq and s == Received)
+    or (p == Received and s == Planned)
+    or (p == Planned and s == Working)
+    or (p == Working and s == WaitingHuman)
+    or (p == WaitingHuman and s == Working)
+    or (p == Working and s == AwaitingAcceptance)
+    or (p == AwaitingAcceptance and s == Accepted)
+    or (p == AwaitingAcceptance and s == Rejected)
+    or (p == Rejected and s == Planned)
+
+  // Only the edges of section 3.2 exist; a request is created only by RECEIVE
+  // (the only edge out of NoReq), accepted / rejected only from
+  // awaiting_acceptance, and rejected goes back only to planned.
+  trans Q_edges { edge_ok(old(st), st) }
+  // accepted is final.
+  trans Q_accepted_final { old(st) == Accepted => st == Accepted }
+  // The original criteria and due date never change after RECEIVE (also across
+  // rejected -> planned).
+  trans Q_fixed_fields { old(st) != NoReq => (crit == old(crit) and due == old(due)) }
+  // R3: every entry into waiting_human is counted, and nothing else counts.
+  trans Q_wh_entry_counted { (st == WaitingHuman and old(st) != WaitingHuman) => wh == inc(old(wh)) }
+  trans Q_wh_only_on_entry { wh != old(wh) => (st == WaitingHuman and old(st) == Working) }
+  // R1: every rejection is counted, and nothing else counts.
+  trans Q_rejection_counted { (st == Rejected and old(st) != Rejected) => rejections == inc(old(rejections)) }
+  trans Q_rejection_only_on_reject { rejections != old(rejections) => (st == Rejected and old(st) == AwaitingAcceptance) }
+  // The RECEIVE turn is not an intervention: a new request starts at 0.
+  trans Q_receive_not_intervention { (old(st) == NoReq and st == Received) => (wh == 0 and rejections == 0) }
+
+  // A request exists only once RECEIVE has created it.
+  invariant Q_created_by_receive { st != NoReq => received }
+  invariant Q_no_counts_before_receive { st == NoReq => (wh == 0 and rejections == 0) }
+  invariant Q_rejected_counted { st == Rejected => rejections >= 1 }
+  invariant Q_wh_counted { st == WaitingHuman => wh >= 1 }
+
+  // Progress: a state that only baton moves on never strands the request (R6).
+  // Fairness: plan, start_work and replan are fair (baton issues them);
+  // the agent's work (submit, wait_human) and the human's answers are not.
+  leadsTo L_received_planned { st == Received ~> st == Planned decreases 1 helpful plan() }
+  leadsTo L_planned_working { st == Planned ~> st == Working decreases 1 helpful start_work() }
+  leadsTo L_rejected_replanned { st == Rejected ~> st == Planned decreases 1 helpful replan() }
+
+  terminal { st == Accepted }
+
+  reachable R_accepted_first_time { st == Accepted and rejections == 0 and wh == 0 }
+  reachable R_rejected { st == Rejected }
+  reachable R_reject_then_replan { st == Planned and rejections >= 1 }
+  reachable R_waiting_then_working { st == Working and wh >= 1 }
+  reachable R_reject_replan_accept { st == Accepted and rejections >= 1 }
+  reachable R_counts_saturate { rejections == 2 and wh == 2 }
+}

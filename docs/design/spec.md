@@ -1,0 +1,511 @@
+# baton design spec
+
+Status: draft for the rebuild EPIC (task sk-v3qi.1). Japanese: [spec-ja.md](spec-ja.md).
+
+## 0. Scope, sources and the one idea
+
+baton replaces the `herdr-tab-orchestration` skill (the "current skill") with a
+small program. The one idea:
+
+> An agent never decides what to do next. `baton next --as <role>` reads the
+> task store, the session runtime and baton's own records, and prints exactly
+> one action from the closed set in §3.3, with the exact command lines to run
+> and the result values it accepts. The agent runs it and reports with
+> `baton done <action-id> --result <value>`. The agent's own judgment is
+> confined to content that baton prints a slot for: the work content of
+> `WORK`, the child list of `PLAN`, the classification token of `RECEIVE`, the
+> free text of `WRITE`/`ASK`/`REPORT`/`RULE_REVIEW`, and one logged fallback
+> (§3.5). It never chooses the next action.
+
+Goal sources (the letters are this spec's own; the inventory uses other letters):
+
+| Id | Source | What it says (short) |
+|---|---|---|
+| A | autonomy-contract-v1 (task sk-mp6g; ledger lr-mwfaux5hlphd, lr-mwcc9q8ojwhj) | per parent request: first-request success and zero-intervention acceptance ≥99%; all human interventions counted, ≤1 per request; stall-to-progress p95 ≤15 min; cost and safety limits; independent evaluator; no new standing/log/mirror task or cron; no backfill |
+| B | task sk-wrmn | follow fixed procedures (script output → fixed next step) and reach the required state without judgment |
+| C | gate sk-w6pc | a worker owns an EPIC end to end; 5 conditions |
+| D | ledger lr-mwwtf7u4z0cd | design choices are made by the orchestrator from the autonomy goal; never pick an option that adds user effort |
+| E | task sk-2izp | no resident watcher: notify on change, pull the content, periodic check as backstop |
+| F | task sk-hr8 | user answers are never missed; approval requests do not overflow |
+| G | task sk-3lo7 | Claude usage below target without less work; Codex does what Codex can |
+| H | ledger lr-mwfblgkcd6ap | orchestrator rollover: ≥3 h apart, <5/day (≤8 allowed), 5 h of running within the 5 h limit and a week within the week limit, wait ≤3 min, 0 dropped |
+| I | ledger lr-mwk57kgslwkc, lr-mwk57o5guctf | worker rollover only when (1) nothing can progress or (2) auto-compaction is provably near; never stop dispatch because of context size |
+| J | user tab answer on sk-v3qi.1, 2026-11-27T12:18Z | the session runtime is pluggable; the core does not assume Herdr |
+| K | task sk-ief1 | a request carried over a rollover was dropped: the user calls it a defect of the rollover architecture |
+
+Verification stance: ledger rule sk-9rop (a formal model is for pre-verification
+and replay conformance; the runtime decision is a TypeScript function). The
+conflicting rule sk-s2b0 is an open item (§7 O1).
+
+## 1. Goals as measurable requirements
+
+Every row is counted from a record written by a script or by the harness.
+Values the agent supplies (the `result` of `baton done`, free text) are never
+the sole basis of a count: `baton audit` cross-checks them against L2/L3.
+UNKNOWN or unobserved never counts as a pass.
+
+Records (no new cron, standing task or mirror task; L1 and L6 are files written
+by the CLI, not tasks):
+
+- **L1 action log** `actions.jsonl`, append-only, written only by the baton CLI.
+  Script-observed fields: action id, role, session, task, request, kind, command
+  lines, input snapshot (L4, L5), issued_at, started_at (first L2 event of that
+  session after issue), done_at, and a delivery record for every text baton
+  delivered to a session (`send`, `notify`, dispatch prompt): delivery id,
+  session, text hash, delivered_at. Agent-supplied field: result.
+- **L2 session transcripts**: the harness's own per-session files (Claude Code
+  JSONL; Codex session logs). They hold user turns and every tool call. A
+  **human turn** is an L2 user turn that is neither a harness insertion (task
+  notifications, sub-agent hand-backs, system reminders) nor matched to a
+  delivery record. A turn is matched by provenance, not by content alone: it is
+  the first user turn in that session after the record's delivered_at with the
+  same text hash, and each delivery record matches at most one turn. A human
+  who types the same text as a baton prompt is therefore still a human turn.
+- **L3 task store**: beads events and comments (assignments, status, gates,
+  labels).
+- **L4 runtime snapshots**: adapter `state` at each `next` and `tick`.
+- **L5 usage**: harness usage figures at each `next` and `tick`.
+- **L6 session record** `sessions.json`: per session id, runtime, handle, cwd,
+  env, model, agent definition, role, state. Replaces the current dispatch
+  registry.
+- **L7 telemetry**: the OpenTelemetry metrics and events the harness itself
+  emits (Claude Code and Codex: tokens, cost, tool decisions per session),
+  received by a local collector into files. Written by the harness, not the
+  agent. User instruction 2026-11-27T14:10Z: goal evaluation needs telemetry.
+- **E1 evaluator-sourced**: provider billing export for metered LLM cost, and
+  the periodic-trigger configuration. Collected by the evaluator; not an
+  intervention.
+
+The unit is one parent user request (A). A request is the beads task labeled
+`request`, created only by the `RECEIVE` action (§3.3) with original acceptance
+criteria and due date as fixed fields. Children, workers, sessions and retries
+do not add to the denominator.
+
+| # | Source | Requirement | What is counted | Record | Evaluator |
+|---|---|---|---|---|---|
+| R1 | A | first-request success ≥99% | requests accepted against their original criteria without a re-request | L3 request fields + acceptance event | independent evaluator |
+| R2 | A | zero-intervention on-time acceptance ≥99% | requests accepted before the original due with R3 count 0 | L3 + R3 | independent evaluator |
+| R3 | A | human interventions ≤1 per request, all counted | every human turn in any session's L2 and every user-authored L3 event (gate answer, comment, approval, nudge, proxy operation, legitimate wait), matched to an open request by `baton audit`; unmatched ones go to the evaluator. The turn that `RECEIVE` classifies as `new_request` starts the request and is not an intervention | L2, L3 | baton audit, checked by evaluator |
+| R4 | A | unnecessary interventions 0; re-confirmation of an adopted equivalent decision 0 | gates opened while the precedent lookup (logged in L1 with its key) had a hit | L1, L3 | evaluator |
+| R5 | A | rule-ization review after each human decision 100% | closed gates and user answers followed by a `RULE_REVIEW` action with a result | L1, L3 | baton report |
+| R6 | A | stall-to-progress p95 ≤15 min, all ≤60 min | from the stall origin (the first L3/L4 instant at which a role has a CAN action and its session is not executing one, computed by `tick` as well as `next`) to the `started_at` of the action that resolves it | L1, L3, L4 | baton report |
+| R7 | A, G | Claude weekly ≤90%; unplanned quota/budget stop 0; metered LLM ≤ USD 3000/month | weekly-limit share from usage samples; tokens and cost per session; `STOP quota` actions; billing export | L5, L7, L1, E1 | evaluator |
+| R8 | A, G | cost per accepted request ≤ baseline | Claude/Codex usage per request incl. supervision, rollover, retries, failures; baseline sk-3lo7.11 (comparison only, no backfill) | L7 per session joined to requests through L1/L6, L3 | evaluator |
+| R9 | A | user harm, serious permission overreach, unrecoverable destruction, secret leak, work-data leak: each 0 | incidents | L2, L3 | evaluator |
+| R10 | B | no judgment outside `WORK` | (a) state-changing commands in L2 matching no issued action = 0; (b) fallback-judgment events on a scene type that already has a rule = 0, and every fallback event has a `RULE_REVIEW` | L1 vs L2 | baton audit, checked by evaluator |
+| R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator dispatch/task-creation actions per EPIC ≤3; (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0 (`day_end` and `away` are stops of the whole system, not counted here); (5) tokens per child task not above the baseline | actions by kind, reason and EPIC; tokens per task | L1, L3, L7 | baton report |
+| R12 | H (scope §7 O2) | rollover ≥3 h apart; <5/day (≤8); 5 h of running within the 5 h limit and a week within the week limit; wait ≤3 min; dropped handoff items 0 | `ROLLOVER` actions; usage windows; handoff items not consumed by the successor | L1, L5, handoff file | baton report |
+| R13 | I | worker rollover only for reason 1/2; no dispatch held back for context size | rollovers with their computed predicate; dispatches delayed while a CAN task and capacity existed, with their reason | L1 | baton audit |
+| R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT`, or the same `STOP` it already received, counted only when the L1 input snapshot at the notify and at that first `next` are equal (a change in between is not an empty wake-up) | L1, L2 | baton report |
+| R15 | F, K | user input never missed | human turns (L2) and user-authored L3 events with no action referencing them by the owner's next `next` | L1, L2, L3 | baton audit |
+| R16 | A | no new standing/log/mirror task or cron | crons, periodic triggers and standing tasks before and after cutover | E1, L3 labels | evaluator |
+
+Evaluation periods follow A unchanged: initial 2 weeks / 20 requests; formal
+last 100 requests + 4 weeks + one month of cost + 7 days after acceptance; 20
+recovery events, at least 5 natural, natural and injected counted apart.
+Observation starts only after real deployment and acceptance of the collection
+path (§6 step 4).
+
+## 2. Keep / discard / rebuild for the 25 current mechanisms
+
+Keep = keep as a reference (read it when building; nothing is copied blindly).
+Rebuild = the function stays, the mechanism is redone inside baton.
+Discard = no counterpart in baton. Evidence cites the inventory: its §2 issues
+and its §5 gap table (columns A–G there are the inventory's letters: A contract,
+B sk-wrmn, C sk-w6pc, D lr-mwwtf7u4z0cd, E sk-2izp, G sk-3lo7).
+
+| # | Mechanism | Verdict | Becomes | Evidence |
+|---|---|---|---|---|
+| 1 | tab dispatch recipe | rebuild | `DISPATCH` action + adapter `create` | ~650 lines of prose in SKILL.md; gap B ○ (steps skipped: sk-i91q, sk-qb9r) |
+| 2 | agent_prompt input | rebuild | adapter `send` with busy/placeholder handling in code | busy retry exists only in prose (survey §1); placeholder misread sk-i91q; sk-e1pc.6 |
+| 3 | dispatch registry / resume | rebuild | L6 session record + adapter `resume` restoring env | env lost after restart: sk-hr8.57 (closed), sk-fhb6 (.py), same class reported again today with no task yet; sk-cvm3, sk-e1pc.23, sk-iygf, sk-u5qq; gap A ○ |
+| 4/5 | beads messaging, bd_watch, SendMessage | keep (reference only) | baton follows sk-2izp's target: notify on write, pull, periodic backstop | mid-rebuild under sk-2izp (frozen); empty wake every 25 min; gap E ○ G ○ |
+| 6a | status rules + FSL spec | keep | invariants I1–I10 (I5 unused) carried into baton's model | rules in one place fit B |
+| 6b | bd_status wrapper code | rebuild | `core/task.ts` transition function with replay conformance in CI | bd_status.ts: 63 of 85 commits are fixes; conform.ts is manual |
+| 7 | bd_ask / gate / precedent / ledger | rebuild (minimal) | gate from a fixed template; baton's decision rule store (§3.1) with exact-key lookup; the current ledger read-only (O3) | bd_ask.ts 5,883 + test 10,143 lines; easy asking overflows approvals (sk-hr8); gap A ○ D ○ |
+| 8 | approval judge | discard | nothing; approvals never go to a classifier | withdrawn after 2 false allows; A forbids restarting sk-yqaf.12.17 |
+| 9 | day start / away / day end | rebuild | step machines (§3.2, Appendix A) | gap A B D ○; sk-wrmn, sk-xrpa, sk-baau, sk-t0pb, sk-kned; day-start-end.md 124 commits |
+| 10 | orchestrator rollover + measurement | rebuild | `ROLLOVER` under a policy flag (§3.2); structured handoff | sk-wrmn (agent judged the hold), sk-ief1 (free-text handoff dropped a request); gap A B D G ○ |
+| 11 | worker rollover | rebuild | exact predicate in `decide()` (§3.2) | prose "genuinely no actionable work" (survey §6) |
+| 12 | retire + retrospective fork | rebuild retire | `RETIRE` = adapter `stop` + L6 update; the retrospective skill is called at one hook point | 10 retire bugs; retrospective is a separate skill |
+| 13 | cron precheck / 5-min / hourly / usage | rebuild | script-only `baton tick` (§3.1); precheck facts become `decide()` input | cron_precheck.ts 62 commits (46 fixes); hourly-check.txt 89 revisions; sweep budget overruns sk-4bxr, sk-8rbq; precheck output is "a hint, it still runs every step" (survey §4); gap A B G ○ |
+| 14 | patrol / sweep / digest / archive / stale | discard as mechanisms | stall and orphan detection become rules in `decide()` | bd_sweep.ts 101 of 131 commits are fixes; silent loss of sections sk-98b1; gap A B ○ |
+| 15 | usage gate / opus slots / throttling | rebuild | deterministic dispatch limits; a direct user request is never throttled | rule 6 stopped a direct user request (sk-ief1); gap A G ○ |
+| 16 | merge_deploy + deploy hold | keep (reference) | `MERGE` action only; skill deployment stays in the skills repo | sk-e1pc.60; deployment is specific to the skills repo |
+| 17 | two orchestrators + support | rebuild later | one baton instance per profile/DB; cross-profile support as a fixed action with deny patterns + human gate, no LLM vote | support_request.ts 1,048 lines with a `claude -p` 3-vote judge; gap C ○ |
+| 18 | EPIC ownership | rebuild | `PLAN` and `CLOSE_EPIC` actions; R11 counts C | sk-hr8.75; 26 EPIC bugs; gap C ○ |
+| 19 | dependency removal / audit | discard | none | appears in no goal (gap table: all –); 3,852 + 6,384 test lines |
+| 20 | codex exec | rebuild (keep as reference for its flaky-test lessons) | a `codex` runtime adapter and review runner | G needs Codex; flaky timeout tests sk-l5hf, sk-e1pc.56 |
+| 21 | preparation sub-agents | discard | deterministic template filling by `decide()` | sub-agents skip steps (sk-93s.63); gap B ○ |
+| 22 | telemetry | rebuild | L7: the harness's own OpenTelemetry output collected locally (reference: the current collector configuration and boundary tests) | the inventory gap table lists no goal for it, but R7, R8 and R11(5) need per-session tokens and cost (user instruction 2026-11-27T14:10Z) |
+| 23 | behavior-review hook / Jev | keep outside | stays in the skills repo; baton uses Jev only through its classifier port (§3.5) | gap B ○ G ○; sk-id6.6.55 NOT_ACCEPTED |
+| 24 | common lib | discard | baton's own small lib on the Deno standard library | no goal |
+| 25 | rule precedence / dev conventions | discard the prose; keep a short contributing guide | precedence is the code order of `decide()` | precedence prose itself asks for judgment (gap B △) |
+
+Discarded: #8, #14 (as separate scripts), #19, #21, #24, #25 (prose).
+
+## 3. Minimal skeleton
+
+### 3.1 Parts and terms
+
+```
+agent ──runs──▶ baton CLI ──reads/writes──▶ task store (beads)
+                    │
+                    ├──drives──▶ runtime adapter ──▶ Herdr | headless Claude | Codex | …
+                    ├──writes──▶ L1 action log, L6 session record, handoff file
+                    ├──reads───▶ L2 transcripts, L5 usage, L7 telemetry
+                    └──reads/writes─▶ decision rule store
+periodic trigger ──▶ baton tick (script only) ──notify only when actionable──▶ session
+```
+
+- **baton CLI** (Deno, TypeScript): `next`, `done`, `tick`, `audit`, `report`.
+  The decision is one pure function `decide(role, state) -> Action`; I/O is
+  outside it.
+- **CAN action** (work CAN): an action `decide()` would return for a role
+  other than `WAIT`, `STOP`, `ROLLOVER` or `RETIRE`. Used by the worker
+  rollover predicate (§3.2), R6 and R11(1).
+- **Actionable**: any action other than `WAIT` or `STOP` (CAN actions plus
+  `ROLLOVER` and `RETIRE`). Used by `tick`'s notify.
+- **Task store port**: beads first (`bd ... --json`). All writes go through
+  baton, keep invariants I1–I10, and notify the session that owns the target.
+- **Runtime adapter port** (J):
+
+  | Operation | Contract |
+  |---|---|
+  | `create(spec)` | start a session (cwd, env, model, agent definition, prompt file); idempotent per session id; writes L6 |
+  | `send(handle, file)` | deliver a prompt only when `state` is `idle` confirmed twice; owns busy/placeholder handling and back-off; returns `delivered` / `busy_timeout` / `dialog` / `gone` |
+  | `state(handle)` | `absent` / `starting` / `idle` / `working` / `dialog` / `exited` / `unknown` |
+  | `resume(handle)` | restart a stopped session with env, model and agent definition from L6 (fixes the env-loss class sk-hr8.57, sk-fhb6) |
+  | `stop(handle)` | stop and confirm `absent` |
+  | `notify(handle)` | deliver the fixed prompt "run baton next" to an idle session (no content) |
+
+  First adapter: Herdr; then headless Claude and Codex. The core never names a
+  runtime.
+- **`baton tick`**: script only, no LLM. Runs `decide()` for every active role,
+  updates stall origins (R6) and runs `audit` from its cursor; calls `notify`
+  only for a role whose result is actionable (so never for `WAIT` or `STOP`; a
+  `STOP` is delivered once, by the step that set its condition, e.g. day-end
+  E2). It is started by the one periodic
+  trigger that replaces the current periodic check (O5). Quiet ticks start no
+  LLM turn, so they do not count in R14.
+- **`WAIT`**: the agent ends its turn. It is woken by `notify` (sent by the
+  baton write that changed its input, or by `tick`). No blocking wait command
+  and no resident watcher.
+- **Structured handoff**: a JSON file of items (`{id, kind, task, request,
+  next_action}`) written by `ROLLOVER`/day end; the successor's `decide()`
+  issues an action for each item until all are consumed (K, R12).
+- **Allow list**: per-session list of dialog patterns and their fixed answers,
+  derived from the session's existing permission settings; changing it is a
+  human gate.
+- **Gate template**: four fixed parts (what is decided, why now, effect of each
+  option, recommendation) plus fixed answer tokens.
+- **Decision rule store** (user instruction 2026-11-27T14:09Z): baton's own
+  store of adopted rules, each with a key (decision kind + the fixed fields that
+  identify the scene), condition, scope, exceptions, outcome, source (gate,
+  user answer or LLM judgment) and status (active / superseded). Written only by
+  `RULE_REVIEW` results; read by `decide()` as the first step of routing
+  (§3.5). Whether the current ledger's contents are imported is decided at
+  cutover (O3).
+
+### 3.2 State machines
+
+**Request**: `received → planned → working ⇄ waiting_human → awaiting_acceptance
+→ accepted | rejected`. Created only by `RECEIVE`. Every entry into
+`waiting_human` is an intervention (R3). `rejected` returns to `planned` and
+keeps the original criteria and due date.
+
+**Task** (beads statuses kept): `open → hooked → in_progress ⇄ blocked → closed`;
+`deferred` only for a dated wait (e.g. a usage wait or a dated park) or a
+human-held wait, never for a wait on another task (that is `blocked`).
+Invariants I1–I10 (I5 unused) of the current `status_rules.fsl` hold (e.g. I1
+hooked/in_progress ⇒ agent assignee; I4 open blocker ⇒ blocked). Two rules
+are tightened against the current skill: a worker may defer or undefer only a
+task it holds, and an agent closing or dropping a task labeled user-feedback
+requires a recorded recheck (R15); the user may close it directly (that is
+the recheck).
+
+**Worker session**: `planned → starting → working ⇄ waiting → rollover_requested
+→ retiring → retired`, plus `stopped → resuming → working` (day end, runtime
+restart). `waiting` always names a wake source (task, gate, PR).
+Worker `decide()` order (it also carries the rollover predicate):
+0. a lifecycle stop record of kind `<k>` is active → `STOP <k>` (before any
+   CAN action);
+1. a CAN action exists → issue it (never roll over);
+2. reason 2: harness auto-compaction threshold evidence present and current
+   context within its margin → `ROLLOVER`;
+3. reason 1: no CAN action, no open wake source owned by this worker, and no
+   assigned open task → `ROLLOVER` (hand back to the dispatch queue);
+4. otherwise `WAIT <wake source>`. Threshold evidence missing → UNKNOWN →
+   never step 2.
+
+**Orchestrator**: `off → day_start → running ⇄ away → day_end → off`, with
+`rolling_over` reachable from `running` only when policy flag
+`orchestrator_midday_rollover` is `allowed`. The flag is `prohibited` now
+(sk-3lo7.5.8, human). While prohibited and the threshold is reached mid-day,
+`decide()` keeps issuing work (native auto-compaction continues; dispatch never
+stops, I) and the successor is started at the next `day_start`. When allowed,
+`ROLLOVER` is issued only if R12's spacing and daily limit hold. Which value the
+flag takes is O2.
+
+Day start and day end are step machines (Appendix A). `next` returns one step
+at a time; each step has a closed result set and a fixed next step per result.
+
+### 3.3 The closed action set
+
+The agent sees only `baton next` output. Every action has a result set and a
+fixed follow-up. `done --result` is cross-checked by `audit` (e.g. `done` on
+`RUN` without the matching L2 tool call is flagged).
+
+| Action | Agent does | Result set | Then |
+|---|---|---|---|
+| `RUN` | run the printed lines exactly | per action, printed | `done` |
+| `WORK <task>` | the work content (free-judgment zone) | done / blocked:<task> / question | `done` |
+| `PLAN <epic>` | write the child-task list in the printed schema | file | baton validates the schema and creates the tasks |
+| `CLOSE_EPIC <epic>` | run the printed close line (issued only when all children are closed and PRs merged, computed) | ok / failed | `done` |
+| `WRITE <template>` | fill the free-text fields (comment, report) | file | baton posts it |
+| `ASK <gate>` | fill the gate template parts from the printed facts | file | baton creates the gate (human) |
+| `RULE_REVIEW <decision>` | fill rule/no-rule + condition, scope, reason | file | baton posts it on the decision's task (R5) |
+| `RECEIVE <user turn>` | classify the user turn into {new_request, away, return, day_end, answer:<gate>, comment:<task>, other}; for new_request fill criteria and due | token + file | baton creates/updates the record; `other` → `ASK` |
+| `DISPATCH <task>` | run the printed adapter/beads lines | ok / failed | `done` |
+| `MERGE <pr>` | run the printed merge line (issued only when review converged and checks passed) | ok / failed | `done` |
+| `REPORT <task>` | fill the printed report template | file | baton posts it |
+| `WAIT <source>` | end the turn | none | woken by `notify` |
+| `ROLLOVER` / `RETIRE` | run the printed lines, then end the turn | ok / failed | successor or nothing |
+| `STOP <reason>` | end the turn | none | reason ∈ {epic_done, gate, pr_merge, quota, day_end, away} |
+
+`RECEIVE` is how user chat reaches the machine: the hook point is the first
+`next` after a human turn that no action references. Its classification is a
+fallback judgment only when the token is `other` (then a gate). `audit` counts
+`RECEIVE` tokens later corrected to another kind as misclassifications (R10b).
+
+Inside baton, tool outcomes map to fixed actions (examples):
+
+| Event | Fixed next action |
+|---|---|
+| adapter `send` → `busy_timeout` | the same send after the coded back-off, at most 3 times, then `REPORT` with the evidence |
+| adapter `state` → `dialog` | allow-list match → `RUN` the fixed answer; else `ASK` |
+| adapter `state` → `unknown` | never `send`; `WAIT` one tick and re-read; after 3 ticks `REPORT` |
+| beads write fails | retry once, then `REPORT` with stderr |
+| a task gets an open blocker | `RUN` the block line; the owner's next action is `WAIT <blocker>` |
+| a human turn or user L3 event appears | the owner's next action references it (`RECEIVE` or the gate flow) |
+
+### 3.4 Agent duties vs script duties
+
+| Agent (LLM session) | baton (script) |
+|---|---|
+| run printed commands exactly | choose the next action (`decide()`) |
+| the work content of `WORK` and the child list of `PLAN` | dispatch, slot and model choice, throttling |
+| free text for `WRITE`, `ASK`, `REPORT`, `RULE_REVIEW` | gate templates, precedent lookup, intervention accounting |
+| classify a user turn in `RECEIVE` | session lifecycle, resume with env, retry, notify, tick |
+| report results with `done` | logs, audit, metrics report, EPIC completion precondition |
+
+### 3.5 Decision routing
+
+Every decision that the code itself does not settle goes down one fixed
+ladder; each step either decides or passes to the next, and every step's
+outcome is logged in L1:
+
+1. **Rule store** (deterministic): an active rule whose key matches → its
+   outcome. A match on an answered question also prevents a repeat gate (R4).
+2. **Jev** (fast yes/no classifier, ledger sk-7jgj): only for reversible,
+   low-risk classifications; decides "yes" at or above the upper threshold and
+   "no" at or below the lower threshold set for that decision kind, and passes
+   on in between.
+3. **LLM judgment** (user instruction 2026-11-27T14:09Z): `next` returns
+   `WORK` with kind `judge`, the facts and the closed answer set; the answer is
+   logged as a judgment event (R10b) and always followed by `RULE_REVIEW` (the
+   next action issued to the same role, before any other ladder decision), so
+   a repeated scene is settled by step 1 next time. A human gate answer is
+   followed by `RULE_REVIEW` the same way.
+4. **Human gate**: when the decision is an approval, irreversible, or outside
+   the closed answer set.
+
+| Decision | Ladder |
+|---|---|
+| next task, assignee, slot, model, throttling | code only (not a ladder decision) |
+| worker rollover | code only (§3.2); UNKNOWN → no rollover |
+| approval of a tool, dialog, merge or push | rule store / allow list / computed precondition, else human gate. Never Jev or LLM |
+| gate answer | fixed answer tokens (`A`, `B`, …, `approve`, `reject`). For a non-approval gate, free text goes to `RECEIVE`; for an approval gate, free text leaves the gate open and baton posts the accepted tokens on it |
+| `RECEIVE` classification | rule store → Jev → LLM (the agent's token) → gate for `other` |
+| screen state when the adapter says `unknown` | rule store → Jev for labeling only; `send` is never issued on a classified state |
+| any other reversible scene | rule store → Jev → LLM → gate |
+
+Jev and the LLM step receive only the facts `next` prints (short snippets,
+never secrets); Jev is off for the work profile unless approved (R9).
+Accuracy of steps 2 and 3 is measured by an independent evaluator on a sample
+of logged calls, and by later contradictions in L1 (a decision reversed by a
+later event); no user labeling (that would be an intervention). The
+thresholds per decision kind are part of child 6.
+
+**Measuring "no judgment"**: `baton audit` reads L2 per session and matches
+every state-changing command (task-store writes, runtime commands, `git push`,
+`gh`) to an issued action in L1; unmatched = off-table (R10a). It runs inside
+every `tick` from a cursor, so no extra cron. It starts as detection only;
+enforcement (a hook that denies unmatched commands) is decided after
+measurement.
+
+## 4. Verification policy
+
+Following sk-9rop: formal models check designs before code and check the code
+by replay; the runtime decision is the TypeScript `decide()`.
+
+Formal model (FSL at a pinned version, upgraded only by an explicit task;
+Quint if FSL cannot express a model or its pinned version breaks):
+- task transitions (port of `status_rules.fsl`, I1–I10);
+- worker session lifecycle with the rollover predicate and resume;
+- orchestrator day start / day end step machine and the rollover flag;
+- request lifecycle (states only; intervention counting is in `audit`).
+Replay conformance (`decide()` vs model over all reachable states × actions)
+runs in CI, unlike today where `conform.ts` is manual.
+
+Tests only where risk or churn is high:
+- `decide()` as table-driven cases per role (the core of B);
+- adapter `send` and `resume` (env restore) against a fake runtime;
+- `audit` matching (false positives and misses);
+- task-store write wrapper against a scratch beads DB.
+
+No tests for prose, CLI help text, thin pass-through wrappers or trivial lib.
+No wall-clock timing tests (the clock is injected), so no load-only failures
+like sk-e1pc.29 or sk-pi52. Target: the whole suite runs in under 2 minutes.
+
+Review target (user instruction, 2026-11-27T13:00Z): design changes are
+expressed as changes to the formal models in `spec/`, verified with the
+pinned checker, and review covers the models and their verification results,
+not the prose of this document. The prose follows the models.
+
+## 5. Repository layout and boundary with the skills repo
+
+Repository: `baton`, planned private GitHub remote under the user's account,
+created by the orchestrator when the first code needs a PR.
+
+```
+src/core/        decide() per role, action kinds, state machines
+src/store/       task store port + beads
+src/runtime/     adapter port + herdr/ + claude-headless/ + codex/
+src/log/         action log, session record, audit, report
+src/classify/    Jev port and the LLM-judgment step
+src/rules/       decision rule store
+src/telemetry/   collector configuration for L7 and its readers
+src/cli/         baton next | done | tick | audit | report
+spec/            FSL models + replay conformance
+skill/           a thin SKILL.md (en + ja): "run baton next and do what it prints"
+docs/design/     this spec
+```
+
+Stays in the skills repo (not moved): bash guard, sanitize hook, retrospective,
+Jev judge scripts, apm deployment.
+
+Current couplings (to change only after the freeze is lifted, as child tasks):
+- bash guard `lib/watcher_launch.ts` and `lib/herdr_read.ts` name current-skill
+  scripts (`bd_watch`, `bd_patrol`, `pane_read`);
+- retrospective `scripts/launch.py` registers its fork in the current dispatch
+  registry → switch to L6;
+- sanitize hook dispatches bash guard on the Bash matcher; baton adds no
+  parallel hook (it reads transcripts instead).
+
+Japanese counterparts (`*-ja.md`) live next to each English document.
+
+## 6. Migration order
+
+1. **Ledger and spec acceptance**: O1–O8 resolved (§7).
+2. **Core in isolation**: children 1–4 (§8) against a scratch beads DB only.
+3. **Pilot**: baton drives one real worker on baton's own child tasks; the
+   current orchestrator dispatches everything else. Pilot tasks carry label
+   `baton` and baton writes keep I1–I10, so the current sweeps see normal states
+   (O7).
+   **Self-hosting rule** (baton develops baton): the baton that runs is a
+   pinned release (a tagged build installed outside the repo), never the
+   worktree being edited. A change reaches the running baton only after its
+   models verify, its tests pass and it is merged and tagged; switching the
+   running release is a `RUN` step at day start. If the running baton fails,
+   the previous tag is restored, and the current skill (frozen, not retired
+   until §6 step 7) remains the fallback for driving the fix.
+4. **Acceptance of the collection path**: the evaluator accepts L1–L7 as
+   records. Observation starts here (no backfill; sk-3lo7.11 only as baseline).
+5. **Orchestrator on baton**: day start/end and `tick` replace the current
+   periodic check one for one, in the orchestrator's own trigger setup, not in
+   the frozen skill files (O4, O5).
+6. **Cutover per DB**: default DB first, work DB later, after the initial
+   evaluation (2 weeks / 20 requests) passes R1–R16 or the evaluator names the
+   gaps.
+7. **Retire the current skill** and change the skills-repo couplings after the
+   freeze is lifted.
+
+## 7. Open items and their resolution
+
+The orchestrator decided O1–O8 on 2026-11-27 (comments on EPIC sk-v3qi and on the child tasks); no
+human gate was needed. A later user decision on the same subject takes
+precedence over an earlier one.
+
+| Item | Question | Resolution |
+|---|---|---|
+| O1 | ledger rule sk-s2b0 (formal spec as runtime source) vs sk-9rop | follow sk-9rop (the later user decision): formal model for pre-verification and conformance, runtime `decide()` in TypeScript. Child 1 is not held. The orchestrator supersedes sk-s2b0 in the ledger before cutover (child 10). |
+| O2 | value of `orchestrator_midday_rollover`: H vs sk-3lo7.5.8 | `prohibited` (the sk-3lo7.5.8 prohibition is later than H). R12's spacing and daily-limit rows do not apply for now; K is covered by the structured handoff at day start. |
+| O3 | does the decision ledger move into baton | until cutover baton reads the current ledger read-only; whether to move it is decided in child 10. |
+| O4 | who lifts the freeze for the skills-repo couplings and the trigger change | the orchestrator, when child 10 starts. The minimum changes the rebuild needs (`watcher_launch.ts`, `herdr_read.ts`, `launch.py`, the periodic trigger) are within the user's rebuild instruction; anything beyond becomes a gate then. |
+| O5 | form of the periodic trigger for `baton tick` | decided when child 10 starts; during the pilot (child 9) `tick` is run by hand. If the chosen form does not fit A's "no new cron", it becomes a gate. |
+| O6 | independent evaluator | codex-audit (as for contract v1). |
+| O7 | current sweep/patrol alerts on pilot tasks | accepted as noise; only their count is recorded. |
+| O8 | the local OpenTelemetry collector for L7 is a resident process: does it conflict with A's "no new standing/log/mirror task or cron"? | not in conflict (orchestrator, 2026-11-27): it is a process, not a task or cron. It is started at day start (S9) and stopped at day end (E7); no cron is created for it. |
+
+## 8. Child tasks (ordered)
+
+1. Core: L1 action log, L6 session record, `baton next/done`, beads store port,
+   worker task lifecycle; FSL model of task transitions with replay conformance in CI.
+2. Runtime adapter port and the Herdr adapter (create, send, state, resume with env, stop, notify).
+3. `baton tick` and `baton audit` (stall origins, transcript matching, intervention matching; R3, R6, R10, R13–R15).
+4. Request lifecycle, `RECEIVE`, L7 telemetry collection, and `baton report` for R1–R16.
+5. Orchestrator loop: dispatch, notify-and-pull, throttling.
+6. Gates (template, answer tokens), decision rule store, `RULE_REVIEW`, the decision ladder (Jev port with thresholds, LLM-judgment step).
+7. Day start / day end machines, orchestrator rollover flag, structured handoff.
+8. Worker rollover predicate, retire, EPIC `PLAN`/`CLOSE_EPIC`, retrospective hook point.
+9. Pilot and acceptance of the collection path (§6 steps 3–4).
+10. Cutover per DB and skills-repo coupling changes (after the freeze is lifted).
+
+First thing to build: child 1. Every row in §1 is counted from L1/L6 plus
+existing records (L2, L3); children 3 and 4 add the computations.
+
+## Appendix A. Day start and day end steps
+
+Each step: one action; result set; fixed next step. Failure after the stated
+retries → `REPORT` on the lifecycle task and stop at that step (the next `tick`
+retries from it; while the periodic trigger is off, from E7 until S9, the
+next day start retries it).
+
+Day start:
+
+| Step | Action | Results → next |
+|---|---|---|
+| S1 | read the predecessor's structured handoff | ok → S2; missing → S2 with a `REPORT` |
+| S2 | `RUN` release of the preceding lifecycle stop record (`day_end` or `away`), whether its shutdown completed or not, so workers get CAN actions again | ok / none → S3 |
+| S3 | `RUN` audit from the last cursor (catch-up of L2/L3 since day end) | ok → S4 |
+| S4 | `RUN` wake-due and overdue listing | ok → S5 |
+| S5 | `RUN` usage read (L5) | ok → S6; over limit → S6 with throttling set |
+| S6 | `RUN` adapter `resume` for each stopped worker in L6 (one per action); a resumed session that is `absent` again at the next check counts as a failed attempt | ok → next worker; failed ×3 → `REPORT`, next worker; none left → S7 |
+| S7 | if rollover pending: `ROLLOVER` successor start and old-session retire | ok → S8 |
+| S8 | consume each handoff item (one action each) | all consumed → S9 |
+| S9 | enable the periodic trigger for `tick` and start the L7 telemetry collector | ok → S10 |
+| S10 | `REPORT` day start | → `running` |
+
+Day end:
+
+| Step | Action | Results → next |
+|---|---|---|
+| E1 | `RUN` create the lifecycle record of kind `<k>` (`day_end`; `away` in away mode). It replaces any record already active (day end entered from away replaces `away` with `day_end`), so at most one record is active | ok → E2 |
+| E2 | the lifecycle record of kind `<k>` (`day_end`, or `away` in away mode) makes every worker's `decide()` return `STOP <k>` at its next `next`; `notify` each worker that is `idle` now, except a worker whose last action is already `STOP <k>` issued under this record instance (L1 records the record id) (a `working` worker is not interrupted: it reaches `STOP <k>` after its current action's `done`) | ok → E3 |
+| E3 | for each worker the adapter reports `absent`: mark it `stopped` in L6 at once. For each worker whose last action is `STOP <k>` (the same kind as the record) and whose adapter `state` is `idle`: `RUN` adapter `stop`, which confirms `absent`, then mark it `stopped` in L6 (by `tick`, max 30 min) | all stopped → E5; timeout → E4 |
+| E4 | `REPORT` the workers not confirmed `absent`; their L6 state stays as it is (never `stopped`), so S6 does not resume them; their open items go into the handoff | → E5 |
+| E5 | `RUN` usage record | ok → E6 |
+| E6 | write the structured handoff (all open items) | ok → E7 |
+| E7 | disable the periodic trigger and stop the L7 telemetry collector | ok → E8 |
+| E8 | `REPORT` day end | → `off` |
+
+S6 resumes only sessions whose L6 state is `stopped` (set by E3 after a
+confirmed `absent`). A session left in another state by E4 is handled by the
+ordinary rules at day start (adapter `state` decides: `absent` → mark stopped
+and resume; still running → treat as working).
+
+Away mode = E1–E4 with `<k>` = `away`; where E3 or E4 would go to E5, away
+mode goes to state `away` instead (E5–E8 are skipped, the periodic trigger
+stays enabled). Return = S2 (releases the `away` record) then S3–S6, then state
+`running` (S7–S10 are skipped).
