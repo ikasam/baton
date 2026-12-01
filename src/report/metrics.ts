@@ -5,7 +5,9 @@
 
 import type { DeliveryEvent, IssuedEvent, LogEvent, StallEvent } from "../log/actions.ts";
 import type { AuditRecord } from "../audit/audit.ts";
-import { nextIssuedExcludingSystem } from "../core/review.ts";
+import { nextIssuedExcludingSystem, pendingReview } from "../core/review.ts";
+import type { Rule } from "../rules/store.ts";
+import { rulesAsOf } from "./facts.ts";
 
 export type Verdict = "pass" | "fail" | "unknown";
 
@@ -93,6 +95,186 @@ export function humanTurnItems(records: AuditRecord[]): InterventionItem[] {
       out.push({ id: r.key, source: "human_turn", at: r.at, request: r.request });
     }
   }
+  return out;
+}
+
+// ---- R4 ------------------------------------------------------------------------
+
+/**
+ * R4 (spec §1): "unnecessary interventions 0; re-confirmation of an adopted equivalent decision 0:
+ * gates opened while the precedent lookup (logged in L1 with its key) had a hit". A gate is opened
+ * by the ASK action's `gate open <id>` exec; its key is the one the issued ASK carries
+ * (`input.ask.key`); its lookup is the `precedent` event of that key that names the ASK (else the
+ * latest one for the key before the gate opened).
+ *  - the lookup had a hit                                  -> fail
+ *  - the lookup missed, but an active rule for the key existed when the gate opened
+ *    (re-confirmation of an adopted decision)              -> fail
+ *  - the lookup missed and no such rule                    -> pass for that gate
+ *  - no lookup event for the gate, or no readable rule store to check the second point -> unknown
+ *  - no gate at all: pass only when a lookup was observed (all hits), else unknown.
+ */
+export interface R4Result {
+  status: Verdict;
+  gates: number;
+  lookups: number;
+  hitGates: string[];
+  reConfirmed: string[];
+  unmatched: string[];
+  reasons: string[];
+}
+
+export function r4Precedent(
+  events: readonly LogEvent[],
+  rules: readonly Rule[] | undefined,
+): R4Result {
+  const issued = new Map<string, IssuedEvent>();
+  const lookups = events.filter((e) => e.type === "precedent");
+  const opens: { gate: string; ask: string | null; at: string }[] = [];
+  const seen = new Set<string>();
+  for (const e of events) {
+    if (e.type === "issued") issued.set(e.id, e);
+    else if (e.type === "exec" && e.ok && e.command.startsWith("gate open ")) {
+      const gate = e.command.slice("gate open ".length).trim();
+      if (!seen.has(gate)) {
+        seen.add(gate);
+        opens.push({ gate, ask: e.id, at: e.at });
+      }
+    }
+  }
+  const hitGates: string[] = [];
+  const reConfirmed: string[] = [];
+  const unmatched: string[] = [];
+  const reasons: string[] = [];
+  for (const o of opens) {
+    const ask = o.ask === null ? undefined : issued.get(o.ask);
+    const key = (ask?.input as { ask?: { key?: unknown } } | null | undefined)?.ask?.key;
+    if (ask?.kind !== "ASK" || typeof key !== "string" || key === "") {
+      unmatched.push(o.gate);
+      reasons.push(
+        `gate ${o.gate}: its ASK action or the precedent key it carries was not recorded`,
+      );
+      continue;
+    }
+    const before = lookups.filter((p) => p.key === key && Date.parse(p.at) <= Date.parse(o.at));
+    const lookup = before.find((p) => p.action === o.ask) ?? before.at(-1);
+    if (!lookup) {
+      unmatched.push(o.gate);
+      reasons.push(`gate ${o.gate}: no precedent lookup was logged for its key`);
+    } else if (lookup.hit) {
+      hitGates.push(o.gate);
+      reasons.push(`gate ${o.gate} was opened although the precedent lookup had a hit`);
+    } else if (rules === undefined) {
+      unmatched.push(o.gate);
+      reasons.push(
+        `gate ${o.gate}: the rule store was not readable, re-confirmation not checkable`,
+      );
+    } else if (rulesAsOf(rules, o.at)?.some((r) => r.key === key)) {
+      reConfirmed.push(o.gate);
+      reasons.push(`gate ${o.gate} re-confirms a decision an active rule already holds`);
+    }
+  }
+  let status: Verdict;
+  if (hitGates.length || reConfirmed.length) status = "fail";
+  else if (unmatched.length) status = "unknown";
+  else if (opens.length === 0 && lookups.length === 0) {
+    status = "unknown";
+    reasons.push("no gate opened and no precedent lookup observed");
+  } else status = "pass";
+  return {
+    status,
+    gates: opens.length,
+    lookups: lookups.length,
+    hitGates,
+    reConfirmed,
+    unmatched,
+    reasons,
+  };
+}
+
+// ---- R5 ------------------------------------------------------------------------
+
+/**
+ * R5 (spec §1): "rule-ization review after each human decision 100%: closed gates and user
+ * answers followed by a `RULE_REVIEW` action with a result". The decisions are the ones the
+ * pending-review definition (src/core/review.ts) raises for a gate: every `gate_closed` and every
+ * answer `receive_ref`, one per gate. One is reviewed when a RULE_REVIEW naming it was reported
+ * done with `rule` or `no_rule`.
+ *  - reviewed with a result                                -> pass for that decision
+ *  - reviewed with another result                          -> fail
+ *  - not reviewed and the session issued a later action that is not RECEIVE/STOP/WAIT/RULE_REVIEW
+ *    (the review was skipped)                              -> fail
+ *  - not reviewed yet and nothing later, or its RULE_REVIEW is issued but not done -> unknown (pending)
+ *  - cleared by a RULE_REVIEW that does not name the decision -> unknown (cannot be matched)
+ *  - no decision at all                                    -> unknown
+ */
+export interface R5Result {
+  status: Verdict;
+  decisions: number;
+  reviewed: string[];
+  pending: string[];
+  skipped: string[];
+  badResult: string[];
+  unmatched: string[];
+  reasons: string[];
+}
+
+export const REVIEW_RESULTS: readonly string[] = ["rule", "no_rule"];
+
+export function r5Review(events: readonly LogEvent[]): R5Result {
+  const decisions = new Set<string>();
+  for (const e of events) {
+    if (e.type === "receive_ref" && e.ref_kind === "answer") decisions.add(`gate:${e.target}`);
+    else if (e.type === "gate_closed") decisions.add(`gate:${e.gate}`);
+  }
+  const pendingBy = new Map(pendingReview(events).map((p) => [p.ref, p]));
+  const issued = new Map<string, IssuedEvent>();
+  const resultOf = new Map<string, string>(); // decision ref -> result of its done RULE_REVIEW
+  for (const e of events) {
+    if (e.type === "issued") issued.set(e.id, e);
+    else if (e.type === "done") {
+      const a = issued.get(e.id);
+      if (a?.kind === "RULE_REVIEW" && a.detail !== undefined && !resultOf.has(a.detail)) {
+        resultOf.set(a.detail, e.result);
+      }
+    }
+  }
+  const out: R5Result = {
+    status: "pass",
+    decisions: decisions.size,
+    reviewed: [],
+    pending: [],
+    skipped: [],
+    badResult: [],
+    unmatched: [],
+    reasons: [],
+  };
+  for (const ref of [...decisions].sort()) {
+    const result = resultOf.get(ref);
+    const p = pendingBy.get(ref);
+    if (result !== undefined) {
+      if (REVIEW_RESULTS.includes(result)) out.reviewed.push(ref);
+      else out.badResult.push(ref);
+    } else if (!p) out.unmatched.push(ref);
+    else {
+      const next = nextIssuedExcludingSystem(events, p.session, p.since);
+      if (!next || next.kind === "RULE_REVIEW") out.pending.push(ref);
+      else out.skipped.push(ref);
+    }
+  }
+  if (out.badResult.length) out.reasons.push(`review done without rule/no_rule: ${out.badResult}`);
+  if (out.skipped.length) {
+    out.reasons.push(`a later action was issued before the review: ${out.skipped}`);
+  }
+  if (out.pending.length) out.reasons.push(`review not yet done: ${out.pending}`);
+  if (out.unmatched.length) {
+    out.reasons.push(`cleared by a RULE_REVIEW that names no decision: ${out.unmatched}`);
+  }
+  if (decisions.size === 0) out.reasons.push("no gate was closed and no answer was received");
+  out.status = out.badResult.length || out.skipped.length
+    ? "fail"
+    : out.pending.length || out.unmatched.length || decisions.size === 0
+    ? "unknown"
+    : "pass";
   return out;
 }
 

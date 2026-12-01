@@ -10,7 +10,8 @@ import type { IssuedEvent, LogEvent } from "../log/actions.ts";
 import type { RequestView } from "../request/store.ts";
 import type { Telemetry } from "../telemetry/otel.ts";
 import { pendingOther } from "../request/other.ts";
-import { coverage, requestFacts } from "./facts.ts";
+import type { Rule } from "../rules/store.ts";
+import { coverage, judgmentHasRule, requestFacts } from "./facts.ts";
 import {
   type DispatchDelay,
   humanTurnItems,
@@ -20,6 +21,8 @@ import {
   r14EmptyWakeups,
   r15UserInputSeen,
   r3Interventions,
+  r4Precedent,
+  r5Review,
   r6StallToProgress,
   type Verdict,
   worst,
@@ -151,6 +154,11 @@ export interface ReportInput {
   audit: AuditRecord[];
   /** L3 request tasks; undefined when the task store was not read. */
   requests: RequestView[] | undefined;
+  /**
+   * The decision rule store (`rules.json`) as `RuleStore.list()` read it; undefined when it was
+   * not read or is malformed (R4's re-confirmation check and R10(b) are then `unknown`).
+   */
+  rules?: Rule[];
   /** L7; undefined when no telemetry file was given. */
   telemetry: Telemetry | undefined;
   /** L6: baton session id -> the harness session id telemetry uses. */
@@ -424,24 +432,39 @@ export function computeReport(input: ReportInput): ReportRow[] {
     ["audit", "l3", "requests"],
   );
 
+  const r4 = r4Precedent(events, input.rules);
   add(
     "R4",
-    "unnecessary interventions 0",
-    "unknown",
+    "unnecessary interventions 0; no re-confirmation of an adopted decision",
+    r4.status,
     {
-      reason: "the precedent lookup (rule store) arrives with child 6",
+      gates: r4.gates,
+      precedentLookups: r4.lookups,
+      gatesOpenedOnAHit: r4.hitGates,
+      reConfirmedGates: r4.reConfirmed,
+      gatesWithoutLookup: r4.unmatched,
+      ruleStoreRead: input.rules !== undefined,
+      reasons: r4.reasons,
+      note: "the part of R4 about interventions that were not gates is the evaluator's",
     },
-    false,
+    r4.status !== "unknown",
     [],
   );
+  const r5 = r5Review(events);
   add(
     "R5",
     "rule-ization review after each human decision 100%",
-    "unknown",
+    r5.status,
     {
-      reason: "gates and RULE_REVIEW arrive with child 6",
+      decisions: r5.decisions,
+      reviewed: r5.reviewed,
+      pending: r5.pending,
+      skippedReview: r5.skipped,
+      reviewWithoutResult: r5.badResult,
+      unmatched: r5.unmatched,
+      reasons: r5.reasons,
     },
-    false,
+    r5.status !== "unknown",
     [],
   );
 
@@ -604,7 +627,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
 
   // R10: a positively observed off-table command is a fail whatever the coverage; a pass needs
   // every registered session audited (the `audit` need), else it is withheld as unknown.
-  const r10 = r10NoJudgment(audit, events);
+  const r10 = r10NoJudgment(audit, events, { hasRule: judgmentHasRule(events, input.rules) });
   add(
     "R10",
     "no judgment outside WORK",
@@ -621,7 +644,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
       unclassified: r10.unclassified,
       missing: r10.missing,
       judgments: r10.judgments,
+      judgmentsWithRule: r10.judgmentsWithRule,
       judgmentsWithoutRuleReview: r10.judgmentsWithoutRuleReview,
+      ruleStoreRead: input.rules !== undefined,
       misclassifiedReceive: misclassifiedReceives(events),
       malformedLines,
       reasons: r10.reasons,

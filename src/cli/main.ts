@@ -383,7 +383,16 @@ async function cmdReport(
     if (typeof p === "object" && p !== null && !Array.isArray(p)) policy = p as Policy;
   } catch { /* absent */ }
   const ticksObserved = events.filter((e) => e.type === "stall").length;
+  // The rule store as it is (a missing file is an empty store); an unreadable or malformed one is
+  // `undefined`, which makes the rows that need it `unknown`, never a pass.
+  let rules: Awaited<ReturnType<RuleStore["list"]>> | undefined;
+  try {
+    rules = await new RuleStore(`${dirs.stateDir}/rules.json`).list();
+  } catch {
+    rules = undefined;
+  }
   const rows = computeReport({
+    rules,
     now: ctx.clock().toISOString(),
     events,
     audit,
