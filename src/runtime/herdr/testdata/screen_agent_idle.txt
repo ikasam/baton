@@ -1,0 +1,8 @@
+● The change is in place and the tests pass.
+
+  Anything else?
+
+────────────────────────────────────────────────────────────────────────────────
+❯ run the linter on the whole repo
+────────────────────────────────────────────────────────────────────────────────
+  ? for shortcuts
