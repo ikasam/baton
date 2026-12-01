@@ -1124,3 +1124,64 @@ Deno.test("classifier: repeaters make a non-read-only payload unclassified (fix1
     assertEquals([res.consumed.length, res.unclassified], [1, 0], c);
   }
 });
+
+Deno.test("runAudit: a command_match persisted without its marker is released and re-audited once (fix19)", async () => {
+  const r = await auditRig();
+  try {
+    await r.log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      kind: "RUN",
+      commands: ["git push origin main"],
+      accepts: ["ok"],
+      input: {},
+    });
+    await Deno.writeTextFile(
+      r.transcript,
+      bashId("tu-1", 5, "git push origin main") + "\n",
+    );
+    const a = await runAudit(r.deps());
+    assertEquals([a.newOffTable, a.matchedCommands], [0, 1]);
+    // an interrupted append: the command_match survived, the marker did not
+    const lines = (await Deno.readTextFile(r.store.logPath)).split("\n").filter((l) => l !== "");
+    const kept = lines.filter((l) => JSON.parse(l).type !== "tool_audited");
+    assertEquals(kept.length, lines.length - 1);
+    await Deno.writeTextFile(r.store.logPath, kept.join("\n") + "\n");
+    await Deno.remove(r.store.cursorPath);
+    const b = await runAudit(r.deps());
+    assertEquals(b.newOffTable, 0, "the authorized push is not an off-table violation");
+    const recs = await r.store.records();
+    assertEquals(recs.filter((x) => x.type === "command_match").length, 1, "exactly one match");
+    assertEquals(recs.filter((x) => x.type === "offtable").length, 0);
+    assertEquals(recs.filter((x) => x.type === "tool_audited").length, 1);
+    // once complete, the allowance is consumed: a further replay changes nothing
+    await Deno.remove(r.store.cursorPath);
+    const c = await runAudit(r.deps());
+    assertEquals([c.newOffTable, c.matchedCommands], [0, 0]);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("transcript: a user message of only image/document blocks is a human turn (fix19)", () => {
+  const img = { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } };
+  const doc = { type: "document", source: { type: "base64", data: "BBBB" } };
+  const humans = (content: unknown, extra: Record<string, unknown> = {}) =>
+    parseLines([user(1, content, extra)]).turns.filter((t) => t.harness === null);
+  const one = humans([img]);
+  assertEquals(one.length, 1);
+  assert(!one[0].text.includes("AAAA"), "image bytes are never kept");
+  assertEquals(humans([img, doc]).length, 1);
+  assertEquals(
+    humans([img]).map((t) => t.text),
+    humans([{ ...img, source: { data: "other" } }]).map((t) => t.text),
+    "the placeholder depends on block types and counts only",
+  );
+  assertEquals(humans([{ type: "tool_result", tool_use_id: "x", content: "ok" }]).length, 0);
+  assertEquals(humans(""), []);
+  assertEquals(humans([]), []);
+  assertEquals(humans([img], { isMeta: true }), []);
+  assertEquals(humans([img], { origin: { kind: "task-notification" } }), []);
+  assertEquals(humans([img], { origin: { kind: "peer" } }), []);
+});

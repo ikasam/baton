@@ -61,17 +61,31 @@ const INTERRUPT_RE = /^\s*\[Request interrupted/;
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-function contentText(content: unknown): { text: string; onlyToolResults: boolean } {
+function contentText(
+  content: unknown,
+): { text: string; onlyToolResults: boolean } {
   if (typeof content === "string") return { text: content, onlyToolResults: false };
   if (!Array.isArray(content)) return { text: "", onlyToolResults: false };
   let onlyToolResults = content.length > 0;
   const parts: string[] = [];
+  const counts = new Map<string, number>();
   for (const b of content) {
     if (isObj(b) && b.type === "tool_result") continue;
     onlyToolResults = false;
     if (isObj(b) && b.type === "text" && typeof b.text === "string") parts.push(b.text);
+    else if (isObj(b) && (b.type === "image" || b.type === "document")) {
+      counts.set(b.type, (counts.get(b.type) ?? 0) + 1);
+    }
   }
-  return { text: parts.join("\n"), onlyToolResults };
+  const text = parts.join("\n");
+  // A message made only of non-text user blocks (image / document) is a person's turn. Its text
+  // is a stable placeholder of block types and counts: never the bytes, and nothing is stored.
+  if (text.trim() === "" && counts.size > 0) {
+    const placeholder = [...counts].sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([t, n]) => `${t}x${n}`).join(",");
+    return { text: `[non-text user content: ${placeholder}]`, onlyToolResults };
+  }
+  return { text, onlyToolResults };
 }
 
 /** Why a user line is not a person's turn, or null when it may be one. */

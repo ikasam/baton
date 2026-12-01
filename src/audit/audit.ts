@@ -50,6 +50,8 @@ export type AuditRecord =
     action: string;
     line_hash: string;
     at: string;
+    /** `id_hash` of the tool occurrence that consumed it; absent when the occurrence has no id. */
+    tool?: string;
   }
   | { type: "delivery_match"; key: string; delivery: string; session: string; turn_at: string }
   | {
@@ -418,8 +420,22 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       lineOfHash.set(`${a.id}|${await textHash(line)}`, line);
     }
   }
+  // An allowance counts as consumed only when the occurrence that consumed it has a valid
+  // completion marker (all of its evidence present). A command_match left by an interrupted
+  // append has no such marker: its occurrence is audited again and recomputes the consumption
+  // under the same content-derived key, so the stale record is neither seeded nor double counted.
+  const priorKeySet = new Set(prior.map((r) => r.key));
+  const trustedTools = new Set<string>();
+  for (const r of prior) {
+    if (
+      r.type === "tool_audited" && Array.isArray(r.evidence) &&
+      r.evidence.every((k) => priorKeySet.has(k))
+    ) trustedTools.add(`${r.session}|${r.id_hash}`);
+  }
   for (const r of prior) {
     if (r.type !== "command_match") continue;
+    // `tool` absent: an occurrence without an id, which has no marker and is never replayed.
+    if (r.tool !== undefined && !trustedTools.has(`${r.session}|${r.tool}`)) continue;
     const line = lineOfHash.get(`${r.action}|${r.line_hash}`);
     if (line !== undefined) {
       used.set(usedKey(r.action, line), (used.get(usedKey(r.action, line)) ?? 0) + 1);
@@ -489,6 +505,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           action: m.action,
           line_hash: await textHash(m.line),
           at: tu.at,
+          tool: idHash,
         });
       }
       for (const o of c.offTable) {
