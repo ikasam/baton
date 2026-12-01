@@ -443,6 +443,54 @@ function payloadText(toks: Tok[]): { text: string; tainted: boolean } {
   return { text, tainted };
 }
 
+/** Programs whose verdict does not depend on their options: an expanded word cannot change it. */
+const OPTION_BLIND: ReadonlySet<string> = new Set([
+  "echo",
+  "printf",
+  "true",
+  "false",
+  ":",
+  "pwd",
+  "cd",
+]);
+
+/**
+ * True when the shell, not the text, decides this word: a parameter, command or arithmetic
+ * expansion, a glob, a brace list or a leading tilde that is not quoted or escaped away. The
+ * expanded word is unknown here (assignments earlier on the line do not make it known), so it may
+ * be an option such as `--pre=./x`.
+ */
+function wordExpands(t: Tok): boolean {
+  if (t.subs.length > 0) return true;
+  for (let i = 0; i < t.text.length; i++) {
+    const c = t.text[i];
+    const qc = t.q[i];
+    if (qc === "u" || qc === "d") {
+      if (c === "$" && /[A-Za-z_0-9{@*#?!$(-]/.test(t.text[i + 1] ?? "")) return true;
+      if (c === "`") return true;
+    }
+    if (qc === "u") {
+      if (c === "*" || c === "?" || c === "[") return true;
+      if (c === "{" && /[,]|\.\./.test(t.text.slice(i))) return true;
+      if (c === "~" && i === 0) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * A read-only verdict that depends on options is only sound when every word before an explicit
+ * `--` is known text. `toks` are the command words (program first), aligned with its words.
+ */
+function optionsMayExpand(prog: string, toks: Tok[]): boolean {
+  if (OPTION_BLIND.has(prog)) return false;
+  for (let i = 1; i < toks.length; i++) {
+    if (toks[i].text === "--" && !wordExpands(toks[i])) return false;
+    if (wordExpands(toks[i])) return true;
+  }
+  return false;
+}
+
 /** A `-c`/`eval`-style payload: analyzed as the inner shell reads it; unclassified when the outer shell shaped it. */
 function payloadSegs(toks: Tok[], depth: number, program: string): Segment[] {
   const { text, tainted } = payloadText(toks);
@@ -662,7 +710,9 @@ function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {
       return [opaque("xargs")];
     }
     const cls = classifyWords(payload);
-    if (cls.kind !== "read_only") return [opaque("xargs")];
+    if (cls.kind !== "read_only" || optionsMayExpand(base, toks.slice(i))) {
+      return [opaque("xargs")];
+    }
     return [{ words: payload, normalized: normalizeWords(payload), cls }];
   }
   if (REPEATERS.has(prog)) {
@@ -694,6 +744,7 @@ function expandPayload(depth: number, noRedir: Tok[], p: Peeled): Segment[] {
     }
   }
   const cls = classifyWords(words);
+  if (cls.kind === "read_only" && optionsMayExpand(prog, toks)) cls.kind = "unclassified";
   // `PAGER=`/`GIT_SSH_COMMAND=`/`EDITOR=`... in the env prefix make git/gh/bd run that program.
   if (["git", "gh", "bd"].includes(prog) && execEnv(p.assigns)) {
     cls.kind = withHazard(cls.kind, true);
