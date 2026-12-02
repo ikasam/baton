@@ -2,7 +2,7 @@
 // pending ASK marker, strict due and safe titles. No bd needed.
 
 import { assert, assertEquals } from "./deps.ts";
-import { AuditStore } from "../src/audit/audit.ts";
+import { AuditStore, type AuditSummary } from "../src/audit/audit.ts";
 import { type CliContext, run } from "../src/cli/main.ts";
 import { decide } from "../src/core/decide.ts";
 import { ActionLog, type LogEvent } from "../src/log/actions.ts";
@@ -22,10 +22,12 @@ async function harness() {
   const ctx: CliContext = {
     out: (l) => out.push(l),
     err: (l) => err.push(l),
-    env: () => undefined,
+    env: (n) => n === "CLAUDE_CONFIG_DIR" ? `${stateDir}/claude` : undefined,
     clock: () => new Date(Date.UTC(2030, 0, 1, 0, tick++)),
     newId: () => `a-${++ids}`,
     makeStore: (o) => new BeadsStore(o),
+    runAudit: () => Promise.resolve({} as AuditSummary),
+    makeTimedReader: () => () => Promise.resolve({ wakeDue: [], overdue: [] }),
   };
   const cli = async (...args: string[]) => {
     out.length = 0;
@@ -72,6 +74,17 @@ Deno.test("away active: next still issues RECEIVE for the return turn, which rel
     const r = await h.next();
     assert(r.head.startsWith("ACTION RECEIVE t2"), r.head);
     await h.done(r.id, "return");
+    // CHANGED in child 7 (PR B), on purpose: `return` begins the return machine; S2 releases the
+    // away record (it was released by the RECEIVE itself before), S3-S6 follow, then running.
+    assertEquals(await readLifecycleStop(h.stateDir), "away");
+    assert((await h.next()).head.startsWith("ACTION RUN day:s2"));
+    for (const s of ["s2", "s3", "s4", "s5", "s6"]) {
+      assertEquals(
+        await h.cli("day", s, "--beads-dir", "/beads"),
+        0,
+        `${s}: ${h.err.join()}`,
+      );
+    }
     assertEquals(await readLifecycleStop(h.stateDir), undefined);
     assert((await h.next()).head.startsWith("ACTION WAIT"));
   } finally {

@@ -80,11 +80,12 @@ user
 で報告する。`new_request --criteria <text> --due <ゾーン付き RFC 3339>` はリクエストを作る（file
 不要。`--file <JSON>` も使える）。`away` / `day_end` は day machine を開始する（次の節。lifecycle
 記録は E1 のステップが書く。記録は独立した複数の停止理由を持てる。`day_end` 中の `away`
-は拒否する）。`return` は `away` だけを外す（child 7 の PR B で return machine
-に置き換わる。それまでは E1-E4 の途中では拒否し、machine は `away` フェーズのまま）。`away` /
-`day_end` の停止中でも、orchestrator では停止より先に `RECEIVE` を出す（利用者の `return`
-を受け取れるようにするため。worker の順序は変えない）。ターンごとに 1 回ずつ出る。`answer:<gate>` /
-`comment:<task>` は参照を記録するだけ（`answer:<gate>` は gate も閉じる。次の節）。`other`
+は拒否する）。`return` は、フェーズが `away` のとき return machine を開始する（S2-S6、そのあと
+`running`。下の「業務開始と復帰」。E1-E4 の途中や業務開始中は拒否し、他のフェーズでは machine
+の外にある `away` 記録を外す従来の効果のまま）。`away` / `day_end` の停止中でも、orchestrator
+では停止より先に `RECEIVE` を出す（利用者の `return` を受け取れるようにするため。worker
+の順序は変えない）。ターンごとに 1 回ずつ出る。`answer:<gate>` / `comment:<task>`
+は参照を記録するだけ（`answer:<gate>` は gate も閉じる。次の節）。`other`
 は記録（`receive_other`）し、次の orchestrator の `next` が前例の検索か
 `ASK`（次の節）で片付ける。`baton other-handled <turn> --session <name>` で保留中の `other`
 のターンを手で解決することもできる。`due` はタイムゾーン明示の RFC 3339 のみ。どのトークンも
@@ -224,7 +225,7 @@ RECEIVE `away` / `day_end` で machine を開始する（`away` は `running` �
 | E5       | 使用量の読み取りを `usage-samples.jsonl` に追記する（unknown は unknown のまま）                                                                                                                                                             |
 | E6       | 全ての未処理項目の `handoff.json`（`{version, items:[{id, kind, ref, next_action, consumed}]}`）を書く。項目種別は閉じた表（`src/day/handoff.ts`）で、消費アクションの無い種別の未処理物があれば E6 は fail closed                           |
 | E7       | trigger と collector を止める。`trigger.json` / `collector.json` と、`hooks.json`（`{"trigger_disable": [argv], "collector_stop": [argv]}`）の任意の hook。`not_configured` は明示的に記録する。trigger が止まっている間 `tick` は何もしない |
-| E8       | 業務終了を REPORT して `off` へ（orchestrator の次は `STOP day_end`。業務開始は PR B）                                                                                                                                                       |
+| E8       | 業務終了を REPORT して `off` へ（実行した session は `STOP day_end` を受け取り、業務開始は新しい session が行う。PR B）                                                                                                                      |
 
 離席は E1-E4 で `away` フェーズに留まる（trigger
 は有効のまま）。各ステップは実行時に前提を確認し、効果の前に intent（L1 の
@@ -237,6 +238,58 @@ day:e3` が返り、machine が進むと `tick` が起こす。順序は RECEIVE
 記録の下でも orchestrator は E2-E8 を受け取る。`tick` は保留中のステップのために idle の
 orchestrator も起こす（machine の状態は入力スナップショットにある）。STOP アクションは
 `input.record` を持つ。
+
+## 業務開始・復帰・handoff・rollover フラグ（child 7、PR B）
+
+**入口**（新しい RECEIVE トークンは無い）。業務開始は、フェーズが `off` のときに新しい session
+の最初の 書き込み `baton next --as orchestrator --session <name>` が始める（モデルの
+`start`）。最後の停止開始 以降にすでに動いた session（業務終了を実行した session は `STOP day_end`
+を受け取る）は業務を始めない ので、毎日新しい session 名を使う。最初の `next` が同時に 2 つ来ても S1
+は 1 つだけ。開始時に session を L6 に登録する（role `orchestrator`、state `working`、プロセス env
+に `CLAUDE_SESSION_ID` があれば `env` に入れる。冪等で、既存の記録の handle・runtime・env
+は変えない）。baton はプロセスを起こさない。自己登録した session には adapter の handle
+が無く、通知しない。RECEIVE `return` は、フェーズが `away` のとき復帰を始める（S2-S6、そのあと
+`running`。S1 と S7-S10 は飛ばし、handoff は読まない）。復帰が終われば `away`
+は再び使える。`day.json` の無い新しい state dir は `running` のまま。
+
+各ステップは orchestrator の `RUN` として `baton day s<n> --record <id>`（S6 は `--worker <id>`、S8
+は `--item <id>` が行に付く）。E1-E8 と同じ規律で動く（port が可否を決める、intent
+が先、再実行は足りない記録だけ補う、食い違う再実行は確定済みのものを挙げて拒否、gate lock は 1
+つ、失敗したステップは REPORT して machine はそこに留まり、`tick` が trigger の停止中でも再試行して
+idle の orchestrator を起こす）。
+
+| ステップ | 内容                                                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | 前任の `handoff.json` を読む。読めれば S2、無ければ REPORT して S2。読めない・壊れているものは「無い」ではない。REPORT して machine はそこに留まる                                                                                                                                                           |
+| S2       | `day_end` / `away` の記録を外す（停止が完了していてもいなくても。`quota` は残す）。worker ごとの S6 カウンタを戻す                                                                                                                                                                                           |
+| S3       | `baton audit` と同じ経路の audit の追い付き。結果は L1 の exec 1 件                                                                                                                                                                                                                                          |
+| S4       | 起こす時刻を過ぎた deferred タスクと期限切れのタスク（request を含む）の読み取り専用の一覧を L1 の exec 1 件に記録。ストアが読めなければ REPORT して留まる（`src/day/timed.ts`、`bd` 経由）                                                                                                                  |
+| S5       | 使用量を `usage-samples.jsonl` に追記。上限超過なら `throttling in force` を記録（dispatch の throttle は毎回 `usage.json` を読む）。unknown は unknown のまま                                                                                                                                               |
+| S6       | 1 アクションにつき worker 1 人。L6 が `stopped` で直前に adapter が `absent` を返す worker は `runtime.resume`。active なのに adapter が `absent` の worker は stopped にして resume（resume 後に再び absent は失敗 1 回）。3 回失敗で REPORT して次へ。L6 が `stopped` でない worker は決して resume しない |
+| S7       | `rpend` なら前任 orchestrator の L6 記録を `retired` にして（後任は今の session。baton はプロセスを作らない）`rpend` を消す。無ければ飛ばす                                                                                                                                                                  |
+| S8       | handoff の項目を 1 アクション 1 件で消費する。全て消費するまで S9 には進めない                                                                                                                                                                                                                               |
+| S9       | trigger と collector を有効にする（`trigger.json` / `collector.json`、任意の `hooks.json` `{"trigger_enable": [argv], "collector_start": [argv]}`。`not_configured` は明示的に記録。hook が失敗したら REPORT して S9 に留まる）                                                                              |
+| S10      | 業務開始を REPORT して `running` へ                                                                                                                                                                                                                                                                          |
+
+**handoff の消費。** 閉じた表の各種別は固定の効果を 1
+つ持つ。対象を実際の系で再確認し、まだ開いていれば 業務開始 orchestrator
+が引き取ったと記録して通常のフローに任せ（開いた gate は `WAIT gate:<id>` のまま、保留中の review
+は通常の順序で発行される）、もう開いていなければ解決済みと記録する。どちらも項目を 1
+回だけ消費済みにする（`handoff.json` の `consumed`・`outcome`・`consumed_at`。判定は先に L1
+に確定し、再実行ではそれに従う）。消費者の無い種別（別バージョンが書いたファイル）は S8 が fail
+closed する。S8 は対象に何も変更を加えない。
+
+**rollover フラグ。** `policy.json` の `orchestrator_midday_rollover` は `prohibited` か
+`allowed`。ファイルが無い・壊れている・他の値なら、判断では `prohibited`（`baton report` は
+`unknown` のまま）。閾値は入力で、
+`rollover-evidence.json`（`{"threshold_reached": true|false, "observed_at": "<ISO>"}` または
+`{"context_fraction": 0..1, "observed_at": "<ISO>"}`、0.8 以上で到達）を harness
+を観測するものが書く。無い・壊れている・15 分より古い場合（と、直近の業務開始・rollover
+より前の読み取り: 前の session を見たもの）は unknown で、`rpend` も立てず rollover
+もしない。到達したとき（書き込みの `next`、フェーズ `running`、停止なし）、`prohibited` なら `rpend`
+を 1 回立て、orchestrator は作業を出し続ける（次の業務開始の S7 が後任を始める）。`allowed` なら
+`ROLLOVER` を出し、その行 `baton day rollover --record <id>` が session の L6 記録を retired にして
+`running` に戻す（R12 の間隔・回数の制限は適用しない。O2）。
 
 ## dispatch、通知、スロットリング
 

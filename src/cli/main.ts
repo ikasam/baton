@@ -49,7 +49,10 @@ import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock } from "../log/actions.ts";
 import { readLifecycleRecord, readLifecycleStop } from "../log/lifecycle.ts";
-import { type DayDeps, runStep, type StepCaller } from "../day/steps.ts";
+import { type DayDeps, runStep, type StepCaller, type TimedListing } from "../day/steps.ts";
+import { beginStart, s8Hint } from "../day/start.ts";
+import { checkThreshold } from "../day/rollover.ts";
+import { readTimed } from "../day/timed.ts";
 import {
   dayInput,
   type DayState,
@@ -57,6 +60,9 @@ import {
   type DayView,
   dayView,
   readDay,
+  START_STEPS,
+  type StartStepName,
+  type ViewHint,
 } from "../day/state.ts";
 import { readSwitch, type RunHook, runHookCommand } from "../day/trigger.ts";
 import { readUsage } from "../dispatch/usage.ts";
@@ -85,6 +91,7 @@ import {
   gateInput,
   loadDispatchView,
   readDispatchTask,
+  readPolicy,
   sceneInput,
 } from "../dispatch/view.ts";
 import {
@@ -99,7 +106,7 @@ import { defaultRuntime } from "./runtime_default.ts";
 export interface CliContext {
   out(line: string): void;
   err(line: string): void;
-  /** Environment lookup; only BATON_HOME, BATON_BEADS_DIR and HOME are ever asked for. */
+  /** Environment lookup; only BATON_HOME, BATON_BEADS_DIR, HOME, CLAUDE_CONFIG_DIR and CLAUDE_SESSION_ID are ever asked for. */
   env(name: string): string | undefined;
   clock: Clock;
   newId(): string;
@@ -127,8 +134,13 @@ export interface CliContext {
   runAudit?(deps: AuditDeps): Promise<AuditSummary>;
   /** A fresh UUID for the Claude session id of a dispatched worker; default `crypto.randomUUID`. */
   newUuid?(): string;
-  /** Runs an E7 hook command (an argument vector, no shell); default `Deno.Command`. */
+  /** Runs an E7 / S9 hook command (an argument vector, no shell); default `Deno.Command`. */
   runHook?: RunHook;
+  /**
+   * S4: the wake-due and overdue listing of the task store (read-only). Default: `bd` through
+   * `src/day/timed.ts` on the beads dir; tests inject a fake.
+   */
+  makeTimedReader?(opts: { beadsDir: string }): (now: Date) => Promise<TimedListing>;
 }
 
 export function realContext(): CliContext {
@@ -162,6 +174,8 @@ const USAGE = [
   "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
   "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
   "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
+  "  baton day s1|s2|s3|s4|s5|s6|s7|s8|s9|s10 [--record <id>] [--worker <id>] [--item <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>] [--claude-dir <dir>]   (the day start / return steps; --worker for S6, --item for S8)",
+  "  baton day rollover [--record <id>]   (the allowed mid-day orchestrator rollover: the line a ROLLOVER action prints)",
   "  baton day status [--state-dir <dir>]   (the day machine: phase, mode, record)",
   "  baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>] [--beads-dir <dir>] [--state-dir <dir>]   (the line a DISPATCH action prints)",
 ].join("\n");
@@ -204,6 +218,8 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         model: { type: "string" },
         cwd: { type: "string" },
         record: { type: "string" },
+        worker: { type: "string" },
+        item: { type: "string" },
       },
     });
   } catch (e) {
@@ -270,11 +286,23 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
       }, values["claude-dir"]);
     }
     case "day": {
-      if (rest.length !== 1) throw new UsageError("day: e1|e2|e3|e4|e5|e6|e7|e8|status");
+      if (rest.length !== 1) {
+        throw new UsageError("day: e1..e8|s1..s10|rollover|status");
+      }
       if (values.record !== undefined && !/^[A-Za-z0-9-]+$/.test(values.record)) {
         throw new UsageError("--record is a record id (letters, digits, '-')");
       }
-      return await cmdDay(ctx, dirs, rest[0], values.record, values.session);
+      if (values.worker !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(values.worker)) {
+        throw new UsageError("--worker may contain only letters, digits, '.', '_' and '-'");
+      }
+      if (values.item !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(values.item)) {
+        throw new UsageError("--item may contain only letters, digits, '.', '_', ':' and '-'");
+      }
+      return await cmdDay(ctx, dirs, rest[0], values.record, values.session, {
+        worker: values.worker,
+        item: values.item,
+        claude: values["claude-dir"],
+      });
     }
     case "tick":
       return await cmdTick(ctx, dirs, values["claude-dir"]);
@@ -324,13 +352,13 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
   }
   const log = logFor(ctx, dirs);
   // The day end disables the periodic trigger (E7): while it is off, the ordinary worker pass of
-  // `tick` is silent (the day start enables it again: PR B of child 7). A shutdown that is still
-  // in progress is NOT silenced: E7 turns the trigger off before it is done, so a failed E7 or E8
+  // `tick` is silent (S9 of the day start enables it again). A shutdown or day start that is still
+  // in progress is NOT silenced: E7 turns the trigger off before it is done, so a failed E7, E8, S1-S9
   // is retried by this tick and the orchestrator is woken for the step that is pending.
   if (!(await readSwitch(dirs.stateDir, "trigger")).enabled) {
-    const day = await dayTick(ctx, dirs, runtime);
+    const day = await dayTick(ctx, dirs, runtime, claude);
     let orchestrators: unknown[] = [];
-    if (dirs.beadsDir && runtime && await shutdownInProgress(dirs)) {
+    if (dirs.beadsDir && runtime && await machineInProgress(dirs)) {
       orchestrators = await notifyOrchestrators(affectedDeps(ctx, dirs, claude, runtime));
     }
     ctx.out(
@@ -345,7 +373,7 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
   }
   // E3 of a day end / away is driven here, before the notifies, so a worker it stops is not woken
   // and the orchestrator is woken for what comes after.
-  const day = await dayTick(ctx, dirs, runtime);
+  const day = await dayTick(ctx, dirs, runtime, claude);
   const registry = new SessionRegistry(`${dirs.stateDir}/sessions.json`);
   const sessions = await registry.list();
   const configDir = claudeDir(ctx, claude);
@@ -385,21 +413,29 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
   return 0;
 }
 
-/** True while the day machine is at one of E1-E8 (a shutdown that has not finished). */
-async function shutdownInProgress(dirs: Dirs): Promise<boolean> {
+/**
+ * True while the day machine is at a step: E1-E8 (a shutdown that has not finished), S1-S10 (a day
+ * start or return) or RollingOver. The orchestrator is woken for the pending step, also while the
+ * trigger is off.
+ */
+async function machineInProgress(dirs: Dirs): Promise<boolean> {
   try {
     const d = await readDay(dirs.stateDir);
-    return /^E[1-8]$/.test(d.phase) && d.record !== null;
+    return /^(E[1-8]|S(10|[1-9])|RollingOver)$/.test(d.phase) && d.record !== null;
   } catch {
     return false;
   }
 }
 
-/** The pass of `tick` over the day machine: E3 when the machine is there; nothing otherwise. */
+/**
+ * The pass of `tick` over the day machine: E3 when the machine is there; a step of any other
+ * phase (E, S or the rollover) only when its last attempt failed; nothing otherwise.
+ */
 async function dayTick(
   ctx: CliContext,
   dirs: Dirs,
   runtime: RuntimeAdapter | undefined,
+  claude?: string,
 ): Promise<{ phase: string; lines: string[]; error?: string } | undefined> {
   let state: DayState;
   try {
@@ -407,15 +443,22 @@ async function dayTick(
   } catch (e) {
     return { phase: "unreadable", lines: [], error: e instanceof Error ? e.message : String(e) };
   }
-  const m = /^E([1-8])$/.exec(state.phase);
-  if (!m || !state.record) return undefined;
-  const step = `e${m[1]}` as DayStepName;
+  const m = /^(?:E([1-8])|S(10|[1-9]))$/.exec(state.phase);
+  const step =
+    (m ? m[1] ? `e${m[1]}` : `s${m[2]}` : state.phase === "RollingOver" ? "rollover" : undefined) as
+      | DayStepName
+      | StartStepName
+      | undefined;
+  if (!step || !state.record) return undefined;
   // E3 is the tick's; any other step is retried here when its last attempt failed (a REPORT was
   // written and the orchestrator waits): "the next tick retries from it" (Appendix A).
   if (step !== "e3" && !(state.failed && state.failed.step === step)) return undefined;
-  const out = await runStep(dayDepsFor(ctx, dirs, runtime), step, { session: "tick" }, {
-    record: state.record,
-  });
+  const out = await runStep(
+    await dayDepsFor(ctx, dirs, runtime, claude),
+    step,
+    { session: "tick" },
+    { record: state.record },
+  );
   return {
     phase: out.phase ?? state.phase,
     lines: out.lines,
@@ -423,7 +466,12 @@ async function dayTick(
   };
 }
 
-function dayDepsFor(ctx: CliContext, dirs: Dirs, runtime: RuntimeAdapter | undefined): DayDeps {
+async function dayDepsFor(
+  ctx: CliContext,
+  dirs: Dirs,
+  runtime: RuntimeAdapter | undefined,
+  claude?: string,
+): Promise<DayDeps> {
   return {
     stateDir: dirs.stateDir,
     log: logFor(ctx, dirs),
@@ -434,6 +482,37 @@ function dayDepsFor(ctx: CliContext, dirs: Dirs, runtime: RuntimeAdapter | undef
     runtime,
     lock: gateLockFor(ctx, dirs),
     readUsage: () => readUsage(dirs.stateDir, ctx.clock(), ctx.readFile),
+    fiveHourLimit: (await readPolicy(dirs.stateDir, ctx.readFile)).fiveHourLimit,
+    claudeSessionId: ctx.env("CLAUDE_SESSION_ID"),
+    cwd: ctx.cwd?.(),
+    read: ctx.readFile,
+    // S3: the same code path as `baton audit` (the cursor store records what it caught up)
+    audit: async () => (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude)),
+    listTimed: dirs.beadsDir
+      ? (now) =>
+        (ctx.makeTimedReader?.({ beadsDir: dirs.beadsDir! }) ??
+          ((n: Date) => readTimed(dirs.beadsDir!, "baton", n)))(now)
+      : undefined,
+    taskStatus: dirs.beadsDir
+      ? async (id) => {
+        const store = storeFor(ctx, dirs, "baton");
+        if (!store.getDispatchTask) throw new Error("the task store cannot read a single task");
+        const t = await store.getDispatchTask(id);
+        return !t ? "missing" : t.status === "Closed" ? "closed" : "open";
+      }
+      : undefined,
+    verifyGates: dirs.beadsDir
+      ? async () => {
+        const views = await gatePortFor(ctx, dirs, "baton").list();
+        const bad = views.filter((v) => !v.valid && v.beadsStatus !== "closed");
+        if (bad.length > 0) {
+          throw new Error(
+            `open gate task(s) cannot be read as a valid gate: ${bad.map((v) => v.id).join(", ")}`,
+          );
+        }
+        return views.filter((v) => v.valid && v.state === "open").map((v) => v.id);
+      }
+      : undefined,
     heldTasks: dirs.beadsDir
       ? async (workers) => {
         const out: { worker: string; task: string }[] = [];
@@ -465,15 +544,19 @@ function dayDepsFor(ctx: CliContext, dirs: Dirs, runtime: RuntimeAdapter | undef
   };
 }
 
-const DAY_STEPS = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"];
+const DAY_STEPS = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", ...START_STEPS, "rollover"];
 
-/** `baton day <step>`: one step of the day end / away machine (src/day/steps.ts). */
+/**
+ * `baton day <step>`: one step of the day end / away machine (src/day/steps.ts) or of the day
+ * start / return / rollover (src/day/start.ts).
+ */
 async function cmdDay(
   ctx: CliContext,
   dirs: Dirs,
   sub: string,
   record: string | undefined,
   session: string | undefined,
+  more: { worker?: string; item?: string; claude?: string } = {},
 ): Promise<number> {
   if (sub === "status") {
     const d = await readDay(dirs.stateDir);
@@ -491,21 +574,33 @@ async function cmdDay(
     return 0;
   }
   if (!DAY_STEPS.includes(sub)) throw new UsageError(`day: unknown step ${sub}`);
-  const step = sub as DayStepName;
+  const step = sub as DayStepName | StartStepName;
   const log = logFor(ctx, dirs);
-  // The open RUN action this call executes, if any: it is marked started like a `baton task` RUN.
-  const printed = record ? `baton day ${step} --record ${record}` : undefined;
+  // The open RUN / ROLLOVER action this call executes, if any: it is marked started like a
+  // `baton task` RUN. The printed line may carry `--item` (S8).
+  const printed = record
+    ? `baton day ${step} --record ${record}${more.item ? ` --item ${more.item}` : ""}`
+    : undefined;
   let under: ActionRecord | undefined;
   if (printed) {
     for (const a of (await log.actions()).values()) {
-      if (a.kind === "RUN" && !a.done_at && a.commands.includes(printed)) under = a;
+      if (
+        (a.kind === "RUN" || a.kind === "ROLLOVER") && !a.done_at &&
+        (a.commands.includes(printed) ||
+          (!more.item && a.commands.some((c) => c.startsWith(`${printed} --item `))))
+      ) under = a;
     }
   }
   const who: StepCaller = {
     actionId: under?.id ?? null,
     session: under?.session ?? session ?? "baton",
   };
-  const out = await runStep(dayDepsFor(ctx, dirs, runtimeFor(ctx, dirs)), step, who, { record });
+  const out = await runStep(
+    await dayDepsFor(ctx, dirs, runtimeFor(ctx, dirs), more.claude),
+    step,
+    who,
+    { record, worker: more.worker, item: more.item },
+  );
   if (under && !under.started_at) await log.started(under.id);
   for (const l of out.lines) ctx.out(l);
   if (!out.ok) {
@@ -812,8 +907,8 @@ async function cmdNextHeld(
       ? action.kind === "DISPATCH" && action.target === reopen.task &&
         action.to === reopen.detail &&
         action.commands.join("\n") === reopen.commands.join("\n")
-      : reopen.kind === "RUN"
-      ? action.kind === "RUN" && action.commands.join("\n") === reopen.commands.join("\n")
+      : reopen.kind === "RUN" || reopen.kind === "ROLLOVER"
+      ? action.kind === reopen.kind && action.commands.join("\n") === reopen.commands.join("\n")
       : reopen.kind === "ASK"
       ? action.kind === "ASK" && action.target === reopen.detail
       : reopen.kind === "WORK"
@@ -827,7 +922,7 @@ async function cmdNextHeld(
       print(ctx, dirs, reopen, true, joinNotes(usageNote, ruleLines));
       return 0;
     }
-    if (reopen.kind === "DISPATCH" || reopen.kind === "RUN") {
+    if (reopen.kind === "DISPATCH" || reopen.kind === "RUN" || reopen.kind === "ROLLOVER") {
       await log.done(reopen.id, "superseded");
     } else if (!(await log.actions()).get(reopen.id)?.done_at) {
       // (an ASK the decision just settled by a rule is already closed)
@@ -1019,8 +1114,49 @@ async function orchestratorDecisionFor(
   if (action.kind === "WAIT") {
     try {
       dayState = await readDay(dirs.stateDir);
-      const v = dayView(dayState);
-      if (v.kind !== "idle") day = v;
+      const beginDeps = {
+        stateDir: dirs.stateDir,
+        log,
+        lock: gateLockFor(ctx, dirs),
+        newUuid: ctx.newUuid,
+        registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+        claudeSessionId: ctx.env("CLAUDE_SESSION_ID"),
+        cwd: ctx.cwd?.(),
+      };
+      let startFailed: string | undefined;
+      if (refresh && dayState.phase === "Off") {
+        // The model's `start`: the first writing `next` of a NEW orchestrator session while the
+        // machine is off begins the day start (S1). A session that already acted since the last
+        // shutdown began (the one that ran the day end) just gets the ordinary decisions.
+        const b = await beginStart(beginDeps, { actionId: null, session });
+        if (b.kind === "started" || b.kind === "already") dayState = await readDay(dirs.stateDir);
+        else if (b.kind === "transient") startFailed = b.why;
+      } else if (refresh && dayState.phase === "Running" && !stop) {
+        // The orchestrator's own threshold (flag + evidence, src/day/rollover.ts)
+        const t = await checkThreshold({
+          stateDir: dirs.stateDir,
+          log,
+          clock: ctx.clock,
+          lock: beginDeps.lock,
+          newUuid: ctx.newUuid,
+          read: ctx.readFile,
+        }, session);
+        if (t.kind === "rpend_set" || t.kind === "rollover") {
+          dayState = await readDay(dirs.stateDir);
+        } else if (t.kind === "error") {
+          ctx.err(`WARNING: the rollover threshold could not be applied (${t.why})`);
+        }
+      }
+      if (startFailed !== undefined) {
+        ctx.err(
+          `WARNING: the day start was not begun (${startFailed}); waiting (day_start_failed)`,
+        );
+        day = { kind: "wait", source: "day:start_failed" };
+      } else {
+        const hint: ViewHint = dayState.phase === "S8" ? await s8Hint(dirs.stateDir) : {};
+        const v = dayView(dayState, hint);
+        if (v.kind !== "idle") day = v;
+      }
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       day = { kind: "unreadable", reason: m };
@@ -1412,7 +1548,7 @@ const isJudgeAction = (a: Pick<ActionRecord, "kind" | "detail"> | null | undefin
 const isJudgeDecision = (a: Action): boolean => a.kind === "WORK" && a.judge === true;
 /** An orchestrator's day-step RUN (`baton day <step> --record <id>`). */
 const isDayRun = (a: Pick<ActionRecord, "kind" | "commands"> | null | undefined): boolean =>
-  !!a && a.kind === "RUN" && a.commands.length > 0 &&
+  !!a && (a.kind === "RUN" || a.kind === "ROLLOVER") && a.commands.length > 0 &&
   a.commands.every((c) => c.startsWith("baton day "));
 
 function detailOf(a: Action): string | undefined {
@@ -1461,6 +1597,13 @@ function print(
     case "RUN":
     case "DISPATCH":
       ctx.out("Run exactly these lines, then report:");
+      for (const c of a.commands) ctx.out(`  ${c}`);
+      break;
+    case "ROLLOVER":
+      ctx.out(
+        "Your context threshold was reached and the rollover flag allows a rollover now. Run " +
+          "exactly these lines, report, then end your turn (a successor session takes over):",
+      );
       for (const c of a.commands) ctx.out(`  ${c}`);
       break;
     case "WORK": {
@@ -1752,6 +1895,9 @@ async function cmdDone(
         gates: (session) => gatePortFor(ctx, dirs, session),
         lock: gateLockFor(ctx, dirs),
         newUuid: ctx.newUuid,
+        registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+        claudeSessionId: ctx.env("CLAUDE_SESSION_ID"),
+        cwd: ctx.cwd?.(),
       },
       a,
       result,

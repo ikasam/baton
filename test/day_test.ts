@@ -106,10 +106,18 @@ Deno.test("away is E1-E4 then the away phase: the trigger stays enabled and E5-E
     // a step of E5-E8 is not part of away
     const bad = await d.dayCli("e5");
     assertEquals(bad.code, 1);
-    // return still works; its record effect is kept (the return machine is PR B)
+    // CHANGED in child 7 PR B, on purpose: `return` no longer releases the record at once and
+    // leaves the phase at away; it BEGINS the return machine (S2 releases the away record, S3-S6,
+    // then running). The record is released by S2, not by the RECEIVE.
     await d.receive("return", "turn-back", 5);
+    assertEquals((await d.day()).phase, "S2");
+    assertEquals((await d.lifecycle()).kinds, ["away"]); // S2 has not run yet
+    // S6: one worker per action (the resume), then the action that finishes it
+    for (const s of ["s2", "s3", "s4", "s5", "s6", "s6"]) await d.runStepNext(s);
+    assertEquals((await d.day()).phase, "Running");
     assertEquals(await d.lifecycle(), null);
-    assertEquals((await d.day()).phase, "Away");
+    assertEquals(await d.sessionState("w1"), "resuming"); // S6 resumed it (the adapter's L6 record)
+    assertEquals(d.runtime.resumes, ["w1"]);
     assert((await d.next()).head.startsWith("ACTION WAIT"));
   } finally {
     await d.cleanup();

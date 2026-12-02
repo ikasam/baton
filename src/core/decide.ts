@@ -42,7 +42,8 @@ export interface OrchestratorView {
   lifecycleStop?: StopReason;
   /**
    * The day machine (src/day/state.ts `dayView`), absent = idle (running, away, off, no machine):
-   * a step to RUN, an E3 / unknown-phase WAIT, or an unreadable day.json (a WAIT with its reason).
+   * a step to RUN (the day end E-steps, the day start / return S-steps), an allowed rollover (a
+   * ROLLOVER), an E3 / failed-step WAIT, or an unreadable day.json (a WAIT with its reason).
    * It outranks the stop: under its own `day_end` record the orchestrator still gets E2-E8.
    */
   day?: DayView;
@@ -92,6 +93,11 @@ export function decideOrchestrator(view: OrchestratorView): Action {
       commands: [view.day.command],
       accepts: ["ok", "failed"],
     };
+  }
+  // The allowed mid-day orchestrator rollover (spec 3.2): the fixed lines of the port's
+  // `orch_rollover_done`, then the turn ends. R12's spacing and daily limit do not apply (O2).
+  if (view.day?.kind === "rollover") {
+    return { kind: "ROLLOVER", commands: [view.day.command], accepts: ["ok", "failed"] };
   }
   if (view.day?.kind === "wait") {
     return { kind: "WAIT", source: view.day.source, commands: [], accepts: ["none"] };

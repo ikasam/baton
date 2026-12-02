@@ -174,6 +174,22 @@ Deno.test("audit: the printed baton day line is not off-table; a redirect on it 
   assertEquals(auditCommand(tu(5, `${line} > f`), []).offTable.length, 1);
 });
 
+Deno.test("audit: the day start, return and rollover lines (child 7 PR B) are not off-table", () => {
+  for (
+    const l of [
+      "baton day s1 --record r-1 --state-dir /s --beads-dir /b",
+      "baton day s6 --record r-1 --worker w1 --state-dir /s --beads-dir /b",
+      "baton day s8 --record r-1 --item open_ask:a-1 --state-dir /s --beads-dir /b",
+      "baton day s8 --record r-1 --item idx-3 --state-dir /s",
+      "baton day rollover --record r-1 --state-dir /s --beads-dir /b",
+    ]
+  ) {
+    const ok = auditCommand(tu(5, l), []);
+    assertEquals([ok.offTable.length, ok.matched], [0, 1], l);
+    assertEquals(auditCommand(tu(5, `${l} > f`), []).offTable.length, 1, l);
+  }
+});
+
 Deno.test("audit: baton other-handled and report are not off-table; redirects and unknowns are", () => {
   const ok = auditCommand(tu(5, "baton other-handled t1 --session o1"), []);
   assertEquals([ok.offTable.length, ok.matched], [0, 1]);

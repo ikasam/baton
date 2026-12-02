@@ -417,9 +417,9 @@ implementation where Appendix A left it open:
   `begin_day_end` from `running` or `away`); the record instance id is minted at the
   begin and E1 writes it into `lifecycle.json` (replacing only `day_end` / `away`;
   `quota` is kept). A begin the machine refuses is printed, recorded as a failed
-  `lifecycle` exec, and closes the RECEIVE. `return` keeps its record effect (PR B
-  builds the return machine): it is refused while a shutdown is at E1-E4, and the
-  machine stays in the `away` phase.
+  `lifecycle` exec, and closes the RECEIVE. `return` begins the return machine while
+  the phase is `away` (PR B, below); it is refused while a shutdown is at E1-E4 or a
+  day start runs.
 - Orchestrator order: RECEIVE > day step > stop > RULE_REVIEW > JUDGE > ASK > DISPATCH
   > WAIT. A step is a `RUN baton day e<n> --record <id>`; E3 is the tick's, so the
   orchestrator gets `WAIT day:e3` there and `tick` wakes it when the machine moves. The
@@ -428,13 +428,65 @@ implementation where Appendix A left it open:
   the effect, then `done`. A REPORT is an L1 `exec` `REPORT <topic> <record>`, once per
   topic, record and worker. The usage record (E5) is a line of `usage-samples.jsonl`.
 - The handoff item kinds are a closed table with one consuming action text each
-  (`src/day/handoff.ts`); consuming them (S8) is PR B. E7's hooks are optional argument
+  (`src/day/handoff.ts`); consuming them (S8) is PR B (below). E7's hooks are optional argument
   vectors in `hooks.json`; `trigger.json` / `collector.json` are baton's own state.
 - A step that fails after its retry writes the REPORT and a `failed` marker in
   `day.json`: the orchestrator then gets `WAIT day:<step>:failed` (never a loop of RUNs),
   and `tick` retries the step; the marker is cleared when the machine advances. The
   report (R5, R10(b)) leaves the day-step `RUN`s out of "the next issued action" and of
   the actions issued while a review is pending, since a day step outranks RULE_REVIEW.
+
+**Implementation notes (day start, return, handoff, rollover flag; child 7 PR B).**
+
+- Entry point (no RECEIVE token): the model's `start` is the first writing `next` of an
+  orchestrator session while the phase is `off`, for a session that has not acted since
+  the last shutdown began (a NEW session; the one that ran the day end gets `STOP
+  day_end`; use a fresh session name per day). Two concurrent first `next` calls begin
+  one S1 (the gate lock). The begin registers the session in L6 (role `orchestrator`,
+  state `working`, `env.CLAUDE_SESSION_ID` when known; an existing record keeps its
+  handle, runtime and env; a self-registered session has no handle and is never
+  notified). RECEIVE `return` while the phase is `away` is `begin_return`: S2 (releases
+  `away`), S3-S6, then `running`; S1 and S7-S10 are skipped and the handoff is not read.
+  `away` is allowed again after a completed return. A fresh state dir with no `day.json`
+  stays `running`. In any other phase `return` keeps its legacy effect (it releases an
+  `away` record that sits outside the machine).
+- Steps `baton day s1 .. s10 --record <id>` (`--worker` for S6, `--item` for S8; an item
+  id that is not safe in a command line is addressed as `idx-<n>`). S1: a handoff that
+  exists but cannot be read or is malformed is NOT "missing": REPORT, stay. S2 releases
+  the record whether its shutdown completed or not (`quota` is kept) and resets the
+  per-worker S6 counters. S3 runs the audit through the same code path as `baton audit`.
+  S4 lists, read-only, the deferred tasks whose wake time passed and the tasks and
+  requests past their due (one L1 exec; `src/day/timed.ts` over `bd`). S5 records the
+  usage reading like E5 and, over the limit, `throttling in force`.
+- S6, one worker per action: only a worker whose L6 state is `stopped` and whose adapter
+  reads `absent` right before the call is resumed (`runtime.resume`, which restores the
+  env); L6 `stopped` while the adapter reads the session running counts as resumed
+  without a call; a dialog or unreadable state fails closed. An active worker the adapter
+  reads `absent` is marked stopped and resumed (the Appendix A note); a resumed session
+  that is absent again at the next check counts as a failed attempt (the port does the
+  arithmetic); three failed attempts REPORT and go on; a worker in another L6 state
+  (E4's unconfirmed) is never resumed; `planned` / `starting` sessions are not part of S6.
+- S7 does not start a process: the successor is the orchestrator session that runs the day
+  start (`day.json` `orch`); when `rpend` is set, the PREDECESSOR orchestrator L6 records
+  are marked `retired` and `rpend` is cleared, else the step is skipped.
+- S8 consumes each handoff item with one fixed effect for every kind of the closed table:
+  re-verify the subject against the live system, record `open` (taken over by the
+  day-start orchestrator, left to the ordinary flow) or `resolved`, mark the item
+  consumed once (the verdict is committed in L1 first and honoured on a retry). An item
+  of a kind with no consumer fails S8 closed; S9 is unreachable until every item is
+  consumed. S9 enables the trigger and the collector (`hooks.json` `trigger_enable` /
+  `collector_start`, `not_configured` recorded explicitly); a failing hook REPORTs and the
+  machine stays at S9 (`tick` retries it, also while the trigger is off). S10 REPORTs.
+- Rollover flag: `policy.json` `orchestrator_midday_rollover`; for decisions anything but
+  `allowed` is `prohibited` (the report keeps `unknown`). The threshold evidence is an
+  input, `rollover-evidence.json` (`threshold_reached` or `context_fraction` >= 0.8, plus
+  `observed_at`; missing, malformed, older than 15 minutes or older than the last day start /
+  rollover = unknown, which never sets
+  `rpend` and never rolls over). Reached while `prohibited`: `rpend` is set once and the
+  orchestrator keeps issuing work. Reached while `allowed`: the machine enters RollingOver
+  and the orchestrator is issued a `ROLLOVER` with the fixed line `baton day rollover
+  --record <id>` (the model's `orch_rollover_done`: the session's L6 record is retired);
+  R12's spacing and daily limit do not apply (O2). R13 counts worker rollovers only.
 
 ## 4. Verification policy
 

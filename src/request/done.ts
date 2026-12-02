@@ -4,7 +4,8 @@
 //
 //   new_request     create the request task (state Received) with criteria and due fixed
 //   away | day_end  BEGIN the day machine (src/day/steps.ts; its E1 writes the lifecycle record);
-//                   return: release an `away` record (the return machine is PR B of child 7)
+//   return          BEGIN the return machine from `away` (src/day/start.ts: S2-S6, then running);
+//                   in any other phase the legacy effect: release an `away` record outside the machine
 //   answer:<gate>   needs --answer <token>: the gate is closed with it (src/request/gate_flow.ts),
 //                   then `gate_closed` and the reference (`receive_ref`) raise the RULE_REVIEW
 //   comment:<task>  only the reference (`receive_ref`)
@@ -15,7 +16,9 @@ import { type GateLock, type GatePort, receiveAnswer } from "./gate_flow.ts";
 import { parseNewRequestFile, parseReceiveToken } from "./receive.ts";
 import { releaseAway } from "./lifecycle_write.ts";
 import { beginDay } from "../day/steps.ts";
+import { beginReturn } from "../day/start.ts";
 import { readDay } from "../day/state.ts";
+import type { SessionRegistry } from "../log/sessions.ts";
 import type { RequestStore } from "./store.ts";
 
 export interface ReceiveDoneDeps {
@@ -30,6 +33,10 @@ export interface ReceiveDoneDeps {
   lock?: GateLock;
   /** A fresh uuid for the record instance of a day end / away (default `crypto.randomUUID`). */
   newUuid?(): string;
+  /** L6, for the orchestrator registration of a return (idempotent); absent = not registered. */
+  registry?: SessionRegistry;
+  claudeSessionId?: string;
+  cwd?: string;
 }
 
 export type ReceiveDoneOutcome =
@@ -81,8 +88,8 @@ export async function handleReceiveDone(
   let beganKind: string | undefined;
   for (const e of await log.events()) {
     if (e.type !== "exec" || e.id !== a.id || !e.ok) continue;
-    const m = /^lifecycle (away|day_end)$/.exec(e.command) ??
-      /^day begin (away|day_end) \S+$/.exec(e.command);
+    const m = /^lifecycle (away|day_end|return)$/.exec(e.command) ??
+      /^day begin (away|day_end|return) \S+$/.exec(e.command);
     if (m) {
       beganKind = m[1];
       break;
@@ -170,8 +177,10 @@ export async function handleReceiveDone(
       break;
     }
     case "return": {
-      // PR B of child 7 replaces this with the return machine (begin_return, S2-S6). For now
-      // `return` keeps its record effect: it releases `away`, and the machine stays at `away`.
+      // While the phase is `away`, `return` BEGINS the return machine (begin_return: S2 releases
+      // the away record, S3-S6, then `running`). Any other phase keeps the legacy record effect
+      // below (release an `away` record that sits outside the machine), except a shutdown at E1-E4
+      // and a day start / return / rollover in progress, which refuse it.
       let day;
       try {
         day = await readDay(deps.stateDir);
@@ -182,9 +191,53 @@ export async function handleReceiveDone(
             "nothing was released",
         };
       }
-      if (/^E[1-4]$/.test(day.phase)) {
-        const why = `a shutdown is at ${day.phase}: return is refused until it is in the away ` +
-          "phase (the E1-E4 steps run first)";
+      if (day.phase === "Away" || (day.ret && /^S(10|[1-9])$/.test(day.phase))) {
+        let begun: Awaited<ReturnType<typeof beginReturn>>;
+        try {
+          begun = await beginReturn(
+            {
+              stateDir: deps.stateDir,
+              log,
+              lock: deps.lock,
+              newUuid: deps.newUuid,
+              registry: deps.registry,
+              claudeSessionId: deps.claudeSessionId,
+              cwd: deps.cwd,
+            },
+            { actionId: a.id, session: a.session },
+          );
+        } catch (e) {
+          begun = {
+            ok: false,
+            transient: true,
+            refused: `the begin failed (${e instanceof Error ? e.message : String(e)}); retry`,
+          };
+        }
+        // a transient failure is not a refusal of the machine: nothing is recorded, the RECEIVE
+        // stays open and the same done can be retried
+        if (!begun.ok && begun.transient) {
+          return { ok: false, error: `return was not begun: ${begun.refused}` };
+        }
+        await log.exec({
+          id: a.id,
+          session: a.session,
+          command: "lifecycle return",
+          ok: begun.ok,
+          detail: begun.ok ? begun.record : begun.refused,
+        });
+        messages.push(
+          begun.ok ? begun.message : `return was refused: ${begun.refused}; nothing was started`,
+        );
+        break;
+      }
+      if (
+        /^E[1-4]$/.test(day.phase) || /^S(10|[1-9])$/.test(day.phase) ||
+        day.phase === "RollingOver"
+      ) {
+        const why = /^E[1-4]$/.test(day.phase)
+          ? `a shutdown is at ${day.phase}: return is refused until it is in the away ` +
+            "phase (the E1-E4 steps run first)"
+          : `the machine is at ${day.phase}: return is refused while a day start or rollover runs`;
         await log.exec({
           id: a.id,
           session: a.session,

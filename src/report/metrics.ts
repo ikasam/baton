@@ -232,7 +232,7 @@ export const REVIEW_RESULTS: readonly string[] = ["rule", "no_rule"];
  */
 export function withoutDayRuns(events: readonly LogEvent[]): LogEvent[] {
   return events.filter((e) =>
-    !(e.type === "issued" && e.kind === "RUN" && e.commands.length > 0 &&
+    !(e.type === "issued" && (e.kind === "RUN" || e.kind === "ROLLOVER") && e.commands.length > 0 &&
       e.commands.every((c) => c.startsWith("baton day ")))
   );
 }
@@ -525,7 +525,11 @@ function rolloverReason(e: IssuedEvent): number | undefined {
 
 export function r13Rollover(events: LogEvent[], delays: DispatchDelay[] | undefined): R13Result {
   const rollovers = events
-    .filter((e): e is IssuedEvent => e.type === "issued" && e.kind === "ROLLOVER")
+    // R13 is about WORKER rollover; an orchestrator ROLLOVER (flag `allowed`, child 7) has no
+    // reason 1 / 2 and is measured by the orchestrator rollover row instead.
+    .filter((e): e is IssuedEvent =>
+      e.type === "issued" && e.kind === "ROLLOVER" && e.role !== "orchestrator"
+    )
     .map((e) => ({ id: e.id, session: e.session, reason: rolloverReason(e) }));
   const reasons: string[] = [];
   const bad = rollovers.filter((r) => r.reason !== undefined && r.reason !== 1 && r.reason !== 2);
