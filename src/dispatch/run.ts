@@ -358,6 +358,25 @@ async function runDispatchLocked(
     }
   }
 
+  // (a2) a Blocked unassigned task (left by a reason-2 retire) whose blockers are closed is
+  // unblocked first (the model's `unblock`, by the orchestrator: it returns to Open, unassigned).
+  // If the handoff then fails, the task is an ordinary Open one in the queue.
+  if (info.status === "Blocked") {
+    let un;
+    try {
+      un = await store.apply(a.task, { name: "unblock", params: { actor: "Orch" } });
+    } catch (e) {
+      un = { ok: false as const, reason: msg(e) };
+    }
+    if (!un.ok) {
+      await logExec(deps, a, false, `unblock refused: ${un.reason}`);
+      return fail(
+        `dispatch: unblocking ${a.task} before the handoff was refused: ${un.reason}` +
+          (created ? `; the session ${a.to} stays registered and idle` : ""),
+      );
+    }
+  }
+
   // (b) the guarded handoff write.
   let outcome;
   try {

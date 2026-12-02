@@ -36,7 +36,12 @@ export function epicOf(t: DispatchTask): string | undefined {
  */
 export function ineligibleReason(t: DispatchTask): string | undefined {
   if (!validId(t.id)) return "task id has characters that are not safe on a command line";
-  if (t.status !== "Open") return `status ${t.status}`;
+  // An unassigned Blocked task is what a reason-2 retire leaves (the release keeps the status):
+  // once its blockers are closed the dispatch unblocks it before the handoff (src/dispatch/run.ts).
+  // While one is open it is not eligible, and the reason says so.
+  if (t.status === "Blocked" && t.holder === "none" && t.assignee === "") {
+    if (t.openBlockers.length > 0) return "open blocker";
+  } else if (t.status !== "Open") return `status ${t.status}`;
   if (t.holder !== "none" || t.assignee !== "") return `held by ${t.assignee || t.holder}`;
   if (t.type === "gate") return "gate";
   if (t.labels.includes("request")) return "request";

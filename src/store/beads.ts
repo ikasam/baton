@@ -228,12 +228,20 @@ export class BeadsStore implements TaskStore {
   }
 
   async listUnassignedOpen(): Promise<DispatchTask[]> {
-    const ids = parseListIds(await this.#bdOk(["list", "--status", "open", "--limit", "0"]));
-    const issues = await this.#showAll(ids);
+    // Unassigned Blocked tasks too: a reason-2 retire releases a blocked task and keeps its status,
+    // and nobody else would ever unblock it. The dispatch unblocks one whose blockers are closed
+    // before the handoff; one with an open blocker is listed but not eligible.
+    const ids = [
+      ...parseListIds(await this.#bdOk(["list", "--status", "open", "--limit", "0"])),
+      ...parseListIds(await this.#bdOk(["list", "--status", "blocked", "--limit", "0"])),
+    ];
+    const issues = await this.#showAll([...new Set(ids)]);
     const known = new Map(issues.map((i) => [i.id, i]));
     const out: DispatchTask[] = [];
     for (const i of issues) {
-      if (i.status === "open" && i.assignee === "") out.push(await this.#dispatchTask(i, known));
+      if ((i.status === "open" || i.status === "blocked") && i.assignee === "") {
+        out.push(await this.#dispatchTask(i, known));
+      }
     }
     return out;
   }

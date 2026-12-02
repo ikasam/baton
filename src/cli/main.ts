@@ -424,6 +424,8 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     makeStore: (session) => storeFor(ctx, dirs, session),
     readStop: () => readLifecycleStop(dirs.stateDir),
     readRecord: () => readLifecycleRecord(dirs.stateDir),
+    readContext: async (s) =>
+      (await readWorkerContext(dirs.stateDir, s, ctx.clock(), ctx.readFile)).context,
     log,
     notifier,
     tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
@@ -1677,6 +1679,8 @@ function affectedDeps(
     makeStore: (s) => storeFor(ctx, dirs, s),
     readStop: () => readLifecycleStop(dirs.stateDir),
     readRecord: () => readLifecycleRecord(dirs.stateDir),
+    readContext: async (s) =>
+      (await readWorkerContext(dirs.stateDir, s, ctx.clock(), ctx.readFile)).context,
     activityAfter: async (s, since) => {
       const rec = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list())
         .find((r) => r.id === s);

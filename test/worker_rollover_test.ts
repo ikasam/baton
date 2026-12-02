@@ -22,6 +22,7 @@ import { tempDir } from "./scratch_db.ts";
 import { ActionLog } from "../src/log/actions.ts";
 import { acquireDirLock } from "../src/log/lock.ts";
 import { recordedRolloverReason } from "../src/session/worker_rollover.ts";
+import { workerDecision } from "../src/dispatch/notify.ts";
 
 const NOW = new Date("2026-12-02T10:00:00Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
@@ -890,6 +891,96 @@ Deno.test("session retire: a run whose claim was superseded records no outcome a
     // an own claim is recorded with a token
     const mine = (await d.execs("retro_started w2"))[0] as unknown as { detail: string };
     assert(typeof JSON.parse(mine.detail).token === "string");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+// ---- fix 3: context in tick / notify; a released blocked task is recoverable ---------------------
+
+Deno.test("tick wakes an idle worker waiting on a blocked task when near evidence arrives; the notify input carries the context; an unreadable reading never fails the tick", async () => {
+  const d = await setupWorld();
+  try {
+    d.fake.add({
+      id: "t-1",
+      status: "Blocked",
+      holder: "worker",
+      assignee: "w1",
+      openBlockers: ["t-9"],
+    });
+    await d.tick();
+    assertEquals(d.runtime.notifies, [], "no evidence: WAIT, no wake-up");
+    // a reading that cannot be read (a directory in its place) is unknown, never an error
+    await Deno.mkdir(`${d.stateDir}/context/w1.json`, { recursive: true });
+    await d.tick(); // must not throw
+    assertEquals(d.runtime.notifies, []);
+    await Deno.remove(`${d.stateDir}/context/w1.json`);
+    await evidenceFile(d, "w1", { context_fraction: 0.95 });
+    await d.tick();
+    assertEquals(d.runtime.notifies, ["h-w1"], "near evidence wakes it for the ROLLOVER");
+    const delivery = (await d.events()).filter((e) =>
+      e.type === "delivery" && e.channel === "notify" && e.session === "w1"
+    ).at(-1) as unknown as { decision: string; input: { context: string } };
+    assertEquals(delivery.decision, "ROLLOVER");
+    assertEquals(delivery.input.context, "near");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("workerDecision (the E2 notify) reads the same context evidence: near -> ROLLOVER, actionable; a failing read is unknown", async () => {
+  const d = await setupWorld();
+  try {
+    d.fake.add({
+      id: "t-1",
+      status: "Blocked",
+      holder: "worker",
+      assignee: "w1",
+      openBlockers: ["t-9"],
+    });
+    const log = new ActionLog(`${d.stateDir}/actions.jsonl`, d.h.ctx.clock);
+    const deps = (read: (s: string) => Promise<"near" | "far" | "unknown">) => ({
+      log,
+      makeStore: (s: string) => d.fake.forSession(s),
+      readStop: () => Promise.resolve(undefined),
+      readContext: read,
+    });
+    const far = await workerDecision(deps(() => Promise.resolve("far")), "w1");
+    assertEquals([far.actionable, far.label], [false, "WAIT task:t-9"]);
+    const near = await workerDecision(deps(() => Promise.resolve("near")), "w1");
+    assertEquals([near.actionable, near.label], [true, "ROLLOVER"]);
+    assertEquals((near.input as { context: string }).context, "near");
+    assert(near.key !== far.key);
+    const broken = await workerDecision(deps(() => Promise.reject(new Error("io"))), "w1");
+    assertEquals([broken.actionable, broken.label], [false, "WAIT task:t-9"]);
+    assertEquals((broken.input as { context: string }).context, "unknown");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("a blocked task released by a reason-2 retire is unblocked and dispatched once its blocker closes; while a blocker is open it is not eligible", async () => {
+  const d = await nearWorld();
+  try {
+    assertEquals((await retire(d, "w1")).code, 0);
+    await d.addWorker("w3", "idle", "working");
+    const t = d.fake.tasks.get("t-1")!;
+    assertEquals([t.assignee, t.status], ["", "Blocked"]);
+    // the blocker is still open: nothing to dispatch, and a forced dispatch is refused naming it
+    const held = await nextAs(d, "o1");
+    assert(!held.head.startsWith("ACTION DISPATCH"), held.head);
+    const forced = await d.h.cli("dispatch", "t-1", "--to", "w3");
+    assertEquals(forced.code, 1);
+    assert(forced.errs.join("\n").includes("open blocker"), forced.errs.join("\n"));
+    assertEquals(d.fake.tasks.get("t-1")!.status, "Blocked");
+    // the blocker closes: the queue lists it, the dispatch unblocks, then hands it off
+    t.openBlockers = [];
+    const r = await nextAs(d, "o1");
+    assertEquals(r.head, "ACTION DISPATCH t-1");
+    const out = await d.runLine(r.p);
+    assertEquals(out.code, 0, out.errs.join("\n"));
+    const after = d.fake.tasks.get("t-1")!;
+    assertEquals([after.assignee, after.status], ["w3", "Hooked"]);
   } finally {
     await d.cleanup();
   }

@@ -49,6 +49,8 @@ export interface TickDeps {
   readStop(): Promise<StopReason | undefined>;
   /** The record instance id of the active day_end / away stop (put in the input snapshot). */
   readRecord?(): Promise<string | undefined>;
+  /** The session's context evidence (`near` / `far` / `unknown`); omitted = not read. */
+  readContext?(session: string): Promise<"near" | "far" | "unknown">;
   log: ActionLog;
   notifier: Notifier;
   tickState: TickStateStore;
@@ -126,7 +128,28 @@ export function snapshot(session: string, view: WorkerView): unknown {
       assignee: t.state.assignee,
       open_blockers: t.openBlockers,
     })),
+    // the worker's context evidence is an input of the decision (reason 2), so a changed evidence
+    // is a changed input (R14); the key exists only when the view carries the reading
+    ...(view.context !== undefined ? { context: view.context } : {}),
   };
+}
+
+/**
+ * The worker's context evidence for a decision: no stop (a stop outranks and needs no read) and a
+ * reader; any failure is `unknown`, which never gives reason 2 and never fails the caller.
+ */
+export async function readContextOf(
+  read: ((session: string) => Promise<"near" | "far" | "unknown">) | undefined,
+  session: string,
+  stop: StopReason | undefined,
+): Promise<"near" | "far" | "unknown" | undefined> {
+  if (!read) return undefined;
+  if (stop) return "unknown";
+  try {
+    return await read(session);
+  } catch {
+    return "unknown";
+  }
 }
 
 export async function runTick(deps: TickDeps): Promise<TickResult> {
@@ -204,6 +227,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     tasks: c.stop ? [] : await deps.makeStore(session).listSessionTasks(),
     lifecycleStop: c.stop,
     lifecycleRecord: c.record,
+    context: await readContextOf(deps.readContext, session, c.stop),
   };
   // `next` prints an open action again instead of deciding anew (a stop comes first), but only
   // while its premise holds (the shared check): a stale WORK is superseded there, and here it is

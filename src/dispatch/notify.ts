@@ -15,7 +15,7 @@ import type { StopReason } from "../core/actions.ts";
 import type { TaskStore } from "../store/port.ts";
 import { openActionHolds } from "../tick/premise.ts";
 import { CAN_NOT, isTurnEndKind, updateStall } from "../tick/stall.ts";
-import { NOTIFY_MAX_RETRIES, NOTIFY_RETRY_MS, snapshot } from "../tick/tick.ts";
+import { NOTIFY_MAX_RETRIES, NOTIFY_RETRY_MS, readContextOf, snapshot } from "../tick/tick.ts";
 
 export interface NotifyDeps {
   runtime: Pick<RuntimeAdapter, "notify" | "state"> | undefined;
@@ -135,6 +135,8 @@ export interface WorkerDecisionDeps {
   readStop(): Promise<StopReason | undefined>;
   /** The record instance id of the active day_end / away stop (in the input snapshot). */
   readRecord?(): Promise<string | undefined>;
+  /** The session's context evidence (`near` / `far` / `unknown`); omitted = not read. */
+  readContext?(session: string): Promise<"near" | "far" | "unknown">;
 }
 
 /**
@@ -152,6 +154,7 @@ export async function workerDecision(
     tasks: stop ? [] : await deps.makeStore(session).listSessionTasks(),
     lifecycleStop: stop,
     lifecycleRecord: stop ? await deps.readRecord?.() : undefined,
+    context: await readContextOf(deps.readContext, session, stop),
   };
   const mine = [...(await deps.log.actions()).values()].filter((a) => a.session === session);
   let open = stop ? undefined : [...mine].reverse().find((a) => !a.done_at);

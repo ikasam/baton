@@ -166,6 +166,12 @@ export class FakeStore {
           t.status = "Closed";
         } else if (action.name === "start") {
           t.status = "InProgress";
+        } else if (action.name === "unblock") {
+          if (t.status !== "Blocked") return Promise.resolve({ ok: false, reason: "not blocked" });
+          if (t.openBlockers.length > 0) {
+            return Promise.resolve({ ok: false, reason: "unblock: a blocker is still open" });
+          }
+          t.status = t.assignee === "" ? "Open" : "Hooked";
         } else if (action.name === "release") {
           if (this.releaseFails.has(id)) {
             return Promise.resolve({ ok: false, reason: "release: store refused" });
@@ -181,7 +187,9 @@ export class FakeStore {
       },
       listUnassignedOpen: () =>
         Promise.resolve(
-          [...this.tasks.values()].filter((t) => t.status === "Open" && t.assignee === ""),
+          [...this.tasks.values()].filter((t) =>
+            (t.status === "Open" || t.status === "Blocked") && t.assignee === ""
+          ),
         ),
       getDispatchTask: (id) => Promise.resolve(this.tasks.get(id) ?? null),
     };
