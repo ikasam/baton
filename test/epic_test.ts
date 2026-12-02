@@ -1046,6 +1046,11 @@ Deno.test("R11(3): dispatch and PLAN actions per epic are at most 3; an unrecord
     { type: "done", id: "d", done_at: at(3), result: "superseded" },
   ];
   assertEquals(part(withSuperseded, k), "pass");
+  // ... unless a successful exec is recorded under its id: the dispatch ran, its `next` just came
+  // before the report (its task had already left the queue)
+  assertEquals(part([...withSuperseded, exec("dispatch t-9 --to w1", "d")], k), "fail");
+  // a failed exec under that id is not a run
+  assertEquals(part([...withSuperseded, exec("dispatch t-9 --to w1", "d", false)], k), "pass");
 });
 
 // ---- review fix 1: locks, parallel PR reads, PR-looking refs, PLAN blocker and text ------------------

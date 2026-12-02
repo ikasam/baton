@@ -829,8 +829,15 @@ function hadCanAction(e: IssuedEvent): boolean | undefined {
 function r11EpicParts(events: LogEvent[]) {
   const issued = issuedOf(events);
   const byId = new Map(issued.map((e) => [e.id, e]));
+  // a superseded action never ran, unless a successful exec is recorded under its id (a dispatch
+  // that ran and whose `next` came before the report: its task had already left the queue)
+  const ran = new Set(
+    events.flatMap((e) => e.type === "exec" && e.ok && e.id ? [e.id] : []),
+  );
   const superseded = new Set(
-    events.flatMap((e) => e.type === "done" && e.result === "superseded" ? [e.id] : []),
+    events.flatMap((e) =>
+      e.type === "done" && e.result === "superseded" && !ran.has(e.id) ? [e.id] : []
+    ),
   );
   // (2) an EPIC is closed only by `baton epic close`, run under an issued CLOSE_EPIC action for it
   const closes = events.filter((e) =>
