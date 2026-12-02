@@ -235,6 +235,35 @@ Deno.test("one RECEIVE answers one gate: a retry naming another gate or token is
   }
 });
 
+Deno.test("a RECEIVE naming an already answered gate with another token records no intent and can be corrected", async () => {
+  const s = await setup();
+  try {
+    const g1 = (await openGate(s, "t1", 0, "h1")).gate;
+    const g2 = (await openGate(s, "t2", 3, "h2")).gate;
+    // g1 was answered A by an earlier turn
+    assertEquals((await answerTurn(s, g1, "t3", 6, "A")).code, 0);
+    // a later turn wrongly names g1 again with B: refused, no intent, nothing changes
+    await addTurn(s.stateDir, "t4", "o1", 9, "ans-t4");
+    const r = await s.next();
+    assert(r.head.startsWith("ACTION RECEIVE t4") || r.p.kind === "RULE_REVIEW", r.head);
+    // the pending review of g1 comes first (RECEIVE still wins over it: find the RECEIVE)
+    const recv = r.p.kind === "RECEIVE" ? r.p : null;
+    assert(recv, `expected RECEIVE first, got ${r.p.kind}`);
+    const bad = await s.done(recv.id, `answer:${g1}`, "--answer", "B");
+    assertEquals(bad.code, 1);
+    assert(bad.errs.join("\n").includes("already answered"), bad.errs.join("\n"));
+    const intents = (await s.events()).filter((e) =>
+      e.type === "exec" && e.id === recv.id && e.command.startsWith("gate answer ")
+    );
+    assertEquals(intents.length, 0, "no intent for an answer that never happened");
+    // corrected to the other gate: works
+    assertEquals((await s.done(recv.id, `answer:${g2}`, "--answer", "B")).code, 0);
+    assertEquals(s.gates.recs.get(g2)!.answer, "B");
+  } finally {
+    await s.cleanup();
+  }
+});
+
 Deno.test("an approval gate: free text leaves it open, accepted tokens posted once, RECEIVE stays open", async () => {
   const s = await setup();
   try {

@@ -472,6 +472,15 @@ async function answerUnderLock(
         `to a gate is a comment; report the turn as comment:${g.id}`,
     );
   }
+  // An answer to a gate that is already answered is only an idempotent retry of the SAME answer
+  // (same token, same actor). Anything else is refused BEFORE an intent is recorded, so the
+  // RECEIVE can still be corrected to another gate or token.
+  if (g.state === "answered" && (g.answer !== token || g.answeredBy !== GATE_ACTOR)) {
+    return fail(
+      `gate ${g.id} is already answered (${g.answer ?? "?"}); report the turn as comment:${g.id} ` +
+        `or answer another gate`,
+    );
+  }
   // One RECEIVE answers ONE gate with ONE token. The intent is recorded before the gate is
   // written (after the premise checks above, so a refused answer leaves none): a retry of the same
   // action with another gate or token is refused, never applied as a second answer.

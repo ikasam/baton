@@ -251,12 +251,23 @@ Deno.test("R5: a decision started while the review was pending fails even when t
       skipped: [],
     },
     {
-      name: "an ASK after the review was issued is a new decision, not a violation",
+      name: "an ASK after the review was ISSUED but before it was DONE still breaks the window",
       events: [
         closed(5),
         review("r1", "g1", 6),
         issued("a2", { kind: "ASK", issued_at: at(7) }),
         done("r1", 9, "rule"),
+      ],
+      status: "fail",
+      skipped: ["gate:g1"],
+    },
+    {
+      name: "an ASK after the review was DONE is a new decision, not a violation",
+      events: [
+        closed(5),
+        review("r1", "g1", 6),
+        done("r1", 7, "rule"),
+        issued("a2", { kind: "ASK", issued_at: at(8) }),
       ],
       status: "pass",
       skipped: [],

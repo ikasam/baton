@@ -55,8 +55,8 @@ export function raisedReviews(events: readonly ReviewEvent[]): PendingReview[] {
 /**
  * The issued actions that broke "no new ladder decision while a review is pending" (routing.fsl
  * D_review_before_next), by decision ref. The window of a decision runs from the time it became
- * due to the issue of its RULE_REVIEW (naming it, or naming nothing); with no such RULE_REVIEW it
- * is open. Any action of the session issued in the window other than RECEIVE, STOP, WAIT and
+ * due to the DONE of its RULE_REVIEW (naming it, or naming nothing); with no such done RULE_REVIEW
+ * it is open. Any action of the session issued in the window other than RECEIVE, STOP, WAIT and
  * RULE_REVIEW (SYSTEM_KINDS) counts, and it stays recorded after the review is done.
  */
 export function reviewViolations(
@@ -64,12 +64,19 @@ export function reviewViolations(
 ): Map<string, IssuedEvent[]> {
   const out = new Map<string, IssuedEvent[]>();
   const issued = events.filter((e): e is IssuedEvent => e.type === "issued");
+  const doneAt = new Map<string, number>();
+  for (const e of events) if (e.type === "done") doneAt.set(e.id, Date.parse(e.done_at));
   for (const p of raisedReviews(events)) {
     const since = Date.parse(p.since);
+    // The window ends when the review is DONE, not when it is issued: the decision stays pending
+    // (and blocks new decisions) until then, so an action issued in between is still a violation.
+    // A RULE_REVIEW whose done is not (yet) recorded can only be said to have started: an action
+    // issued after it is not provably inside the window (the done may precede it), so its window
+    // ends at its issue; R5 is `unknown` for it anyway while no done is recorded.
     const closes = issued.filter((e) =>
       e.session === p.session && e.kind === "RULE_REVIEW" && Date.parse(e.issued_at) > since &&
       (e.detail === undefined || e.detail === p.ref)
-    ).map((e) => Date.parse(e.issued_at));
+    ).map((e) => doneAt.get(e.id) ?? Date.parse(e.issued_at));
     const until = closes.length ? Math.min(...closes) : Infinity;
     const bad = issued.filter((e) =>
       e.session === p.session && !SYSTEM_KINDS.includes(e.kind) && e.kind !== "RULE_REVIEW" &&
