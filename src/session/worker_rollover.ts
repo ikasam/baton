@@ -97,10 +97,7 @@ export async function runWorkerRollover(
     }
     // The recorded intent (the L1 exec is written FIRST, then L6): another reason is refused
     // whatever the L6 state says, naming the recorded one.
-    const recorded = recordedRolloverReason(await deps.log.events(), session);
-    if (recorded !== undefined && recorded !== reason) {
-      return refuse(`a rollover was already requested for ${session} with reason ${recorded}`);
-    }
+    let recorded = recordedRolloverReason(await deps.log.events(), session);
     const exec = (detail: string, command = rolloverCommand(session, reason)) =>
       deps.log.exec({
         id: deps.underActionId ?? null,
@@ -109,6 +106,34 @@ export async function runWorkerRollover(
         ok: true,
         detail,
       });
+    if (recorded !== undefined && recorded !== reason) {
+      // A dangling intent (L6 never reached rollover_requested, e.g. the L6 write failed) of the
+      // OTHER reason is revalidated: while its own premise still holds it is refused naming it; once
+      // it no longer holds it is voided so the new reason can be requested. A session that really is
+      // rollover_requested keeps the refusal.
+      let standing = rec.state === "rollover_requested";
+      if (!standing) {
+        let tasks: TaskView[];
+        try {
+          tasks = await deps.tasks();
+        } catch (e) {
+          return refuse(`the tasks of ${session} could not be read (${msg(e)})`);
+        }
+        const reading = await deps.readContext();
+        const now = decide("worker", { session, tasks, context: reading.context });
+        const open = tasks.filter((t) => t.state.status !== "Closed").length;
+        standing = !(await deps.readStop()) && now.kind === "ROLLOVER" &&
+          (recorded === 1 ? open === 0 : reading.context === "near");
+      }
+      if (standing) {
+        return refuse(`a rollover was already requested for ${session} with reason ${recorded}`);
+      }
+      await exec(
+        `the recorded request (reason ${recorded}) is void: its premise no longer holds`,
+        rolloverCancelCommand(session),
+      );
+      recorded = undefined;
+    }
     if (rec.state === "rollover_requested") {
       // Idempotent: the same reason again writes nothing new; an intent record lost (an old write
       // order) is filled in.

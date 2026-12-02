@@ -721,6 +721,26 @@ Deno.test("worker rollover: a recorded intent whose premise no longer holds is v
   }
 });
 
+Deno.test("worker rollover: a dangling reason-2 intent whose evidence expired is voided, and reason 1 then goes through", async () => {
+  const d = await setupWorld();
+  try {
+    await new ActionLog(`${d.stateDir}/actions.jsonl`, d.h.ctx.clock).exec({
+      id: null,
+      session: "w1",
+      command: "worker rollover w1 reason 2",
+      ok: true,
+    });
+    assertEquals(await d.sessionState("w1"), "working"); // the L6 write was lost
+    // no evidence file and no task: reason 2 no longer stands, reason 1 does
+    const out = await roll(d, "w1", 1);
+    assertEquals(out.code, 0, out.errs.join("\n"));
+    assertEquals(await d.sessionState("w1"), "rollover_requested");
+    assertEquals(recordedRolloverReason(await d.events(), "w1"), 1);
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("retireTarget: a retire with 3 failed stops is skipped; only stuck ones left -> no RETIRE", () => {
   const mk = (id: string, stopFailures: number) => ({
     id,
