@@ -28,6 +28,15 @@ export interface SessionRecord {
   state: SessionState;
 }
 
+/**
+ * A session in one of these L6 states is never woken and never dispatched to: it was stopped, or
+ * it is leaving (`rollover_requested` -> `retiring` -> `retired`). One shared test, so dispatch,
+ * notify and tick cannot drift apart.
+ */
+export const isGoneState = (state: string): boolean =>
+  state === "stopped" || state === "retired" || state === "retiring" ||
+  state === "rollover_requested";
+
 interface FileShape {
   version: 1;
   sessions: Record<string, SessionRecord>;

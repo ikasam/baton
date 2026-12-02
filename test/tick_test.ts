@@ -151,7 +151,8 @@ Deno.test("a completed action changes the decision key, so the next decision not
 Deno.test("tick never notifies for WAIT, and does not even read the state", async () => {
   const r = await rig();
   try {
-    r.set.tasks = [];
+    // a held task that waits on another (nothing to do, but something held): WAIT
+    r.set.tasks = [{ ...task("t-1", "Blocked"), openBlockers: ["t-9"] }];
     const t = await runTick(r.deps);
     assertEquals(t.sessions[0].outcome, "not_actionable");
     assertEquals(r.calls, []);
@@ -445,10 +446,10 @@ Deno.test("tick: a stale open WORK (task no longer this session's, in progress) 
     assertEquals(t.stallsOpened, []);
     assertEquals(r.calls, [], "the runtime state is not even read");
     assertEquals((await stalls(r.log)).length, 0);
-    // the task is gone altogether
+    // the task is gone altogether: nothing held is a ROLLOVER (not a CAN action: no stall opens)
     r.set.tasks = [];
     const t2 = await runTick(r.deps);
-    assertEquals([t2.notified, t2.stallsOpened], [[], []]);
+    assertEquals([t2.notified, t2.stallsOpened], [["w1"], []]);
     // tick itself never closes the WORK: that is `next`'s job
     assertEquals((await r.log.openAction("w1"))?.id, "a-1");
   } finally {
@@ -669,9 +670,13 @@ Deno.test("next: a stale WORK is superseded (the shared premise check), and next
     const acts = [...(await log.actions()).values()];
     const work = acts.find((a) => a.kind === "WORK")!;
     assertEquals(work.result, "superseded");
-    assertEquals(acts.at(-1)!.kind, "WAIT");
+    assertEquals(acts.at(-1)!.kind, "ROLLOVER"); // nothing held now
     st = (await log.events()).filter((e): e is StallEvent => e.type === "stall");
-    assertEquals(st.at(-1)!.resolved, "cleared", "the WAIT cleared the stall of the stale WORK");
+    assertEquals(
+      st.at(-1)!.resolved,
+      "cleared",
+      "the non-CAN decision cleared the stall of the stale WORK",
+    );
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

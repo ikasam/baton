@@ -8,7 +8,7 @@ import { decide, type WorkerView } from "../core/decide.ts";
 import { textHash } from "../audit/hash.ts";
 import type { AuditSummary } from "../audit/audit.ts";
 import type { ActionLog, ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/actions.ts";
-import type { SessionRecord } from "../log/sessions.ts";
+import { isGoneState, type SessionRecord } from "../log/sessions.ts";
 import type { TaskStore } from "../store/port.ts";
 import { decideWithJev, type JevConfig, type JevPort } from "../classify/jev.ts";
 import { openActionHolds } from "./premise.ts";
@@ -151,10 +151,7 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
 
   for (const rec of await deps.sessions.list()) {
     // a stopped, retired or retiring session is never woken (src/dispatch/notify.ts `isGone`)
-    if (
-      rec.role !== "worker" || rec.state === "stopped" || rec.state === "retired" ||
-      rec.state === "retiring"
-    ) continue;
+    if (rec.role !== "worker" || isGoneState(rec.state)) continue;
     try {
       const st = await tickSession(deps, rec, {
         at,

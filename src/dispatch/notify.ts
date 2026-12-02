@@ -9,7 +9,7 @@ import { type Action } from "../core/actions.ts";
 import { decide, type WorkerView } from "../core/decide.ts";
 import { textHash } from "../audit/hash.ts";
 import type { ActionLog, Clock, DeliveryEvent } from "../log/actions.ts";
-import type { SessionRecord } from "../log/sessions.ts";
+import { isGoneState, type SessionRecord } from "../log/sessions.ts";
 import { NOTIFY_PROMPT, type RuntimeAdapter } from "../runtime/port.ts";
 import type { StopReason } from "../core/actions.ts";
 import type { TaskStore } from "../store/port.ts";
@@ -69,7 +69,7 @@ export async function notifySession(
   if (!decision.actionable) return { outcome: "skipped", detail: "decision is not actionable" };
   // A stopped, retired or retiring session is never woken, whatever path asks (a recovery retry
   // of a dispatch included): its lifecycle state is an instruction, not a runtime fact.
-  if (rec.state === "stopped" || rec.state === "retired" || rec.state === "retiring") {
+  if (isGoneState(rec.state)) {
     return { outcome: "skipped", detail: `session is ${rec.state}` };
   }
   if (!deps.runtime) return await skip("no runtime adapter");
@@ -126,9 +126,8 @@ export async function notifySession(
 
 const msg = (e: unknown) => e instanceof Error ? e.message : String(e);
 
-/** A stopped, retiring or retired session has nobody to wake. */
-const isGone = (rec: SessionRecord) =>
-  rec.state === "stopped" || rec.state === "retired" || rec.state === "retiring";
+/** A stopped, rollover-requested, retiring or retired session has nobody to wake. */
+const isGone = (rec: SessionRecord) => isGoneState(rec.state);
 
 export interface WorkerDecisionDeps {
   log: ActionLog;
@@ -212,12 +211,14 @@ export async function orchestratorOwnerDecision(
     ? a.target
     : a.kind === "WORK" || a.kind === "RUN"
     ? a.task
+    : a.kind === "RETIRE"
+    ? a.target ?? null
     : null;
   // A RUN is a pending day-machine step (src/day/steps.ts): the orchestrator is woken for it, with
   // the step and the record id in the fingerprint (the printed command), so a step change is not an
   // empty wake-up (R14). A day-step WAIT (E3 waits for the tick) is not woken for.
   const actionable = kind === "DISPATCH" || kind === "RULE_REVIEW" || kind === "ASK" ||
-    kind === "WORK" || kind === "RUN" || kind === "ROLLOVER";
+    kind === "WORK" || kind === "RUN" || kind === "ROLLOVER" || kind === "RETIRE";
   const fingerprint = JSON.stringify([
     kind,
     target,

@@ -5,7 +5,7 @@
 
 import { textHash } from "../audit/hash.ts";
 import { acquireDirLock, type LockOptions } from "../log/lock.ts";
-import type { SessionRecord } from "../log/sessions.ts";
+import { isGoneState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
 import { epicOf, ineligibleReason, isLiveRuntime, validId } from "./decide.ts";
@@ -70,7 +70,7 @@ async function currentRuntime(deps: RunDispatchDeps, r: SessionRecord) {
   }
 }
 /** A lifecycle state dispatch bookkeeping never overwrites. */
-const isTerminalState = (s: string) => s === "stopped" || s === "retired" || s === "retiring";
+const isTerminalState = isGoneState;
 
 /** Names that are never worker sessions (the user and the orchestrator). */
 const RESERVED_SESSIONS: ReadonlySet<string> = new Set(["user", "orchestrator", "orch"]);
@@ -204,7 +204,7 @@ async function runDispatchLocked(
   const rec = await deps.registry.get(a.to);
   if (rec) {
     if (rec.role !== "worker") return fail(`dispatch: ${a.to} is not a worker session`);
-    if (rec.state === "stopped" || rec.state === "retired" || rec.state === "retiring") {
+    if (isGoneState(rec.state)) {
       return fail(`dispatch: worker session ${a.to} is ${rec.state}`);
     }
     // A planned worker has not received its bootstrap (it learns its session name and

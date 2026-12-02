@@ -320,9 +320,10 @@ Deno.test("dispatch cli: a worker's close notifies the orchestrator only when it
     const d = (await deliveries(s.log, "notify")).at(-1);
     assert(d?.type === "delivery" && d.session === "orch");
     assertEquals(d.text_hash, await textHash(NOTIFY_PROMPT));
-    // the orchestrator is busy: a tick does not repeat the same notify
+    // the orchestrator is busy: a tick does not repeat the same notify (the worker, which now
+    // holds nothing, is woken for its own ROLLOVER, which is a different decision)
     await s.h.cli("tick", "--claude-dir", `${s.stateDir}/claude`);
-    assertEquals(s.runtime.notifies.length, 1);
+    assertEquals(s.runtime.notifies.filter((h) => h === "h-orch").length, 1);
     // its next decision is the DISPATCH that notify announced
     const o = await s.next();
     assertEquals([o.action.kind, o.action.task, o.action.detail], ["DISPATCH", "t-3", "w-1"]);

@@ -39,11 +39,19 @@ interface Case {
 }
 
 const cases: Case[] = [
-  { name: "no tasks -> WAIT none", view: view([]), want: { kind: "WAIT", source: "none" } },
   {
-    name: "only closed -> WAIT none",
+    name: "no tasks -> ROLLOVER reason 1 (nothing held)",
+    view: view([]),
+    want: {
+      kind: "ROLLOVER",
+      reason: 1,
+      commands: ["baton worker rollover --session w1 --reason 1"],
+    },
+  },
+  {
+    name: "only closed -> ROLLOVER reason 1 (nothing held)",
     view: view([task("t-1", "Closed")]),
-    want: { kind: "WAIT", source: "none" },
+    want: { kind: "ROLLOVER", reason: 1 },
   },
   {
     name: "hooked, no blocker -> RUN start",

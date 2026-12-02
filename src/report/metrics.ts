@@ -517,36 +517,94 @@ export interface R13Result {
   status: Verdict;
   rollovers: { id: string; session: string; reason: number | undefined }[];
   badRollovers: string[];
+  /** Rollovers whose recorded predicate does not justify their reason (a fail). */
+  unjustifiedRollovers: string[];
   contextDelays: DispatchDelay[];
   reasons: string[];
 }
 
-function rolloverReason(e: IssuedEvent): number | undefined {
-  const fromInput = (e.input as { predicate?: { reason?: unknown } } | null)?.predicate?.reason;
-  const raw = e.detail ?? fromInput;
-  const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+const asInt = (raw: unknown): number | undefined => {
+  const n = typeof raw === "number"
+    ? raw
+    : typeof raw === "string" && raw !== ""
+    ? Number(raw)
+    : NaN;
   return Number.isInteger(n) ? n : undefined;
+};
+
+type Predicate = { reason?: unknown; context?: unknown; open_tasks?: unknown };
+const predicateOf = (e: IssuedEvent): Predicate | undefined => {
+  const p = (e.input as { predicate?: unknown } | null)?.predicate;
+  return typeof p === "object" && p !== null && !Array.isArray(p) ? p as Predicate : undefined;
+};
+
+function rolloverReason(e: IssuedEvent): number | undefined {
+  return asInt(e.detail ?? predicateOf(e)?.reason);
+}
+
+/**
+ * Does the recorded predicate justify the reason (spec §3.2)? Reason 2 needs `context` = near
+ * (evidence was present and fresh); reason 1 needs `open_tasks` = 0. A predicate that says
+ * otherwise is a fail; one that is missing or incomplete is unknown, never a pass.
+ */
+function justified(e: IssuedEvent, reason: number): "yes" | "no" | "unknown" {
+  const p = predicateOf(e);
+  if (!p) return "unknown";
+  const recorded = asInt(p.reason);
+  if (p.reason !== undefined && recorded !== reason) return "no";
+  if (reason === 2) {
+    if (p.context === undefined) return "unknown";
+    return p.context === "near" ? "yes" : "no";
+  }
+  const open = typeof p.open_tasks === "number" && Number.isInteger(p.open_tasks)
+    ? p.open_tasks
+    : undefined;
+  if (open === undefined) return "unknown";
+  return open === 0 ? "yes" : "no";
 }
 
 export function r13Rollover(events: LogEvent[], delays: DispatchDelay[] | undefined): R13Result {
-  const rollovers = events
+  const issuedRollovers = events
     // R13 is about WORKER rollover; an orchestrator ROLLOVER (flag `allowed`, child 7) has no
     // reason 1 / 2 and is measured by the orchestrator rollover row instead.
     .filter((e): e is IssuedEvent =>
       e.type === "issued" && e.kind === "ROLLOVER" && e.role !== "orchestrator"
-    )
-    .map((e) => ({ id: e.id, session: e.session, reason: rolloverReason(e) }));
+    );
+  const rollovers = issuedRollovers.map((e) => ({
+    id: e.id,
+    session: e.session,
+    reason: rolloverReason(e),
+  }));
   const reasons: string[] = [];
   const bad = rollovers.filter((r) => r.reason !== undefined && r.reason !== 1 && r.reason !== 2);
   const noReason = rollovers.filter((r) => r.reason === undefined);
+  const unjustified: string[] = [];
+  const unproven: string[] = [];
+  for (const e of issuedRollovers) {
+    const reason = rolloverReason(e);
+    if (reason !== 1 && reason !== 2) continue;
+    const j = justified(e, reason);
+    if (j === "no") unjustified.push(e.id);
+    else if (j === "unknown") unproven.push(e.id);
+  }
   let status: Verdict = "pass";
   if (bad.length) {
     status = "fail";
     reasons.push(`rollover without reason 1 or 2: ${bad.map((r) => r.id).join(", ")}`);
   }
+  if (unjustified.length) {
+    status = "fail";
+    reasons.push(
+      `rollover whose recorded predicate does not justify its reason: ${unjustified.join(", ")}`,
+    );
+  }
   if (noReason.length) {
     status = worst(status, "unknown");
-    reasons.push(`rollover with no recorded predicate: ${noReason.map((r) => r.id).join(", ")}`);
+    reasons.push(`rollover with no recorded reason: ${noReason.map((r) => r.id).join(", ")}`);
+  }
+  if (unproven.length) {
+    status = worst(status, "unknown");
+    reasons.push(`rollover with no (or an incomplete) recorded predicate: ${unproven.join(", ")}`);
   }
   const contextDelays: DispatchDelay[] = [];
   if (delays === undefined) {
@@ -566,7 +624,14 @@ export function r13Rollover(events: LogEvent[], delays: DispatchDelay[] | undefi
       reasons.push(`${contextDelays.length} dispatch(es) held back for context size`);
     }
   }
-  return { status, rollovers, badRollovers: bad.map((r) => r.id), contextDelays, reasons };
+  return {
+    status,
+    rollovers,
+    badRollovers: bad.map((r) => r.id),
+    unjustifiedRollovers: unjustified,
+    contextDelays,
+    reasons,
+  };
 }
 
 // ---- R14 -----------------------------------------------------------------------

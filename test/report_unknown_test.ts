@@ -85,6 +85,15 @@ function baseline(): ReportInput {
       session: "w1",
       kind: "ROLLOVER",
       detail: "1",
+      input: { predicate: { reason: 1, context: "unknown", open_tasks: 0 } },
+      issued_at: at(3),
+    }),
+    issued("ir2", {
+      role: "worker",
+      session: "w1",
+      kind: "ROLLOVER",
+      detail: "2",
+      input: { predicate: { reason: 2, context: "near", open_tasks: 1 } },
       issued_at: at(3),
     }),
     issued("is", {
@@ -376,10 +385,35 @@ const removals: Removal[] = [
     affects: ["R6"],
   },
   {
-    name: "the rollover predicate",
+    name: "the rollover reason (detail and predicate)",
     apply: (i) => {
       const e = i.events.find((x) => x.type === "issued" && x.id === "ir") as IssuedEvent;
       delete e.detail;
+      e.input = {};
+    },
+    affects: ["R13"],
+  },
+  {
+    name: "the rollover predicate record (reason 1)",
+    apply: (i) => {
+      const e = i.events.find((x) => x.type === "issued" && x.id === "ir") as IssuedEvent;
+      e.input = {};
+    },
+    affects: ["R13"],
+  },
+  {
+    name: "the rollover predicate open_tasks (reason 1)",
+    apply: (i) => {
+      const e = i.events.find((x) => x.type === "issued" && x.id === "ir") as IssuedEvent;
+      delete (e.input as { predicate: Record<string, unknown> }).predicate.open_tasks;
+    },
+    affects: ["R13"],
+  },
+  {
+    name: "the rollover predicate context (reason 2)",
+    apply: (i) => {
+      const e = i.events.find((x) => x.type === "issued" && x.id === "ir2") as IssuedEvent;
+      delete (e.input as { predicate: Record<string, unknown> }).predicate.context;
     },
     affects: ["R13"],
   },
