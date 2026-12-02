@@ -913,6 +913,17 @@ async function orchestratorDecisionFor(
           sceneStep.ask = undefined;
         }
       }
+      // Read-only prediction (tick/notify): a committed judgment a writing `next` would finish
+      // makes its RULE_REVIEW the next action, so the idle orchestrator is woken for it.
+      if (!refresh && sceneStep.recoveringJudge !== undefined && firstReview === undefined) {
+        firstReview = {
+          ref: `judge:${sceneStep.recoveringJudge}`,
+          kind: "judge",
+          session,
+          since: ctx.clock().toISOString(),
+        };
+        reviewRefs = [firstReview.ref];
+      }
       found = sceneStep.ask;
       ruleDown = sceneStep.unavailable;
       if (!sceneStep.judge && !found && ruleDown === undefined && firstReview === undefined) {

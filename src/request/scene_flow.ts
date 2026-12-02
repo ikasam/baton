@@ -48,6 +48,12 @@ export interface SceneStep {
   pending: string[];
   /** Of those, the ids the pass settled (a rule, Jev or a committed judgment) or found invalid. */
   settled: string[];
+  /**
+   * Read-only pass only: the id of an open judge whose answer was committed (`scene judged`) but
+   * not yet routed or closed. A writing `next` finishes it, which raises its RULE_REVIEW; the
+   * prediction must therefore say a review is due, not WAIT.
+   */
+  recoveringJudge?: string;
 }
 
 export interface SceneFlowDeps {
@@ -125,6 +131,7 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
               await closeOnce(deps.log, st.openJudge.id, intent.answer);
             }
             step.settled.push(scene.id);
+            if (!deps.write) step.recoveringJudge = st.openJudge.id;
             // the judgment raised its review: no further ladder decision starts in this pass
             return step;
           }

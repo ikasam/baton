@@ -380,6 +380,31 @@ withSetup(
 );
 
 withSetup(
+  "the tick wakes an idle orchestrator for a committed judgment whose `done` crashed (its review is due), read-only",
+  async (s) => {
+    await s.scene("s1", "reversible_scene", { t: "c" }, ["ship", "hold"]);
+    const j = await expectJudge(s, "s1");
+    // the session finishes its turn after the crash: nothing but the committed intent is recorded
+    await s.log.exec({ id: j.p.id, session: "o1", command: "scene judged s1 ship", ok: true });
+    await idleOrchestrator(s);
+    const before = (await s.events()).length;
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, ["h-o1"], "woken for the review it owes");
+    const added = (await s.events()).slice(before);
+    assertEquals(
+      added.filter((e) => ["scene_routed", "done", "issued", "precedent"].includes(e.type)),
+      [],
+      "the notify path completes nothing",
+    );
+    const delivery = (await s.ofType("delivery")).at(-1)!;
+    assertEquals(delivery.decision, `RULE_REVIEW ${j.p.id}`);
+    // and a writing `next` really issues that review
+    const r = await s.next();
+    assertEquals([r.p.kind, r.p.detail], ["RULE_REVIEW", `judge:${j.p.id}`]);
+  },
+);
+
+withSetup(
   "a wake that ends with a scene settled silently is not an empty one: the snapshot changed",
   async (s) => {
     await idleOrchestrator(s);
