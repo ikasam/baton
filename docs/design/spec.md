@@ -521,7 +521,10 @@ implementation where Appendix A left it open:
   `pr_closed:<n>`, unknown or unread -> `pr_unknown:<n>`; otherwise CLOSE_EPIC. Unreadable children
   -> WAIT `epic_unreadable:<id>` (never PLAN or CLOSE_EPIC, never a rollover). A merged-PR wait is a
   WAIT, not a STOP, and `decide` issues no `STOP epic_done`: after the close the worker holds nothing
-  and ROLLOVER reason 1 applies.
+  and ROLLOVER reason 1 applies. Decision (bt-rcq.13): an epic waiting on `pr_unknown:<n>` holds
+  the worker no more than one waiting on `pr:<n>`. The epic is a held task, so reason 1 never
+  applies; reason 2 (fresh near-context evidence) releases it and the successor reads the same
+  facts and waits or closes. Only `epic_unreadable` and a due PLAN refuse a rollover.
 - PLAN: closed-schema file, validated in full; `depends_on` names only earlier children. Under the
   gate lock the premise is re-read, the intent exec (hash) is written first, each child is created
   with a `baton_plan` metadata mark and an exec, then dependencies, then a done exec. A different
