@@ -131,6 +131,8 @@ export interface WorkerDecisionDeps {
   log: ActionLog;
   makeStore(session: string): TaskStore;
   readStop(): Promise<StopReason | undefined>;
+  /** The record instance id of the active day_end / away stop (in the input snapshot). */
+  readRecord?(): Promise<string | undefined>;
 }
 
 /**
@@ -147,6 +149,7 @@ export async function workerDecision(
     session,
     tasks: stop ? [] : await deps.makeStore(session).listSessionTasks(),
     lifecycleStop: stop,
+    lifecycleRecord: stop ? await deps.readRecord?.() : undefined,
   };
   const mine = [...(await deps.log.actions()).values()].filter((a) => a.session === session);
   let open = stop ? undefined : [...mine].reverse().find((a) => !a.done_at);
@@ -204,11 +207,14 @@ export async function orchestratorOwnerDecision(
     ? due[0]
     : a.kind === "DISPATCH" || a.kind === "RULE_REVIEW" || a.kind === "ASK"
     ? a.target
-    : a.kind === "WORK"
+    : a.kind === "WORK" || a.kind === "RUN"
     ? a.task
     : null;
+  // A RUN is a pending day-machine step (src/day/steps.ts): the orchestrator is woken for it, with
+  // the step and the record id in the fingerprint (the printed command), so a step change is not an
+  // empty wake-up (R14). A day-step WAIT (E3 waits for the tick) is not woken for.
   const actionable = kind === "DISPATCH" || kind === "RULE_REVIEW" || kind === "ASK" ||
-    kind === "WORK";
+    kind === "WORK" || kind === "RUN";
   const fingerprint = JSON.stringify([
     kind,
     target,

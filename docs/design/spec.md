@@ -402,6 +402,40 @@ the text above left it open:
 - Not yet built: a real Jev adapter (the port is an interface), the approval allow
   list, and scene producers other than screen labeling.
 
+**Implementation notes (day end and away, child 7 PR A).** Settled by the
+implementation where Appendix A left it open:
+
+- The machine's record is `day.json` (phase = the model's phase names, mode, record
+  instance id, E3 deadline, per-worker `nt`, unconfirmed workers, handoff cursor);
+  a missing file is `running`, an unreadable one is a `WAIT day_state_unreadable` for
+  the orchestrator. Every step projects it plus L6, the adapter state and L1 onto the
+  verified port (`src/day/projection.ts`) and takes its effect only when
+  `applyLifecycle` allows the transition. The worker set is the L6 workers that are not
+  retired or retiring; an adapter state other than `absent` / `idle` (and L6 `stopped`
+  = absent) counts as working, so such a worker is never notified, stopped or marked.
+- RECEIVE `away` / `day_end` begin the machine (`begin_away` only from `running`;
+  `begin_day_end` from `running` or `away`); the record instance id is minted at the
+  begin and E1 writes it into `lifecycle.json` (replacing only `day_end` / `away`;
+  `quota` is kept). A begin the machine refuses is printed, recorded as a failed
+  `lifecycle` exec, and closes the RECEIVE. `return` keeps its record effect (PR B
+  builds the return machine): it is refused while a shutdown is at E1-E4, and the
+  machine stays in the `away` phase.
+- Orchestrator order: RECEIVE > day step > stop > RULE_REVIEW > JUDGE > ASK > DISPATCH
+  > WAIT. A step is a `RUN baton day e<n> --record <id>`; E3 is the tick's, so the
+  orchestrator gets `WAIT day:e3` there and `tick` wakes it when the machine moves. The
+  30 minutes of E3 run from the end of E2, on the injected clock.
+- Intent first: a step writes an L1 `exec` `day <step> <record> [<worker>] intent`, then
+  the effect, then `done`. A REPORT is an L1 `exec` `REPORT <topic> <record>`, once per
+  topic, record and worker. The usage record (E5) is a line of `usage-samples.jsonl`.
+- The handoff item kinds are a closed table with one consuming action text each
+  (`src/day/handoff.ts`); consuming them (S8) is PR B. E7's hooks are optional argument
+  vectors in `hooks.json`; `trigger.json` / `collector.json` are baton's own state.
+- A step that fails after its retry writes the REPORT and a `failed` marker in
+  `day.json`: the orchestrator then gets `WAIT day:<step>:failed` (never a loop of RUNs),
+  and `tick` retries the step; the marker is cleared when the machine advances. The
+  report (R5, R10(b)) leaves the day-step `RUN`s out of "the next issued action" and of
+  the actions issued while a review is pending, since a day step outranks RULE_REVIEW.
+
 ## 4. Verification policy
 
 Following sk-9rop: formal models check designs before code and check the code

@@ -78,12 +78,13 @@ user
 は、どのアクションも参照していない最初の人のターン（`audit.jsonl` から）に対して `RECEIVE` を 1
 回だけ発行する。agent はターンを分類して `baton done <id> --result <token>`
 で報告する。`new_request --criteria <text> --due <ゾーン付き RFC 3339>` はリクエストを作る（file
-不要。`--file <JSON>` も使える）。`away` / `day_end` は lifecycle
-記録を書く（記録は独立した複数の停止理由を持てる。`away` は `quota` と並べて追加し、`day_end`
-中は拒否する）。`return` は `away` だけを外す。`away` / `day_end` の停止中でも、orchestrator
-では停止より先に `RECEIVE` を出す（利用者の `return` を受け取れるようにするため。worker
-の順序は変えない）。ターンごとに 1 回ずつ出る。`answer:<gate>` / `comment:<task>`
-は参照を記録するだけ（`answer:<gate>` は gate も閉じる。次の節）。`other`
+不要。`--file <JSON>` も使える）。`away` / `day_end` は day machine を開始する（次の節。lifecycle
+記録は E1 のステップが書く。記録は独立した複数の停止理由を持てる。`day_end` 中の `away`
+は拒否する）。`return` は `away` だけを外す（child 7 の PR B で return machine
+に置き換わる。それまでは E1-E4 の途中では拒否し、machine は `away` フェーズのまま）。`away` /
+`day_end` の停止中でも、orchestrator では停止より先に `RECEIVE` を出す（利用者の `return`
+を受け取れるようにするため。worker の順序は変えない）。ターンごとに 1 回ずつ出る。`answer:<gate>` /
+`comment:<task>` は参照を記録するだけ（`answer:<gate>` は gate も閉じる。次の節）。`other`
 は記録（`receive_other`）し、次の orchestrator の `next` が前例の検索か
 `ASK`（次の節）で片付ける。`baton other-handled <turn> --session <name>` で保留中の `other`
 のターンを手で解決することもできる。`due` はタイムゾーン明示の RFC 3339 のみ。どのトークンも
@@ -197,16 +198,56 @@ gate、またはそのキーの有効なルールが既にあったのに開い�
 コマンドはまだこれを渡さないので、CLI が `rules.json` を読むまで、gate がある R4（と判断がある
 R10(b)）は `unknown` になる。
 
+## 業務終了と離席（child 7、PR A）
+
+`src/core/lifecycle.ts` は `spec/lifecycle.fsl` の検証済み port で、`src/day/` がそれを駆動する。day
+machine の記録は state dir の `day.json`（フェーズ、モード、記録インスタンス id、E3 の期限、worker
+ごとの通知済みフラグ、handoff のカーソル）。ファイルが無ければ `running` なので、machine
+を起動しないフローは変わらない。読めないファイルがあると orchestrator の `next` は
+`WAIT day_state_unreadable` になる（`running` とは決して扱わない）。各ステップは `day.json`
+と実際の事実（L6、adapter の状態、L1）を port へ射影し（射影は `src/day/projection.ts`
+の冒頭に書いてある）、`applyLifecycle`
+が遷移を許したときだけ効果を実行する。拒否されたら何も書かない。
+
+RECEIVE `away` / `day_end` で machine を開始する（`away` は `running` からだけ、`day_end` は
+`running` か `away` から。machine が拒否した開始は表示し、失敗した `lifecycle` exec
+として記録し、RECEIVE は閉じる）。以後 orchestrator には 1
+ステップずつ、`baton day e<n> --record <id>` の `RUN` として渡される（`baton day ...` の行は audit
+が自己照合する）。
+
+| ステップ | 内容                                                                                                                                                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1       | 種別 `<k>` の記録を新しいインスタンス id で書く（`lifecycle.json` に `record` が付く）。置き換えるのは `day_end` / `away` だけで、`quota` は残す                                                                                             |
+| E2       | 今 `idle` の worker だけに、記録インスタンスごとに 1 回通知する（同じ記録の下で `STOP <k>` 済みの worker、working / stopped / retired / retiring の worker には通知しない）                                                                  |
+| E3       | `baton tick` が駆動する。`absent` の worker は L6 を `stopped` にする。最後のアクションが `STOP <k>` で `idle` の worker は adapter で止めてから `stopped` にする。全員 stopped なら E5（離席は `away`）。E2 から 30 分で E4（clock は注入） |
+| E4       | 不在が確認できない worker を REPORT する。L6 はそのまま、handoff に入れる                                                                                                                                                                    |
+| E5       | 使用量の読み取りを `usage-samples.jsonl` に追記する（unknown は unknown のまま）                                                                                                                                                             |
+| E6       | 全ての未処理項目の `handoff.json`（`{version, items:[{id, kind, ref, next_action, consumed}]}`）を書く。項目種別は閉じた表（`src/day/handoff.ts`）で、消費アクションの無い種別の未処理物があれば E6 は fail closed                           |
+| E7       | trigger と collector を止める。`trigger.json` / `collector.json` と、`hooks.json`（`{"trigger_disable": [argv], "collector_stop": [argv]}`）の任意の hook。`not_configured` は明示的に記録する。trigger が止まっている間 `tick` は何もしない |
+| E8       | 業務終了を REPORT して `off` へ（orchestrator の次は `STOP day_end`。業務開始は PR B）                                                                                                                                                       |
+
+離席は E1-E4 で `away` フェーズに留まる（trigger
+は有効のまま）。各ステップは実行時に前提を確認し、効果の前に intent（L1 の
+`exec`）を書き、再実行では足りない記録だけを補う（stop、通知、REPORT を 2
+回しない）。リトライ後も失敗したステップは REPORT（L1 の `exec` `REPORT day_step_failed ...`、1
+回だけ）を記録し、machine はそのステップに留まる。E3 は orchestrator が RUN
+しない唯一のステップで、`WAIT
+day:e3` が返り、machine が進むと `tick` が起こす。順序は RECEIVE > day
+のステップ > 停止 > RULE_REVIEW > JUDGE > ASK > DISPATCH > WAIT なので、自分の `day_end`
+記録の下でも orchestrator は E2-E8 を受け取る。`tick` は保留中のステップのために idle の
+orchestrator も起こす（machine の状態は入力スナップショットにある）。STOP アクションは
+`input.record` を持つ。
+
 ## dispatch、通知、スロットリング
 
-orchestrator の順序は、RECEIVE、lifecycle の停止、`RULE_REVIEW`、`ASK`、`DISPATCH`、`WAIT`
-の順。`src/dispatch/decide.ts` （純関数）は `next` 1 回につき `DISPATCH` を最大 1 つ出す。対象は id
-順で最も古い適格なタスク。適格とは、 担当者のいない open のタスクで、gate・request・`needs-reply`
-ラベル付き・blocker 付き・worker が 持っている EPIC または持ち主が保留にした EPIC（担当者を外し
-`wake_to` を設定済み）の子、のいずれでもないもの。宛先は、実行中のタスクが無い idle の
-worker。なければ新しい `w-<n>` セッション（既定で同時に生きる worker は 2
-つまで）で、モデルはラベル表（`model:opus` など、 既定は
-`sonnet`）で決める。コンテキストの大きさは入力にしない。状態ディレクトリの
+orchestrator の順序は、RECEIVE、day machine のステップ、lifecycle
+の停止、`RULE_REVIEW`、`ASK`、`DISPATCH`、`WAIT` の順。`src/dispatch/decide.ts` （純関数）は `next`
+1 回につき `DISPATCH` を最大 1 つ出す。対象は id 順で最も古い適格なタスク。適格とは、 担当者のいない
+open のタスクで、gate・request・`needs-reply` ラベル付き・blocker 付き・worker が 持っている EPIC
+または持ち主が保留にした EPIC（担当者を外し `wake_to`
+を設定済み）の子、のいずれでもないもの。宛先は、実行中のタスクが無い idle の worker。なければ新しい
+`w-<n>` セッション（既定で同時に生きる worker は 2 つまで）で、モデルはラベル表（`model:opus` など、
+既定は `sonnet`）で決める。コンテキストの大きさは入力にしない。状態ディレクトリの
 `dispatch-policy.json`（`maxWorkers`、`epicLimit`、`defaultModel`、`modelByLabel`、`cwd`、`epicWindowHours`、`fiveHourLimit`）で上書きできる。
 
 出力される行は

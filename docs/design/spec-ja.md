@@ -237,6 +237,15 @@ Jev と LLM のステップに渡すのは、`next` が出力する事実（短�
 - Jev は LowRisk の種類で `jev_map` が正しいシーンにだけ尋ね、yes / no の判断はレビューしない（レビューするのは LLM の判断と人の回答だけ）。
 - 未実装: 本物の Jev アダプタ（ポートは窓口だけ）、承認の許可リスト、画面ラベル付け以外のシーン生産者。
 
+**実装メモ（業務終了と離席、子 7 の PR A）**: Appendix A が決めていなかった点を、実装が決めた。
+
+- machine の記録は `day.json`（フェーズはモデルの名前、モード、記録インスタンス id、E3 の期限、worker ごとの `nt`、確認できなかった worker、handoff のカーソル）。ファイルが無ければ `running`、読めなければ orchestrator は `WAIT day_state_unreadable`。各ステップは、これと L6・adapter の状態・L1 を検証済み port（`src/day/projection.ts`）へ射影し、`applyLifecycle` が遷移を許したときだけ効果を実行する。worker の集合は、retired / retiring でない L6 の worker。adapter の状態が `absent` / `idle` 以外（と L6 `stopped` は absent 扱い）なら working と数えるので、その worker には通知も停止もマークもしない。
+- RECEIVE `away` / `day_end` は machine を開始する（`begin_away` は `running` からだけ、`begin_day_end` は `running` か `away` から）。記録インスタンス id は開始時に作り、E1 が `lifecycle.json` に書く（置き換えるのは `day_end` / `away` だけで `quota` は残す）。machine が拒否した開始は表示し、失敗した `lifecycle` exec として記録し、RECEIVE は閉じる。`return` は記録への効果をそのまま保つ（return machine は PR B）。E1-E4 の途中では拒否し、machine は `away` フェーズのまま。
+- orchestrator の順序: RECEIVE > day のステップ > 停止 > RULE_REVIEW > JUDGE > ASK > DISPATCH > WAIT。ステップは `RUN baton day e<n> --record <id>`。E3 は tick のものなので orchestrator には `WAIT day:e3` が返り、machine が進むと `tick` が起こす。E3 の 30 分は E2 の終わりから、注入した時計で数える。
+- intent が先: ステップは L1 の `exec` `day <step> <record> [<worker>] intent`、次に効果、最後に `done` を書く。REPORT は L1 の `exec` `REPORT <topic> <record>` で、topic・record・worker ごとに 1 回。使用量の記録（E5）は `usage-samples.jsonl` の 1 行。
+- handoff の項目種別は、消費アクションの文を 1 つずつ持つ閉じた表（`src/day/handoff.ts`）。消費（S8）は PR B。E7 の hook は `hooks.json` の任意の引数配列で、`trigger.json` / `collector.json` は baton 自身の状態。
+- リトライ後も失敗したステップは REPORT と `day.json` の `failed` マーカーを書く。orchestrator には `WAIT day:<step>:failed` が返り（RUN の繰り返しにはならない）、`tick` がそのステップを再実行する。マーカーは machine が進むと消える。report（R5、R10(b)）は、day のステップの `RUN` を「次に出たアクション」とレビュー保留中に出たアクションの数え方から除く（day のステップは RULE_REVIEW より先のため）。
+
 ## 4. 検証方針
 
 sk-9rop に従う。形式モデルは、コードの前に設計を検証し、replay でコードを検証する。実行時の判断は TypeScript の `decide()` である。

@@ -48,7 +48,18 @@ import { pendingReview } from "../core/review.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock } from "../log/actions.ts";
-import { readLifecycleStop } from "../log/lifecycle.ts";
+import { readLifecycleRecord, readLifecycleStop } from "../log/lifecycle.ts";
+import { type DayDeps, runStep, type StepCaller } from "../day/steps.ts";
+import {
+  dayInput,
+  type DayState,
+  type DayStepName,
+  type DayView,
+  dayView,
+  readDay,
+} from "../day/state.ts";
+import { readSwitch, type RunHook, runHookCommand } from "../day/trigger.ts";
+import { readUsage } from "../dispatch/usage.ts";
 import { defaultStateDir, SessionRegistry } from "../log/sessions.ts";
 import { BeadsStore } from "../store/beads.ts";
 import type { TaskStore } from "../store/port.ts";
@@ -64,7 +75,7 @@ import { type JevPort, loadJevConfig, unavailableJevPort } from "../classify/jev
 import { FileTickState } from "../tick/state.ts";
 import { openActionHolds } from "../tick/premise.ts";
 import { CAN_NOT, closeStalls, updateStall } from "../tick/stall.ts";
-import { type Notifier, runTick } from "../tick/tick.ts";
+import { type Notifier, runTick, snapshot } from "../tick/tick.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import { type AffectedDeps, notifyAffected, notifyOrchestrators } from "../dispatch/notify.ts";
 import { runDispatch } from "../dispatch/run.ts";
@@ -116,6 +127,8 @@ export interface CliContext {
   runAudit?(deps: AuditDeps): Promise<AuditSummary>;
   /** A fresh UUID for the Claude session id of a dispatched worker; default `crypto.randomUUID`. */
   newUuid?(): string;
+  /** Runs an E7 hook command (an argument vector, no shell); default `Deno.Command`. */
+  runHook?: RunHook;
 }
 
 export function realContext(): CliContext {
@@ -128,6 +141,7 @@ export function realContext(): CliContext {
     makeStore: (o) => new BeadsStore(o),
     makeRuntime: defaultRuntime,
     cwd: () => Deno.cwd(),
+    runHook: runHookCommand,
   };
 }
 
@@ -147,6 +161,8 @@ const USAGE = [
   "  baton done <action-id> --result filled --file <json>   (ASK: the gate template parts)",
   "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
   "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
+  "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
+  "  baton day status [--state-dir <dir>]   (the day machine: phase, mode, record)",
   "  baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>] [--beads-dir <dir>] [--state-dir <dir>]   (the line a DISPATCH action prints)",
 ].join("\n");
 
@@ -187,6 +203,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         create: { type: "boolean" },
         model: { type: "string" },
         cwd: { type: "string" },
+        record: { type: "string" },
       },
     });
   } catch (e) {
@@ -252,6 +269,13 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         cwd: values.cwd,
       }, values["claude-dir"]);
     }
+    case "day": {
+      if (rest.length !== 1) throw new UsageError("day: e1|e2|e3|e4|e5|e6|e7|e8|status");
+      if (values.record !== undefined && !/^[A-Za-z0-9-]+$/.test(values.record)) {
+        throw new UsageError("--record is a record id (letters, digits, '-')");
+      }
+      return await cmdDay(ctx, dirs, rest[0], values.record, values.session);
+    }
     case "tick":
       return await cmdTick(ctx, dirs, values["claude-dir"]);
     case "audit":
@@ -299,6 +323,15 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     throw new Error("tick: this build has no runtime adapter to notify through");
   }
   const log = logFor(ctx, dirs);
+  // The day end disables the periodic trigger (E7): while it is off, `tick` does nothing (the day
+  // start enables it again: PR B of child 7).
+  if (!(await readSwitch(dirs.stateDir, "trigger")).enabled) {
+    ctx.out(JSON.stringify({ at: ctx.clock().toISOString(), trigger: "disabled" }));
+    return 0;
+  }
+  // E3 of a day end / away is driven here, before the notifies, so a worker it stops is not woken
+  // and the orchestrator is woken for what comes after.
+  const day = await dayTick(ctx, dirs, runtime);
   const registry = new SessionRegistry(`${dirs.stateDir}/sessions.json`);
   const sessions = await registry.list();
   const configDir = claudeDir(ctx, claude);
@@ -309,6 +342,7 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     sessions: registry,
     makeStore: (session) => storeFor(ctx, dirs, session),
     readStop: () => readLifecycleStop(dirs.stateDir),
+    readRecord: () => readLifecycleRecord(dirs.stateDir),
     log,
     notifier,
     tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
@@ -327,7 +361,122 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
   if (dirs.beadsDir && runtime) {
     orchestrators = await notifyOrchestrators(affectedDeps(ctx, dirs, claude, runtime));
   }
-  ctx.out(JSON.stringify(orchestrators.length ? { ...result, orchestrators } : result));
+  ctx.out(
+    JSON.stringify({
+      ...result,
+      ...(orchestrators.length ? { orchestrators } : {}),
+      ...(day ? { day } : {}),
+    }),
+  );
+  return 0;
+}
+
+/** The pass of `tick` over the day machine: E3 when the machine is there; nothing otherwise. */
+async function dayTick(
+  ctx: CliContext,
+  dirs: Dirs,
+  runtime: RuntimeAdapter | undefined,
+): Promise<{ phase: string; lines: string[]; error?: string } | undefined> {
+  let state: DayState;
+  try {
+    state = await readDay(dirs.stateDir);
+  } catch (e) {
+    return { phase: "unreadable", lines: [], error: e instanceof Error ? e.message : String(e) };
+  }
+  const m = /^E([1-8])$/.exec(state.phase);
+  if (!m || !state.record) return undefined;
+  const step = `e${m[1]}` as DayStepName;
+  // E3 is the tick's; any other step is retried here when its last attempt failed (a REPORT was
+  // written and the orchestrator waits): "the next tick retries from it" (Appendix A).
+  if (step !== "e3" && !(state.failed && state.failed.step === step)) return undefined;
+  const out = await runStep(dayDepsFor(ctx, dirs, runtime), step, { session: "tick" }, {
+    record: state.record,
+  });
+  return {
+    phase: out.phase ?? state.phase,
+    lines: out.lines,
+    ...(out.error ? { error: out.error } : {}),
+  };
+}
+
+function dayDepsFor(ctx: CliContext, dirs: Dirs, runtime: RuntimeAdapter | undefined): DayDeps {
+  return {
+    stateDir: dirs.stateDir,
+    log: logFor(ctx, dirs),
+    clock: ctx.clock,
+    newId: ctx.newId,
+    newUuid: ctx.newUuid,
+    registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+    runtime,
+    lock: gateLockFor(ctx, dirs),
+    readUsage: () => readUsage(dirs.stateDir, ctx.clock(), ctx.readFile),
+    heldTasks: dirs.beadsDir
+      ? async (workers) => {
+        const out: { worker: string; task: string }[] = [];
+        for (const w of workers) {
+          for (const t of await storeFor(ctx, dirs, w).listSessionTasks()) {
+            if (t.state.status !== "Closed") out.push({ worker: w, task: t.id });
+          }
+        }
+        return out;
+      }
+      : undefined,
+    openGates: async () => {
+      if (!dirs.beadsDir || !gatesEverOpened(await logFor(ctx, dirs).events())) return [];
+      return (await gatePortFor(ctx, dirs, "baton").list())
+        .filter((v) => v.valid && v.state === "open").map((v) => v.id);
+    },
+    runHook: ctx.runHook,
+  };
+}
+
+const DAY_STEPS = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"];
+
+/** `baton day <step>`: one step of the day end / away machine (src/day/steps.ts). */
+async function cmdDay(
+  ctx: CliContext,
+  dirs: Dirs,
+  sub: string,
+  record: string | undefined,
+  session: string | undefined,
+): Promise<number> {
+  if (sub === "status") {
+    const d = await readDay(dirs.stateDir);
+    ctx.out(
+      JSON.stringify({
+        phase: d.phase,
+        mode: d.mode,
+        record: d.record,
+        e3_deadline: d.e3_deadline,
+        unconfirmed: d.unconfirmed,
+        handoff: d.handoff,
+        failed: d.failed,
+      }),
+    );
+    return 0;
+  }
+  if (!DAY_STEPS.includes(sub)) throw new UsageError(`day: unknown step ${sub}`);
+  const step = sub as DayStepName;
+  const log = logFor(ctx, dirs);
+  // The open RUN action this call executes, if any: it is marked started like a `baton task` RUN.
+  const printed = record ? `baton day ${step} --record ${record}` : undefined;
+  let under: ActionRecord | undefined;
+  if (printed) {
+    for (const a of (await log.actions()).values()) {
+      if (a.kind === "RUN" && !a.done_at && a.commands.includes(printed)) under = a;
+    }
+  }
+  const who: StepCaller = {
+    actionId: under?.id ?? null,
+    session: under?.session ?? session ?? "baton",
+  };
+  const out = await runStep(dayDepsFor(ctx, dirs, runtimeFor(ctx, dirs)), step, who, { record });
+  if (under && !under.started_at) await log.started(under.id);
+  for (const l of out.lines) ctx.out(l);
+  if (!out.ok) {
+    ctx.err(`baton: ${out.error ?? "the step failed"}`);
+    return 1;
+  }
   return 0;
 }
 
@@ -517,9 +666,18 @@ async function cmdNextHeld(
   // A lifecycle stop (spec §3.2 step 0) comes before any action, so it also comes before
   // re-printing an open one; the open action stays open and `done` for it still works.
   const stop = await readLifecycleStop(dirs.stateDir);
+  const stopRecord = stop ? await readLifecycleRecord(dirs.stateDir) : undefined;
   // Idempotent while an action is open: print the same action again.
   // The orchestrator's open RECEIVE survives a stop: the user's `return` must be receivable.
   let open = await log.openAction(session);
+  // The orchestrator's open day-step RUN is decided afresh like a DISPATCH: RECEIVE and the stop
+  // are not blocked behind it, it is printed again only when the decision selects the same step
+  // of the same record, and closed as superseded otherwise (never left open, never printed stale).
+  let reopen: typeof open = null;
+  if (role === "orchestrator" && isDayRun(open)) {
+    reopen = open;
+    open = null;
+  }
   if (stop && !(role === "orchestrator" && open?.kind === "RECEIVE")) open = null;
   // An open WORK is re-printed only while its premise holds: the task is still this session's
   // and in progress. If it was released, taken back, blocked or closed elsewhere, the action is
@@ -551,7 +709,6 @@ async function cmdNextHeld(
   // An open ASK or RULE_REVIEW is treated the same way: RECEIVE and the stop come first, and
   // neither action blocks them. It is re-printed when the decision selects it again and otherwise
   // left open (it comes back once what outranked it is done).
-  let reopen: typeof open = null;
   if (
     role === "orchestrator" &&
     (open?.kind === "DISPATCH" || open?.kind === "ASK" || open?.kind === "RULE_REVIEW" ||
@@ -609,24 +766,19 @@ async function cmdNextHeld(
       session,
       tasks: stop ? [] : await storeFor(ctx, dirs, session).listSessionTasks(),
       lifecycleStop: stop,
+      lifecycleRecord: stopRecord,
     };
     action = decide("worker", view);
-    input = {
-      session,
-      lifecycle_stop: view.lifecycleStop ?? null,
-      tasks: view.tasks.map((t) => ({
-        id: t.id,
-        status: t.state.status,
-        assignee: t.state.assignee,
-        open_blockers: t.openBlockers,
-      })),
-    };
+    // the same snapshot `tick` and the E2 notify record (R14); a STOP carries the record instance
+    input = snapshot(session, view);
   }
   if (reopen) {
     const same = reopen.kind === "DISPATCH"
       ? action.kind === "DISPATCH" && action.target === reopen.task &&
         action.to === reopen.detail &&
         action.commands.join("\n") === reopen.commands.join("\n")
+      : reopen.kind === "RUN"
+      ? action.kind === "RUN" && action.commands.join("\n") === reopen.commands.join("\n")
       : reopen.kind === "ASK"
       ? action.kind === "ASK" && action.target === reopen.detail
       : reopen.kind === "WORK"
@@ -640,8 +792,9 @@ async function cmdNextHeld(
       print(ctx, dirs, reopen, true, joinNotes(usageNote, ruleLines));
       return 0;
     }
-    if (reopen.kind === "DISPATCH") await log.done(reopen.id, "superseded");
-    else if (!(await log.actions()).get(reopen.id)?.done_at) {
+    if (reopen.kind === "DISPATCH" || reopen.kind === "RUN") {
+      await log.done(reopen.id, "superseded");
+    } else if (!(await log.actions()).get(reopen.id)?.done_at) {
       // (an ASK the decision just settled by a rule is already closed)
       await closeStaleGateAction(log, reopen);
     }
@@ -822,14 +975,36 @@ async function orchestratorDecisionFor(
   // outage cannot keep them from being issued. Everything after is read lazily, only when neither
   // applies: the gates (task store; a failure skips them), the rule store, the dispatch queue.
   const receiveView = { session, turns, referenced };
-  let action = decideOrchestrator({ receive: receiveView, lifecycleStop: stop });
+  let action = decideOrchestrator({ receive: receiveView });
+  // The day machine outranks the stop (a RUN of the step the machine is at): read after RECEIVE
+  // is decided and before any gate / rule / scene / task-store read. A day.json that cannot be
+  // read degrades to a WAIT with the reason (never `running`, never a failed `next`).
+  let dayState: DayState | undefined;
+  let day: DayView | undefined;
+  if (action.kind === "WAIT") {
+    try {
+      dayState = await readDay(dirs.stateDir);
+      const v = dayView(dayState);
+      if (v.kind !== "idle") day = v;
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      day = { kind: "unreadable", reason: m };
+      ctx.err(`WARNING: the day state could not be read (${m}); waiting (day_state_unreadable)`);
+      if (refresh) {
+        try {
+          await log.exec({ id: null, session, command: "day_state", ok: false, detail: m });
+        } catch { /* recording must not break `next` */ }
+      }
+    }
+    action = decideOrchestrator({ receive: receiveView, lifecycleStop: stop, day });
+  }
   let view: DispatchView | undefined;
   let openGates: string[] | null | undefined; // undefined: never read; null: the store failed
   let reviewRefs: string[] = [];
   let found: Awaited<ReturnType<typeof findAsk>>["found"];
   let ruleDown: string | undefined;
   let sceneStep: SceneStep | undefined;
-  if (action.kind === "WAIT") {
+  if (action.kind === "WAIT" && !day) {
     if (refresh && lockWith) {
       // RECEIVE and the stop are decided: from here `next` WRITES (scene routing, a judge, an ASK),
       // so it serializes with `done` and with another `next` under the gate lock, held until the
@@ -970,7 +1145,7 @@ async function orchestratorDecisionFor(
       openGate: openGates?.[0],
     });
   }
-  if (action.kind === "WAIT" && dirs.beadsDir) {
+  if (action.kind === "WAIT" && !day && dirs.beadsDir) {
     try {
       view = await loadDispatchView({
         session,
@@ -1025,6 +1200,14 @@ async function orchestratorDecisionFor(
     turn_at: turn?.at ?? null,
     human_turns: turns.filter((t) => t.session === session).length,
   };
+  // R14: the machine state (phase, mode, record) is part of the snapshot, so a step change is
+  // never an empty wake-up; a STOP carries the record instance it was issued under.
+  const dayIn = dayState ? dayInput(dayState) : day ? { phase: "unreadable" } : undefined;
+  if (dayIn !== undefined) input.day = dayIn;
+  if (action.kind === "STOP") {
+    const rec = await readLifecycleRecord(dirs.stateDir);
+    if (rec) input.record = rec;
+  }
   if (view) input.dispatch = dispatchInput(view);
   const gate = gateInput({ open: openGates, review: reviewRefs, ask: found?.facts.turn ?? null });
   if (gate !== undefined) input.gate = gate;
@@ -1106,6 +1289,7 @@ function affectedDeps(
     sessions: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
     makeStore: (s) => storeFor(ctx, dirs, s),
     readStop: () => readLifecycleStop(dirs.stateDir),
+    readRecord: () => readLifecycleRecord(dirs.stateDir),
     activityAfter: async (s, since) => {
       const rec = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list())
         .find((r) => r.id === s);
@@ -1191,6 +1375,10 @@ const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
 const isJudgeAction = (a: Pick<ActionRecord, "kind" | "detail"> | null | undefined): boolean =>
   !!a && a.kind === "WORK" && a.detail === "judge";
 const isJudgeDecision = (a: Action): boolean => a.kind === "WORK" && a.judge === true;
+/** An orchestrator's day-step RUN (`baton day <step> --record <id>`). */
+const isDayRun = (a: Pick<ActionRecord, "kind" | "commands"> | null | undefined): boolean =>
+  !!a && a.kind === "RUN" && a.commands.length > 0 &&
+  a.commands.every((c) => c.startsWith("baton day "));
 
 function detailOf(a: Action): string | undefined {
   if (a.kind === "WAIT") return a.source;
@@ -1528,6 +1716,7 @@ async function cmdDone(
         readFile: ctx.readFile ?? ((p) => Deno.readTextFile(p)),
         gates: (session) => gatePortFor(ctx, dirs, session),
         lock: gateLockFor(ctx, dirs),
+        newUuid: ctx.newUuid,
       },
       a,
       result,

@@ -14,6 +14,9 @@ import {
 } from "../src/request/receive.ts";
 import { tempDir } from "./scratch_db.ts";
 import { readLifecycleStop } from "../src/log/lifecycle.ts";
+import { SessionRegistry } from "../src/log/sessions.ts";
+import { runStep } from "../src/day/steps.ts";
+import { readDay } from "../src/day/state.ts";
 
 const turn = (id: string, at: string, session = "o1"): HumanTurn => ({ id, session, at });
 
@@ -120,26 +123,59 @@ async function setup() {
   return { dir, log, issue, deps };
 }
 
-Deno.test("away / day_end write the lifecycle record, return releases only away", async () => {
+// CHANGED in child 7 (PR A), on purpose: RECEIVE `away` / `day_end` no longer write the record, they
+// BEGIN the day machine (the E1 step writes it); `return` is refused while a shutdown is at E1-E4
+// and otherwise keeps its record effect (the return machine is PR B).
+const refused = (r: Awaited<ReturnType<typeof handleReceiveDone>>) =>
+  r.ok && r.messages[0].includes("refused");
+
+Deno.test("away / day_end begin the day machine, return releases only away", async () => {
   const { dir, issue, deps, log } = await setup();
   try {
+    const registry = new SessionRegistry(`${dir}/sessions.json`);
+    const steps = {
+      stateDir: dir,
+      log,
+      clock: () => new Date(),
+      newId: () => "x",
+      registry,
+      runtime: undefined,
+    };
+    const step = async (s: "e1" | "e2" | "e3" | "e4" | "e5" | "e6" | "e7" | "e8") =>
+      assert((await runStep(steps, s, { session: "o1" })).ok, s);
     const run = async (id: string, token: string) =>
       handleReceiveDone(deps, await issue(id), token, undefined);
     assertEquals((await run("a1", "away")).ok, true);
+    assertEquals(await readLifecycleStop(dir), undefined); // E1 has not run: nothing is written yet
+    assertEquals((await readDay(dir)).phase, "E1");
+    const early = await run("a2", "return"); // refused while the shutdown is at E1-E4
+    assert(refused(early), "return at E1");
+    for (const s of ["e1", "e2", "e3"] as const) await step(s); // no workers: E3 completes at once
     assertEquals(await readLifecycleStop(dir), "away");
-    await run("a2", "return");
+    assertEquals((await readDay(dir)).phase, "Away");
+    await run("a3", "return");
     assertEquals(await readLifecycleStop(dir), undefined);
-    await run("a3", "day_end");
+    assertEquals((await readDay(dir)).phase, "Away"); // the return machine is PR B
+    const dup = await run("a3b", "away"); // away is already active until the return machine exists
+    assert(refused(dup), "away while away");
+    await run("a4", "day_end"); // begin_day_end is legal from away
+    assertEquals((await readDay(dir)).phase, "E1");
+    await step("e1");
+    assertEquals(await readLifecycleStop(dir), "day_end"); // E1 replaced the record
+    const a5 = await run("a5", "away"); // never downgrades day_end
+    assert(refused(a5), "away while day_end");
     assertEquals(await readLifecycleStop(dir), "day_end");
-    await run("a4", "away"); // never downgrades day_end
-    assertEquals(await readLifecycleStop(dir), "day_end");
-    const r = await run("a5", "return");
+    for (const s of ["e2", "e3", "e5", "e6", "e7", "e8"] as const) await step(s);
+    assertEquals((await readDay(dir)).phase, "Off");
+    const r = await run("a6", "return");
     assert(r.ok && r.messages[0].includes("stays in force"));
     assertEquals(await readLifecycleStop(dir), "day_end");
     const classes = (await log.events()).filter((e) => e.type === "receive_class");
     assertEquals(classes.map((e) => e.type === "receive_class" && e.token), [
       "away",
       "return",
+      "return",
+      "away",
       "day_end",
       "away",
       "return",

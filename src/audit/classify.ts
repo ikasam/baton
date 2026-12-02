@@ -269,6 +269,7 @@ const BATON_SELF = new Set([
   "audit",
   "other-handled",
   "dispatch",
+  "day",
 ]);
 
 function firstNonOption(words: string[], start: number, valueOpts: Set<string>): number {

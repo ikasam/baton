@@ -1,14 +1,26 @@
-// The lifecycle stop record written by RECEIVE `away` / `day_end` and released by `return`
-// (`lifecycle.json` in the state dir, read by src/log/lifecycle.ts). Only the record: the full
-// day-start / day-end / away machines are child 7. The record holds a list of independent active
-// stop reasons: recording one never touches the others, and `return` removes only `away`.
+// The lifecycle stop record (`lifecycle.json` in the state dir, read by src/log/lifecycle.ts).
+//
+// Two writers:
+//  - `replaceMachineRecord`: the day machine's E1 (src/day/steps.ts). It REPLACES the record of the
+//    machine's kinds (`day_end`, `away`) with one record of kind `<k>` and a fresh instance id;
+//    `quota` is outside the machine and is kept as it is.
+//  - `writeLifecycleStop` / `releaseAway`: the legacy helpers (the record without an instance id).
+//    RECEIVE `away` / `day_end` no longer call them (they BEGIN the machine); `return` still calls
+//    `releaseAway` (the return machine is PR B of child 7: for now `return` keeps its record
+//    effect).
+// The record holds a list of independent active stop reasons: recording one never touches the
+// others.
 
 import type { StopReason } from "../core/actions.ts";
-import { readLifecycleStop, readLifecycleStops } from "../log/lifecycle.ts";
+import { MACHINE_KINDS, readLifecycleFile } from "../log/lifecycle.ts";
 
 export type LifecycleWrite = "away" | "day_end";
 
-async function writeStops(stateDir: string, kinds: StopReason[]): Promise<void> {
+async function writeStops(
+  stateDir: string,
+  kinds: StopReason[],
+  record?: string,
+): Promise<void> {
   const path = `${stateDir}/lifecycle.json`;
   if (kinds.length === 0) {
     try {
@@ -20,11 +32,14 @@ async function writeStops(stateDir: string, kinds: StopReason[]): Promise<void> 
   }
   await Deno.mkdir(stateDir, { recursive: true });
   const tmp = `${path}.${crypto.randomUUID()}.tmp`;
+  const keep = record !== undefined && kinds.some((k) => MACHINE_KINDS.includes(k));
   try {
     // `kind` (the top priority) keeps a single-kind reader working.
-    await Deno.writeTextFile(tmp, JSON.stringify({ kind: kinds[0], kinds }) + "\n", {
-      createNew: true,
-    });
+    await Deno.writeTextFile(
+      tmp,
+      JSON.stringify({ kind: kinds[0], kinds, ...(keep ? { record } : {}) }) + "\n",
+      { createNew: true },
+    );
     await Deno.rename(tmp, path);
   } catch (e) {
     try {
@@ -39,7 +54,22 @@ const sorted = (k: StopReason[]) =>
   [...new Set(k)].sort((a, b) => PRIORITY.indexOf(a) - PRIORITY.indexOf(b));
 
 /**
- * Add `kind` to the active stops; the others are kept. `away` while `day_end` is active is
+ * E1: write the record of kind `kind` with the instance id `record`, replacing any record of the
+ * machine's kinds (day end entered from away drops `away`); other kinds (`quota`) are kept.
+ * Idempotent: the same kind and id again writes the same file. The file is replaced atomically.
+ */
+export async function replaceMachineRecord(
+  stateDir: string,
+  kind: LifecycleWrite,
+  record: string,
+): Promise<void> {
+  const cur = await readLifecycleFile(stateDir);
+  const rest = cur.kinds.filter((k) => !MACHINE_KINDS.includes(k));
+  await writeStops(stateDir, sorted([...rest, kind]), record);
+}
+
+/**
+ * Legacy: add `kind` to the active stops; the others are kept. `away` while `day_end` is active is
  * refused (the record is untouched). Returns the highest-priority kind now in force.
  * The file is replaced atomically (temp file + rename).
  */
@@ -47,11 +77,12 @@ export async function writeLifecycleStop(
   stateDir: string,
   kind: LifecycleWrite,
 ): Promise<StopReason> {
-  const cur = await readLifecycleStops(stateDir);
+  const file = await readLifecycleFile(stateDir);
+  const cur = file.kinds;
   if (cur.includes("day_end") && kind === "away") return "day_end";
   if (cur.includes(kind)) return cur[0];
   const next = sorted([...cur, kind]);
-  await writeStops(stateDir, next);
+  await writeStops(stateDir, next, file.record);
   return next[0];
 }
 
@@ -59,10 +90,11 @@ export async function writeLifecycleStop(
 export async function releaseAway(
   stateDir: string,
 ): Promise<"released" | "none" | { kept: StopReason }> {
-  const cur = await readLifecycleStops(stateDir);
+  const file = await readLifecycleFile(stateDir);
+  const cur = file.kinds;
   if (cur.length === 0) return "none";
-  if (!cur.includes("away")) return { kept: (await readLifecycleStop(stateDir))! };
+  if (!cur.includes("away")) return { kept: cur[0] };
   const rest = cur.filter((k) => k !== "away");
-  await writeStops(stateDir, rest);
+  await writeStops(stateDir, rest, file.record);
   return rest.length ? { kept: rest[0] } : "released";
 }

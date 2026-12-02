@@ -59,6 +59,11 @@ Deno.test("away active: next still issues RECEIVE for the return turn, which rel
     const a = await h.next();
     assert(a.head.startsWith("ACTION RECEIVE t1"), a.head);
     await h.done(a.id, "away");
+    // CHANGED in child 7 (PR A): `away` BEGINS the machine; E1 writes the record. Until the steps
+    // ran there is no stop, and the orchestrator's next is the E1 step (not the stop).
+    assertEquals(await readLifecycleStop(h.stateDir), undefined);
+    assert((await h.next()).head.startsWith("ACTION RUN day:e1"));
+    for (const s of ["e1", "e2", "e3"]) assertEquals(await h.cli("day", s), 0, h.err.join());
     assertEquals(await readLifecycleStop(h.stateDir), "away");
     // no unreferenced turn: the stop
     assert((await h.next()).head.startsWith("ACTION STOP away"));
@@ -79,6 +84,9 @@ Deno.test("a burst of turns under a stop: one RECEIVE per turn on successive nex
   try {
     await h.turn("t0", 0);
     await h.done((await h.next()).id, "day_end");
+    // CHANGED in child 7 (PR A): E1 writes the record (a begin only moved the machine to E1)
+    assertEquals(await h.cli("day", "e1"), 0, h.err.join());
+    assertEquals(await readLifecycleStop(h.stateDir), "day_end");
     for (const [k, m] of [["b1", 1], ["b2", 2], ["b3", 3]] as const) await h.turn(k, m);
     const seen: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -90,6 +98,11 @@ Deno.test("a burst of turns under a stop: one RECEIVE per turn on successive nex
     }
     assertEquals(seen, ["RECEIVE b1", "RECEIVE b2", "RECEIVE b3"]);
     assertEquals(await readLifecycleStop(h.stateDir), "day_end"); // return never came
+    // the rest of the day end runs (the orchestrator gets E2-E8 under its own record), then the stop
+    assert((await h.next()).head.startsWith("ACTION RUN day:e2"));
+    for (const s of ["e2", "e3", "e5", "e6", "e7", "e8"]) {
+      assertEquals(await h.cli("day", s), 0, `${s}: ${h.err.join()}`);
+    }
     assert((await h.next()).head.startsWith("ACTION STOP day_end"));
   } finally {
     await Deno.remove(h.stateDir, { recursive: true });

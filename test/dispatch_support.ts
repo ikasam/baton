@@ -57,7 +57,10 @@ export class FakeRuntime implements RuntimeAdapter {
   state(handle: string): Promise<RuntimeState> {
     return Promise.resolve(this.states.get(handle) ?? "absent");
   }
+  /** What `notify` answers (a test sets `busy_timeout` to make every notify fail). */
+  notifyResult: SendResult = "delivered";
   notify(handle: string): Promise<SendResult> {
+    if (this.notifyResult !== "delivered") return Promise.resolve(this.notifyResult);
     if (this.states.get(handle) !== "idle") return Promise.resolve("busy_timeout");
     this.notifies.push(handle);
     return Promise.resolve("delivered");
@@ -68,8 +71,18 @@ export class FakeRuntime implements RuntimeAdapter {
   resume(): Promise<SessionRecord> {
     throw new Error("not used");
   }
-  stop(): Promise<void> {
-    throw new Error("not used");
+  /** Handles whose adapter stop throws (the session is still there). */
+  stopFails = new Set<string>();
+  /** Every adapter stop that succeeded, in order. */
+  stops: string[] = [];
+  /** Every adapter stop that was attempted (failures included). */
+  stopCalls: string[] = [];
+  stop(handle: string): Promise<void> {
+    this.stopCalls.push(handle);
+    if (this.stopFails.has(handle)) return Promise.reject(new Error("herdr stop failed"));
+    this.states.set(handle, "absent");
+    this.stops.push(handle);
+    return Promise.resolve();
   }
 }
 
