@@ -353,6 +353,34 @@ value, loader environment variables, startup files, preprocessors) are known
 gaps, tracked outside the audit's guarantees. The independent evaluator is the
 last check.
 
+**Implementation notes (gates, child 6).** Settled by the implementation where
+the text above left it open:
+
+- A gate is a beads task labeled `gate`, held by the user with `needs-reply`
+  while open; its metadata holds the template, the precedent key, the options
+  and `gate_created_by: ASK:<action id>` (one gate per ASK action). A gate
+  baton did not create reads as invalid and is never written.
+- The answer token is passed on the RECEIVE result line:
+  `baton done <id> --result answer:<gate> --answer <token>`. A token outside
+  the gate's options leaves the gate and the RECEIVE open (an approval gate gets
+  the accepted tokens as a comment, once).
+- Orchestrator order: RECEIVE > stop > RULE_REVIEW > ASK > DISPATCH > WAIT.
+- A review is pending from a gate answer reference or a `gate_closed` event
+  (also for a gate closed outside baton, noticed at the next `next`) until a
+  RULE_REVIEW naming it (`gate:<id>`) is done with `rule` or `no_rule`;
+  `src/core/review.ts` is the only definition, used by `decide()` and the
+  report.
+- R4 reads the `precedent` event that names the ASK (else the latest one for the
+  key before the gate opened); a gate opened while an active rule for its key
+  existed counts as a re-confirmation. R5 treats a review that is issued but not
+  done, or a decision with no later action, as `unknown`, and a decision skipped
+  by a later action as `fail`.
+- R10(b) reads the scene key of a `WORK judge` from its issued event
+  (`refs: ["key:<sha256>"]` or `input.key`) and the rule store as of its issue
+  time, without the rule written by its own RULE_REVIEW.
+- Not yet built: the Jev port, `WORK judge` and the LLM step (ladder steps 2
+  and 3).
+
 ## 4. Verification policy
 
 Following sk-9rop: formal models check designs before code and check the code

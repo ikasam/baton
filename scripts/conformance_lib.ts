@@ -20,6 +20,16 @@ export const REQUEST_SPEC: ConformanceSpec = {
   depth: 12,
 };
 
+/**
+ * The routing model's fixture. Depth 3 (about 62k vectors, both applied and refused): depth 4 is
+ * 153k vectors / 67 MB of JSON; depth 2 never reaches the check, gate or review steps.
+ */
+export const ROUTING_SPEC: ConformanceSpec = {
+  model: "spec/routing.fsl",
+  fixture: "spec/results/routing-conformance-d3.json.gz",
+  depth: 3,
+};
+
 export const MODEL_PATH = TASK_SPEC.model;
 export const FIXTURE_PATH = TASK_SPEC.fixture;
 export const FIXTURE_DEPTH = TASK_SPEC.depth;

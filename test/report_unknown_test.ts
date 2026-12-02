@@ -11,6 +11,7 @@ import { assertEquals } from "./deps.ts";
 import type { AuditRecord } from "../src/audit/audit.ts";
 import type { IssuedEvent, LogEvent } from "../src/log/actions.ts";
 import type { RequestView } from "../src/request/store.ts";
+import type { Rule } from "../src/rules/store.ts";
 import { computeReport, type ReportInput } from "../src/report/report.ts";
 
 const at = (min: number) => new Date(Date.UTC(2030, 0, 1, 0, min)).toISOString();
@@ -38,6 +39,25 @@ const issued = (id: string, over: Partial<IssuedEvent>): LogEvent => ({
   issued_at: at(2),
   ...over,
 } as IssuedEvent);
+
+const KEY = "k".repeat(64);
+const KEY2 = "j".repeat(64);
+
+const ruleOf = (over: Partial<Rule> = {}): Rule => ({
+  id: "rule:rr1",
+  key: KEY,
+  key_text: "kt",
+  kind: "k",
+  condition: "c",
+  scope: "s",
+  exceptions: "e",
+  outcome: "o",
+  source: "gate",
+  status: "active",
+  created_by: "rr1",
+  created_at: at(11),
+  ...over,
+});
 
 function baseline(): ReportInput {
   const events: LogEvent[] = [
@@ -85,6 +105,46 @@ function baseline(): ReportInput {
       started_at: at(15),
       resolved: "started",
     },
+    // a gate flow: lookup miss -> ASK -> gate opened -> answer -> RULE_REVIEW done (rule)
+    {
+      type: "precedent",
+      session: "o1",
+      action: "ask1",
+      key: KEY,
+      kind: "k",
+      hit: false,
+      at: at(6),
+    },
+    issued("ask1", {
+      kind: "ASK",
+      detail: "t2",
+      input: { ask: { key: KEY } },
+      issued_at: at(7),
+    }),
+    { type: "exec", id: "ask1", session: "o1", command: "gate open g1", ok: true, at: at(8) },
+    {
+      type: "receive_ref",
+      action: "rcv2",
+      session: "o1",
+      turn: "t3",
+      ref_kind: "answer",
+      target: "g1",
+      at: at(9),
+    },
+    {
+      type: "gate_closed",
+      gate: "g1",
+      session: "o1",
+      token: "A",
+      actor: "user",
+      at: at(9),
+      source: "baton",
+    },
+    issued("rr1", { kind: "RULE_REVIEW", detail: "gate:g1", task: "g1", issued_at: at(10) }),
+    { type: "done", id: "rr1", done_at: at(11), result: "rule" },
+    // a fallback judgment on a scene with no rule, followed by its RULE_REVIEW (R10 b)
+    issued("j1", { kind: "WORK", detail: "judge", refs: [`key:${KEY2}`], issued_at: at(40) }),
+    issued("rj1", { kind: "RULE_REVIEW", detail: "judge:j1", issued_at: at(41) }),
   ];
   const audit: AuditRecord[] = [
     {
@@ -126,6 +186,7 @@ function baseline(): ReportInput {
     policy: { orchestrator_midday_rollover: "prohibited" },
     events,
     audit,
+    rules: [ruleOf()],
     requests: [request],
     telemetry: {
       observed: true,
@@ -155,8 +216,8 @@ const expectedBaseline: Record<string, unknown> = {
   R1: 1,
   R2: 1,
   R3: "pass",
-  R4: "unknown",
-  R5: "unknown",
+  R4: "pass",
+  R5: "pass",
   R6: "pass",
   R7: "pass",
   R8: "pass",
@@ -296,7 +357,9 @@ const removals: Removal[] = [
   // ---- other L1 events
   {
     name: "the orchestrator's action after the notify and the turn",
-    apply: (i) => dropEvent(i, (e) => e.type === "issued" && e.id === "i1"),
+    // every action o1 was issued (the gate flow's ASK and RULE_REVIEW come later than the notify)
+    apply: (i) =>
+      dropEvent(i, (e) => e.type === "issued" && ["i1", "ask1", "rr1", "j1", "rj1"].includes(e.id)),
     affects: ["R14", "R15"],
   },
   {
@@ -322,6 +385,54 @@ const removals: Removal[] = [
   },
   { name: "the dispatch delays", apply: (i) => i.delays = undefined, affects: ["R13"] },
   { name: "the policy file", apply: (i) => i.policy = undefined, affects: ["R12"] },
+  // ---- gates, rules, reviews (R4, R5)
+  {
+    name: "the rules file (unread or malformed)",
+    apply: (i) => i.rules = undefined,
+    affects: ["R4", "R10"],
+  },
+  {
+    name: "the scene key on the issued WORK judge event",
+    apply: (i) => {
+      const e = i.events.find((x) => x.type === "issued" && x.id === "j1") as IssuedEvent;
+      e.refs = [];
+    },
+    affects: ["R10"],
+  },
+  {
+    name: "the precedent lookup event",
+    apply: (i) => dropEvent(i, (e) => e.type === "precedent"),
+    affects: ["R4"],
+  },
+  {
+    name: "the issued ASK action (its key)",
+    apply: (i) => dropEvent(i, (e) => e.type === "issued" && e.id === "ask1"),
+    affects: ["R4"],
+  },
+  {
+    name: "the precedent key recorded on the ASK",
+    apply: (i) => {
+      const e = i.events.find((x) => x.type === "issued" && x.id === "ask1") as IssuedEvent;
+      e.input = {};
+    },
+    affects: ["R4"],
+  },
+  {
+    name: "the RULE_REVIEW done event",
+    apply: (i) => dropEvent(i, (e) => e.type === "done" && e.id === "rr1"),
+    affects: ["R5"],
+  },
+  {
+    name: "the RULE_REVIEW issued event and its done",
+    // (the later judgment actions go too: with them present, a skipped review is a fail)
+    apply: (i) => dropEvent(i, (e) => "id" in e && ["rr1", "j1", "rj1"].includes(e.id ?? "")),
+    affects: ["R5"],
+  },
+  {
+    name: "the gate_closed and the answer reference (no decision observed)",
+    apply: (i) => dropEvent(i, (e) => e.type === "gate_closed" || e.type === "receive_ref"),
+    affects: ["R5"],
+  },
   // ---- supplied values
   { name: "supplied incidents", apply: (i) => delete sup(i).incidents, affects: ["R9"] },
   { name: "supplied crons", apply: (i) => delete sup(i).crons, affects: ["R16"] },
@@ -374,8 +485,6 @@ Deno.test("unknown propagation: removing one input never leaves a pass or a comp
 Deno.test("unknown propagation: the table covers R1..R16 and no removal is a no-op", () => {
   const covered = new Set(removals.flatMap((r) => r.affects));
   for (const id of ROWS) {
-    // R4/R5 are unknown by construction; the others must be reachable by a removal
-    if (id === "R4" || id === "R5") continue;
     if (!covered.has(id)) throw new Error(`no removal exercises ${id}`);
   }
   assertEquals(computeReport(baseline()).map((r) => r.id), ROWS);
@@ -410,6 +519,21 @@ Deno.test("R10: a positively observed off-table command fails whatever the cover
   const full = baseline();
   full.audit.push(off);
   assertEquals(values(full).R10, "fail");
+});
+
+Deno.test("R10(b): a judgment on a scene that already had a rule fails; its own review's rule does not", () => {
+  const had = baseline();
+  had.rules = [
+    ...had.rules!,
+    ruleOf({ id: "rule:old", key: KEY2, created_by: "old", created_at: at(20) }),
+  ];
+  assertEquals(values(had).R10, "fail");
+  const own = baseline();
+  own.rules = [
+    ...own.rules!,
+    ruleOf({ id: "rule:rj1", key: KEY2, created_by: "rj1", created_at: at(42) }),
+  ];
+  assertEquals(values(own).R10, "pass");
 });
 
 Deno.test("R2: an accepted request without a valid acceptance timestamp is not a late acceptance", () => {

@@ -1,6 +1,7 @@
 import { assertEquals } from "./deps.ts";
 import { acceptsResult } from "../src/core/actions.ts";
-import { decide, type TaskView, type WorkerView } from "../src/core/decide.ts";
+import { decide, decideOrchestrator, type TaskView, type WorkerView } from "../src/core/decide.ts";
+import { gateInput } from "../src/dispatch/view.ts";
 import { INIT, type Status, type TaskState } from "../src/core/task.ts";
 
 function task(
@@ -128,4 +129,43 @@ Deno.test("acceptsResult matches the blocked:<task> pattern only with a task", (
   assertEquals(acceptsResult(work, "blocked:"), false);
   assertEquals(acceptsResult(work, "blocked:<task>"), true); // the literal placeholder passes the prefix check; the CLI then rejects the unknown task
   assertEquals(acceptsResult(work, "finished"), false);
+});
+
+Deno.test("orchestrator order: RECEIVE > stop > RULE_REVIEW > ASK > DISPATCH > WAIT (gate named)", () => {
+  const receive = { session: "o1", turns: [], referenced: new Set<string>() };
+  const turn = { id: "t1", session: "o1", at: "2026-01-01T00:00:00Z" };
+  const all = {
+    receive,
+    review: { gate: "g-1" },
+    ask: { turn: "t0" },
+    openGate: "g-2",
+  };
+  const kind = (v: Parameters<typeof decideOrchestrator>[0]) => decideOrchestrator(v).kind;
+  assertEquals(
+    kind({ ...all, receive: { ...receive, turns: [turn] }, lifecycleStop: "away" }),
+    "RECEIVE",
+  );
+  assertEquals(kind({ ...all, lifecycleStop: "away" }), "STOP");
+  const rr = decideOrchestrator(all);
+  assertEquals(rr.kind === "RULE_REVIEW" && rr.target, "g-1");
+  assertEquals(rr.accepts, ["rule", "no_rule"]);
+  const ask = decideOrchestrator({ receive, ask: all.ask, openGate: "g-2" });
+  assertEquals(ask.kind === "ASK" && ask.target, "t0");
+  assertEquals(ask.accepts, ["filled"]);
+  const w = decideOrchestrator({ receive, openGate: "g-2" });
+  assertEquals(w.kind === "WAIT" && w.source, "gate:g-2");
+  assertEquals(decideOrchestrator({ receive }).kind === "WAIT", true);
+});
+
+Deno.test("gateInput: absent without gate state; changes when a gate opens or closes or a review is due", () => {
+  assertEquals(gateInput({ review: [], ask: null }), undefined);
+  assertEquals(gateInput({ open: [], review: [], ask: null }), undefined);
+  const open = JSON.stringify(gateInput({ open: ["g-1"], review: [], ask: null }));
+  const closed = JSON.stringify(gateInput({ open: [], review: ["gate:g-1"], ask: null }));
+  const down = JSON.stringify(gateInput({ open: null, review: [], ask: null }));
+  assertEquals(new Set([open, closed, down]).size, 3);
+  assertEquals(
+    JSON.stringify(gateInput({ open: ["b", "a"], review: [], ask: null })),
+    JSON.stringify(gateInput({ open: ["a", "b"], review: [], ask: null })),
+  );
 });

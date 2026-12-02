@@ -5,6 +5,7 @@
 // need no wall-clock timing.
 
 import type { ActionKind } from "../core/actions.ts";
+import type { GateClosedEvent } from "../core/review.ts";
 import { writeAll } from "./write_all.ts";
 
 export type Clock = () => Date;
@@ -127,7 +128,24 @@ export interface ReceiveOtherEvent {
   at: string;
 }
 
+/**
+ * One decision rule store lookup (spec §3.1, §3.5 step 1; R4 reads these). Written for every
+ * lookup that gates a decision, hit or miss. `kind` is the decision kind name; `rule` is the id
+ * of the active rule when `hit`.
+ */
+export interface PrecedentEvent {
+  type: "precedent";
+  session: string;
+  action: string | null;
+  key: string;
+  kind: string;
+  hit: boolean;
+  rule?: string;
+  at: string;
+}
+
 export type LogEvent =
+  | GateClosedEvent
   | IssuedEvent
   | StartedEvent
   | DoneEvent
@@ -136,7 +154,8 @@ export type LogEvent =
   | StallEvent
   | ReceiveClassEvent
   | ReceiveRefEvent
-  | ReceiveOtherEvent;
+  | ReceiveOtherEvent
+  | PrecedentEvent;
 
 /** An action as folded from its events. */
 export interface ActionRecord extends Omit<IssuedEvent, "type"> {
@@ -228,6 +247,15 @@ export class ActionLog {
 
   async receiveOther(e: Omit<ReceiveOtherEvent, "type" | "at">): Promise<void> {
     await this.#append({ type: "receive_other", ...e, at: this.now() });
+  }
+
+  async precedent(e: Omit<PrecedentEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "precedent", ...e, at: this.now() });
+  }
+
+  /** A gate closed (by baton's answer or outside baton); R5 reads these. */
+  async gateClosed(e: Omit<GateClosedEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "gate_closed", ...e, at: this.now() });
   }
 
   async events(): Promise<LogEvent[]> {

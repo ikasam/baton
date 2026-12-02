@@ -149,22 +149,32 @@ Deno.test("away / day_end write the lifecycle record, return releases only away"
   }
 });
 
-Deno.test("answer and comment only record the reference; other is never dropped", async () => {
+Deno.test("answer needs --answer and a gate store; comment only records the reference; other is never dropped", async () => {
   const { dir, issue, deps, log } = await setup();
   try {
-    assert((await handleReceiveDone(deps, await issue("b1"), "answer:g1", undefined)).ok);
+    // answer:<gate> without --answer, or without a gate store, is refused and records nothing
+    assertEquals(
+      (await handleReceiveDone(deps, await issue("b0"), "answer:g1", undefined)).ok,
+      false,
+    );
+    assertEquals(
+      (await handleReceiveDone(deps, await issue("b0"), "answer:g1", undefined, { answer: "A" }))
+        .ok,
+      false,
+    );
+    assertEquals((await log.events()).filter((e) => e.type === "receive_ref").length, 0);
     assert((await handleReceiveDone(deps, await issue("b2"), "comment:t-7", undefined)).ok);
     const other = await handleReceiveDone(deps, await issue("b3"), "other", undefined);
-    assert(other.ok && (other.warn?.[0] ?? "").includes("ASK is not implemented"));
+    assert(other.ok && other.messages.some((m) => m.includes("ASK")));
     const ev = await log.events();
     assertEquals(
       ev.filter((e) => e.type === "receive_ref").map((e) =>
         e.type === "receive_ref" && [e.ref_kind, e.target, e.turn]
       ),
-      [["answer", "g1", "t1"], ["comment", "t-7", "t1"]],
+      [["comment", "t-7", "t1"]],
     );
     assertEquals(ev.filter((e) => e.type === "receive_other").length, 1);
-    assertEquals(ev.filter((e) => e.type === "receive_class").length, 3);
+    assertEquals(ev.filter((e) => e.type === "receive_class").length, 2);
     assertEquals(await readLifecycleStop(dir), undefined); // nothing else happened
     // --file belongs to new_request only; new_request without a file is refused, not dropped
     assertEquals((await handleReceiveDone(deps, await issue("b4"), "other", "x.json")).ok, false);

@@ -1,10 +1,12 @@
-// `other` turns (spec §3.3): a human turn no known token fits needs an ASK. The gate template is
-// child 6; until then the turn is re-offered as a pending ASK marker in every orchestrator `next`
-// until it is resolved, so it is never silently dropped.
+// `other` turns (spec §3.3): a human turn no known token fits needs an ASK. `next --as
+// orchestrator` looks the turn up in the rule store: a hit records it as handled (no gate), a miss
+// issues an ASK (src/request/gate_flow.ts). A turn is never silently dropped: it stays pending
+// until resolved.
 //
 // Resolved when a later reference exists (a `receive_ref` answer/comment for the same turn, or a
 // non-`other` `receive_class` of it) or an explicit handled record: an `exec` event whose command
-// is `receive_other_handled <turn>` (written by `baton other-handled`).
+// is `receive_other_handled <turn>` (written by a precedent hit, by the ASK `done`, or by
+// `baton other-handled`).
 
 import type { LogEvent } from "../log/actions.ts";
 
@@ -33,4 +35,43 @@ export function pendingOther(events: LogEvent[]): PendingOther[] {
     }
   }
   return [...open.values()];
+}
+
+/** Written once the settlement of a turn by a rule was printed: the dedupe of the line. */
+export const RULE_SETTLED_SHOWN = "rule_settled_shown";
+
+export interface RuleSettled {
+  turn: string;
+  rule: string;
+  outcome: string;
+}
+
+/**
+ * The turns a precedent HIT settled (the handled exec carries `{rule, outcome}` in its detail)
+ * whose settlement was not printed yet. The orchestrator's `next` prints one line for each and
+ * then records `rule_settled_shown <turn>`; a turn is never dropped without the user seeing it.
+ */
+export function unshownRuleSettled(events: LogEvent[], session: string): RuleSettled[] {
+  const shown = new Set<string>();
+  for (const e of events) {
+    if (e.type === "exec" && e.ok && e.command.startsWith(`${RULE_SETTLED_SHOWN} `)) {
+      shown.add(e.command.slice(RULE_SETTLED_SHOWN.length + 1).trim());
+    }
+  }
+  const out: RuleSettled[] = [];
+  for (const e of events) {
+    if (
+      e.type !== "exec" || !e.ok || e.session !== session || e.id !== null ||
+      !e.command.startsWith(`${OTHER_HANDLED} `) || !e.detail
+    ) continue;
+    const turn = e.command.slice(OTHER_HANDLED.length + 1).trim();
+    if (shown.has(turn)) continue;
+    try {
+      const d = JSON.parse(e.detail) as { rule?: unknown; outcome?: unknown };
+      if (typeof d.rule === "string" && typeof d.outcome === "string") {
+        out.push({ turn, rule: d.rule, outcome: d.outcome });
+      }
+    } catch { /* a gate:<id> detail: not a rule settlement */ }
+  }
+  return out;
 }

@@ -78,12 +78,52 @@ the worker order is unchanged). The agent classifies the turn and reports
 creates the request (inline, no file; `--file <json>` still works); `away` / `day_end` write the
 lifecycle record (which holds several independent stop reasons: `away` is added beside `quota`, and
 refused while `day_end` is active) and `return` removes only `away`; `answer:<gate>` /
-`comment:<task>` only record a reference; `other` is recorded (`receive_other`) and listed as a
-`PENDING ASK` line in every orchestrator `next` until a later reference or
-`baton other-handled
-<turn> --session <name>` resolves it (the gate template and the rule store /
-Jev steps arrive with child 6). `due` must be RFC 3339 with an explicit zone. Every token is
-recorded in L1 (`receive_class`).
+`comment:<task>` only record a reference (`answer:<gate>` also closes the gate, see below); `other`
+is recorded (`receive_other`) and settled by the next orchestrator `next` through the precedent
+lookup, or an `ASK` (next section); `baton other-handled <turn> --session <name>` still resolves a
+pending `other` turn by hand. `due` must be RFC 3339 with an explicit zone. Every token is recorded
+in L1 (`receive_class`).
+
+## Gates, ASK and RULE_REVIEW
+
+A decision the code cannot settle goes down the ladder of spec 3.5. This build has the first and the
+last step: the rule store, then a human gate. The orchestrator order is **RECEIVE > stop >
+RULE_REVIEW > ASK > DISPATCH > WAIT**.
+
+- **Precedent lookup.** For a pending `other` turn `next` looks the scene up in the rule store
+  (`<state dir>/rules.json`; key = sha256 of the decision kind and scene, exact match only) and
+  always logs a `precedent` event, hit or miss. A hit settles the turn (`receive_other_handled` exec
+  with the rule id) and opens no gate. A miss issues `ASK`. A rule store that cannot be read gives
+  `WAIT rule_store_unavailable`, never a miss.
+- **ASK.** The agent writes `{decide, why, effects[2], recommend}` and reports
+  `baton done <id> --result filled --file <gate.json>`. baton validates it against the gate
+  template, then creates the gate: a beads task labeled `gate`, held by the user with `needs-reply`,
+  with metadata `gate_template`, `gate_key`, `gate_options` (`A`, `B`), `gate_created_by`
+  (`ASK:<action id>`), `gate_state`. One gate per ASK action id; a retry never creates a second.
+  While a gate is open the orchestrator gets `WAIT gate:<id>`.
+- **The answer.** The user answers in chat with a fixed token; the agent classifies the turn
+  `baton done <id> --result answer:<gate> --answer <token>`. baton closes the gate with the token
+  (`gate_closed` event, source `baton`) and records the reference. A token outside the gate's
+  options leaves the gate open and the RECEIVE open: on an approval gate baton posts the accepted
+  tokens on the gate once; on any other gate the reply is classified `comment:<gate>`.
+- **RULE_REVIEW.** After every answer (and every gate closed outside baton) the next action is
+  `RULE_REVIEW gate:<id>`; no new ASK starts while one is pending, RECEIVE and a lifecycle stop
+  still issue. `baton done <id> --result rule --file <review.json>`
+  (`{condition, scope, exceptions,
+  outcome, reason}`) posts the review as one comment on the gate
+  and writes the rule (`source: gate`; an active rule for the key is superseded explicitly);
+  `--result no_rule
+  [--file {reason}]` posts the review and writes no rule. Only a RULE_REVIEW
+  result writes `rules.json` (atomic replace, under a lock; a malformed file is an error, never an
+  empty store). The pending-review definition lives in `src/core/review.ts` and is the one the
+  report uses.
+- **Limit.** A gate closed outside baton (`bd close`) is noticed at the next `next` (or `tick`
+  pass), which records `gate_closed` with source `external` and token `unknown`; nothing wakes an
+  idle orchestrator for it.
+- **Not in this build** (PR B): the Jev classifier port, `WORK judge` (the LLM step of the ladder),
+  and a RULE_REVIEW for a judgment. R10(b) is wired for them (the scene key is read from the issued
+  `WORK judge` event, `refs: ["key:<sha256>"]` or `input.key`; the rule store is read as of its
+  issue time) and tested with synthetic events.
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]
 [--l3-events <json>]`
@@ -96,19 +136,25 @@ tasks that were not read, a store that disagrees with the L1 `RECEIVE new_reques
 partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json` says
 `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
 file a local OpenTelemetry collector wrote (L7; example configuration in
-`src/telemetry/otelcol.example.yaml`; no collector is started by baton).
+`src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`
+and `exec gate open` events: a gate opened while its lookup had a hit, or while an active rule for
+its key already existed, fails; a gate with no logged lookup, or an unreadable rule store, is
+`unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done with
+`rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report takes
+the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4 with a
+gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
 
 ## Dispatch, notify and throttle
 
-The orchestrator order is RECEIVE, then a lifecycle stop, then `DISPATCH`, then `WAIT`.
-`src/dispatch/decide.ts` (pure) issues at most one `DISPATCH` per `next`: the oldest eligible task
-by id. Eligible means an unassigned open task that is not a gate, a request, labeled `needs-reply`,
-blocked, or a child of an EPIC a worker holds or that its owner parked (assignee cleared, `wake_to`
-set). The target is an idle worker with no active task, else a new `w-<n>` session (up to 2 live
-workers by default) with a model from a label table (`model:opus` and so on, default `sonnet`).
-Context size is never an input. Optional overrides are read from `dispatch-policy.json` in the state
-dir (`maxWorkers`, `epicLimit`, `defaultModel`, `modelByLabel`, `cwd`, `epicWindowHours`,
-`fiveHourLimit`).
+The orchestrator order is RECEIVE, then a lifecycle stop, then `RULE_REVIEW`, then `ASK`, then
+`DISPATCH`, then `WAIT`. `src/dispatch/decide.ts` (pure) issues at most one `DISPATCH` per `next`:
+the oldest eligible task by id. Eligible means an unassigned open task that is not a gate, a
+request, labeled `needs-reply`, blocked, or a child of an EPIC a worker holds or that its owner
+parked (assignee cleared, `wake_to` set). The target is an idle worker with no active task, else a
+new `w-<n>` session (up to 2 live workers by default) with a model from a label table (`model:opus`
+and so on, default `sonnet`). Context size is never an input. Optional overrides are read from
+`dispatch-policy.json` in the state dir (`maxWorkers`, `epicLimit`, `defaultModel`, `modelByLabel`,
+`cwd`, `epicWindowHours`, `fiveHourLimit`).
 
 The printed line is `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`. It
 checks that the task is still in the queue (otherwise exit 1, nothing written), then creates the

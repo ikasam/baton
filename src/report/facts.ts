@@ -9,9 +9,64 @@
 // for its `needs`.
 
 import type { AuditRecord } from "../audit/audit.ts";
-import type { LogEvent } from "../log/actions.ts";
+import type { IssuedEvent, LogEvent } from "../log/actions.ts";
 import type { RequestView } from "../request/store.ts";
 import { isRfc3339 } from "../request/fields.ts";
+import type { Rule } from "../rules/store.ts";
+
+// ---- the rule store as a report input ---------------------------------------------------------
+
+/**
+ * The rules active at `iso` (the same semantics as `RuleStore.rulesAsOf`, over an already read
+ * list: the report is pure). Whatever `excludingAction` wrote is left out, and a rule it retired
+ * still counts as active. undefined when the time is not a time.
+ */
+export function rulesAsOf(
+  rules: readonly Rule[],
+  iso: string,
+  excludingAction?: string,
+): Rule[] | undefined {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return undefined;
+  return rules.filter((r) => {
+    if (excludingAction !== undefined && r.created_by === excludingAction) return false;
+    if (Date.parse(r.created_at) > t) return false;
+    if (r.superseded_at === undefined) return true;
+    if (excludingAction !== undefined && r.superseded_by === excludingAction) return true;
+    return Date.parse(r.superseded_at) > t;
+  });
+}
+
+/**
+ * The precedent key (sha256 hex) of the scene a `WORK judge` action was issued for. The issuer
+ * records it as `refs: ["key:<sha256>"]` or as `input.key`; absent = unknown.
+ */
+export function judgeKey(e: IssuedEvent): string | undefined {
+  const fromRef = (e.refs ?? []).find((r) => r.startsWith("key:"))?.slice(4);
+  const fromInput = (e.input as { key?: unknown } | null)?.key;
+  const key = fromRef ?? (typeof fromInput === "string" ? fromInput : undefined);
+  return key ? key : undefined;
+}
+
+/**
+ * R10(b) `hasRule`: did the judgment's scene already have an active rule when it was issued, the
+ * rule written by the judgment's own RULE_REVIEW (detail `judge:<id>`) left out. undefined (not
+ * known) when the rule store was not readable or the issued event carries no scene key.
+ */
+export function judgmentHasRule(
+  events: readonly LogEvent[],
+  rules: readonly Rule[] | undefined,
+): (j: IssuedEvent) => boolean | undefined {
+  return (j) => {
+    const key = judgeKey(j);
+    if (rules === undefined || key === undefined) return undefined;
+    const own = events.find((e): e is IssuedEvent =>
+      e.type === "issued" && e.kind === "RULE_REVIEW" && e.detail === `judge:${j.id}`
+    );
+    const asOf = rulesAsOf(rules, j.issued_at, own?.id);
+    return asOf === undefined ? undefined : asOf.some((r) => r.key === key);
+  };
+}
 
 export interface Coverage {
   auditRuns: number;

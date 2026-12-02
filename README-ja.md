@@ -83,10 +83,52 @@ user
 中は拒否する）。`return` は `away` だけを外す。`away` / `day_end` の停止中でも、orchestrator
 では停止より先に `RECEIVE` を出す（利用者の `return` を受け取れるようにするため。worker
 の順序は変えない）。ターンごとに 1 回ずつ出る。`answer:<gate>` / `comment:<task>`
-は参照を記録するだけ。`other` は記録（`receive_other`）し、後続の参照か
-`baton other-handled <turn> --session <name>` で解決されるまで、orchestrator の `next` ごとに
-`PENDING ASK` 行として出す（gate テンプレートと、判断の梯子のルールストア・Jev の段は子タスク 6
-で入る）。`due` はタイムゾーン明示の RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
+は参照を記録するだけ（`answer:<gate>` は gate も閉じる。次の節）。`other`
+は記録（`receive_other`）し、次の orchestrator の `next` が前例の検索か
+`ASK`（次の節）で片付ける。`baton other-handled <turn> --session <name>` で保留中の `other`
+のターンを手で解決することもできる。`due` はタイムゾーン明示の RFC 3339 のみ。どのトークンも
+L1（`receive_class`）に残る。
+
+## gate、ASK、RULE_REVIEW
+
+コードが決められない判断は spec 3.5
+の梯子を下りる。このビルドにあるのは最初の段（ルールストア）と最後の段（人の gate）。orchestrator
+の順序は **RECEIVE > 停止 > RULE_REVIEW > ASK > DISPATCH > WAIT**。
+
+- **前例の検索。** 保留中の `other` のターンについて、`next`
+  はシーンをルールストア（`<state dir>/rules.json`。キー = 判断の種類とシーンの
+  sha256、完全一致のみ）で引き、当たりでも外れでも必ず `precedent`
+  イベントを残す。当たりならターンは片付き（ルール id 付きの `receive_other_handled` exec）、gate
+  は作らない。外れなら `ASK` を出す。ルールストアが読めないときは `WAIT rule_store_unavailable`
+  で、外れとは扱わない。
+- **ASK。** agent が `{decide, why, effects[2], recommend}` を書き、
+  `baton done <id> --result filled --file <gate.json>` で報告する。baton は gate
+  テンプレートで検証してから gate を作る。gate は、ラベル `gate` を持ち `needs-reply`
+  で利用者が保持する beads タスクで、メタデータは
+  `gate_template`、`gate_key`、`gate_options`（`A`、`B`）、`gate_created_by`（`ASK:<action id>`）、`gate_state`。ASK
+  の action id ごとに gate は 1 つで、再試行しても 2 つ目は作らない。gate が open の間、orchestrator
+  には `WAIT gate:<id>` が返る。
+- **回答。** 利用者は固定のトークンでチャットに答え、agent がそのターンを
+  `baton done <id> --result answer:<gate> --answer <token>` と分類する。baton はトークンで gate
+  を閉じ（`gate_closed` イベント、source `baton`）、参照を記録する。gate の選択肢にないトークンでは
+  gate も RECEIVE も open のまま。承認 gate では受理トークンを gate に 1
+  回だけコメントし、それ以外の gate では返答を `comment:<gate>` と分類する。
+- **RULE_REVIEW。** 回答のたび（baton の外で閉じられた gate も同じ）、次のアクションは
+  `RULE_REVIEW gate:<id>`。保留中は新しい ASK を始めない（RECEIVE と lifecycle
+  の停止は引き続き出る）。
+  `baton done <id> --result rule --file <review.json>`（`{condition, scope, exceptions, outcome, reason}`）は、レビューを
+  gate に 1
+  件のコメントとして投稿し、ルールを書く（`source: gate`。同じキーの有効なルールは明示的に置き換える）。`--result no_rule [--file {reason}]`
+  はレビューを投稿し、ルールは書かない。`rules.json` を書くのは RULE_REVIEW
+  の結果だけ（原子的な置換、ロック下。壊れたファイルはエラーで、空のストアとは読まない）。保留レビューの定義は
+  `src/core/review.ts` にあり、report も同じものを使う。
+- **制限。** baton の外での gate の close（`bd close`）は次の `next`（または
+  `tick`）で気づき、source `external`、トークン `unknown` の `gate_closed` を記録する。idle の
+  orchestrator をそのために起こす仕組みは無い。
+- **このビルドに無いもの**（PR B）: Jev の分類器ポート、`WORK judge`（梯子の LLM 段）、判断に対する
+  RULE_REVIEW。R10(b) はそれらに備えて配線済みで（シーンのキーは発行された `WORK judge` イベントの
+  `refs: ["key:<sha256>"]` または `input.key`
+  から読み、ルールストアは発行時点のものを読む）、合成イベントでテストしている。
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json>]`
 は R1-R16 を `{id, requirement, value, evidence}` で出す（JSON
@@ -98,12 +140,19 @@ JSON 配列）を必要とする。真偽値での申告（`--supplied` の `l3U
 の不一致、部分的な telemetry は `unknown` になる。R12 は `<state-dir>/policy.json` が
 `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a` （ファイルがなければ
 `unknown`）。`--telemetry` はローカルの OpenTelemetry collector が書いたファイルを読む（L7。設定例は
-`src/telemetry/otelcol.example.yaml`。baton は collector を起動しない）。
+`src/telemetry/otelcol.example.yaml`。baton は collector を起動しない）。R4 は `precedent` と
+`exec gate open` を読む。検索が当たりだったのに開いた
+gate、またはそのキーの有効なルールが既にあったのに開いた gate は `fail`。検索の記録が無い gate
+や、読めないルールストアは `unknown`。R5 は `gate_closed` と回答の参照を読み、それぞれに `rule` か
+`no_rule` で done になった RULE_REVIEW を求める（まだ done でなければ `unknown`、飛ばされていれば
+`fail`）。report はルール一覧を `ReportInput.rules` で受け取る。`baton report`
+コマンドはまだこれを渡さないので、CLI が `rules.json` を読むまで、gate がある R4（と判断がある
+R10(b)）は `unknown` になる。
 
 ## dispatch、通知、スロットリング
 
-orchestrator の順序は、RECEIVE、lifecycle の停止、`DISPATCH`、`WAIT` の順。`src/dispatch/decide.ts`
-（純関数）は `next` 1 回につき `DISPATCH` を最大 1 つ出す。対象は id
+orchestrator の順序は、RECEIVE、lifecycle の停止、`RULE_REVIEW`、`ASK`、`DISPATCH`、`WAIT`
+の順。`src/dispatch/decide.ts` （純関数）は `next` 1 回につき `DISPATCH` を最大 1 つ出す。対象は id
 順で最も古い適格なタスク。適格とは、 担当者のいない open のタスクで、gate・request・`needs-reply`
 ラベル付き・blocker 付き・worker が 持っている EPIC または持ち主が保留にした EPIC（担当者を外し
 `wake_to` を設定済み）の子、のいずれでもないもの。宛先は、実行中のタスクが無い idle の

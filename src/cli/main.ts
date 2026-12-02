@@ -20,7 +20,28 @@ import { decide, decideOrchestrator, type WorkerView } from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
 import { newRequestCommand } from "../request/receive.ts";
 import { RequestStore } from "../request/store.ts";
-import { OTHER_HANDLED, pendingOther } from "../request/other.ts";
+import {
+  OTHER_HANDLED,
+  pendingOther,
+  RULE_SETTLED_SHOWN,
+  unshownRuleSettled,
+} from "../request/other.ts";
+import { acquireDirLock, type LockOptions } from "../log/lock.ts";
+import {
+  type AskFacts,
+  findAsk,
+  type FlowOutcome,
+  type GateLock,
+  type GatePort,
+  gatesEverOpened,
+  handleAskDone,
+  handleRuleReviewDone,
+  PRECEDENT_HIT,
+  syncGateClosures,
+} from "../request/gate_flow.ts";
+import { GateStore } from "../gate/store.ts";
+import { RuleStore } from "../rules/store.ts";
+import { pendingReview } from "../core/review.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock } from "../log/actions.ts";
@@ -44,7 +65,7 @@ import type { RuntimeAdapter } from "../runtime/port.ts";
 import { type AffectedDeps, notifyAffected, notifyOrchestrators } from "../dispatch/notify.ts";
 import { runDispatch } from "../dispatch/run.ts";
 import { describeUsage } from "../dispatch/usage.ts";
-import { dispatchInput, loadDispatchView, readDispatchTask } from "../dispatch/view.ts";
+import { dispatchInput, gateInput, loadDispatchView, readDispatchTask } from "../dispatch/view.ts";
 import {
   DISPATCH_WAIT_REASONS,
   type DispatchView,
@@ -62,6 +83,10 @@ export interface CliContext {
   clock: Clock;
   newId(): string;
   makeStore(opts: { beadsDir: string; session: string }): TaskStore;
+  /** The gate store (ASK, the user's answer, RULE_REVIEW); default `GateStore`, injected by tests. */
+  makeGateStore?(opts: { beadsDir: string; session: string }): GatePort;
+  /** Options of the gate lock (`<state dir>/locks/gate.lock`): poll count and sleep, for tests. */
+  gateLock?: Partial<Omit<LockOptions, "dir" | "what">>;
   /**
    * The runtime adapter factory (create/send/state/notify), injected so tests use a fake. It
    * serves `dispatch`, the notify after a write and (when `makeNotifier` is absent) `tick`.
@@ -106,7 +131,10 @@ const USAGE = [
   "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file>]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
-  "  baton other-handled <turn> --session <name>   (resolve a pending `other` ASK marker)",
+  "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
+  "  baton done <action-id> --result filled --file <json>   (ASK: the gate template parts)",
+  "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
+  "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
   "  baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>] [--beads-dir <dir>] [--state-dir <dir>]   (the line a DISPATCH action prints)",
 ].join("\n");
 
@@ -137,6 +165,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         "state-dir": { type: "string" },
         "claude-dir": { type: "string" },
         file: { type: "string" },
+        answer: { type: "string" },
         criteria: { type: "string" },
         due: { type: "string" },
         telemetry: { type: "string" },
@@ -175,6 +204,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
       return await cmdDone(ctx, dirs, rest[0], values.result, values.file, {
         criteria: values.criteria,
         due: values.due,
+        answer: values.answer,
       });
     }
     case "other-handled": {
@@ -363,7 +393,16 @@ async function cmdReport(
     if (typeof p === "object" && p !== null && !Array.isArray(p)) policy = p as Policy;
   } catch { /* absent */ }
   const ticksObserved = events.filter((e) => e.type === "stall").length;
+  // The rule store as it is (a missing file is an empty store); an unreadable or malformed one is
+  // `undefined`, which makes the rows that need it `unknown`, never a pass.
+  let rules: Awaited<ReturnType<RuleStore["list"]>> | undefined;
+  try {
+    rules = await new RuleStore(`${dirs.stateDir}/rules.json`).list();
+  } catch {
+    rules = undefined;
+  }
   const rows = computeReport({
+    rules,
     now: ctx.clock().toISOString(),
     events,
     audit,
@@ -463,8 +502,14 @@ async function cmdNext(
   // stop > DISPATCH with the throttle and EPIC checks > WAIT) runs first, so a human turn, a stop
   // or a usage threshold crossed since it was issued is never blocked behind it. The open one is
   // re-printed only when that decision selects the very same DISPATCH again.
+  // An open ASK or RULE_REVIEW is treated the same way: RECEIVE and the stop come first, and
+  // neither action blocks them. It is re-printed when the decision selects it again and otherwise
+  // left open (it comes back once what outranked it is done).
   let reopen: typeof open = null;
-  if (open?.kind === "DISPATCH" && role === "orchestrator") {
+  if (
+    role === "orchestrator" &&
+    (open?.kind === "DISPATCH" || open?.kind === "ASK" || open?.kind === "RULE_REVIEW")
+  ) {
     reopen = open;
     open = null;
   }
@@ -472,7 +517,6 @@ async function cmdNext(
   if (open && !isTurnEndKind(open.kind)) {
     await nextStalls(ctx, dirs, claude, log, session, "after", { kind: open.kind, open });
     print(ctx, dirs, open, true);
-    if (role === "orchestrator") await printPendingOther(ctx, dirs, log);
     return 0;
   }
 
@@ -482,11 +526,20 @@ async function cmdNext(
   let input: unknown;
   let refs: string[] | undefined;
   let usageNote: string | undefined;
+  const ruleLines: string[] = [];
+  let askId: string | undefined;
   if (role === "orchestrator") {
     const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true);
     action = d.action;
     input = d.input;
     refs = d.refs;
+    askId = d.askId;
+    // A turn a rule settled is never dropped silently: say so once (dedupe on the handled exec).
+    const settled = unshownRuleSettled(await log.events(), session);
+    for (const t of settled) {
+      ruleLines.push(`turn ${t.turn} settled by rule ${t.rule}: ${t.outcome}`);
+      await log.exec({ id: null, session, command: `${RULE_SETTLED_SHOWN} ${t.turn}`, ok: true });
+    }
     // The usage reading is reported on every orchestrator `next`; `unknown` is never silent.
     if (d.view) {
       usageNote = describeUsage(d.view.usage);
@@ -517,30 +570,43 @@ async function cmdNext(
     };
   }
   if (reopen) {
-    if (
-      action.kind === "DISPATCH" && action.target === reopen.task && action.to === reopen.detail &&
-      action.commands.join("\n") === reopen.commands.join("\n")
-    ) {
+    const same = reopen.kind === "DISPATCH"
+      ? action.kind === "DISPATCH" && action.target === reopen.task &&
+        action.to === reopen.detail &&
+        action.commands.join("\n") === reopen.commands.join("\n")
+      : reopen.kind === "ASK"
+      ? action.kind === "ASK" && action.target === reopen.detail
+      : action.kind === "RULE_REVIEW" && action.target === reopen.task;
+    if (same) {
       await nextStalls(ctx, dirs, claude, log, session, "after", {
         kind: reopen.kind,
         open: reopen,
       });
-      print(ctx, dirs, reopen, true, usageNote);
-      await printPendingOther(ctx, dirs, log);
+      print(ctx, dirs, reopen, true, joinNotes(usageNote, ruleLines));
       return 0;
     }
-    await log.done(reopen.id, "superseded");
+    if (reopen.kind === "DISPATCH") await log.done(reopen.id, "superseded");
+    else if (!(await log.actions()).get(reopen.id)?.done_at) {
+      // (an ASK the decision just settled by a rule is already closed)
+      await closeStaleGateAction(log, reopen);
+    }
   }
-  const id = ctx.newId();
+  const id = action.kind === "ASK" && askId ? askId : ctx.newId();
   const rec = await log.issue({
     id,
     role,
     session,
-    task: "task" in action ? action.task : action.kind === "DISPATCH" ? action.target : undefined,
+    task: "task" in action
+      ? action.task
+      : action.kind === "DISPATCH" || action.kind === "RULE_REVIEW"
+      ? action.target
+      : undefined,
     kind: action.kind,
     detail: detailOf(action),
     commands: action.commands,
-    accepts: action.accepts,
+    // An ASK also accepts `precedent_hit`: the result baton records when a rule settled the turn
+    // while the ASK was open (the agent reports `filled`; baton closes it with this one).
+    accepts: action.kind === "ASK" ? [...action.accepts, PRECEDENT_HIT] : action.accepts,
     input,
     refs,
   });
@@ -551,16 +617,58 @@ async function cmdNext(
     open: isTurnEnd(action) ? undefined : (await log.actions()).get(id),
   });
   const { type: _t, ...record } = rec;
-  print(ctx, dirs, record, false, usageNote);
-  if (role === "orchestrator") await printPendingOther(ctx, dirs, log);
+  print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines));
   return 0;
 }
 
 /**
- * What `next --as orchestrator` decides: RECEIVE, then the lifecycle stop, then DISPATCH, else
- * WAIT. `refresh` re-runs the audit first (a `next`); the notify path decides on the cached
- * evidence. The same function serves both, so the input snapshot of a notify equals the one `next`
- * records (R14).
+ * An ASK or RULE_REVIEW that the decision no longer selects stays open when something outranks
+ * it (RECEIVE, the stop, a review, ...), and is closed once its premise is gone: the turn is
+ * resolved (an ASK whose own gate was recorded is closed `filled`), or the review is no longer
+ * pending. Closing a RULE_REVIEW whose ref is still pending is never done: that would clear it.
+ */
+async function closeStaleGateAction(log: ActionLog, rec: ActionRecord): Promise<void> {
+  const events = await log.events();
+  if (rec.kind === "ASK") {
+    const own = events.some((e) =>
+      e.type === "exec" && e.id === rec.id && e.command.startsWith(`${OTHER_HANDLED} `)
+    );
+    if (own) await log.done(rec.id, "filled");
+    else if (!pendingOther(events).some((p) => p.turn === rec.detail)) {
+      await log.done(rec.id, "superseded");
+    }
+  } else if (rec.kind === "RULE_REVIEW") {
+    if (!pendingReview(events).some((p) => p.ref === rec.detail)) {
+      await log.done(rec.id, "superseded");
+    }
+  }
+}
+
+/** The gate store: the injected one (tests) or the real one on the beads dir. */
+function gatePortFor(ctx: CliContext, dirs: Dirs, session: string): GatePort {
+  const beadsDir = requireBeadsDir(dirs);
+  return ctx.makeGateStore
+    ? ctx.makeGateStore({ beadsDir, session })
+    : new GateStore({ beadsDir, session, clock: ctx.clock });
+}
+
+/** The ONE lock that serializes every gate writer: ASK done, the user's answer, RULE_REVIEW done. */
+const gateLockFor = (ctx: CliContext, dirs: Dirs): GateLock => () =>
+  acquireDirLock({
+    ...ctx.gateLock,
+    dir: `${dirs.stateDir}/locks/gate.lock`,
+    what: "the gate lock",
+  });
+
+const rulesFor = (ctx: CliContext, dirs: Dirs) =>
+  new RuleStore(`${dirs.stateDir}/rules.json`, { now: ctx.clock });
+
+/**
+ * What `next --as orchestrator` decides: RECEIVE, then the lifecycle stop, then RULE_REVIEW, then
+ * ASK, then DISPATCH, else WAIT. `refresh` marks the `next` path: it re-runs the audit first and
+ * is the only path that WRITES (the precedent lookup and its hit, the `gate_closed` sync); the
+ * notify path decides on the cached evidence, read-only. The same function serves both, so the
+ * input snapshot of a notify equals the one `next` records (R14).
  */
 async function orchestratorDecisionFor(
   ctx: CliContext,
@@ -569,9 +677,11 @@ async function orchestratorDecisionFor(
   claude: string | undefined,
   stop: StopReason | undefined,
   refresh: boolean,
-): Promise<{ action: Action; input: unknown; refs?: string[]; view?: DispatchView }> {
+): Promise<
+  { action: Action; input: unknown; refs?: string[]; view?: DispatchView; askId?: string }
+> {
   const log = logFor(ctx, dirs);
-  const events = await log.events();
+  let events = await log.events();
   const referenced = new Set<string>();
   for (const e of events) {
     if (e.type === "issued") {
@@ -602,15 +712,97 @@ async function orchestratorDecisionFor(
       } catch { /* recording must not break `next` */ }
     }
   }
-  const turns = (await new AuditStore(dirs.stateDir).records()).flatMap((r) =>
+  const auditRecords = await new AuditStore(dirs.stateDir).records();
+  const turns = auditRecords.flatMap((r) =>
     r.type === "human_turn" ? [{ id: r.key, session: r.session, at: r.at }] : []
   );
+  const turnInfo = new Map(
+    auditRecords.flatMap((r) =>
+      r.type === "human_turn"
+        ? [
+          [r.key, { at: r.at, text_hash: r.text_hash }] as [
+            string,
+            { at: string; text_hash: string },
+          ],
+        ]
+        : []
+    ),
+  );
   // RECEIVE and the lifecycle stop need only the audit and L1: decide them first, so a task-store
-  // outage cannot keep them from being issued. The dispatch queue is read lazily, only when
-  // neither applies (and with a beads dir).
+  // outage cannot keep them from being issued. Everything after is read lazily, only when neither
+  // applies: the gates (task store; a failure skips them), the rule store, the dispatch queue.
   const receiveView = { session, turns, referenced };
   let action = decideOrchestrator({ receive: receiveView, lifecycleStop: stop });
   let view: DispatchView | undefined;
+  let openGates: string[] | null | undefined; // undefined: never read; null: the store failed
+  let reviewRefs: string[] = [];
+  let found: Awaited<ReturnType<typeof findAsk>>["found"];
+  let ruleDown: string | undefined;
+  if (action.kind === "WAIT") {
+    // Gates closed outside baton are synced here, AFTER RECEIVE and the stop were decided; an
+    // outage skips the sync and never fails `next`. A gate was never opened: nothing to read.
+    if (dirs.beadsDir && gatesEverOpened(events)) {
+      try {
+        openGates = await syncGateClosures({
+          log,
+          gates: gatePortFor(ctx, dirs, session),
+          session,
+          events,
+          actions: await log.actions(),
+          write: refresh,
+        });
+        if (refresh) events = await log.events();
+      } catch (e) {
+        openGates = null;
+        const m = e instanceof Error ? e.message : String(e);
+        ctx.err(`WARNING: the gates could not be read (${m}); the sync of closed gates is skipped`);
+        if (refresh) {
+          try {
+            await log.exec({ id: null, session, command: "gate_sync", ok: false, detail: m });
+          } catch { /* recording must not break `next` */ }
+        }
+      }
+    }
+    const reviews = pendingReview(events).filter((p) => p.session === session);
+    reviewRefs = reviews.map((p) => p.ref);
+    const gateReview = reviews.find((p) => p.kind === "gate");
+    // A pending review blocks every new ladder decision (ASK included): no lookup, no ASK.
+    if (reviews.length === 0) {
+      const f = await findAsk({
+        log,
+        rules: rulesFor(ctx, dirs),
+        session,
+        events,
+        actions: await log.actions(),
+        turns: turnInfo,
+        write: refresh,
+        newId: ctx.newId,
+      });
+      found = f.found;
+      ruleDown = f.unavailable;
+      if (ruleDown !== undefined) {
+        ctx.err(`WARNING: the rule store could not be read (${ruleDown}); no ASK is issued`);
+        if (refresh) {
+          try {
+            await log.exec({
+              id: null,
+              session,
+              command: "rule_lookup",
+              ok: false,
+              detail: ruleDown,
+            });
+          } catch { /* recording must not break `next` */ }
+        }
+      }
+    }
+    action = decideOrchestrator({
+      receive: receiveView,
+      lifecycleStop: stop,
+      review: gateReview ? { gate: gateReview.ref.slice("gate:".length) } : undefined,
+      ask: found ? { turn: found.facts.turn } : undefined,
+      openGate: openGates?.[0],
+    });
+  }
   if (action.kind === "WAIT" && dirs.beadsDir) {
     try {
       view = await loadDispatchView({
@@ -628,6 +820,7 @@ async function orchestratorDecisionFor(
         receive: receiveView,
         lifecycleStop: stop,
         dispatch: view,
+        openGate: openGates?.[0],
       });
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
@@ -666,8 +859,33 @@ async function orchestratorDecisionFor(
     human_turns: turns.filter((t) => t.session === session).length,
   };
   if (view) input.dispatch = dispatchInput(view);
-  return { action, input, refs, view };
+  const gate = gateInput({ open: openGates, review: reviewRefs, ask: found?.facts.turn ?? null });
+  if (gate !== undefined) input.gate = gate;
+  if (action.kind === "ASK" && found) input.ask = found.facts;
+  if (action.kind === "RULE_REVIEW") {
+    const reviewGate = action.target;
+    const closed = events.find((e) => e.type === "gate_closed" && e.gate === reviewGate);
+    if (closed && closed.type === "gate_closed") {
+      input.review = {
+        gate: closed.gate,
+        token: closed.token,
+        actor: closed.actor,
+        source: closed.source,
+        at: closed.at,
+      };
+    }
+  }
+  // A rule store that cannot be read holds the ASK back: say so instead of an empty WAIT.
+  if (
+    ruleDown !== undefined && action.kind === "WAIT" &&
+    !DISPATCH_WAIT_REASONS.includes(action.source)
+  ) {
+    action = { kind: "WAIT", source: WAIT_RULE_STORE_UNAVAILABLE, commands: [], accepts: ["none"] };
+  }
+  return { action, input, refs, view, askId: action.kind === "ASK" ? found?.askId : undefined };
 }
+
+const WAIT_RULE_STORE_UNAVAILABLE = "rule_store_unavailable";
 
 function runtimeFor(ctx: CliContext, dirs: Dirs): RuntimeAdapter | undefined {
   return ctx.makeRuntime?.({ stateDir: dirs.stateDir });
@@ -706,6 +924,27 @@ function affectedDeps(
       );
       return { action: d.action, input: d.input };
     },
+    // Read-only: a closed ASK gate with no `gate_closed` event yet makes a review due (the sync
+    // itself is `next`'s). A task-store outage means none known, never a failed notify.
+    reviewDue: async (s) => {
+      if (!dirs.beadsDir) return [];
+      const log = logFor(ctx, dirs);
+      const events = await log.events();
+      if (!gatesEverOpened(events)) return [];
+      const logged = new Set<string>();
+      for (const e of events) if (e.type === "gate_closed") logged.add(e.gate);
+      const actions = await log.actions();
+      try {
+        return (await gatePortFor(ctx, dirs, s).list())
+          .filter((v) =>
+            v.beadsStatus === "closed" && /^ASK:.+/.test(v.createdBy) && !logged.has(v.id) &&
+            (actions.get(v.createdBy.slice(4))?.session ?? s) === s
+          )
+          .map((v) => v.id);
+      } catch {
+        return [];
+      }
+    },
   };
 }
 
@@ -724,19 +963,7 @@ async function notifyAfterWrite(
   } catch { /* the write already happened; a notify never fails it */ }
 }
 
-/** `other` turns still without a later reference or an explicit handled record (never dropped). */
-async function printPendingOther(ctx: CliContext, dirs: Dirs, log: ActionLog): Promise<void> {
-  for (const p of pendingOther(await log.events())) {
-    ctx.out(
-      `PENDING ASK turn ${p.turn} (classified other at ${p.at}): needs a human answer; ` +
-        `no gate exists in this build. It stays listed until a later reference ` +
-        `(answer/comment) or \`${
-          withDirs(`baton other-handled ${p.turn} --session ${p.session}`, dirs)
-        }\`.`,
-    );
-  }
-}
-
+/** Mark a pending `other` turn handled by hand (the normal paths: a precedent hit, the ASK). */
 async function cmdOtherHandled(
   ctx: CliContext,
   dirs: Dirs,
@@ -753,12 +980,19 @@ async function cmdOtherHandled(
   return 0;
 }
 
+const joinNotes = (note: string | undefined, lines: string[]): string | undefined => {
+  const all = [...(note ? [note] : []), ...lines];
+  return all.length ? all.join("\n") : undefined;
+};
+
 const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
 
 function detailOf(a: Action): string | undefined {
   if (a.kind === "WAIT") return a.source;
   if (a.kind === "STOP") return a.reason;
-  if (a.kind === "RECEIVE") return a.target;
+  if (a.kind === "RECEIVE" || a.kind === "ASK") return a.target;
+  // The ref `pendingReview` clears by (src/core/review.ts).
+  if (a.kind === "RULE_REVIEW") return `gate:${a.target}`;
   if (a.kind === "DISPATCH") return a.to;
   return undefined;
 }
@@ -820,7 +1054,66 @@ function print(
           "DUE_RFC3339 with the due date-time with a zone (e.g. 2026-12-05T18:00:00+09:00):",
       );
       ctx.out(`  ${receiveNewRequestTemplate(a.id, dirs)}`);
-      ctx.out("  other: listed as a pending ASK in every next until resolved.");
+      ctx.out(
+        "  answer:<gate>: the user answered a gate; add --answer <token> (one of that gate's answer " +
+          "tokens, e.g. `baton done " + a.id +
+          " --result answer:<gate> --answer A`). A reply that " +
+          "is not a token is comment:<gate>.",
+      );
+      ctx.out(
+        "  other: the next `baton next` settles it by precedent or issues an ASK (a gate for the user).",
+      );
+      break;
+    }
+    case "ASK": {
+      const f = (rec.input as { ask?: AskFacts } | null)?.ask;
+      const path = `${dirs.stateDir}/ask-${a.id}.json`;
+      ctx.out(
+        `The human turn ${a.detail}${f ? ` (typed at ${f.at})` : ""} fits no result token and no ` +
+          "rule decides it. Ask the user through a gate.",
+      );
+      if (f) {
+        ctx.out(
+          `Facts (never put secrets or local paths in the file): the turn is in your own ` +
+            `conversation; decision kind ${f.kind}; turn id ${f.turn}.`,
+        );
+      }
+      ctx.out(
+        `Write a JSON file (for example ${path}) with exactly these four parts:`,
+      );
+      ctx.out(
+        '  {"decide": "<what is decided, one line>", "why": "<why now>", ' +
+          '"effects": ["<what option A does>", "<what option B does>"], ' +
+          '"recommend": {"option": "A or B", "reason": "<one line>"}}',
+      );
+      ctx.out(
+        `Fixed by baton (leave them out): options ${(f?.options ?? ["A", "B"]).join(", ")}, ` +
+          "the decision kind and the precedent key.",
+      );
+      break;
+    }
+    case "RULE_REVIEW": {
+      const r = (rec.input as { review?: { token: string; actor: string; source: string } } | null)
+        ?.review;
+      ctx.out(
+        `Gate ${a.task} was answered${
+          r
+            ? ` (${r.token} by ${r.actor}${
+              r.source === "external" ? ", closed outside baton" : ""
+            })`
+            : ""
+        }. Decide whether that answer becomes a rule, so the same scene needs no gate next time.`,
+      );
+      ctx.out(
+        "  rule: write a JSON file (for example " + `${dirs.stateDir}/review-${a.id}.json` +
+          ") with",
+      );
+      ctx.out(
+        '    {"condition": "<when it applies>", "scope": "<where it holds>", ' +
+          '"exceptions": "<when it does not, or none>", "outcome": "<what is decided>", ' +
+          '"reason": "<why>"}',
+      );
+      ctx.out('  no_rule: optionally a file {"reason": "<why not>"}');
       break;
     }
     case "WAIT":
@@ -839,6 +1132,16 @@ function print(
   const needsDone = !isTurnEndKind(a.kind);
   const doneCmd = a.kind === "RECEIVE"
     ? receiveNewRequestTemplate(a.id, dirs)
+    : a.kind === "ASK"
+    ? withDirs(
+      `baton done ${a.id} --result filled --file ${shq(`${dirs.stateDir}/ask-${a.id}.json`)}`,
+      dirs,
+    )
+    : a.kind === "RULE_REVIEW"
+    ? withDirs(
+      `baton done ${a.id} --result rule --file ${shq(`${dirs.stateDir}/review-${a.id}.json`)}`,
+      dirs,
+    )
     : withDirs(`baton done ${a.id} --result <value>`, dirs);
   if (needsDone) ctx.out(`Report with: ${doneCmd}   (result: ${a.accepts.join("|")})`);
   ctx.out(JSON.stringify({
@@ -861,7 +1164,7 @@ async function cmdDone(
   id: string,
   result: string,
   file: string | undefined,
-  inline: { criteria?: string; due?: string } = {},
+  inline: { criteria?: string; due?: string; answer?: string } = {},
 ): Promise<number> {
   const log = logFor(ctx, dirs);
   const a = (await log.actions()).get(id);
@@ -870,8 +1173,10 @@ async function cmdDone(
     return 1;
   }
   if (a.done_at) {
-    if (a.result === result) {
-      ctx.out(`already recorded: ${id} = ${result}`);
+    if (
+      a.result === result || (a.kind === "ASK" && a.result === PRECEDENT_HIT && result === "filled")
+    ) {
+      ctx.out(`already recorded: ${id} = ${a.result}`);
       return 0;
     }
     ctx.err(`baton: action ${id} was already reported as "${a.result}"`);
@@ -884,12 +1189,55 @@ async function cmdDone(
     return 1;
   }
 
+  if (a.kind === "ASK" && result === PRECEDENT_HIT) {
+    ctx.err(
+      `baton: ${PRECEDENT_HIT} is recorded by baton when a rule settles the turn; ` +
+        "report the ASK with --result filled --file <json>",
+    );
+    return 1;
+  }
+  const takesFile = a.kind === "RECEIVE" || a.kind === "ASK" || a.kind === "RULE_REVIEW";
   if (
-    (file !== undefined || inline.criteria !== undefined || inline.due !== undefined) &&
-    a.kind !== "RECEIVE"
+    (file !== undefined && !takesFile) ||
+    ((inline.criteria !== undefined || inline.due !== undefined || inline.answer !== undefined) &&
+      a.kind !== "RECEIVE")
   ) {
-    ctx.err("baton: --file/--criteria/--due are only for RECEIVE new_request");
+    ctx.err(
+      "baton: --file is for RECEIVE new_request, ASK and RULE_REVIEW; " +
+        "--criteria/--due/--answer are only for RECEIVE",
+    );
     return 2;
+  }
+  if (a.kind === "ASK" || a.kind === "RULE_REVIEW") {
+    const readFile = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
+    const gates = gatePortFor(ctx, dirs, a.session);
+    const out: FlowOutcome = a.kind === "ASK"
+      ? await handleAskDone(
+        { log, gates, rules: rulesFor(ctx, dirs), readFile, lock: gateLockFor(ctx, dirs) },
+        a,
+        file,
+      )
+      : await handleRuleReviewDone(
+        { log, gates, rules: rulesFor(ctx, dirs), readFile, lock: gateLockFor(ctx, dirs) },
+        a,
+        result,
+        file,
+      );
+    if (!out.ok) {
+      if (out.supersede) {
+        await log.done(id, "superseded");
+        ctx.err(`baton: ${out.error}; the action is closed as superseded`);
+        return 1;
+      }
+      ctx.err(`baton: refused: ${out.error}; the action stays open`);
+      return 1;
+    }
+    for (const m of out.messages) ctx.out(m);
+    if (out.closeAs) {
+      // The handler closed the action under the gate lock (a rule settled the turn).
+      ctx.out(`recorded: ${id} = ${out.closeAs}`);
+      return 0;
+    }
   }
   if (a.kind === "RECEIVE") {
     const out = await handleReceiveDone(
@@ -903,6 +1251,8 @@ async function cmdDone(
             clock: ctx.clock,
           }),
         readFile: ctx.readFile ?? ((p) => Deno.readTextFile(p)),
+        gates: (session) => gatePortFor(ctx, dirs, session),
+        lock: gateLockFor(ctx, dirs),
       },
       a,
       result,
