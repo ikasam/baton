@@ -98,6 +98,10 @@ Deno.test("next: the refresh also runs under an away stop, so `return` is receiv
     await h.cli("next", "--as", "orchestrator", "--session", "o1");
     const id = JSON.parse(h.out.filter((l) => l.startsWith("{")).at(-1)!).id;
     assertEquals(await h.cli("done", id, "--result", "away"), 0, h.err.join());
+    // CHANGED in child 7 (PR A): `away` begins the machine; E1 (then E2, E3 with no workers)
+    // writes the record
+    assertEquals(await readLifecycleStop(h.stateDir), undefined);
+    for (const s of ["e1", "e2", "e3"]) assertEquals(await h.cli("day", s), 0, h.err.join());
     assertEquals(await readLifecycleStop(h.stateDir), "away");
     appendReturn = true;
     assertEquals(await h.cli("next", "--as", "orchestrator", "--session", "o1"), 0, h.err.join());

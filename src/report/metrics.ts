@@ -225,6 +225,18 @@ export interface R5Result {
 
 export const REVIEW_RESULTS: readonly string[] = ["rule", "no_rule"];
 
+/**
+ * The events without the day machine's step actions (`RUN baton day ...`, child 7): a step outranks
+ * RULE_REVIEW by the specified order (spec 3.2), so one issued while a review is pending is neither
+ * "the next action" nor a new ladder decision. The review rule itself is src/core/review.ts.
+ */
+export function withoutDayRuns(events: readonly LogEvent[]): LogEvent[] {
+  return events.filter((e) =>
+    !(e.type === "issued" && e.kind === "RUN" && e.commands.length > 0 &&
+      e.commands.every((c) => c.startsWith("baton day ")))
+  );
+}
+
 export function r5Review(events: readonly LogEvent[]): R5Result {
   const decisions = new Set<string>();
   for (const e of events) {
@@ -232,7 +244,7 @@ export function r5Review(events: readonly LogEvent[]): R5Result {
     else if (e.type === "gate_closed") decisions.add(`gate:${e.gate}`);
   }
   const pendingBy = new Map(pendingReview(events).map((p) => [p.ref, p]));
-  const violations = reviewViolations(events);
+  const violations = reviewViolations(withoutDayRuns(events));
   const issued = new Map<string, IssuedEvent>();
   const resultOf = new Map<string, string>(); // decision ref -> result of its done RULE_REVIEW
   for (const e of events) {
@@ -264,7 +276,7 @@ export function r5Review(events: readonly LogEvent[]): R5Result {
       else out.badResult.push(ref);
     } else if (!p) out.unmatched.push(ref);
     else {
-      const next = nextIssuedExcludingSystem(events, p.session, p.since);
+      const next = nextIssuedExcludingSystem(withoutDayRuns(events), p.session, p.since);
       if (!next || next.kind === "RULE_REVIEW") out.pending.push(ref);
       else out.skipped.push(ref);
     }
@@ -455,7 +467,7 @@ export function r10NoJudgment(
       b = worst(b, "unknown");
       reasons.push(`rule existence unknown for judgment ${j.id}`);
     }
-    const next = nextIssuedExcludingSystem(events, j.session, j.issued_at);
+    const next = nextIssuedExcludingSystem(withoutDayRuns(events), j.session, j.issued_at);
     if (!next) b = worst(b, "unknown");
     else if (next.kind !== "RULE_REVIEW") noReview++;
   }

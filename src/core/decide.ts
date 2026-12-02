@@ -6,6 +6,10 @@ import type { TaskState } from "./task.ts";
 import { decideReceive, type ReceiveView } from "../request/receive.ts";
 import { decideDispatch } from "../dispatch/decide.ts";
 import type { DispatchView } from "../dispatch/types.ts";
+import type { DayView } from "../day/state.ts";
+
+/** The WAIT source of an orchestrator whose day.json cannot be read (fail closed, with a reason). */
+export const DAY_UNREADABLE = "day_state_unreadable";
 
 /** One task of the session, as the store reads it. */
 export interface TaskView {
@@ -25,6 +29,8 @@ export interface WorkerView {
   tasks: TaskView[];
   /** Active lifecycle stop record kind, if any (step 0). */
   lifecycleStop?: StopReason;
+  /** The id of that record's instance (a STOP carries it as `input.record`; spec Appendix A E2). */
+  lifecycleRecord?: string;
 }
 
 export type Role = "worker";
@@ -34,6 +40,12 @@ export interface OrchestratorView {
   receive: ReceiveView;
   /** Active lifecycle stop record kind, if any (step 0). */
   lifecycleStop?: StopReason;
+  /**
+   * The day machine (src/day/state.ts `dayView`), absent = idle (running, away, off, no machine):
+   * a step to RUN, an E3 / unknown-phase WAIT, or an unreadable day.json (a WAIT with its reason).
+   * It outranks the stop: under its own `day_end` record the orchestrator still gets E2-E8.
+   */
+  day?: DayView;
   /** The dispatch queue, workers, usage and policy; absent = nothing to dispatch. */
   dispatch?: DispatchView;
   /**
@@ -57,7 +69,9 @@ export interface OrchestratorView {
 
 /**
  * Orchestrator order: RECEIVE for the first human turn that no action references (spec §3.3 hook
- * point, before the stop); then the lifecycle stop; then RULE_REVIEW of a decided gate or LLM
+ * point, before the stop); then the day machine's step (a RUN, or the WAIT that names why it cannot
+ * run now: it outranks the stop so an orchestrator under its own day_end record still gets E2-E8);
+ * then the lifecycle stop; then RULE_REVIEW of a decided gate or LLM
  * judgment; then the JUDGE of a scene (a `WORK judge`); then ASK for an `other` turn or a scene
  * routed to the gate (ladder decisions: never while a review is pending, which the caller
  * enforces by not passing `judge` or `ask`); then DISPATCH (or the WAIT that says why work is held
@@ -68,6 +82,23 @@ export function decideOrchestrator(view: OrchestratorView): Action {
   // turn could never be received and `away` never released. The worker order is unchanged.
   const receive = decideReceive(view.receive);
   if (receive) return receive;
+  // The day machine: any phase that is not running / away / off is THE action (a RUN of the step,
+  // or the WAIT that names why it cannot run now). It is decided before the stop, or E1 would
+  // write the orchestrator's own record and wedge the machine with a STOP.
+  if (view.day?.kind === "step") {
+    return {
+      kind: "RUN",
+      task: `day:${view.day.step}`,
+      commands: [view.day.command],
+      accepts: ["ok", "failed"],
+    };
+  }
+  if (view.day?.kind === "wait") {
+    return { kind: "WAIT", source: view.day.source, commands: [], accepts: ["none"] };
+  }
+  if (view.day?.kind === "unreadable") {
+    return { kind: "WAIT", source: DAY_UNREADABLE, commands: [], accepts: ["none"] };
+  }
   if (view.lifecycleStop) {
     return { kind: "STOP", reason: view.lifecycleStop, commands: [], accepts: ["none"] };
   }

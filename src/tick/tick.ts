@@ -47,6 +47,8 @@ export interface TickDeps {
   sessions: { list(): Promise<SessionRecord[]> };
   makeStore(session: string): TaskStore;
   readStop(): Promise<StopReason | undefined>;
+  /** The record instance id of the active day_end / away stop (put in the input snapshot). */
+  readRecord?(): Promise<string | undefined>;
   log: ActionLog;
   notifier: Notifier;
   tickState: TickStateStore;
@@ -115,6 +117,9 @@ export function snapshot(session: string, view: WorkerView): unknown {
   return {
     session,
     lifecycle_stop: view.lifecycleStop ?? null,
+    // the record INSTANCE of a day_end / away stop (E2 skips a worker that got STOP under it); the
+    // key exists only when there is one, so snapshots of runs without a machine are unchanged
+    ...(view.lifecycleRecord ? { record: view.lifecycleRecord } : {}),
     tasks: view.tasks.map((t) => ({
       id: t.id,
       status: t.state.status,
@@ -140,17 +145,23 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
   const events = await deps.log.events();
   const actions = await deps.log.actions();
   const stop = await deps.readStop();
+  const record = stop ? await deps.readRecord?.() : undefined;
   const notifyText = deps.notifier.notifyText ?? NOTIFY_TEXT;
   const hash = await textHash(notifyText);
 
   for (const rec of await deps.sessions.list()) {
-    if (rec.role !== "worker" || rec.state === "stopped" || rec.state === "retired") continue;
+    // a stopped, retired or retiring session is never woken (src/dispatch/notify.ts `isGone`)
+    if (
+      rec.role !== "worker" || rec.state === "stopped" || rec.state === "retired" ||
+      rec.state === "retiring"
+    ) continue;
     try {
       const st = await tickSession(deps, rec, {
         at,
         events,
         mine: [...actions.values()].filter((a) => a.session === rec.id),
         stop,
+        record,
         hash,
         unknown,
         limit,
@@ -182,6 +193,7 @@ interface Ctx {
   events: LogEvent[];
   mine: ActionRecord[];
   stop: StopReason | undefined;
+  record: string | undefined;
   hash: string;
   unknown: Record<string, number>;
   limit: number;
@@ -194,6 +206,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     session,
     tasks: c.stop ? [] : await deps.makeStore(session).listSessionTasks(),
     lifecycleStop: c.stop,
+    lifecycleRecord: c.record,
   };
   // `next` prints an open action again instead of deciding anew (a stop comes first), but only
   // while its premise holds (the shared check): a stale WORK is superseded there, and here it is

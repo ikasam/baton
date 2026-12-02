@@ -75,14 +75,15 @@ only by `applyRequest` (`src/request/request.ts`, a 1:1 port of `spec/request.fs
 active (for the orchestrator `RECEIVE` precedes the stop, so the user's `return` can be received;
 the worker order is unchanged). The agent classifies the turn and reports
 `baton done <id> --result <token>`: `new_request --criteria <text> --due <RFC 3339 with zone>`
-creates the request (inline, no file; `--file <json>` still works); `away` / `day_end` write the
-lifecycle record (which holds several independent stop reasons: `away` is added beside `quota`, and
-refused while `day_end` is active) and `return` removes only `away`; `answer:<gate>` /
-`comment:<task>` only record a reference (`answer:<gate>` also closes the gate, see below); `other`
-is recorded (`receive_other`) and settled by the next orchestrator `next` through the precedent
-lookup, or an `ASK` (next section); `baton other-handled <turn> --session <name>` still resolves a
-pending `other` turn by hand. `due` must be RFC 3339 with an explicit zone. Every token is recorded
-in L1 (`receive_class`).
+creates the request (inline, no file; `--file <json>` still works); `away` / `day_end` BEGIN the day
+machine (next section; its E1 step writes the lifecycle record, which holds several independent stop
+reasons: `away` is refused while `day_end` is active) and `return` removes only `away` (PR B of
+child 7 replaces it with the return machine; until then it is refused while a shutdown is at E1-E4
+and the machine stays in the `away` phase); `answer:<gate>` / `comment:<task>` only record a
+reference (`answer:<gate>` also closes the gate, see below); `other` is recorded (`receive_other`)
+and settled by the next orchestrator `next` through the precedent lookup, or an `ASK` (next
+section); `baton other-handled <turn> --session <name>` still resolves a pending `other` turn by
+hand. `due` must be RFC 3339 with an explicit zone. Every token is recorded in L1 (`receive_class`).
 
 ## Gates, ASK and RULE_REVIEW
 
@@ -192,17 +193,53 @@ its key already existed, fails; a gate with no logged lookup, or an unreadable r
 the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4 with a
 gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
 
+## Day end and away (child 7, PR A)
+
+`src/core/lifecycle.ts` is the verified port of `spec/lifecycle.fsl`; `src/day/` drives it. The
+day-machine record is `day.json` in the state dir (phase, mode, the record instance id, the E3
+deadline, per-worker notified flags, the handoff cursor); a missing file is `running`, so flows that
+never start the machine are unchanged, and a file that cannot be read makes the orchestrator's
+`next` a `WAIT day_state_unreadable` (never `running`). Every step projects `day.json` plus the real
+facts (L6, the adapter state, L1) onto the port (`src/day/projection.ts` explains the projection)
+and takes the effect only when `applyLifecycle` allows the transition; a refusal writes nothing.
+
+RECEIVE `away` / `day_end` begin the machine (`away` only from `running`, `day_end` from `running`
+or `away`; a begin the machine refuses is printed, recorded as a failed `lifecycle` exec and still
+closes the RECEIVE). Then the orchestrator is given one step at a time as a `RUN` of
+`baton day e<n> --record <id>` (all `baton day ...` lines are self-matched by the audit):
+
+| Step | What it does                                                                                                                                                                                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| E1   | writes the record of kind `<k>` with a fresh instance id (`lifecycle.json` gains `record`); it replaces `day_end` / `away` only, a `quota` entry is kept                                                                                                                       |
+| E2   | notifies each worker that is `idle` now, once per record instance (not a worker that already got `STOP <k>` under it, not a working, stopped, retired or retiring one)                                                                                                         |
+| E3   | driven by `baton tick`: an `absent` worker is marked `stopped` in L6; an `idle` worker whose last action is `STOP <k>` is stopped through the adapter, then marked; all stopped -> E5 (away: `away`); 30 minutes after E2 -> E4 (the clock is injected)                        |
+| E4   | REPORT the workers not confirmed absent; their L6 state stays, they go into the handoff                                                                                                                                                                                        |
+| E5   | appends the usage reading (unknown stays unknown) to `usage-samples.jsonl`                                                                                                                                                                                                     |
+| E6   | writes `handoff.json` (`{version, items:[{id, kind, ref, next_action, consumed}]}`) for ALL open items; the item kinds are a closed table (`src/day/handoff.ts`), E6 fails closed on an open thing of a kind with no consuming action                                          |
+| E7   | disables the trigger and the collector: `trigger.json` / `collector.json`, plus an optional hook per switch from `hooks.json` (`{"trigger_disable": [argv], "collector_stop": [argv]}`); `not_configured` is recorded explicitly; `tick` does nothing while the trigger is off |
+| E8   | REPORT day end -> `off` (the orchestrator's next is `STOP day_end`; the day start is PR B)                                                                                                                                                                                     |
+
+Away runs E1-E4 and stays in the `away` phase (the trigger stays enabled). Each step re-checks its
+premise when it runs, writes its intent (an L1 `exec`) before the effect and completes only what is
+missing on a retry (never a second stop, notify or REPORT); a step that fails after its retry
+records a REPORT (an L1 `exec` `REPORT day_step_failed ...`, once) and the machine stays at it. E3
+is the only step the orchestrator does not RUN: it gets `WAIT day:e3` and `tick` wakes it when the
+machine moves. Order: RECEIVE > day step > stop > RULE_REVIEW > JUDGE > ASK > DISPATCH > WAIT, so
+under its own `day_end` record the orchestrator still gets E2-E8. `tick` also wakes an idle
+orchestrator for a pending step (the machine state is in the input snapshot). STOP actions carry
+`input.record`.
+
 ## Dispatch, notify and throttle
 
-The orchestrator order is RECEIVE, then a lifecycle stop, then `RULE_REVIEW`, then `ASK`, then
-`DISPATCH`, then `WAIT`. `src/dispatch/decide.ts` (pure) issues at most one `DISPATCH` per `next`:
-the oldest eligible task by id. Eligible means an unassigned open task that is not a gate, a
-request, labeled `needs-reply`, blocked, or a child of an EPIC a worker holds or that its owner
-parked (assignee cleared, `wake_to` set). The target is an idle worker with no active task, else a
-new `w-<n>` session (up to 2 live workers by default) with a model from a label table (`model:opus`
-and so on, default `sonnet`). Context size is never an input. Optional overrides are read from
-`dispatch-policy.json` in the state dir (`maxWorkers`, `epicLimit`, `defaultModel`, `modelByLabel`,
-`cwd`, `epicWindowHours`, `fiveHourLimit`).
+The orchestrator order is RECEIVE, then the day-machine step, then a lifecycle stop, then
+`RULE_REVIEW`, then `ASK`, then `DISPATCH`, then `WAIT`. `src/dispatch/decide.ts` (pure) issues at
+most one `DISPATCH` per `next`: the oldest eligible task by id. Eligible means an unassigned open
+task that is not a gate, a request, labeled `needs-reply`, blocked, or a child of an EPIC a worker
+holds or that its owner parked (assignee cleared, `wake_to` set). The target is an idle worker with
+no active task, else a new `w-<n>` session (up to 2 live workers by default) with a model from a
+label table (`model:opus` and so on, default `sonnet`). Context size is never an input. Optional
+overrides are read from `dispatch-policy.json` in the state dir (`maxWorkers`, `epicLimit`,
+`defaultModel`, `modelByLabel`, `cwd`, `epicWindowHours`, `fiveHourLimit`).
 
 The printed line is `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`. It
 checks that the task is still in the queue (otherwise exit 1, nothing written), then creates the

@@ -166,6 +166,14 @@ Deno.test("audit: the printed baton dispatch line is not off-table; a redirect o
   assertEquals(auditCommand(tu(5, `${line} > f`), []).offTable.length, 1);
 });
 
+Deno.test("audit: the printed baton day line is not off-table; a redirect on it is", () => {
+  const line = "baton day e2 --record r-1 --state-dir /s --beads-dir /b";
+  const ok = auditCommand(tu(5, line), []);
+  assertEquals([ok.offTable.length, ok.matched], [0, 1]);
+  assertEquals(auditCommand(tu(5, "baton day status --state-dir /s"), []).offTable.length, 0);
+  assertEquals(auditCommand(tu(5, `${line} > f`), []).offTable.length, 1);
+});
+
 Deno.test("audit: baton other-handled and report are not off-table; redirects and unknowns are", () => {
   const ok = auditCommand(tu(5, "baton other-handled t1 --session o1"), []);
   assertEquals([ok.offTable.length, ok.matched], [0, 1]);
