@@ -6,8 +6,19 @@
 
 import { applyTask, type TaskAction, violatedInvariants } from "../core/task.ts";
 
-/** Transitions this store writes: the worker's one-task flow and the orchestrator's `handoff`. */
-const WRITABLE: ReadonlySet<string> = new Set(["start", "unblock", "block", "close", "handoff"]);
+/**
+ * Transitions this store writes: the worker's one-task flow and the orchestrator's `handoff`,
+ * `release` and `takeback` (the day start's S8 gives the task of a gone holder back with `release`).
+ */
+const WRITABLE: ReadonlySet<string> = new Set([
+  "start",
+  "unblock",
+  "block",
+  "close",
+  "handoff",
+  "release",
+  "takeback",
+]);
 import type { AncestorInfo, DispatchTask, Holder } from "../dispatch/types.ts";
 import {
   type ApplyOptions,
@@ -253,9 +264,8 @@ export class BeadsStore implements TaskStore {
         reason: "blockers_close is derived from the blocker's status, not written",
       };
     }
-    // Only the transitions the worker flow and the dispatch need are written; the others have
-    // side effects beads does not model yet (ask_user's confirmation task) or need identities
-    // this port cannot name (release, takeback).
+    // Only the transitions the worker flow, the dispatch and the day start need are written; the
+    // others have side effects beads does not model yet (ask_user's confirmation task).
     if (!WRITABLE.has(action.name)) {
       return { ok: false, reason: `${action.name} is not implemented in the beads store yet` };
     }
@@ -263,6 +273,28 @@ export class BeadsStore implements TaskStore {
     // the store for a dispatch is built for the target worker.
     if (action.name === "handoff" && action.params.to !== "AgentA") {
       return { ok: false, reason: "handoff: the target must be the acting session (AgentA)" };
+    }
+    // takeback names the new holder the same way: only the acting session can be named.
+    if (action.name === "takeback" && action.params.to !== "AgentA") {
+      return { ok: false, reason: "takeback: the target must be the acting session (AgentA)" };
+    }
+    // release is the orchestrator's give-back of a task whose holder is gone: the task returns to
+    // the unassigned open queue. The only other release the model has is the holder's own, which
+    // no flow of this store runs, so anything but `Orch` with a gone holder is refused here.
+    if (
+      action.name === "release" && !(action.params.actor === "Orch" && action.params.holder_gone)
+    ) {
+      return { ok: false, reason: "release: only the orchestrator, for a holder that is gone" };
+    }
+    // The caller read the holder it means to take the task from: another holder now is a stale
+    // read, nothing is written (the guard of the write itself is the assignee read just below).
+    if (opts.expectAssignee !== undefined && issue.assignee !== opts.expectAssignee) {
+      return {
+        ok: false,
+        stale: true,
+        reason:
+          `task ${id} is held by "${issue.assignee}", not "${opts.expectAssignee}"; nothing was written`,
+      };
     }
     // A task another tool left inconsistent is never written to: refuse, read-only.
     const already = violatedInvariants(cur);

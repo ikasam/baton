@@ -61,6 +61,7 @@ import {
 import { disableSwitch, readSwitch, type RunHook } from "./trigger.ts";
 import { readFlag } from "./rollover.ts";
 import { runStartStep } from "./start.ts";
+import type { TaskInfo } from "./consume.ts";
 
 /** E3 gives up on workers that do not stop within this long (spec Appendix A E3: 30 min). */
 export const E3_TIMEOUT_MS = 30 * 60_000;
@@ -87,8 +88,13 @@ export interface DayDeps {
   audit?(): Promise<unknown>;
   /** S4: deferred tasks whose wake time passed and tasks past their due; throws when unreadable. */
   listTimed?(now: Date): Promise<TimedListing>;
-  /** S8: the status of a task in the task store (held_task items); throws when unreadable. */
-  taskStatus?(id: string): Promise<"open" | "closed" | "missing">;
+  /** S8: the status and holder of a task in the task store (held_task items); throws when unreadable. */
+  taskInfo?(id: string): Promise<TaskInfo>;
+  /**
+   * S8: give a task whose holder is gone back to the unassigned open queue (the model's
+   * orchestrator `release`), guarded on the holder that was read; throws when the store refuses.
+   */
+  releaseTask?(id: string, holder: string): Promise<void>;
   /**
    * S8: the gates that wait for the user, read from the gate store every time (E6's `openGates`
    * may answer `none` without reading when no gate was ever opened: S8 never takes that shortcut,

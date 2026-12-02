@@ -51,7 +51,11 @@ export interface RuleSettled {
  * whose settlement was not printed yet. The orchestrator's `next` prints one line for each and
  * then records `rule_settled_shown <turn>`; a turn is never dropped without the user seeing it.
  */
-export function unshownRuleSettled(events: LogEvent[], session: string): RuleSettled[] {
+export function unshownRuleSettled(
+  events: LogEvent[],
+  session: string | ReadonlySet<string>,
+): RuleSettled[] {
+  const mine = typeof session === "string" ? new Set([session]) : session;
   const shown = new Set<string>();
   for (const e of events) {
     if (e.type === "exec" && e.ok && e.command.startsWith(`${RULE_SETTLED_SHOWN} `)) {
@@ -61,7 +65,7 @@ export function unshownRuleSettled(events: LogEvent[], session: string): RuleSet
   const out: RuleSettled[] = [];
   for (const e of events) {
     if (
-      e.type !== "exec" || !e.ok || e.session !== session || e.id !== null ||
+      e.type !== "exec" || !e.ok || !mine.has(e.session) || e.id !== null ||
       !e.command.startsWith(`${OTHER_HANDLED} `) || !e.detail
     ) continue;
     const turn = e.command.slice(OTHER_HANDLED.length + 1).trim();

@@ -77,6 +77,11 @@ export interface FindAskDeps {
   log: ActionLog;
   rules: Pick<RuleStore, "lookup">;
   session: string;
+  /**
+   * The session names whose `other` turns this session asks about: itself and the sessions whose
+   * work it adopted (src/log/adopt.ts). Absent: only `session`. Records are written under `session`.
+   */
+  owned?: ReadonlySet<string>;
   events: LogEvent[];
   actions: Map<string, ActionRecord>;
   turns: Map<string, { at: string; text_hash?: string }>;
@@ -176,7 +181,8 @@ const byAt = (a: { at: string; turn: string }, b: { at: string; turn: string }) 
 export async function findAsk(
   deps: FindAskDeps,
 ): Promise<{ found?: FoundAsk; unavailable?: string }> {
-  const pending = pendingOther(deps.events).filter((p) => p.session === deps.session).sort(byAt);
+  const mine = deps.owned ?? new Set([deps.session]);
+  const pending = pendingOther(deps.events).filter((p) => mine.has(p.session)).sort(byAt);
   for (const p of pending) {
     const asks = [...deps.actions.values()].filter((a) => a.kind === "ASK" && a.detail === p.turn);
     const open = asks.find((a) => !a.done_at);

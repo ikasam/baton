@@ -60,6 +60,11 @@ export interface SceneFlowDeps {
   log: ActionLog;
   rules: Pick<RuleStore, "lookup">;
   session: string;
+  /**
+   * The session names whose scenes this pass routes: `session` and the sessions whose work it
+   * adopted (src/log/adopt.ts). Absent: only `session`. Records are still written under `session`.
+   */
+  owned?: ReadonlySet<string>;
   events: LogEvent[];
   actions: Map<string, ActionRecord>;
   newId(): string;
@@ -91,7 +96,8 @@ export function sceneAskFacts(scene: SceneEvent, key: string, key_text: string):
 
 export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
   const fold = foldScenes(deps.events);
-  const todo = pendingScenes(fold, deps.session);
+  const mine = deps.owned ?? new Set([deps.session]);
+  const todo = pendingScenes(fold, mine);
   const step: SceneStep = {
     invalid: [...fold.invalid],
     pending: todo.map((s) => s.scene.id),
@@ -104,7 +110,7 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
     for (const st of fold.states) {
       const j = st.openJudge;
       const r = st.routed;
-      if (st.scene.session !== deps.session || !j || !r || r.derived) continue;
+      if (!mine.has(st.scene.session) || !j || !r || r.derived) continue;
       if (r.by === "llm" && r.action === j.id && r.outcome) {
         step.recoveringJudge = j.id;
         return step;
@@ -259,12 +265,16 @@ function closeResultOf(routed: NonNullable<SceneState["routed"]>, open: ActionRe
  * open. The close is the one `done` would have written, with the committed answer, so the review
  * the judgment owes is raised before anything else is decided. Under the gate lock; `next` only.
  */
-export async function closeRoutedJudges(log: ActionLog, session: string): Promise<string[]> {
+export async function closeRoutedJudges(
+  log: ActionLog,
+  session: string | ReadonlySet<string>,
+): Promise<string[]> {
   const closed: string[] = [];
+  const mine = typeof session === "string" ? new Set([session]) : session;
   for (const st of foldScenes(await log.events()).states) {
     const j = st.openJudge;
     const r = st.routed;
-    if (st.scene.session !== session || !j || !r || r.derived) continue;
+    if (!mine.has(st.scene.session) || !j || !r || r.derived) continue;
     if (r.by === "llm" && r.action === j.id && r.outcome) {
       await closeOnce(log, j.id, r.outcome);
       closed.push(j.id);

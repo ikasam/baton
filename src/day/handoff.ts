@@ -8,8 +8,10 @@
 // when the scan finds an open thing whose kind has no consumer: it writes nothing and names the
 // thing, it never drops it. Consuming the items is the day start's S8 (src/day/consume.ts): ONE
 // action per item, `baton day s8 --item <id>`. Its effect is the same for every kind: the subject is
-// RE-VERIFIED against the live system; still open -> recorded as taken over by the day-start
-// orchestrator and left to the ordinary flow (the order RECEIVE > ... > DISPATCH > WAIT picks it up);
+// RE-VERIFIED against the live system; still open -> TAKEN OVER by the day-start orchestrator for
+// real (work owned by a predecessor session is adopted by an L1 `session_adopt` event and its open
+// actions are closed `superseded`; a task of a gone holder is released to the queue) and then left to
+// the ordinary flow (the order RECEIVE > ... > DISPATCH > WAIT picks it up, as the NEW session's);
 // no longer open -> recorded as resolved. Either way the item is marked consumed once. The texts below
 // are the per-kind wording of that effect (what "open" means and who picks it up).
 
@@ -27,32 +29,41 @@ export const CONSUMERS = {
     "adapter: open, taken over (day start S6 resumed or reported it; the ordinary rules apply); " +
     "running or gone: resolved.",
   held_task:
-    "Read the task (ref) in the task store: not closed: open, taken over (its holder keeps it, or " +
-    "the dispatch queue takes it back through the ordinary flow); closed: resolved.",
+    "Read the task (ref) in the task store: not closed: open, taken over (a live or resumed holder " +
+    "keeps it; a holder that is gone - retired, not in L6, or stopped and absent after S6 gave up - " +
+    "loses it: the task is released to the unassigned open queue and the ordinary dispatch takes " +
+    "it); closed: resolved.",
   open_gate:
     "Read the gate (ref): still waiting for the user: open, taken over (the orchestrator WAITs on " +
     "it); answered or closed: resolved (its RULE_REVIEW is issued by the ordinary order).",
   pending_review:
-    "Read L1: the review of the decision (ref) is still pending: open, taken over (the ordinary " +
-    "order issues the RULE_REVIEW); done: resolved.",
+    "Read L1: the review of the decision (ref) is still pending: open, taken over (its session's " +
+    "work is adopted by the day-start session, which issues the RULE_REVIEW in the ordinary " +
+    "order); done: resolved.",
   unrouted_scene:
-    "Read L1: the scene (ref) is still unrouted: open, taken over (the ladder routes it in the " +
-    "ordinary order: rule, Jev, judge, gate); routed: resolved.",
+    "Read L1: the scene (ref) is still unrouted: open, taken over (its session's work is adopted; " +
+    "the new session's ladder routes it in the ordinary order: rule, Jev, judge, gate); routed: " +
+    "resolved.",
   pending_other:
-    "Read L1: the human turn (ref) classified `other` is still pending: open, taken over (the " +
-    "ordinary order looks up a rule or issues the ASK); settled: resolved.",
+    "Read L1: the human turn (ref) classified `other` is still pending: open, taken over (its " +
+    "session's work is adopted; the new session looks up a rule or issues the ASK); settled: " +
+    "resolved.",
   open_ask:
-    "Read L1: the ASK action (ref) is still open: open, taken over (`baton next` prints it again " +
-    "or supersedes it); closed: resolved.",
+    "Read L1: the ASK action (ref) is still open: open, taken over (the work is adopted and the " +
+    "ASK is closed `superseded`; the new session's `baton next` issues it again; an ASK whose gate " +
+    "is already opened fails S8 closed); closed: resolved.",
   open_judge:
-    "Read L1: the `WORK judge` action (ref) is still open: open, taken over (`baton next` prints " +
-    "it again or supersedes it); closed: resolved.",
+    "Read L1: the `WORK judge` action (ref) is still open: open, taken over (the work is adopted " +
+    "and the judge is closed `superseded`, issued again to the new session; a committed judgment " +
+    "is finished by the new session); closed: resolved.",
   open_receive:
-    "Read L1: the RECEIVE action (ref) is still open: open, taken over (`baton next` prints it " +
-    "again); closed: resolved.",
+    "Read L1: the RECEIVE action (ref) is still open: open, taken over (the work is adopted and " +
+    "the RECEIVE is closed `superseded`, which frees its turn: the new session receives it); " +
+    "closed: resolved.",
   open_dispatch:
-    "Read L1: the DISPATCH action (ref) is still open: open, taken over (`baton next` prints it " +
-    "again or supersedes it); closed: resolved.",
+    "Read L1: the DISPATCH action (ref) is still open: open, taken over (the work is adopted and " +
+    "the DISPATCH is closed `superseded`; the new session's `baton next` decides it again from " +
+    "the queue); closed: resolved.",
   pending_rollover:
     "Read day.json: the orchestrator rollover is still pending: open, taken over; cleared (day " +
     "start S7 starts the successor = this session and retires the old record): resolved.",

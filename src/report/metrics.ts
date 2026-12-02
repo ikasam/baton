@@ -9,6 +9,7 @@ import {
   JUDGE_NO_ANSWER,
   nextIssuedExcludingSystem,
   pendingReview,
+  REVIEW_SUPERSEDED,
   reviewViolations,
 } from "../core/review.ts";
 import type { Rule } from "../rules/store.ts";
@@ -251,7 +252,11 @@ export function r5Review(events: readonly LogEvent[]): R5Result {
     if (e.type === "issued") issued.set(e.id, e);
     else if (e.type === "done") {
       const a = issued.get(e.id);
-      if (a?.kind === "RULE_REVIEW" && a.detail !== undefined && !resultOf.has(a.detail)) {
+      // (a review the day start handed over was closed `superseded`: it is no review result)
+      if (
+        a?.kind === "RULE_REVIEW" && a.detail !== undefined && !resultOf.has(a.detail) &&
+        e.result !== REVIEW_SUPERSEDED
+      ) {
         resultOf.set(a.detail, e.result);
       }
     }

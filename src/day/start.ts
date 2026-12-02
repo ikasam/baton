@@ -20,7 +20,7 @@ import type { UsageReading } from "../dispatch/types.ts";
 import { throttle } from "../dispatch/usage.ts";
 import { releaseMachineRecord } from "../request/lifecycle_write.ts";
 import { basicFacts } from "./basic.ts";
-import { verifyItem } from "./consume.ts";
+import { transferItem, verifyItem } from "./consume.ts";
 import {
   checkHandoff,
   type HandoffFile,
@@ -957,7 +957,9 @@ async function s8(
   if (!legal.ok) return fail(`S8: consuming ${item.id} is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "s8", record, item.id, `kind=${item.kind}`);
   if (typeof it === "object") return fail(it.conflict);
-  // the committed verdict is honoured on a retry; otherwise the subject is re-verified
+  // the committed verdict is honoured on a retry; otherwise the subject is re-verified (a held task
+  // of a gone holder is released inside the verification, before the verdict is recorded)
+  const cctx = { who, record, to: day.orch };
   const vcmd = `${key("s8", record, item.id)} verdict`;
   let verdict: "open" | "resolved";
   const prior = await execOf(deps, vcmd);
@@ -970,9 +972,16 @@ async function s8(
       item,
       await deps.log.events(),
       await deps.log.actions(),
+      cctx,
     );
     await writeExec(deps, who, vcmd, true, verdict);
   }
+  // Still open: the work is really handed over, not just marked. Idempotent, so a retry whose
+  // verdict was committed completes what is missing; a transfer that cannot be done throws (S8
+  // REPORTs and stays, the item is not consumed).
+  const moved = verdict === "open"
+    ? await transferItem(deps, item, cctx)
+    : { superseded: [] as string[] } as { from?: string; superseded: string[] };
   const at = deps.log.now();
   const updated: HandoffFile = {
     ...h!,
@@ -996,7 +1005,17 @@ async function s8(
     phase: "S8",
     lines: [
       verdict === "open"
-        ? `S8: ${item.id} is still open: taken over by the day-start orchestrator, left to the ordinary flow`
+        ? `S8: ${item.id} is still open: taken over by the day-start orchestrator` +
+          (moved.from
+            ? ` (the work of ${moved.from} is adopted${
+              moved.superseded.length
+                ? `; closed as superseded, issued again by the ordinary order: ${
+                  moved.superseded.join(", ")
+                }`
+                : ""
+            })`
+            : "") +
+          ", left to the ordinary flow"
         : `S8: ${item.id} is resolved`,
       hasUnconsumed(updated) ? "S8: more items are left" : "S8: no item is left",
     ],

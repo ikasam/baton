@@ -7,6 +7,13 @@
 // nothing, so the "next issued action" a metric looks for skips all three. Pure: no I/O.
 
 import type { IssuedEvent, LogEvent } from "../log/actions.ts";
+import { adoptedSessions, adopterSince } from "../log/adopt.ts";
+
+/**
+ * A RULE_REVIEW closed with this result made no review (the day start's S8 closes a predecessor's
+ * open one when it hands the work over): it clears nothing, and it is not the review's result.
+ */
+export const REVIEW_SUPERSEDED = "superseded";
 
 /**
  * A gate closed: by the user's answer through baton (`source: baton`, the answer token and actor),
@@ -73,21 +80,28 @@ export function reviewViolations(
   const out = new Map<string, IssuedEvent[]>();
   const issued = events.filter((e): e is IssuedEvent => e.type === "issued");
   const doneAt = new Map<string, number>();
-  for (const e of events) if (e.type === "done") doneAt.set(e.id, Date.parse(e.done_at));
+  const superseded = new Set<string>();
+  for (const e of events) {
+    if (e.type !== "done") continue;
+    doneAt.set(e.id, Date.parse(e.done_at));
+    if (e.result === REVIEW_SUPERSEDED) superseded.add(e.id);
+  }
   for (const p of raisedReviews(events)) {
     const since = Date.parse(p.since);
+    // the session that raised the review and the sessions that adopted its work since (S8)
+    const owners = new Set([p.session, ...adopterSince(events, p.session).keys()]);
     // The window ends when the review is DONE, not when it is issued: the decision stays pending
     // (and blocks new decisions) until then, so an action issued in between is still a violation.
     // A RULE_REVIEW whose done is not (yet) recorded can only be said to have started: an action
     // issued after it is not provably inside the window (the done may precede it), so its window
     // ends at its issue; R5 is `unknown` for it anyway while no done is recorded.
     const closes = issued.filter((e) =>
-      e.session === p.session && e.kind === "RULE_REVIEW" && Date.parse(e.issued_at) > since &&
-      (e.detail === undefined || e.detail === p.ref)
+      owners.has(e.session) && e.kind === "RULE_REVIEW" && Date.parse(e.issued_at) > since &&
+      (e.detail === undefined || e.detail === p.ref) && !superseded.has(e.id)
     ).map((e) => doneAt.get(e.id) ?? Date.parse(e.issued_at));
     const until = closes.length ? Math.min(...closes) : Infinity;
     const bad = issued.filter((e) =>
-      e.session === p.session && !SYSTEM_KINDS.includes(e.kind) && e.kind !== "RULE_REVIEW" &&
+      owners.has(e.session) && !SYSTEM_KINDS.includes(e.kind) && e.kind !== "RULE_REVIEW" &&
       Date.parse(e.issued_at) > since && Date.parse(e.issued_at) < until
     );
     if (bad.length) out.set(p.ref, bad);
@@ -122,6 +136,7 @@ function scanReviews(
         if (JUDGE_NO_ANSWER.includes(ev.result)) continue;
         raise({ ref: `judge:${a.id}`, kind: "judge", session: a.session, since: ev.done_at });
       } else if (a.kind === "RULE_REVIEW") {
+        if (ev.result === REVIEW_SUPERSEDED) continue; // a handed-over review is still pending
         let i = a.detail !== undefined ? pending.findIndex((p) => p.ref === a.detail) : -1;
         if (i < 0 && a.detail === undefined) i = pending.findIndex((p) => p.session === a.session);
         if (i >= 0) pending.splice(i, 1);
@@ -131,9 +146,23 @@ function scanReviews(
   return { pending, raised };
 }
 
-/** True while a decision awaits RULE_REVIEW (for `session`, or any session when omitted). */
+/**
+ * True while a decision awaits RULE_REVIEW (for the work `session` owns, or any session when
+ * omitted). Owned work includes a predecessor's whose work the session adopted (src/log/adopt.ts).
+ */
 export function blocksNewDecision(events: readonly ReviewEvent[], session?: string): boolean {
-  return pendingReview(events).some((p) => session === undefined || p.session === session);
+  if (session === undefined) return pendingReview(events).length > 0;
+  const owned = adoptedSessions(events, session);
+  return pendingReview(events).some((p) => owned.has(p.session));
+}
+
+/** The reviews pending for the work `session` owns, oldest first. */
+export function ownedPendingReview(
+  events: readonly ReviewEvent[],
+  session: string,
+): PendingReview[] {
+  const owned = adoptedSessions(events, session);
+  return pendingReview(events).filter((p) => owned.has(p.session));
 }
 
 /**
@@ -146,9 +175,13 @@ export function nextIssuedExcludingSystem(
   after: string,
 ): IssuedEvent | undefined {
   const t = Date.parse(after);
+  // an adopter's action counts as the session's own from the time it took the work over
+  const adopters = adopterSince(events, session);
   let best: IssuedEvent | undefined;
   for (const e of events) {
-    if (e.type !== "issued" || e.session !== session || SYSTEM_KINDS.includes(e.kind)) continue;
+    if (e.type !== "issued" || SYSTEM_KINDS.includes(e.kind)) continue;
+    const since = adopters.get(e.session);
+    if (e.session !== session && (since === undefined || e.issued_at < since)) continue;
     if (!(Date.parse(e.issued_at) > t)) continue;
     if (!best || Date.parse(e.issued_at) < Date.parse(best.issued_at)) best = e;
   }

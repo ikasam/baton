@@ -13,6 +13,11 @@ export interface ApplyOptions {
   blocker?: string;
   /** Defer-until date (RFC 3339 or a bd relative form) for a `defer` action. */
   deferUntil?: string;
+  /**
+   * The assignee the caller read (`""` = nobody): the write is refused as `stale` when the task
+   * is held by someone else now. For `release` / `takeback`, which act on a named holder.
+   */
+  expectAssignee?: string;
 }
 
 export type ApplyOutcome =

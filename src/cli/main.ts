@@ -48,6 +48,7 @@ import { pendingReview } from "../core/review.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock } from "../log/actions.ts";
+import { adoptedSessions, isAdoptedAway } from "../log/adopt.ts";
 import { readLifecycleRecord, readLifecycleStop } from "../log/lifecycle.ts";
 import { type DayDeps, runStep, type StepCaller, type TimedListing } from "../day/steps.ts";
 import { beginStart, s8Hint } from "../day/start.ts";
@@ -493,12 +494,27 @@ async function dayDepsFor(
         (ctx.makeTimedReader?.({ beadsDir: dirs.beadsDir! }) ??
           ((n: Date) => readTimed(dirs.beadsDir!, "baton", n)))(now)
       : undefined,
-    taskStatus: dirs.beadsDir
+    taskInfo: dirs.beadsDir
       ? async (id) => {
         const store = storeFor(ctx, dirs, "baton");
         if (!store.getDispatchTask) throw new Error("the task store cannot read a single task");
         const t = await store.getDispatchTask(id);
-        return !t ? "missing" : t.status === "Closed" ? "closed" : "open";
+        return !t ? { status: "missing", holder: "none", assignee: "" } : {
+          status: t.status === "Closed" ? "closed" : "open",
+          holder: t.holder,
+          assignee: t.assignee,
+        };
+      }
+      : undefined,
+    // S8: the model's orchestrator `release` for a holder that is gone (guarded on that holder)
+    releaseTask: dirs.beadsDir
+      ? async (id, holder) => {
+        const out = await storeFor(ctx, dirs, "baton").apply(
+          id,
+          { name: "release", params: { actor: "Orch", holder_gone: true } },
+          { expectAssignee: holder },
+        );
+        if (!out.ok) throw new Error(`the task ${id} could not be released: ${out.reason}`);
       }
       : undefined,
     verifyGates: dirs.beadsDir
@@ -875,7 +891,8 @@ async function cmdNextHeld(
     refs = d.refs;
     issueId = d.issueId;
     // A turn a rule settled is never dropped silently: say so once (dedupe on the handled exec).
-    const settled = unshownRuleSettled(await log.events(), session);
+    const settledEvents = await log.events();
+    const settled = unshownRuleSettled(settledEvents, adoptedSessions(settledEvents, session));
     for (const t of settled) {
       ruleLines.push(`turn ${t.turn} settled by rule ${t.rule}: ${t.outcome}`);
       await log.exec({ id: null, session, command: `${RULE_SETTLED_SHOWN} ${t.turn}`, ok: true });
@@ -1056,15 +1073,25 @@ async function orchestratorDecisionFor(
   const log = logFor(ctx, dirs);
   let events = await log.events();
   const referenced = new Set<string>();
+  // A RECEIVE the day start's S8 closed `superseded` (it handed a predecessor's work over) made no
+  // classification: it does not reference its turn, so the turn is offered again to the session
+  // that owns it now (the ONE re-offer mechanism; a RECEIVE closed any other way stays referenced).
+  const supersededIds = new Set<string>();
+  for (const e of events) {
+    if (e.type === "done" && e.result === "superseded") supersededIds.add(e.id);
+  }
   for (const e of events) {
     if (e.type === "issued") {
       // A RECEIVE's refs list every turn it accounts for (R15 evidence), but only its target is
       // taken off the queue: each other turn still needs its own RECEIVE and token.
-      if (e.kind === "RECEIVE") { if (e.detail) referenced.add(e.detail); }
-      else for (const r of e.refs ?? []) referenced.add(r);
+      if (e.kind === "RECEIVE") {
+        if (e.detail && !supersededIds.has(e.id)) referenced.add(e.detail);
+      } else for (const r of e.refs ?? []) referenced.add(r);
     }
     if (e.type === "receive_class") referenced.add(e.turn);
   }
+  // The session names whose work this session owns: itself and what it adopted at a day start.
+  const owned = adoptedSessions(events, session);
   // Turns are read even with a stop active: RECEIVE comes before the stop (spec §3.3).
   // The cached audit may predate the newest human turn: refresh it first. A failed refresh is
   // not fatal: warn, record, and decide on the cached evidence.
@@ -1104,7 +1131,7 @@ async function orchestratorDecisionFor(
   // RECEIVE and the lifecycle stop need only the audit and L1: decide them first, so a task-store
   // outage cannot keep them from being issued. Everything after is read lazily, only when neither
   // applies: the gates (task store; a failure skips them), the rule store, the dispatch queue.
-  const receiveView = { session, turns, referenced };
+  const receiveView = { session, turns, referenced, sessions: owned };
   let action = decideOrchestrator({ receive: receiveView });
   // The day machine outranks the stop (a RUN of the step the machine is at): read after RECEIVE
   // is decided and before any gate / rule / scene / task-store read. A day.json that cannot be
@@ -1190,7 +1217,7 @@ async function orchestratorDecisionFor(
       }
       // A judge whose own judgment already routed its scene (a crash before its close) is closed
       // with the committed answer first: the review it owes outranks any new ladder decision.
-      await closeRoutedJudges(log, session);
+      await closeRoutedJudges(log, owned);
       events = await log.events();
       const now = await log.openAction(session);
       if (
@@ -1224,7 +1251,7 @@ async function orchestratorDecisionFor(
         }
       }
     }
-    const reviews = pendingReview(events).filter((p) => p.session === session);
+    const reviews = pendingReview(events).filter((p) => owned.has(p.session));
     reviewRefs = reviews.map((p) => p.ref);
     let firstReview = reviews[0];
     // A pending review blocks every new ladder decision (JUDGE and ASK included): no lookup, no
@@ -1237,6 +1264,7 @@ async function orchestratorDecisionFor(
         log,
         rules: rulesFor(ctx, dirs),
         session,
+        owned,
         events,
         actions: await log.actions(),
         newId: ctx.newId,
@@ -1253,7 +1281,7 @@ async function orchestratorDecisionFor(
         events = await log.events();
         // A committed judgment finished in this pass raised its review: it comes first, and no
         // further ladder decision is offered.
-        const raised = pendingReview(events).filter((p) => p.session === session);
+        const raised = pendingReview(events).filter((p) => owned.has(p.session));
         if (raised.length > 0) {
           firstReview = raised[0];
           reviewRefs = raised.map((p) => p.ref);
@@ -1279,6 +1307,7 @@ async function orchestratorDecisionFor(
           log,
           rules: rulesFor(ctx, dirs),
           session,
+          owned,
           events,
           actions: await log.actions(),
           turns: turnInfo,
@@ -1318,7 +1347,9 @@ async function orchestratorDecisionFor(
       openGate: openGates?.[0],
     });
   }
-  if (action.kind === "WAIT" && !day && dirs.beadsDir) {
+  // (a session whose work was adopted at a day start is a predecessor: it owns nothing, and the
+  // dispatch queue is the adopter's to read, so it is never offered a DISPATCH nor woken for one)
+  if (action.kind === "WAIT" && !day && dirs.beadsDir && !isAdoptedAway(events, session)) {
     try {
       view = await loadDispatchView({
         session,
@@ -1362,7 +1393,7 @@ async function orchestratorDecisionFor(
     // session (R15 checks each turn against the first action after it), target first.
     refs = [
       turn.id,
-      ...turns.filter((t) => t.session === session && t.id !== turn.id && !referenced.has(t.id))
+      ...turns.filter((t) => owned.has(t.session) && t.id !== turn.id && !referenced.has(t.id))
         .map((t) => t.id),
     ];
   }
@@ -1371,7 +1402,7 @@ async function orchestratorDecisionFor(
     lifecycle_stop: stop ?? null,
     turn: turn?.id ?? null,
     turn_at: turn?.at ?? null,
-    human_turns: turns.filter((t) => t.session === session).length,
+    human_turns: turns.filter((t) => owned.has(t.session)).length,
   };
   // R14: the machine state (phase, mode, record) is part of the snapshot, so a step change is
   // never an empty wake-up; a STOP carries the record instance it was issued under.
@@ -1491,11 +1522,12 @@ function affectedDeps(
       const logged = new Set<string>();
       for (const e of events) if (e.type === "gate_closed") logged.add(e.gate);
       const actions = await log.actions();
+      const owned = adoptedSessions(events, s);
       try {
         return (await gatePortFor(ctx, dirs, s).list())
           .filter((v) =>
             v.beadsStatus === "closed" && /^ASK:.+/.test(v.createdBy) && !logged.has(v.id) &&
-            (actions.get(v.createdBy.slice(4))?.session ?? s) === s
+            owned.has(actions.get(v.createdBy.slice(4))?.session ?? s)
           )
           .map((v) => v.id);
       } catch {
