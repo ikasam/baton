@@ -297,8 +297,9 @@ Deno.test("day end -> day start: every kind of work of the predecessor is issued
     assertEquals((await d.day()).phase, "Running");
     // the adoption is ONE event, and o9's open actions were closed `superseded`
     const events = await log.events();
-    assertEquals(events.filter((e) => e.type === "session_adopt").length, 1);
-    assertEquals([...adoptedSessions(events, "o2")].sort(), ["o2", "o9"]);
+    // (the day-end session o1 and the predecessor o9, one event each)
+    assertEquals(events.filter((e) => e.type === "session_adopt").length, 2);
+    assertEquals([...adoptedSessions(events, "o2")].sort(), ["o1", "o2", "o9"]);
     const acts = await log.actions();
     for (const id of ["rr-1", "j-open", "rcv-1", "ask-1", "dsp-1"]) {
       assertEquals(acts.get(id)?.result, "superseded", id);

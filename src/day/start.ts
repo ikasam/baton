@@ -19,6 +19,7 @@ import type { Phase } from "../core/lifecycle.ts";
 import type { UsageReading } from "../dispatch/types.ts";
 import { throttle } from "../dispatch/usage.ts";
 import { releaseMachineRecord } from "../request/lifecycle_write.ts";
+import { adoptEarlierOrchestrators, planHandover } from "./adoption.ts";
 import { basicFacts } from "./basic.ts";
 import { transferItem, verifyItem } from "./consume.ts";
 import {
@@ -917,6 +918,27 @@ async function s8(
     );
   }
   const facts = await loadFacts(deps, day, { handoff: "none" }); // (read strictly above)
+  // The FIRST S8 action, before any item and whatever items exist (a predecessor with no handoff item
+  // still leaves work that arrives later: a gate closing, a review): the day-start session adopts
+  // EVERY earlier orchestrator session, once (idempotent). A predecessor that cannot be handed over
+  // truthfully fails S8 closed before anything moved.
+  if (opts.item !== undefined && !(h && pickItem(h, opts.item))) {
+    return fail(`day s8: the handoff has no item ${opts.item}; nothing was done`);
+  }
+  if (!day.orch) throw new Error("the day-start orchestrator session is unknown; nothing moved");
+  const ia = await intent(deps, who, "s8.adopt", record, undefined, "earlier orchestrators");
+  if (typeof ia === "object") return fail(ia.conflict);
+  const taken = await adoptEarlierOrchestrators(deps, day.orch, record);
+  const takenLine = taken.length
+    ? [
+      `S8: adopted the work of ${taken.map((t) => t.from).join(", ")}` +
+      (taken.some((t) => t.superseded.length)
+        ? `; closed as superseded, issued again by the ordinary order: ${
+          taken.flatMap((t) => t.superseded).join(", ")
+        }`
+        : ""),
+    ]
+    : [];
   const open = h?.items.filter((i) => !i.consumed) ?? [];
   if (opts.item === undefined && open.length === 0) {
     // all consumed: S8 is done
@@ -929,7 +951,7 @@ async function s8(
     return {
       ok: true,
       phase: legal.state.phase,
-      lines: [`S8 done: all ${h?.items.length ?? 0} handoff item(s) are consumed`],
+      lines: [...takenLine, `S8 done: all ${h?.items.length ?? 0} handoff item(s) are consumed`],
     };
   }
   let item: HandoffItem | undefined;
@@ -1004,6 +1026,7 @@ async function s8(
     ok: true,
     phase: "S8",
     lines: [
+      ...takenLine,
       verdict === "open"
         ? `S8: ${item.id} is still open: taken over by the day-start orchestrator` +
           (moved.from
@@ -1097,6 +1120,17 @@ async function rolloverStep(deps: DayDeps, who: StepCaller, opts: StepOpts): Pro
     if (typeof it === "object") return fail(it.conflict);
     // baton starts no process: the session that hit the threshold ends its turn, and the
     // successor is started by whoever starts orchestrator sessions. Its L6 record is retired.
+    // The successor adopts this session's work at its first writing `next` (the successor's name is
+    // not known here; src/day/adoption.ts, main.ts): fail closed now when it could not be handed
+    // over truthfully, before the predecessor is retired.
+    if (day.orch) {
+      planHandover(await deps.log.events(), await deps.log.actions(), day.orch);
+    }
+    // a predecessor that was never registered in L6 is registered as retired: the successor finds
+    // it there (the retired orchestrator records are the work it takes over)
+    if (day.orch && !(await deps.registry.get(day.orch))) {
+      await ensureOrchestrator({ ...deps, cwd: undefined, claudeSessionId: undefined }, day.orch);
+    }
     const old = day.orch ? await deps.registry.get(day.orch) : null;
     if (old && old.state !== "retired") {
       await deps.registry.upsert({ ...old, state: "retired" });

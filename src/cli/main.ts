@@ -47,11 +47,12 @@ import { RuleStore } from "../rules/store.ts";
 import { pendingReview } from "../core/review.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
-import { ActionLog, type ActionRecord, type Clock } from "../log/actions.ts";
+import { ActionLog, type ActionRecord, type Clock, type LogEvent } from "../log/actions.ts";
+import { adoptEarlierOrchestrators, earlierOrchestrators } from "../day/adoption.ts";
 import { adoptedSessions, isAdoptedAway } from "../log/adopt.ts";
 import { readLifecycleRecord, readLifecycleStop } from "../log/lifecycle.ts";
 import { type DayDeps, runStep, type StepCaller, type TimedListing } from "../day/steps.ts";
-import { beginStart, s8Hint } from "../day/start.ts";
+import { beginStart, ensureOrchestrator, s8Hint } from "../day/start.ts";
 import { checkThreshold } from "../day/rollover.ts";
 import { readTimed } from "../day/timed.ts";
 import {
@@ -1053,6 +1054,63 @@ const rulesFor = (ctx: CliContext, dirs: Dirs) =>
   new RuleStore(`${dirs.stateDir}/rules.json`, { now: ctx.clock });
 
 /**
+ * The successor of an allowed mid-day rollover takes the work of the retired predecessor over at its
+ * first WRITING `next`, before anything is decided (the successor's name is not known to the
+ * rollover step; src/day/adoption.ts is the ONE adoption S8 also uses). Only retired orchestrator
+ * records of L6 qualify; a session that is itself retired or was adopted away adopts nothing. A
+ * predecessor that cannot be handed over truthfully is left for a later `next` (a WARNING and an L1
+ * exec; nothing moved). Idempotent: an adopted session is not offered again. Returns the events.
+ */
+async function adoptRolloverPredecessors(
+  ctx: CliContext,
+  dirs: Dirs,
+  session: string,
+  events: LogEvent[],
+): Promise<LogEvent[]> {
+  const log = logFor(ctx, dirs);
+  const registry = new SessionRegistry(`${dirs.stateDir}/sessions.json`);
+  try {
+    if (isAdoptedAway(events, session)) return events;
+    const day = await readDay(dirs.stateDir);
+    if (day.phase !== "Running" || !day.record) return events;
+    const me = await registry.get(session);
+    if (me && (me.state === "retired" || me.state === "retiring")) return events;
+    if (
+      (await earlierOrchestrators({ log, registry }, session, events, { onlyRetired: true }))
+        .length === 0
+    ) {
+      return events;
+    }
+    const release = await gateLockFor(ctx, dirs)();
+    try {
+      await ensureOrchestrator(
+        { registry, claudeSessionId: ctx.env("CLAUDE_SESSION_ID"), cwd: ctx.cwd?.() },
+        session,
+      );
+      await adoptEarlierOrchestrators({ log, registry }, session, day.record, {
+        onlyRetired: true,
+      });
+    } finally {
+      await release().catch(() => {});
+    }
+    return await log.events();
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    ctx.err(`WARNING: the work of the rolled-over predecessor was not adopted (${m}); retried`);
+    try {
+      const seen = events.some((x) =>
+        x.type === "exec" && x.command === "rollover_adopt" && x.session === session &&
+        x.detail === m
+      );
+      if (!seen) {
+        await log.exec({ id: null, session, command: "rollover_adopt", ok: false, detail: m });
+      }
+    } catch { /* recording must not break `next` */ }
+    return events;
+  }
+}
+
+/**
  * What `next --as orchestrator` decides: RECEIVE, then the lifecycle stop, then RULE_REVIEW, then
  * ASK, then DISPATCH, else WAIT. `refresh` marks the `next` path: it re-runs the audit first and
  * is the only path that WRITES (the precedent lookup and its hit, the `gate_closed` sync); the
@@ -1072,6 +1130,7 @@ async function orchestratorDecisionFor(
 > {
   const log = logFor(ctx, dirs);
   let events = await log.events();
+  if (refresh) events = await adoptRolloverPredecessors(ctx, dirs, session, events);
   const referenced = new Set<string>();
   // A RECEIVE the day start's S8 closed `superseded` (it handed a predecessor's work over) made no
   // classification: it does not reference its turn, so the turn is offered again to the session

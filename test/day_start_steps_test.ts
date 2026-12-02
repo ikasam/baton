@@ -744,7 +744,12 @@ Deno.test("S8: an item that is still open is taken over (left to the ordinary fl
     // adopted (an L1 event) and the ASK is closed `superseded`, issued again by the ordinary flow
     assertEquals((await d.log.actions()).get("a0")?.result, "superseded");
     const adopt = (await d.log.events()).filter((e) => e.type === "session_adopt");
-    assertEquals(adopt.map((e) => e.type === "session_adopt" && [e.from, e.to]), [["o9", "o2"]]);
+    // (S8 adopts EVERY earlier orchestrator session before the first item: the day-end session o1
+    // too, then the item's owner o9 is found already adopted; one event each)
+    assertEquals(adopt.map((e) => e.type === "session_adopt" && [e.from, e.to]), [
+      ["o1", "o2"],
+      ["o9", "o2"],
+    ]);
   } finally {
     await d.cleanup();
   }

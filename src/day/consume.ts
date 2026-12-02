@@ -30,7 +30,8 @@ import { isAdoptedAway } from "../log/adopt.ts";
 import type { SessionRegistry } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import { pendingOther } from "../request/other.ts";
-import { foldScenes, judgeIntent } from "../request/scene.ts";
+import { foldScenes } from "../request/scene.ts";
+import { adoptSession } from "./adoption.ts";
 import { type HandoffKind, isHandoffKind } from "./handoff.ts";
 import type { DayState } from "./state.ts";
 import { execOf, key, type StepCaller, writeExec } from "./steps.ts";
@@ -209,19 +210,12 @@ function ownerOf(
   }
 }
 
-/** The open actions of a predecessor the ordinary decision issues again to the new session. */
-const isHandOverAction = (a: ActionRecord) =>
-  a.role === "orchestrator" && !a.done_at &&
-  (a.kind === "RECEIVE" || a.kind === "ASK" || a.kind === "RULE_REVIEW" || a.kind === "DISPATCH" ||
-    (a.kind === "WORK" && a.detail === "judge"));
-
-const execUnder = (events: LogEvent[], id: string, prefix = "") =>
-  events.some((e) => e.type === "exec" && e.ok && e.id === id && e.command.startsWith(prefix));
-
 /**
- * Hand the work of the item's owner session over to the day-start session. Idempotent. Everything
- * that could refuse is checked BEFORE the first write; a refusal throws (S8 stays, nothing moved).
- * Returns the ids of the actions it closed `superseded`.
+ * Hand the work of the item's owner session over to the day-start session (the shared
+ * `adoptSession`, src/day/adoption.ts; S8 already adopted every earlier orchestrator session before
+ * the first item, this covers an owner that sweep could not know). Idempotent. Everything that could
+ * refuse is checked BEFORE the first write; a refusal throws (S8 stays, nothing moved). Returns the
+ * ids of the actions it closed `superseded`.
  */
 export async function transferItem(
   deps: ConsumeDeps,
@@ -233,34 +227,5 @@ export async function transferItem(
   const from = ownerOf(item, events, actions);
   if (from === undefined || from === ctx.to) return { superseded: [] };
   if (!ctx.to) throw new Error("the day-start orchestrator session is unknown; nothing moved");
-  const sweep: ActionRecord[] = [];
-  for (const a of actions.values()) {
-    if (a.session !== from || !isHandOverAction(a)) continue;
-    // a committed judgment is finished by the new session's own ladder (never dropped)
-    if (a.kind === "WORK" && judgeIntent(events, a.id)) continue;
-    if (a.kind === "ASK" && execUnder(events, a.id, "gate open ")) {
-      throw new Error(
-        `the ASK ${a.id} of ${from} already opened its gate but is not closed: finish it ` +
-          "(`baton done`) before the day start takes it over; nothing moved",
-      );
-    }
-    if ((a.kind === "RECEIVE" || a.kind === "RULE_REVIEW") && execUnder(events, a.id)) {
-      throw new Error(
-        `the ${a.kind} ${a.id} of ${from} has a partial effect recorded but is not closed: ` +
-          "finish it (`baton done`) before the day start takes it over; nothing moved",
-      );
-    }
-    sweep.push(a);
-  }
-  // the adoption is an L1 event, written before the closes (a retry finds it and goes on)
-  await deps.log.adopt({ from, to: ctx.to, record: ctx.record });
-  const superseded: string[] = [];
-  for (const a of sweep) {
-    const now = (await deps.log.actions()).get(a.id);
-    if (now && !now.done_at) {
-      await deps.log.done(a.id, "superseded");
-      superseded.push(a.id);
-    }
-  }
-  return { from, superseded };
+  return await adoptSession(deps.log, from, ctx.to, ctx.record);
 }

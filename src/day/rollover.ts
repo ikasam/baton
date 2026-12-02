@@ -29,6 +29,7 @@
 import type { Flag } from "../core/lifecycle.ts";
 import type { ActionLog, Clock } from "../log/actions.ts";
 import type { GateLock } from "../request/gate_flow.ts";
+import { planHandover } from "./adoption.ts";
 import { basicFacts } from "./basic.ts";
 import { legalPhase } from "./projection.ts";
 import { readDay, writeDay } from "./state.ts";
@@ -163,6 +164,20 @@ export async function checkThreshold(
     if (!legal.ok) return { kind: "none", why: legal.reason };
     const now = deps.log.now();
     if (legal.state.phase === "RollingOver") {
+      // The successor adopts this session's work (src/day/adoption.ts): a rollover is not issued
+      // while that cannot be done truthfully (a partial effect under an open action). Fail closed
+      // as S8 does: a REPORT (once per reason), the machine STAYS Running, a later `next` retries.
+      try {
+        planHandover(await deps.log.events(), await deps.log.actions(), session);
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        const command = `REPORT rollover_refused ${session}`;
+        const seen = (await deps.log.events()).some((x) =>
+          x.type === "exec" && x.command === command && x.detail === why
+        );
+        if (!seen) await deps.log.exec({ id: null, session, command, ok: false, detail: why });
+        return { kind: "error", why: `the rollover is not issued: ${why}` };
+      }
       const record = (deps.newUuid ?? (() => crypto.randomUUID()))();
       await deps.log.exec({
         id: null,
