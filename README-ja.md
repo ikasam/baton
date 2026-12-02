@@ -309,6 +309,25 @@ retrospective hook、adapter の stop、L6 `retired` の順で、再実行は止
 なし・120 秒で実行）。無ければ「not configured」と記録し、失敗した hook も記録するだけで retire は
 止めない。baton 自身は `/retrospective` を実行しない。
 
+## EPIC の担当: PLAN と CLOSE_EPIC（child 8、PR B）
+
+自分のタスクに `epic` 型のタスクを持つ worker が、その epic の担当になる。
+
+- `PLAN <epic>` は、開始済みの epic に子が 1 つも無いときに出る。agent は JSON ファイル
+  （`{"children": [{"title", "description", "depends_on": [<前の子の index>], "labels": [..]}]}`。
+  子は 1〜20 個、他のキーは不可）を書き、
+  `baton done <id> --result filled --file <state dir>/plan-<id>.json` で報告する。不正なファイルは
+  問題をすべて列挙して拒否し、アクションは開いたままになる。正しければタスクストアに書く。先に
+  intent（plan の hash）を記録し、各子に `baton_plan` metadata の印を付けるので、同じファイルの
+  再実行は足りない子だけを作る。同じアクションに別の plan を出すと、記録済みの hash
+  を示して拒否する。
+- `CLOSE_EPIC <epic>` は、すべての子が closed で、すべての子の PR（子の `external_ref` の GitHub PR
+  URL）が merge 済みのときだけ出る。出す行は `baton epic close <epic> --session <s>`。ゲートロックの
+  下で再検証し、タスクモデル経由で close し、exec を記録する。再実行しても結果は同じ。PR の状態は
+  `gh pr view`（PR port）で読む。読めない状態では epic を close しない。PR が open
+  か未読の間、担当は 待つだけ。
+- epic を WORK として close することはない。epic への `done --result done` は拒否される。
+
 ## dispatch、通知、スロットリング
 
 orchestrator の順序は、RECEIVE、day machine のステップ、lifecycle

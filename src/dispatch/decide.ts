@@ -49,11 +49,12 @@ export function ineligibleReason(t: DispatchTask): string | undefined {
   if (t.openBlockers.length > 0) return "open blocker";
   for (const a of t.chain) {
     if (a.type !== "epic" || a.status === "Closed") continue;
-    if (a.holder === "worker") return "child of an epic held by a worker";
+    // (a child its owner's PLAN created is the exception: the owner made it for others to do)
+    if (a.holder === "worker" && !t.planned) return "child of an epic held by a worker";
     // An EPIC its owner parked has its assignee cleared and `wake_to` set: it still belongs to
     // that holder, so its children are not handed out around it.
     const parked = a.wakeHolder ?? "none";
-    if (parked === "worker" || parked === "user") {
+    if (parked === "user" || (parked === "worker" && !t.planned)) {
       return `child of an epic parked for ${parked === "user" ? "the user" : "a worker"}`;
     }
   }

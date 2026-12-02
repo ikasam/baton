@@ -190,6 +190,13 @@ Deno.test("audit: the day start, return and rollover lines (child 7 PR B) are no
   }
 });
 
+Deno.test("audit: the printed baton epic close line (child 8 PR B) is not off-table; a redirect is", () => {
+  const line = "baton epic close bt-1 --session w-1 --state-dir /s --beads-dir /b";
+  const ok = auditCommand(tu(5, line), []);
+  assertEquals([ok.offTable.length, ok.matched], [0, 1]);
+  assertEquals(auditCommand(tu(5, `${line} > f`), []).offTable.length, 1);
+});
+
 Deno.test("audit: baton other-handled and report are not off-table; redirects and unknowns are", () => {
   const ok = auditCommand(tu(5, "baton other-handled t1 --session o1"), []);
   assertEquals([ok.offTable.length, ok.matched], [0, 1]);

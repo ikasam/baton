@@ -23,6 +23,8 @@ import type { AncestorInfo, DispatchTask, Holder } from "../dispatch/types.ts";
 import {
   type ApplyOptions,
   type ApplyOutcome,
+  type ChildInfo,
+  type ChildSpec,
   type Dependent,
   InvariantError,
   type TaskStore,
@@ -34,6 +36,8 @@ import {
   DEFAULT_ORCHESTRATOR,
   DEFAULT_USER,
   type Identity,
+  META_PLAN,
+  META_PLAN_PENDING,
   META_WAKE_TO,
   openBlockers,
   parseListIds,
@@ -148,6 +152,7 @@ export class BeadsStore implements TaskStore {
       state: toTaskState(issue, this.#id),
       openBlockers: openBlockers(issue),
       allBlockers: allBlockers(issue),
+      ...(issue.type ? { type: issue.type } : {}),
     };
   }
 
@@ -241,6 +246,8 @@ export class BeadsStore implements TaskStore {
       labels: issue.labels,
       openBlockers: openBlockers(issue),
       chain: await this.#chain(issue, known),
+      // a child a PLAN action made: dispatched even under an EPIC a worker holds (its owner's plan)
+      ...(typeof issue.metadata[META_PLAN] === "string" ? { planned: true } : {}),
     };
   }
 
@@ -276,6 +283,75 @@ export class BeadsStore implements TaskStore {
     }
     const issue = parseShow(r.stdout).find((i) => i.id === id);
     return issue ? issue.dependents ?? [] : null;
+  }
+
+  async listChildren(epic: string): Promise<ChildInfo[] | null> {
+    if (!(await this.#showOne(epic))) return null;
+    const ids = parseListIds(
+      await this.#bdOk(["list", "--parent", epic, "--all", "--limit", "0"]),
+    );
+    const issues = await this.#showAll([...new Set(ids)]);
+    // (`list --parent` filters children; a row whose parent is another task is never one of them)
+    return issues.filter((i) => i.parent === epic).map((i) => ({
+      id: i.id,
+      status: i.status,
+      closed: i.status === "closed",
+      ...(i.externalRef ? { externalRef: i.externalRef } : {}),
+      ...(typeof i.metadata[META_PLAN] === "string"
+        ? { plan: i.metadata[META_PLAN] as string, planned: true }
+        : typeof i.metadata[META_PLAN_PENDING] === "string"
+        ? { plan: i.metadata[META_PLAN_PENDING] as string, planned: false }
+        : {}),
+      blockers: allBlockers(i),
+    })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  async createChild(epic: string, spec: ChildSpec): Promise<string> {
+    const out = await this.#bdOk([
+      "create",
+      "--title",
+      spec.title,
+      "--description",
+      spec.description,
+      "--parent",
+      epic,
+      "--no-inherit-labels",
+      ...(spec.labels && spec.labels.length > 0 ? ["--labels", spec.labels.join(",")] : []),
+      "--metadata",
+      // pending only: `baton_plan` (what makes a child dispatchable) is set by markPlanned
+      JSON.stringify({ [META_PLAN_PENDING]: spec.plan }),
+    ]);
+    const data: unknown = JSON.parse(out);
+    const row = Array.isArray(data) ? data[0] : data;
+    const id =
+      typeof row === "object" && row !== null && typeof (row as { id?: unknown }).id === "string"
+        ? (row as { id: string }).id
+        : undefined;
+    if (!id) throw new Error("unexpected bd output: the created issue has no id");
+    // read back: a child that is not open, unassigned and under this epic is refused (fail closed)
+    const made = await this.#showOne(id);
+    if (!made || made.parent !== epic || made.status !== "open" || made.assignee !== "") {
+      throw new Error(`the created child ${id} is not an open, unassigned child of ${epic}`);
+    }
+    return id;
+  }
+
+  async markPlanned(id: string, mark: string): Promise<void> {
+    const issue = await this.#showOne(id);
+    if (!issue) throw new Error(`task ${id} not found`);
+    if (issue.metadata[META_PLAN] === mark) return;
+    await this.#bdOk(["update", id, "--set-metadata", `${META_PLAN}=${mark}`]);
+    const after = await this.#showOne(id);
+    if (after?.metadata[META_PLAN] !== mark) {
+      throw new Error(`the plan mark of ${id} could not be written`);
+    }
+  }
+
+  async addBlocker(child: string, blocker: string): Promise<void> {
+    const issue = await this.#showOne(child);
+    if (!issue) throw new Error(`task ${child} not found`);
+    if (allBlockers(issue).includes(blocker)) return;
+    await this.#bdOk(["dep", "add", child, blocker]);
   }
 
   async apply(id: string, action: TaskAction, opts: ApplyOptions = {}): Promise<ApplyOutcome> {
