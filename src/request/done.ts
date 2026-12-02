@@ -52,6 +52,22 @@ export async function handleReceiveDone(
     return { ok: false, error: "--criteria/--due are only for new_request" };
   }
   const { log } = deps;
+  // A RECEIVE that already answered a gate (its recorded `gate answer` intent) can only be
+  // finished as that same answer: another classification of the same turn (`other`, `new_request`,
+  // a comment, a lifecycle token) would leave a turn answered and unresolved, or create a request,
+  // for a turn the gate already consumed. `answer:<gate>` itself is checked in receiveAnswer.
+  if (token.kind !== "answer") {
+    const intent = (await log.events()).find((e) =>
+      e.type === "exec" && e.id === a.id && e.ok && e.command.startsWith("gate answer ")
+    );
+    if (intent && intent.type === "exec") {
+      return {
+        ok: false,
+        error: `this RECEIVE already answered a gate (\`${intent.command}\`): finish it as ` +
+          `that answer (answer:<gate> --answer <token>), not as ${result}; nothing was written`,
+      };
+    }
+  }
   const messages: string[] = [];
   const warn: string[] = [];
   let request: string | undefined;

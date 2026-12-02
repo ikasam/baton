@@ -227,6 +227,23 @@ Deno.test("one RECEIVE answers one gate: a retry naming another gate or token is
     // another token for the same gate is refused too (the gate was answered A)
     assertEquals((await s.done(r.p.id, `answer:${g1}`, "--answer", "B")).code, 1);
     assertEquals((await s.kinds("gate_closed")).length, 1);
+    // another classification of the same turn is refused too: `other` would leave the answered
+    // turn pending for another ASK, `new_request` would create a request
+    for (const result of ["other", "away", "return", `comment:${g1}`]) {
+      const x = await s.done(r.p.id, result);
+      assertEquals(x.code, 1, result);
+      assert(x.errs.join("\n").includes("already answered a gate"), x.errs.join("\n"));
+    }
+    const nr = await s.done(
+      r.p.id,
+      "new_request",
+      "--criteria",
+      "c",
+      "--due",
+      "2026-12-31T00:00:00Z",
+    );
+    assertEquals(nr.code, 1);
+    assertEquals((await s.events()).filter((e) => e.type === "receive_other").length, 2);
     // the same gate and token completes the action
     assertEquals((await s.done(r.p.id, `answer:${g1}`, "--answer", "A")).code, 0);
     assertEquals((await s.kinds("gate_closed")).length, 1);
