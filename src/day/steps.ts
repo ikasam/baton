@@ -161,7 +161,7 @@ const kindOf = (mode: DayState["mode"]): "day_end" | "away" | undefined =>
 const key = (step: string, record: string, worker?: string) =>
   `day ${step} ${record}${worker ? ` ${worker}` : ""}`;
 
-async function execOf(deps: DayDeps, command: string) {
+async function execOf(deps: Pick<DayDeps, "log">, command: string) {
   return (await deps.log.events()).find((e) => e.type === "exec" && e.command === command);
 }
 
@@ -335,7 +335,7 @@ export async function loadFacts(deps: DayDeps, day: DayState): Promise<DayFacts>
 
 export type BeginOutcome =
   | { ok: true; record: string; already: boolean; message: string }
-  | { ok: false; refused: string };
+  | { ok: false; refused: string; transient?: true };
 
 /**
  * begin_away (only from `running`) / begin_day_end (from `running` or `away`): mint the record
@@ -353,7 +353,11 @@ export async function beginDay(
     try {
       day = await readDay(deps.stateDir);
     } catch (e) {
-      return { ok: false, refused: `the day state is unreadable (${msg(e)}); nothing was started` };
+      return {
+        ok: false,
+        transient: true,
+        refused: `the day state is unreadable (${msg(e)}); nothing was started`,
+      };
     }
     const want = kind === "away" ? "KAway" : "KDayEnd";
     const p = day.phase;
@@ -411,7 +415,28 @@ export async function beginDay(
     };
     const legal = legalPhase(facts, kind === "away" ? "begin_away" : "begin_day_end");
     if (!legal.ok) return { ok: false, refused: legal.reason };
-    const record = (deps.newUuid ?? (() => crypto.randomUUID()))();
+    // The begin intent comes BEFORE day.json: a crash between the two leaves the intent (this
+    // RECEIVE, the kind and the record) and a retry of the same token completes with the same record.
+    let record = (deps.newUuid ?? (() => crypto.randomUUID()))();
+    if (who.actionId) {
+      for (const e of await deps.log.events()) {
+        if (e.type !== "exec" || e.id !== who.actionId || !e.ok) continue;
+        const m = /^day begin (away|day_end) (\S+)$/.exec(e.command);
+        if (!m) continue;
+        if (m[1] !== kind) {
+          return {
+            ok: false,
+            refused: `this RECEIVE already began \`${m[1]}\` (record ${m[2]}); nothing was written`,
+          };
+        }
+        record = m[2];
+        break;
+      }
+    }
+    const intentCmd = `day begin ${kind} ${record}`;
+    if (!(await execOf(deps, intentCmd))) {
+      await writeExec(deps, who, intentCmd, true, `from ${p}`);
+    }
     const next: DayState = {
       ...day,
       phase: legal.state.phase,
@@ -427,12 +452,16 @@ export async function beginDay(
       failed: null,
     };
     await writeDay(deps.stateDir, next);
-    await writeExec(deps, who, `day begin ${kind} ${record}`, true, `from ${p}`);
     return { ok: true, record, already: false, message: `${kind} begun: the machine is at E1` };
-  });
+  }).catch((e): BeginOutcome => ({
+    ok: false,
+    transient: true,
+    refused: `the begin could not be written (${msg(e)}); retry`,
+  }));
   if (isLockError(r)) {
     return {
       ok: false,
+      transient: true,
       refused: `the gate lock could not be taken (${r.lockError}); nothing was written, retry`,
     };
   }
@@ -779,10 +808,16 @@ async function e3Worker(
       let state = "unknown";
       try {
         state = await deps.runtime.state(rec.handle);
-      } catch { /* try the stop */ }
+      } catch { /* unreadable: not confirmed idle, so not stopped */ }
       if (state === "absent" || state === "exited") {
         last = "";
         break;
+      }
+      // stop() closes the pane without checking busy: only the LATEST read confirming idle may
+      // stop. Anything else (working, a dialog, unreadable) is left to a later pass or the deadline.
+      if (state !== "idle") {
+        lines.push(`E3: ${id} is no longer confirmed idle (${state}); not stopped in this pass`);
+        return { ok: true, lines };
       }
       try {
         await deps.runtime.stop(rec.handle);

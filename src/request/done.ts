@@ -129,11 +129,25 @@ export async function handleReceiveDone(
       // E1 step writes the record (src/day/steps.ts). A begin the machine refuses is recorded and
       // printed, and the RECEIVE is still closed: an open RECEIVE would outrank the day step.
       const who = { actionId: a.id, session: a.session };
-      const begun = await beginDay(
-        { stateDir: deps.stateDir, log, lock: deps.lock, newUuid: deps.newUuid },
-        token.kind,
-        who,
-      );
+      let begun: Awaited<ReturnType<typeof beginDay>>;
+      try {
+        begun = await beginDay(
+          { stateDir: deps.stateDir, log, lock: deps.lock, newUuid: deps.newUuid },
+          token.kind,
+          who,
+        );
+      } catch (e) {
+        begun = {
+          ok: false,
+          transient: true,
+          refused: `the begin failed (${e instanceof Error ? e.message : String(e)}); retry`,
+        };
+      }
+      // A transient failure (the gate lock, a write) is not a refusal of the machine: nothing is
+      // recorded and the RECEIVE stays open, so the same done can be retried.
+      if (!begun.ok && begun.transient) {
+        return { ok: false, error: `${token.kind} was not begun: ${begun.refused}` };
+      }
       if (begun.ok) {
         await log.exec({
           id: a.id,
