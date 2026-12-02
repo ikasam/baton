@@ -323,10 +323,24 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     throw new Error("tick: this build has no runtime adapter to notify through");
   }
   const log = logFor(ctx, dirs);
-  // The day end disables the periodic trigger (E7): while it is off, `tick` does nothing (the day
-  // start enables it again: PR B of child 7).
+  // The day end disables the periodic trigger (E7): while it is off, the ordinary worker pass of
+  // `tick` is silent (the day start enables it again: PR B of child 7). A shutdown that is still
+  // in progress is NOT silenced: E7 turns the trigger off before it is done, so a failed E7 or E8
+  // is retried by this tick and the orchestrator is woken for the step that is pending.
   if (!(await readSwitch(dirs.stateDir, "trigger")).enabled) {
-    ctx.out(JSON.stringify({ at: ctx.clock().toISOString(), trigger: "disabled" }));
+    const day = await dayTick(ctx, dirs, runtime);
+    let orchestrators: unknown[] = [];
+    if (dirs.beadsDir && runtime && await shutdownInProgress(dirs)) {
+      orchestrators = await notifyOrchestrators(affectedDeps(ctx, dirs, claude, runtime));
+    }
+    ctx.out(
+      JSON.stringify({
+        at: ctx.clock().toISOString(),
+        trigger: "disabled",
+        ...(orchestrators.length ? { orchestrators } : {}),
+        ...(day ? { day } : {}),
+      }),
+    );
     return 0;
   }
   // E3 of a day end / away is driven here, before the notifies, so a worker it stops is not woken
@@ -369,6 +383,16 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     }),
   );
   return 0;
+}
+
+/** True while the day machine is at one of E1-E8 (a shutdown that has not finished). */
+async function shutdownInProgress(dirs: Dirs): Promise<boolean> {
+  try {
+    const d = await readDay(dirs.stateDir);
+    return /^E[1-8]$/.test(d.phase) && d.record !== null;
+  } catch {
+    return false;
+  }
 }
 
 /** The pass of `tick` over the day machine: E3 when the machine is there; nothing otherwise. */
@@ -423,8 +447,19 @@ function dayDepsFor(ctx: CliContext, dirs: Dirs, runtime: RuntimeAdapter | undef
       : undefined,
     openGates: async () => {
       if (!dirs.beadsDir || !gatesEverOpened(await logFor(ctx, dirs).events())) return [];
-      return (await gatePortFor(ctx, dirs, "baton").list())
-        .filter((v) => v.valid && v.state === "open").map((v) => v.id);
+      const views = await gatePortFor(ctx, dirs, "baton").list();
+      // An open gate task that does not read as a valid gate (tampered, foreign, unreadable) is
+      // never dropped: the handoff cannot name it, so E6 fails closed. A gate closed outside baton
+      // is not waiting for the user and does not block.
+      const bad = views.filter((v) => !v.valid && v.beadsStatus !== "closed");
+      if (bad.length > 0) {
+        throw new Error(
+          `open gate task(s) cannot be read as a valid gate: ${
+            bad.map((v) => `${v.id} (${v.problems.join("; ")})`).join(", ")
+          }; nothing was written to the handoff`,
+        );
+      }
+      return views.filter((v) => v.valid && v.state === "open").map((v) => v.id);
     },
     runHook: ctx.runHook,
   };

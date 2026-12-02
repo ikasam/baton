@@ -755,7 +755,18 @@ async function e3Worker(
     return { ok: true, lines };
   };
   if (w.ad === "Absent" && w.adapterKnown) return await markIt();
-  if (w.ad === "Idle" && w.last === (kind === "day_end" ? "LStopDE" : "LStopAway")) {
+  // The adapter stop of this worker under this record was already taken (`stopped`): it is never
+  // stopped a second time, whatever the adapter says now (an asynchronous exit may not show yet).
+  // Only its absence is re-checked; the deadline of E3 still applies (e3Advance).
+  if (await execOf(deps, `${key("e3", record, id)} stopped`)) {
+    lines.push(`E3: ${id} was stopped; waiting for it to be confirmed absent`);
+    return { ok: true, lines };
+  }
+  // Eligible: idle with a STOP <k> issued under the CURRENT record instance (`sr`), not merely a
+  // last action of the same kind (a stale STOP of an earlier instance does not count).
+  if (
+    w.ad === "Idle" && w.sr && w.last === (kind === "day_end" ? "LStopDE" : "LStopAway")
+  ) {
     const legal = legalWorker(facts, "e3_stop", id);
     if (!legal.ok) return fail(`E3: stop of ${id} is not legal: ${legal.reason}`);
     const rec = await deps.registry.get(id);
@@ -788,19 +799,29 @@ async function e3Worker(
     facts = await loadFacts(deps, day);
     const after = facts.workers.find((x) => x.id === id);
     if (!after || after.ad !== "Absent") {
-      return await failStep(
-        deps,
-        who,
-        "e3",
-        record,
-        id,
-        `${id} is not confirmed absent after the stop`,
-      );
+      // the stop was taken but the adapter still shows the worker: it may be exiting. It is not
+      // stopped again; the next pass re-checks, and the E3 deadline ends the wait.
+      lines.push(`E3: ${id} was stopped; it is not confirmed absent yet`);
+      return { ok: true, lines };
     }
     return await markIt();
   }
   return { ok: true, lines };
 }
+
+/** The worker a committed E3 `timeout` was decided on, when every real worker has stopped since. */
+const STRAGGLER: WorkerFact = {
+  id: "",
+  l6: "Active",
+  ad: "Idle",
+  adapterKnown: true,
+  last: "LNone",
+  sr: false,
+  turn: "AtNext",
+  nt: false,
+  tries: 0,
+  done6: false,
+};
 
 async function e3Advance(
   deps: DayDeps,
@@ -809,8 +830,14 @@ async function e3Advance(
   record: string,
 ): Promise<StepOutcome> {
   const facts = await loadFacts(deps, day);
-  if (allStopped(facts)) {
-    const legal = legalAll(facts, "e3_complete");
+  // Both ends share the intent `e3.end`. A committed end is HONOURED, whichever way the facts
+  // moved since (a straggler stopped after a `timeout` was committed, a worker appeared after a
+  // `complete` was): it is never a conflict that wedges the step.
+  const endIntent = await execOf(deps, `${key("e3.end", record)} intent`);
+  const committed = endIntent?.type === "exec" ? endIntent.detail : undefined;
+  if (committed === "complete" || (committed !== "timeout" && allStopped(facts))) {
+    // a committed `complete` is legal on the facts it was committed on: every worker stopped
+    const legal = legalAll(allStopped(facts) ? facts : { ...facts, workers: [] }, "e3_complete");
     if (!legal.ok) return fail(`E3 cannot complete: ${legal.reason}`);
     const it = await intent(deps, who, "e3.end", record, undefined, "complete");
     if (typeof it === "object") return fail(it.conflict);
@@ -823,8 +850,11 @@ async function e3Advance(
     };
   }
   const deadline = day.e3_deadline ? Date.parse(day.e3_deadline) : NaN;
-  if (!Number.isNaN(deadline) && deps.clock().getTime() >= deadline) {
-    const legal = legalTimeout(facts);
+  if (committed === "timeout" || (!Number.isNaN(deadline) && deps.clock().getTime() >= deadline)) {
+    // a committed `timeout` is legal on the facts it was committed on: some worker was not stopped
+    const legal = legalTimeout(
+      committed === "timeout" && allStopped(facts) ? { ...facts, workers: [STRAGGLER] } : facts,
+    );
     if (!legal.ok) return fail(`E3 cannot time out: ${legal.reason}`);
     const it = await intent(deps, who, "e3.end", record, undefined, "timeout");
     if (typeof it === "object") return fail(it.conflict);
@@ -930,9 +960,10 @@ async function e6(
   record: string,
 ): Promise<StepOutcome> {
   const facts = await loadFacts(deps, day);
-  const live = facts.workers.filter((w) => w.l6 !== "Stopped").map((w) => w.id);
+  // The handoff holds ALL open items: the held tasks of EVERY worker, stopped or not, confirmed
+  // or not (a worker that crashed absent was marked stopped without a STOP and still holds its task).
   const unconfirmed = day.unconfirmed;
-  const needHeld = [...new Set([...live, ...unconfirmed])];
+  const needHeld = [...new Set([...facts.workers.map((w) => w.id), ...unconfirmed])];
   let held: { worker: string; task: string }[] = [];
   if (needHeld.length > 0) {
     if (!deps.heldTasks) {
@@ -942,7 +973,7 @@ async function e6(
         "e6",
         record,
         undefined,
-        "the task store cannot be read (no beads dir): the tasks of workers that are not stopped cannot be listed",
+        "the task store cannot be read (no beads dir): the tasks the workers hold cannot be listed",
       );
     }
     held = await deps.heldTasks(needHeld);

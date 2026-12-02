@@ -75,14 +75,24 @@ export async function handleReceiveDone(
   }
   // Likewise a RECEIVE that already BEGAN a day end / away (its `lifecycle <kind>` exec) can only be
   // finished as that same token: the machine was started for this turn.
-  const began = (await log.events()).find((e) =>
-    e.type === "exec" && e.id === a.id && e.ok && /^lifecycle (away|day_end)$/.test(e.command)
-  );
-  if (began && began.type === "exec" && `lifecycle ${result}` !== began.command) {
+  // The begin is committed by the `day begin <kind> <record>` exec (written right after day.json)
+  // as well as by the `lifecycle <kind>` exec (written after the begin returned): a crash between
+  // the two leaves only the first.
+  let beganKind: string | undefined;
+  for (const e of await log.events()) {
+    if (e.type !== "exec" || e.id !== a.id || !e.ok) continue;
+    const m = /^lifecycle (away|day_end)$/.exec(e.command) ??
+      /^day begin (away|day_end) \S+$/.exec(e.command);
+    if (m) {
+      beganKind = m[1];
+      break;
+    }
+  }
+  if (beganKind !== undefined && beganKind !== result) {
     return {
       ok: false,
-      error: `this RECEIVE already began \`${began.command}\`: finish it as ` +
-        `${began.command.slice("lifecycle ".length)}, not as ${result}; nothing was written`,
+      error: `this RECEIVE already began \`${beganKind}\`: finish it as ` +
+        `${beganKind}, not as ${result}; nothing was written`,
     };
   }
   const messages: string[] = [];
