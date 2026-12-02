@@ -213,6 +213,71 @@ Deno.test("unknown state: nothing is sent; the third unknown tick in a row marks
   }
 });
 
+Deno.test("unknown state with Jev on: one jev event per unknown tick, handling otherwise unchanged, no send", async () => {
+  const on = await rig();
+  const off = await rig();
+  try {
+    const asked: string[] = [];
+    on.deps.jev = {
+      config: { on: true, kinds: { screen_state_label: { lower: 0.2, upper: 0.8 } } },
+      port: {
+        classify: (q) => {
+          asked.push(q.kind);
+          return Promise.resolve({ score: 0.9 });
+        },
+      },
+    };
+    on.set.state = "unknown";
+    off.set.state = "unknown";
+    const a = [];
+    const b = [];
+    for (let i = 0; i < 3; i++) {
+      a.push(await runTick(on.deps));
+      b.push(await runTick(off.deps));
+    }
+    // the results, the runtime calls (state only: no notify, no send) and the log other than
+    // the jev events are identical with Jev on and off
+    assertEquals(a, b);
+    assertEquals(on.calls, off.calls);
+    assert(on.calls.every((x) => x.startsWith("state:")));
+    const rest = async (log: ActionLog) => (await log.events()).filter((e) => e.type !== "jev");
+    assertEquals(await rest(on.log), await rest(off.log));
+    // exactly one event per unknown tick, for the pseudo-kind, record only
+    const jev = (await on.log.events()).filter((e) => e.type === "jev");
+    assertEquals(jev.length, 3);
+    assertEquals(asked, ["screen_state_label", "screen_state_label", "screen_state_label"]);
+    assertEquals((await off.log.events()).filter((e) => e.type === "jev").length, 0);
+    // a label of `yes` did not make the session notifiable
+    assertEquals(a[2].needsReport.length, 1);
+  } finally {
+    await on.clean();
+    await off.clean();
+  }
+});
+
+Deno.test("unknown state with Jev off, unavailable or throwing: no event beyond the record, no failure", async () => {
+  const r = await rig();
+  try {
+    r.set.state = "unknown";
+    r.deps.jev = {
+      config: { on: false, kinds: {} },
+      port: { classify: () => Promise.reject(new Error("must not be called")) },
+    };
+    const t = await runTick(r.deps);
+    assertEquals(t.sessions[0].outcome, "state_unknown");
+    assertEquals((await r.log.events()).filter((e) => e.type === "jev").length, 0);
+    r.deps.jev = {
+      config: { on: true, kinds: { screen_state_label: { lower: 0.2, upper: 0.8 } } },
+      port: { classify: () => Promise.reject(new Error("down")) },
+    };
+    const t2 = await runTick(r.deps);
+    assertEquals(t2.sessions[0].outcome, "state_unknown");
+    assertEquals(r.calls.filter((x) => x.startsWith("notify")).length, 0);
+  } finally {
+    await r.clean();
+  }
+});
+
 Deno.test("stopped, retired and non-worker sessions are skipped", async () => {
   const r = await rig([
     session("w1", { state: "stopped" }),

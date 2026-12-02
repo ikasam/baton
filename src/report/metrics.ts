@@ -5,7 +5,12 @@
 
 import type { DeliveryEvent, IssuedEvent, LogEvent, StallEvent } from "../log/actions.ts";
 import type { AuditRecord } from "../audit/audit.ts";
-import { nextIssuedExcludingSystem, pendingReview, reviewViolations } from "../core/review.ts";
+import {
+  JUDGE_NO_ANSWER,
+  nextIssuedExcludingSystem,
+  pendingReview,
+  reviewViolations,
+} from "../core/review.ts";
 import type { Rule } from "../rules/store.ts";
 import { rulesAsOf } from "./facts.ts";
 
@@ -428,7 +433,17 @@ export function r10NoJudgment(
   }
 
   const issued = events.filter((e): e is IssuedEvent => e.type === "issued");
-  const judgments = issued.filter((e) => e.kind === "WORK" && e.detail === "judge");
+  // A judge closed without an answer of its set (none_of_these: the scene went to the gate;
+  // precedent_hit: a rule settled it; superseded: it went stale) made no judgment: nothing to
+  // review and no rule to have missed. An open or answered one is a judgment.
+  const closedWith = new Map<string, string>();
+  for (const e of events) {
+    if (e.type === "done" && !closedWith.has(e.id)) closedWith.set(e.id, e.result);
+  }
+  const judgments = issued.filter((e) =>
+    e.kind === "WORK" && e.detail === "judge" &&
+    !JUDGE_NO_ANSWER.includes(closedWith.get(e.id) ?? "")
+  );
   let withRule = 0;
   let noReview = 0;
   let b: Verdict = issued.length === 0 ? "unknown" : "pass";

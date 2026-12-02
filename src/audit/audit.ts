@@ -224,7 +224,11 @@ export function auditCommand(
     }
     const inWork = !printed &&
       (allow.includes(cls.category) || allow.includes(`${cls.program} ${cls.sub}`)) &&
-      before.some((a) => a.kind === "WORK" && (!a.done_at || Date.parse(a.done_at) >= at - skew));
+      before.some((a) =>
+        // An orchestrator's `WORK judge` is about a scene, not task work: it authorizes nothing.
+        a.kind === "WORK" && a.detail !== "judge" &&
+        (!a.done_at || Date.parse(a.done_at) >= at - skew)
+      );
     if (printed || inWork) {
       res.matched++;
     } else {

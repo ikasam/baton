@@ -39,6 +39,9 @@ import {
   PRECEDENT_HIT,
   syncGateClosures,
 } from "../request/gate_flow.ts";
+import { handleJudgeDone } from "../request/judge.ts";
+import { closeRoutedJudges, routeScenes, type SceneStep } from "../request/scene_flow.ts";
+import { foldScenes, isSceneRef, sceneIdOf } from "../request/scene.ts";
 import { GateStore } from "../gate/store.ts";
 import { RuleStore } from "../rules/store.ts";
 import { pendingReview } from "../core/review.ts";
@@ -57,6 +60,7 @@ import {
   runAudit,
 } from "../audit/audit.ts";
 import { transcriptPathFor } from "../audit/transcript.ts";
+import { type JevPort, loadJevConfig, unavailableJevPort } from "../classify/jev.ts";
 import { FileTickState } from "../tick/state.ts";
 import { openActionHolds } from "../tick/premise.ts";
 import { CAN_NOT, closeStalls, updateStall } from "../tick/stall.ts";
@@ -65,7 +69,13 @@ import type { RuntimeAdapter } from "../runtime/port.ts";
 import { type AffectedDeps, notifyAffected, notifyOrchestrators } from "../dispatch/notify.ts";
 import { runDispatch } from "../dispatch/run.ts";
 import { describeUsage } from "../dispatch/usage.ts";
-import { dispatchInput, gateInput, loadDispatchView, readDispatchTask } from "../dispatch/view.ts";
+import {
+  dispatchInput,
+  gateInput,
+  loadDispatchView,
+  readDispatchTask,
+  sceneInput,
+} from "../dispatch/view.ts";
 import {
   DISPATCH_WAIT_REASONS,
   type DispatchView,
@@ -98,6 +108,8 @@ export interface CliContext {
   writeFile?(path: string, text: string): Promise<void>;
   /** Overrides the notifier `tick` uses; by default it is the runtime from `makeRuntime`. */
   makeNotifier?(): Notifier;
+  /** The Jev port `tick` labels unknown screens with; defaults to one that is always unavailable. */
+  makeJevPort?(): JevPort;
   /** Reads a file the agent wrote (`--file`, `--supplied`); defaults to the filesystem. */
   readFile?(path: string): Promise<string>;
   /** The audit runner (tick, audit and the orchestrator's `next` refresh); defaults to `runAudit`. */
@@ -305,6 +317,10 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
       return p ? firstActivityAfter(p, since) : Promise.resolve(null);
     },
     audit: async () => (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude)),
+    jev: {
+      config: await loadJevConfig(dirs.stateDir),
+      port: ctx.makeJevPort?.() ?? unavailableJevPort,
+    },
   });
   // The orchestrator is pushed too, but only when its decision is a DISPATCH (never for WAIT).
   let orchestrators: unknown[] = [];
@@ -463,12 +479,38 @@ async function nextStalls(
   } catch { /* bookkeeping must not break `next` */ }
 }
 
+/**
+ * What an orchestrator `next` holds while it routes scenes and issues the action: the ONE gate
+ * lock (taken after RECEIVE and the stop were decided, released when the action is printed), and
+ * the open gate action another `next` issued before the lock was ours.
+ */
+interface NextHold {
+  release?: () => Promise<void>;
+  fresh?: ActionRecord;
+}
+
 async function cmdNext(
   ctx: CliContext,
   dirs: Dirs,
   role: "worker" | "orchestrator",
   session: string,
   claude: string | undefined,
+): Promise<number> {
+  const hold: NextHold = {};
+  try {
+    return await cmdNextHeld(ctx, dirs, role, session, claude, hold);
+  } finally {
+    await hold.release?.().catch(() => {});
+  }
+}
+
+async function cmdNextHeld(
+  ctx: CliContext,
+  dirs: Dirs,
+  role: "worker" | "orchestrator",
+  session: string,
+  claude: string | undefined,
+  hold: NextHold,
 ): Promise<number> {
   const log = logFor(ctx, dirs);
 
@@ -483,7 +525,11 @@ async function cmdNext(
   // and in progress. If it was released, taken back, blocked or closed elsewhere, the action is
   // closed as `superseded` (recorded in L1) so it cannot wedge `next` forever. `tick` applies
   // the same check (src/tick/premise.ts).
-  if (open && !(await openActionHolds(open, () => storeFor(ctx, dirs, session)))) {
+  // (An orchestrator's open `WORK judge` is about a SCENE, not a task: it is never checked against
+  // the task store, which would read it before RECEIVE and find no such task. It takes the `reopen`
+  // path below, like an open ASK.)
+  const openJudge = role === "orchestrator" && isJudgeAction(open);
+  if (open && !openJudge && !(await openActionHolds(open, () => storeFor(ctx, dirs, session)))) {
     await log.done(open.id, "superseded");
     open = null;
   }
@@ -508,7 +554,8 @@ async function cmdNext(
   let reopen: typeof open = null;
   if (
     role === "orchestrator" &&
-    (open?.kind === "DISPATCH" || open?.kind === "ASK" || open?.kind === "RULE_REVIEW")
+    (open?.kind === "DISPATCH" || open?.kind === "ASK" || open?.kind === "RULE_REVIEW" ||
+      openJudge)
   ) {
     reopen = open;
     open = null;
@@ -527,13 +574,19 @@ async function cmdNext(
   let refs: string[] | undefined;
   let usageNote: string | undefined;
   const ruleLines: string[] = [];
-  let askId: string | undefined;
+  let issueId: string | undefined;
   if (role === "orchestrator") {
-    const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true);
+    const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true, {
+      hold,
+      seenOpen: reopen?.id,
+    });
+    // another `next` issued a gate action while this one waited for the lock: it is that action
+    // that is open now, and the decision is checked against it like any re-print
+    if (hold.fresh) reopen = hold.fresh;
     action = d.action;
     input = d.input;
     refs = d.refs;
-    askId = d.askId;
+    issueId = d.issueId;
     // A turn a rule settled is never dropped silently: say so once (dedupe on the handled exec).
     const settled = unshownRuleSettled(await log.events(), session);
     for (const t of settled) {
@@ -576,7 +629,9 @@ async function cmdNext(
         action.commands.join("\n") === reopen.commands.join("\n")
       : reopen.kind === "ASK"
       ? action.kind === "ASK" && action.target === reopen.detail
-      : action.kind === "RULE_REVIEW" && action.target === reopen.task;
+      : reopen.kind === "WORK"
+      ? action.kind === "WORK" && action.judge === true && action.task === reopen.task
+      : action.kind === "RULE_REVIEW" && detailOf(action) === reopen.detail;
     if (same) {
       await nextStalls(ctx, dirs, claude, log, session, "after", {
         kind: reopen.kind,
@@ -591,14 +646,14 @@ async function cmdNext(
       await closeStaleGateAction(log, reopen);
     }
   }
-  const id = action.kind === "ASK" && askId ? askId : ctx.newId();
+  const id = (action.kind === "ASK" || isJudgeDecision(action)) && issueId ? issueId : ctx.newId();
   const rec = await log.issue({
     id,
     role,
     session,
     task: "task" in action
       ? action.task
-      : action.kind === "DISPATCH" || action.kind === "RULE_REVIEW"
+      : action.kind === "DISPATCH" || (action.kind === "RULE_REVIEW" && !action.judge)
       ? action.target
       : undefined,
     kind: action.kind,
@@ -629,6 +684,33 @@ async function cmdNext(
  */
 async function closeStaleGateAction(log: ActionLog, rec: ActionRecord): Promise<void> {
   const events = await log.events();
+  if (rec.kind === "WORK") {
+    // An orchestrator's `WORK judge` is stale once its scene was routed (or is gone). The judgment
+    // it committed is completed with ITS answer, so the review it owes is raised; any other
+    // routing means the judge made no judgment (`superseded`).
+    const st = foldScenes(events).states.find((s) => s.scene.id === rec.task);
+    if (st?.routed === undefined && st !== undefined) return;
+    const by = st?.routed;
+    await log.done(
+      rec.id,
+      by?.by === "llm" && by.action === rec.id && by.outcome ? by.outcome : "superseded",
+    );
+    return;
+  }
+  if (rec.kind === "ASK" && rec.detail !== undefined && isSceneRef(rec.detail)) {
+    const st = foldScenes(events).states.find((s) => s.scene.id === sceneIdOf(rec.detail!));
+    if (st && st.routed === undefined) return;
+    const by = st?.routed;
+    await log.done(
+      rec.id,
+      by?.by === "gate" && by.action === rec.id
+        ? "filled"
+        : by?.by === "rule"
+        ? PRECEDENT_HIT
+        : "superseded",
+    );
+    return;
+  }
   if (rec.kind === "ASK") {
     const own = events.some((e) =>
       e.type === "exec" && e.id === rec.id && e.command.startsWith(`${OTHER_HANDLED} `)
@@ -660,6 +742,13 @@ const gateLockFor = (ctx: CliContext, dirs: Dirs): GateLock => () =>
     what: "the gate lock",
   });
 
+/** The gate port of a review that has no gate (an LLM judgment's): any use is a bug. */
+const NO_GATES = new Proxy({}, {
+  get: (_t, p) => () => {
+    throw new Error(`no gate store is used by this review (${String(p)})`);
+  },
+}) as GatePort;
+
 const rulesFor = (ctx: CliContext, dirs: Dirs) =>
   new RuleStore(`${dirs.stateDir}/rules.json`, { now: ctx.clock });
 
@@ -677,8 +766,9 @@ async function orchestratorDecisionFor(
   claude: string | undefined,
   stop: StopReason | undefined,
   refresh: boolean,
+  lockWith?: { hold: NextHold; seenOpen: string | undefined },
 ): Promise<
-  { action: Action; input: unknown; refs?: string[]; view?: DispatchView; askId?: string }
+  { action: Action; input: unknown; refs?: string[]; view?: DispatchView; issueId?: string }
 > {
   const log = logFor(ctx, dirs);
   let events = await log.events();
@@ -738,7 +828,30 @@ async function orchestratorDecisionFor(
   let reviewRefs: string[] = [];
   let found: Awaited<ReturnType<typeof findAsk>>["found"];
   let ruleDown: string | undefined;
+  let sceneStep: SceneStep | undefined;
   if (action.kind === "WAIT") {
+    if (refresh && lockWith) {
+      // RECEIVE and the stop are decided: from here `next` WRITES (scene routing, a judge, an ASK),
+      // so it serializes with `done` and with another `next` under the gate lock, held until the
+      // action it issues is printed. What the log said before the lock is read again.
+      try {
+        lockWith.hold.release = await gateLockFor(ctx, dirs)();
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        throw new Error(`the gate lock could not be taken (${m}); nothing was written, retry`);
+      }
+      // A judge whose own judgment already routed its scene (a crash before its close) is closed
+      // with the committed answer first: the review it owes outranks any new ladder decision.
+      await closeRoutedJudges(log, session);
+      events = await log.events();
+      const now = await log.openAction(session);
+      if (
+        now && now.id !== lockWith.seenOpen &&
+        (now.kind === "ASK" || now.kind === "RULE_REVIEW" || isJudgeAction(now))
+      ) {
+        lockWith.hold.fresh = now;
+      }
+    }
     // Gates closed outside baton are synced here, AFTER RECEIVE and the stop were decided; an
     // outage skips the sync and never fails `next`. A gate was never opened: nothing to read.
     if (dirs.beadsDir && gatesEverOpened(events)) {
@@ -765,21 +878,68 @@ async function orchestratorDecisionFor(
     }
     const reviews = pendingReview(events).filter((p) => p.session === session);
     reviewRefs = reviews.map((p) => p.ref);
-    const gateReview = reviews.find((p) => p.kind === "gate");
-    // A pending review blocks every new ladder decision (ASK included): no lookup, no ASK.
+    let firstReview = reviews[0];
+    // A pending review blocks every new ladder decision (JUDGE and ASK included): no lookup, no
+    // scene routing, no judge, no ASK.
     if (reviews.length === 0) {
-      const f = await findAsk({
+      // JUDGE: route the unrouted scenes (rule / Jev settle them silently; the first that needs
+      // an action yields a `WORK judge` or an ASK). A problem here degrades to a WAIT with a
+      // reason, never fails `next`.
+      sceneStep = await routeScenes({
         log,
         rules: rulesFor(ctx, dirs),
         session,
         events,
         actions: await log.actions(),
-        turns: turnInfo,
-        write: refresh,
         newId: ctx.newId,
+        getJev: async () => ({
+          config: await loadJevConfig(dirs.stateDir),
+          port: ctx.makeJevPort?.() ?? unavailableJevPort,
+        }),
+        write: refresh,
       });
-      found = f.found;
-      ruleDown = f.unavailable;
+      if (refresh) {
+        for (const i of sceneStep.invalid) {
+          ctx.err(`WARNING: scene ${i.id} is not valid (${i.why}); it is not routed`);
+        }
+        events = await log.events();
+        // A committed judgment finished in this pass raised its review: it comes first, and no
+        // further ladder decision is offered.
+        const raised = pendingReview(events).filter((p) => p.session === session);
+        if (raised.length > 0) {
+          firstReview = raised[0];
+          reviewRefs = raised.map((p) => p.ref);
+          sceneStep.judge = undefined;
+          sceneStep.ask = undefined;
+        }
+      }
+      // Read-only prediction (tick/notify): a committed judgment a writing `next` would finish
+      // makes its RULE_REVIEW the next action, so the idle orchestrator is woken for it.
+      if (!refresh && sceneStep.recoveringJudge !== undefined && firstReview === undefined) {
+        firstReview = {
+          ref: `judge:${sceneStep.recoveringJudge}`,
+          kind: "judge",
+          session,
+          since: ctx.clock().toISOString(),
+        };
+        reviewRefs = [firstReview.ref];
+      }
+      found = sceneStep.ask;
+      ruleDown = sceneStep.unavailable;
+      if (!sceneStep.judge && !found && ruleDown === undefined && firstReview === undefined) {
+        const f = await findAsk({
+          log,
+          rules: rulesFor(ctx, dirs),
+          session,
+          events,
+          actions: await log.actions(),
+          turns: turnInfo,
+          write: refresh,
+          newId: ctx.newId,
+        });
+        found = f.found;
+        ruleDown = f.unavailable;
+      }
       if (ruleDown !== undefined) {
         ctx.err(`WARNING: the rule store could not be read (${ruleDown}); no ASK is issued`);
         if (refresh) {
@@ -798,7 +958,14 @@ async function orchestratorDecisionFor(
     action = decideOrchestrator({
       receive: receiveView,
       lifecycleStop: stop,
-      review: gateReview ? { gate: gateReview.ref.slice("gate:".length) } : undefined,
+      review: !firstReview
+        ? undefined
+        : firstReview.kind === "judge"
+        ? { judge: firstReview.ref.slice("judge:".length) }
+        : { gate: firstReview.ref.slice("gate:".length) },
+      judge: sceneStep?.judge
+        ? { scene: sceneStep.judge.scene.id, answers: sceneStep.judge.scene.answers }
+        : undefined,
       ask: found ? { turn: found.facts.turn } : undefined,
       openGate: openGates?.[0],
     });
@@ -862,7 +1029,39 @@ async function orchestratorDecisionFor(
   const gate = gateInput({ open: openGates, review: reviewRefs, ask: found?.facts.turn ?? null });
   if (gate !== undefined) input.gate = gate;
   if (action.kind === "ASK" && found) input.ask = found.facts;
-  if (action.kind === "RULE_REVIEW") {
+  // The scenes part of the snapshot (R14): the scenes still unrouted after this pass and the one
+  // whose judgment is due. The notify path computes the same shape read-only.
+  const judgeDue = action.kind === "WORK" && action.judge ? sceneStep?.judge : undefined;
+  if (sceneStep) {
+    const sc = sceneInput({
+      pending: sceneStep.pending.filter((id) => !sceneStep!.settled.includes(id)),
+      judge: judgeDue?.scene.id ?? null,
+    });
+    if (sc !== undefined) input.scenes = sc;
+  }
+  let refs2 = refs;
+  if (judgeDue) {
+    // What the judge is asked, printed from here, and the scene key (R10(b) hasRule reads it).
+    input.judge = {
+      scene: judgeDue.scene.id,
+      kind: judgeDue.scene.kind,
+      key: judgeDue.key,
+      fields: judgeDue.scene.scene,
+      facts: judgeDue.scene.facts,
+      answers: judgeDue.scene.answers,
+    };
+    refs2 = [`key:${judgeDue.key}`];
+  }
+  if (action.kind === "RULE_REVIEW" && action.judge) {
+    const work = (await log.actions()).get(action.target);
+    const st = foldScenes(events).states.find((s) => s.scene.id === work?.task);
+    input.review = {
+      judge: action.target,
+      scene: st?.scene.id ?? null,
+      answer: work?.result ?? null,
+      at: work?.done_at ?? null,
+    };
+  } else if (action.kind === "RULE_REVIEW") {
     const reviewGate = action.target;
     const closed = events.find((e) => e.type === "gate_closed" && e.gate === reviewGate);
     if (closed && closed.type === "gate_closed") {
@@ -882,7 +1081,8 @@ async function orchestratorDecisionFor(
   ) {
     action = { kind: "WAIT", source: WAIT_RULE_STORE_UNAVAILABLE, commands: [], accepts: ["none"] };
   }
-  return { action, input, refs, view, askId: action.kind === "ASK" ? found?.askId : undefined };
+  const issueId = action.kind === "ASK" ? found?.askId : judgeDue ? judgeDue.id : undefined;
+  return { action, input, refs: refs2, view, issueId };
 }
 
 const WAIT_RULE_STORE_UNAVAILABLE = "rule_store_unavailable";
@@ -987,12 +1187,18 @@ const joinNotes = (note: string | undefined, lines: string[]): string | undefine
 
 const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
 
+/** An orchestrator's `WORK judge`: about a scene, not a task. */
+const isJudgeAction = (a: Pick<ActionRecord, "kind" | "detail"> | null | undefined): boolean =>
+  !!a && a.kind === "WORK" && a.detail === "judge";
+const isJudgeDecision = (a: Action): boolean => a.kind === "WORK" && a.judge === true;
+
 function detailOf(a: Action): string | undefined {
   if (a.kind === "WAIT") return a.source;
   if (a.kind === "STOP") return a.reason;
+  if (a.kind === "WORK" && a.judge) return "judge";
   if (a.kind === "RECEIVE" || a.kind === "ASK") return a.target;
   // The ref `pendingReview` clears by (src/core/review.ts).
-  if (a.kind === "RULE_REVIEW") return `gate:${a.target}`;
+  if (a.kind === "RULE_REVIEW") return a.judge ? `judge:${a.target}` : `gate:${a.target}`;
   if (a.kind === "DISPATCH") return a.to;
   return undefined;
 }
@@ -1034,12 +1240,42 @@ function print(
       ctx.out("Run exactly these lines, then report:");
       for (const c of a.commands) ctx.out(`  ${c}`);
       break;
-    case "WORK":
+    case "WORK": {
+      if (a.detail === "judge") {
+        const j = (rec.input as {
+          judge?: {
+            scene: string;
+            kind: string;
+            fields: Record<string, unknown>;
+            facts: Record<string, string>;
+            answers: string[];
+          };
+        } | null)?.judge;
+        ctx.out(
+          `Judge scene ${a.task}${
+            j ? ` (decision kind ${j.kind})` : ""
+          }: no rule and no classifier ` +
+            "decided it. Answer from the facts printed here, nothing else.",
+        );
+        if (j) {
+          ctx.out(`Scene: ${JSON.stringify(j.fields)}`);
+          for (const [k, v] of Object.entries(j.facts)) {
+            ctx.out(`  fact ${k}: ${JSON.stringify(v)}`);
+          }
+          ctx.out(`Closed answer set: ${j.answers.join(" | ")}`);
+        }
+        ctx.out(
+          "Report exactly one answer of the set. If none of them fits, report none_of_these: the " +
+            "user is asked instead. Your answer is reviewed next (RULE_REVIEW).",
+        );
+        break;
+      }
       ctx.out(
         `Do the work of task ${a.task}. When finished, report one of: ${a.accepts.join(" | ")}`,
       );
       ctx.out(`  (blocked:<task> names the task you are waiting for)`);
       break;
+    }
     case "RECEIVE": {
       const at = (rec.input as { turn_at?: string } | null)?.turn_at;
       ctx.out(
@@ -1068,11 +1304,28 @@ function print(
     case "ASK": {
       const f = (rec.input as { ask?: AskFacts } | null)?.ask;
       const path = `${dirs.stateDir}/ask-${a.id}.json`;
-      ctx.out(
-        `The human turn ${a.detail}${f ? ` (typed at ${f.at})` : ""} fits no result token and no ` +
-          "rule decides it. Ask the user through a gate.",
-      );
-      if (f) {
+      if (f?.scene) {
+        ctx.out(
+          `Scene ${f.scene.id} (decision kind ${f.kind}) needs the user: no rule decides it and ` +
+            "the ladder may not (or could not) decide it itself. Ask the user through a gate.",
+        );
+        for (const [k, v] of Object.entries(f.scene.facts)) {
+          ctx.out(`  fact ${k}: ${JSON.stringify(v)}`);
+        }
+        ctx.out(
+          `Options map to the scene's answers: ${
+            f.options.map((o, i) => `${o} = ${f.scene!.answers[i]}`).join(", ")
+          } (effects must follow this order).`,
+        );
+      } else {
+        ctx.out(
+          `The human turn ${a.detail}${
+            f ? ` (typed at ${f.at})` : ""
+          } fits no result token and no ` +
+            "rule decides it. Ask the user through a gate.",
+        );
+      }
+      if (f && !f.scene) {
         ctx.out(
           `Facts (never put secrets or local paths in the file): the turn is in your own ` +
             `conversation; decision kind ${f.kind}; turn id ${f.turn}.`,
@@ -1081,10 +1334,11 @@ function print(
       ctx.out(
         `Write a JSON file (for example ${path}) with exactly these four parts:`,
       );
+      const opts = f?.options ?? ["A", "B"];
       ctx.out(
         '  {"decide": "<what is decided, one line>", "why": "<why now>", ' +
-          '"effects": ["<what option A does>", "<what option B does>"], ' +
-          '"recommend": {"option": "A or B", "reason": "<one line>"}}',
+          `"effects": [${opts.map((o) => `"<what option ${o} does>"`).join(", ")}], ` +
+          `"recommend": {"option": "${opts.join(" or ")}", "reason": "<one line>"}}`,
       );
       ctx.out(
         `Fixed by baton (leave them out): options ${(f?.options ?? ["A", "B"]).join(", ")}, ` +
@@ -1093,17 +1347,35 @@ function print(
       break;
     }
     case "RULE_REVIEW": {
-      const r = (rec.input as { review?: { token: string; actor: string; source: string } } | null)
-        ?.review;
-      ctx.out(
-        `Gate ${a.task} was answered${
-          r
-            ? ` (${r.token} by ${r.actor}${
-              r.source === "external" ? ", closed outside baton" : ""
-            })`
-            : ""
-        }. Decide whether that answer becomes a rule, so the same scene needs no gate next time.`,
-      );
+      const inp = rec.input as {
+        review?: {
+          token: string;
+          actor: string;
+          source: string;
+          judge?: string;
+          scene?: string;
+          answer?: string;
+        };
+      } | null;
+      const r = inp?.review;
+      if (a.detail?.startsWith("judge:")) {
+        ctx.out(
+          `Your judgment of scene ${r?.scene ?? "?"} was recorded${
+            r?.answer ? ` (${r.answer})` : ""
+          }. Decide whether it becomes a rule, so the same scene needs no judgment next time. ` +
+            "A rule's outcome must be one of the scene's answers.",
+        );
+      } else {
+        ctx.out(
+          `Gate ${a.task} was answered${
+            r
+              ? ` (${r.token} by ${r.actor}${
+                r.source === "external" ? ", closed outside baton" : ""
+              })`
+              : ""
+          }. Decide whether that answer becomes a rule, so the same scene needs no gate next time.`,
+        );
+      }
       ctx.out(
         "  rule: write a JSON file (for example " + `${dirs.stateDir}/review-${a.id}.json` +
           ") with",
@@ -1210,7 +1482,10 @@ async function cmdDone(
   }
   if (a.kind === "ASK" || a.kind === "RULE_REVIEW") {
     const readFile = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
-    const gates = gatePortFor(ctx, dirs, a.session);
+    // A judgment's review has no gate task: it needs no task store at all.
+    const gates = a.kind === "RULE_REVIEW" && a.detail?.startsWith("judge:")
+      ? NO_GATES
+      : gatePortFor(ctx, dirs, a.session);
     const out: FlowOutcome = a.kind === "ASK"
       ? await handleAskDone(
         { log, gates, rules: rulesFor(ctx, dirs), readFile, lock: gateLockFor(ctx, dirs) },
@@ -1265,6 +1540,26 @@ async function cmdDone(
     }
     for (const m of out.messages) ctx.out(m);
     for (const w of out.warn ?? []) ctx.err(`baton: ${w}`);
+  }
+  if (isJudgeAction(a)) {
+    // The LLM step of the ladder: the answer is about a scene, not a task (src/request/judge.ts).
+    const out = await handleJudgeDone(
+      { log, rules: rulesFor(ctx, dirs), lock: gateLockFor(ctx, dirs) },
+      a,
+      result,
+    );
+    if (!out.ok) {
+      if (out.supersede) {
+        await log.done(id, "superseded");
+        ctx.err(`baton: ${out.error}; the action is closed as superseded`);
+        return 1;
+      }
+      ctx.err(`baton: refused: ${out.error}; the action stays open`);
+      return 1;
+    }
+    for (const m of out.messages) ctx.out(m);
+    ctx.out(`recorded: ${id} = ${out.closeAs ?? result}`);
+    return 0;
   }
   let notifyTask: string | undefined;
   if (a.kind === "WORK") {

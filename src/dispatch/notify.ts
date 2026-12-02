@@ -192,18 +192,23 @@ export async function orchestratorOwnerDecision(
   const { action, input } = await compute(session);
   const a = action;
   const due = reviewDue ? [...await reviewDue(session)].sort() : [];
-  // The orchestrator is woken for DISPATCH, RULE_REVIEW and ASK. RECEIVE comes from the user's own
+  // The orchestrator is woken for DISPATCH, RULE_REVIEW, ASK and a JUDGE (`WORK judge`; decided
+  // read-only: the scenes are not routed here, only predicted). RECEIVE comes from the user's own
   // turn (it is not pushed), and a WAIT or STOP has nothing to pull. A closed gate not yet synced
   // makes a RULE_REVIEW due, which outranks a DISPATCH, an ASK or a WAIT (never RECEIVE or STOP).
+  // (An orchestrator's only WORK is a `judge`, a ladder decision: a review outranks it too.)
   const external = due.length > 0 &&
-    (a.kind === "DISPATCH" || a.kind === "ASK" || a.kind === "WAIT");
+    (a.kind === "DISPATCH" || a.kind === "ASK" || a.kind === "WAIT" || a.kind === "WORK");
   const kind: string = external ? "RULE_REVIEW" : a.kind;
   const target = external
     ? due[0]
     : a.kind === "DISPATCH" || a.kind === "RULE_REVIEW" || a.kind === "ASK"
     ? a.target
+    : a.kind === "WORK"
+    ? a.task
     : null;
-  const actionable = kind === "DISPATCH" || kind === "RULE_REVIEW" || kind === "ASK";
+  const actionable = kind === "DISPATCH" || kind === "RULE_REVIEW" || kind === "ASK" ||
+    kind === "WORK";
   const fingerprint = JSON.stringify([
     kind,
     target,

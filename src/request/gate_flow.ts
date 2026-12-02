@@ -18,6 +18,7 @@ import { forbiddenReason, parseGateFile } from "../gate/template.ts";
 import { ruleKey, type Scene } from "../rules/key.ts";
 import type { Rule, RuleStore } from "../rules/store.ts";
 import { OTHER_HANDLED, pendingOther } from "./other.ts";
+import { foldScenes, isSceneRef, sceneIdOf, type SceneState } from "./scene.ts";
 
 /** What the flow needs of the gate store (the real one is `GateStore`; tests inject a fake). */
 export type GatePort = Pick<
@@ -34,6 +35,10 @@ export const GATE_ACTOR = "user";
 
 /** What an ASK action fixes before the agent writes anything (stored in its `input.ask`). */
 export interface AskFacts {
+  /**
+   * What the ASK is about: a human turn key, or `scene:<id>` (src/request/scene.ts) for a scene the
+   * ladder routed to the gate. It is the ASK action's `detail`.
+   */
   turn: string;
   at: string;
   kind: string;
@@ -42,7 +47,23 @@ export interface AskFacts {
   text_hash: string | null;
   options: string[];
   approval: boolean;
+  /**
+   * Set for a scene: its id, the fixed fields the precedent key was made of, and the closed answer
+   * set. Gate option letter A, B, ... stands for answers[0], answers[1], ... (an approval gate:
+   * approve, reject = the two answers).
+   */
+  scene?: { id: string; fields: Scene; answers: string[]; facts: Record<string, string> };
 }
+
+/** The scene whose key an ASK's facts stand for (a human turn: its text hash, else its id). */
+const askScene = (facts: AskFacts, turn: string): Scene =>
+  facts.scene ? facts.scene.fields : facts.text_hash ? { text_hash: facts.text_hash } : { turn };
+
+/** The state of the scene an ASK ref names (undefined for a turn ref or an unknown scene). */
+const sceneOfRef = (events: readonly LogEvent[], ref: string): SceneState | undefined =>
+  isSceneRef(ref)
+    ? foldScenes(events).states.find((s) => s.scene.id === sceneIdOf(ref))
+    : undefined;
 
 export interface FoundAsk {
   facts: AskFacts;
@@ -70,15 +91,33 @@ export interface FindAskDeps {
  */
 export const PRECEDENT_HIT = "precedent_hit";
 
-/** The turn was already recorded handled (by any path): a settlement is never written twice. */
+/**
+ * The turn (or scene) was already recorded handled by any path: a settlement is never written
+ * twice. A turn: the handled exec; a scene: any routing of it (src/request/scene.ts).
+ */
 const turnHandled = (events: readonly LogEvent[], turn: string): boolean =>
-  events.some((e) => e.type === "exec" && e.ok && e.command === `${OTHER_HANDLED} ${turn}`);
+  isSceneRef(turn)
+    ? sceneOfRef(events, turn)?.routed !== undefined
+    : events.some((e) => e.type === "exec" && e.ok && e.command === `${OTHER_HANDLED} ${turn}`);
+
+/** The ASK's subject still needs an answer: an unresolved `other` turn, or an unrouted scene. */
+const subjectOpen = (events: readonly LogEvent[], ref: string): boolean => {
+  if (!isSceneRef(ref)) return pendingOther([...events]).some((p) => p.turn === ref);
+  const s = sceneOfRef(events, ref);
+  return !!s && s.routed === undefined;
+};
 
 /** The rule that settled `turn` (the handled exec carries `{rule, outcome}`), if one did. */
 function ruleSettlement(
   events: readonly LogEvent[],
   turn: string,
 ): { rule: string; outcome: string } | undefined {
+  if (isSceneRef(turn)) {
+    const r = sceneOfRef(events, turn)?.routed;
+    return r?.by === "rule" && r.rule && r.outcome
+      ? { rule: r.rule, outcome: r.outcome }
+      : undefined;
+  }
   for (const e of events) {
     if (
       e.type !== "exec" || !e.ok || e.id !== null || e.command !== `${OTHER_HANDLED} ${turn}` ||
@@ -102,6 +141,15 @@ async function settleByRule(
   rule: { id: string; outcome: string } | undefined,
 ): Promise<void> {
   if (turnHandled(await log.events(), turn)) return;
+  if (isSceneRef(turn)) {
+    await log.sceneRouted({
+      scene: sceneIdOf(turn),
+      session,
+      by: "rule",
+      ...(rule ? { outcome: rule.outcome, rule: rule.id } : {}),
+    });
+    return;
+  }
   await log.exec({
     id: null,
     session,
@@ -112,7 +160,7 @@ async function settleByRule(
 }
 
 /** Close an action unless it is already closed (a retry never closes twice). */
-async function closeOnce(log: ActionLog, id: string, result: string): Promise<void> {
+export async function closeOnce(log: ActionLog, id: string, result: string): Promise<void> {
   if (!(await log.actions()).get(id)?.done_at) await log.done(id, result);
 }
 
@@ -254,7 +302,11 @@ export type FlowOutcome =
   | { ok: true; messages: string[]; closeAs?: string }
   | { ok: false; error: string; supersede?: boolean };
 
-const fail = (error: string, supersede = false): FlowOutcome => ({ ok: false, error, supersede });
+export const fail = (error: string, supersede = false): FlowOutcome => ({
+  ok: false,
+  error,
+  supersede,
+});
 
 /** Takes the ONE gate lock (`<state dir>/locks/gate.lock`); the result releases it. */
 export type GateLock = () => Promise<() => Promise<void>>;
@@ -264,7 +316,7 @@ export type GateLock = () => Promise<() => Promise<void>>;
  * the other gate writers (two `done filled` of one ASK, two reviews). A lock that cannot be taken
  * writes nothing and says so.
  */
-async function underGateLock(
+export async function underGateLock(
   lock: GateLock | undefined,
   fn: () => Promise<FlowOutcome>,
 ): Promise<FlowOutcome> {
@@ -348,8 +400,10 @@ async function askDone(
       ],
     };
   }
-  const own = hasExec(events, a.id, `${OTHER_HANDLED} `);
-  if (!own && !pendingOther(events).some((p) => p.turn === turn)) {
+  const own = isSceneRef(turn)
+    ? sceneOfRef(events, turn)?.routed?.action === a.id
+    : hasExec(events, a.id, `${OTHER_HANDLED} `);
+  if (!own && !subjectOpen(events, turn)) {
     return fail(`turn ${turn} is already resolved; nothing to ask`, true);
   }
   if (!own && blocksNewDecision(events, a.session)) {
@@ -359,7 +413,7 @@ async function askDone(
     // The premise of an ASK is that no rule decides the turn: a rule may have been written since
     // the ASK was issued (another gate of the same key was answered and reviewed). Looked up now,
     // under the lock, before any gate exists; a HIT creates no gate (R4).
-    const scene: Scene = facts.text_hash ? { text_hash: facts.text_hash } : { turn };
+    const scene: Scene = askScene(facts, turn);
     let r: Awaited<ReturnType<typeof lookupLogged>>;
     try {
       r = await lookupLogged(deps.rules, deps.log, {
@@ -372,7 +426,8 @@ async function askDone(
       const m = e instanceof Error ? e.message : String(e);
       return fail(`the rule store cannot be read (${m}); no gate was created, retry later`);
     }
-    if (r.hit) {
+    // (a scene's rule decides it only with an outcome inside the scene's closed answer set)
+    if (r.hit && (!facts.scene || facts.scene.answers.includes(r.rule!.outcome))) {
       await settleByRule(deps.log, a.session, turn, r.rule);
       await closeOnce(deps.log, a.id, PRECEDENT_HIT);
       return {
@@ -413,7 +468,16 @@ async function completeAsk(
   if (!hasExec(now, a.id, "gate open ")) {
     await log.exec({ id: a.id, session: a.session, command: `gate open ${gate}`, ok: true });
   }
-  if (!hasExec(now, a.id, `${OTHER_HANDLED} `)) {
+  if (isSceneRef(turn)) {
+    // the scene is handed to the gate: its routing record (the gate's answer is the outcome)
+    await log.sceneRouted({
+      scene: sceneIdOf(turn),
+      session: a.session,
+      by: "gate",
+      gate,
+      action: a.id,
+    });
+  } else if (!hasExec(now, a.id, `${OTHER_HANDLED} `)) {
     await log.exec({
       id: a.id,
       session: a.session,
@@ -581,8 +645,10 @@ export function reviewComment(
   gate: string,
   result: "rule" | "no_rule",
   v: Partial<ReviewFile>,
+  /** What `gate` names: a gate task, or (a judgment's review) the judged scene. */
+  what: "gate" | "scene" = "gate",
 ): string {
-  const lines = [`baton RULE_REVIEW ${actionId} (gate ${gate}): ${result}`];
+  const lines = [`baton RULE_REVIEW ${actionId} (${what} ${gate}): ${result}`];
   for (const k of ["condition", "scope", "exceptions", "outcome", "reason"] as const) {
     if (v[k] !== undefined) lines.push(`${k}: ${v[k]}`);
   }
@@ -659,11 +725,13 @@ async function reviewDone(
   file: string | undefined,
 ): Promise<FlowOutcome> {
   if (result !== "rule" && result !== "no_rule") return fail(`not a RULE_REVIEW result: ${result}`);
-  const gate = a.task;
-  if (!gate) return fail("this RULE_REVIEW names no gate; the action stays open");
+  // The decision under review: a gate (`gate:<id>`, its task) or an LLM judgment (`judge:<WORK id>`,
+  // its scene). One flow for both; only what the subject is differs (resolveSubject).
+  const ref = a.detail ?? (a.task ? `gate:${a.task}` : undefined);
+  if (!ref) return fail("this RULE_REVIEW names no decision; the action stays open");
   const events = await deps.log.events();
-  if (!pendingReview(events).some((p) => p.ref === `gate:${gate}`)) {
-    return fail(`the review of gate ${gate} is no longer pending`, true);
+  if (!pendingReview(events).some((p) => p.ref === ref)) {
+    return fail(`the review of ${ref.replace(":", " ")} is no longer pending`, true);
   }
   if (result === "rule" && file === undefined) {
     return fail("a `rule` review needs --file {condition, scope, exceptions, outcome, reason}");
@@ -672,20 +740,30 @@ async function reviewDone(
     ? { ok: true as const, value: {} as Partial<ReviewFile> }
     : parseReviewFile(await deps.readFile(file), result);
   if (!parsed.ok) return fail(parsed.error);
-  const view = await deps.gates.get(gate);
-  if (!view) return fail(`gate ${gate} not found`);
+  const subj = await resolveSubject(deps, a, ref, events);
+  if (!subj.ok) return subj.out;
+  const view = subj.subject;
+  const gate = view.label;
   let existing: Awaited<ReturnType<ReviewDoneDeps["rules"]["lookup"]>>;
   if (result === "rule") {
-    if (!view.template || view.key === "") {
-      return fail(`gate ${gate} has no usable key; report no_rule`);
+    if (!view.hasKey) {
+      return fail(`${view.what} ${gate} has no usable key; report no_rule`);
     }
-    // A rule is written only for the scene the user answered: a template edited after the gate
-    // was made (hash/key mismatch) names another scene, so it is refused before anything is
-    // posted. An otherwise intact gate closed outside baton is fine.
-    if (!view.intact) {
+    // A rule is written only for the scene the user answered (or the LLM judged): a template
+    // edited after the gate was made (hash/key mismatch) names another scene, so it is refused
+    // before anything is posted. An otherwise intact gate closed outside baton is fine.
+    if (view.notIntact !== undefined) {
       return fail(
-        `gate ${gate} no longer matches the scene it was made for (${view.problems.join("; ")}); ` +
+        `${view.what} ${gate} no longer matches the scene it was made for (${view.notIntact}); ` +
           `no rule is written, report no_rule`,
+      );
+    }
+    // A scene's decisions are one of its closed answers: a rule may say nothing else.
+    const outcome = (parsed.value as Partial<ReviewFile>).outcome;
+    if (view.answers && outcome !== undefined && !view.answers.includes(outcome)) {
+      return fail(
+        `outcome must be one of the scene's answers (${view.answers.join(", ")}), not ` +
+          `"${outcome}"; nothing was written or posted`,
       );
     }
     try {
@@ -747,33 +825,127 @@ async function reviewDone(
       detail: gate,
     });
   }
-  const posted = await deps.gates.postReview(
-    gate,
-    reviewComment(a.id, gate, result, parsed.value),
-  );
+  const posted = await view.post(reviewComment(a.id, gate, result, parsed.value, view.what));
   if (!posted.ok) return fail(posted.reason);
   let ruleId: string | undefined;
   if (result === "rule") {
     const v = parsed.value as ReviewFile;
     const rule = await deps.rules.addRule({
       key: view.key,
-      key_text: view.template!.key_text,
+      key_text: view.key_text,
       kind: view.kind,
       condition: v.condition,
       scope: v.scope,
       exceptions: v.exceptions,
       outcome: v.outcome,
-      source: "gate",
+      source: view.source,
       ...(existing && existing.id !== `rule:${a.id}` ? { supersedes: existing.id } : {}),
     }, a.id);
     ruleId = rule.id;
   }
+  const where = view.what === "gate" ? `posted on ${gate}` : `recorded for scene ${gate}`;
   return {
     ok: true,
     messages: [
-      result === "rule"
-        ? `review posted on ${gate}; rule ${ruleId} written`
-        : `review posted on ${gate}; no rule`,
+      result === "rule" ? `review ${where}; rule ${ruleId} written` : `review ${where}; no rule`,
     ],
+  };
+}
+
+/** What a RULE_REVIEW is about, as the one review flow needs it. */
+interface ReviewSubject {
+  /** `gate` (a gate task) or `scene` (an LLM judgment's scene). */
+  what: "gate" | "scene";
+  /** The gate id, or the scene id. */
+  label: string;
+  hasKey: boolean;
+  key: string;
+  key_text: string;
+  kind: string;
+  /** Why the subject no longer matches the scene it was made for; undefined = intact. */
+  notIntact?: string;
+  /** The closed answer set a rule's outcome must come from (a scene's gate or judgment). */
+  answers?: string[];
+  source: "gate" | "llm_judgment";
+  /** Post the review text where the decision lives (the gate task; for a judgment, L1). */
+  post(text: string): Promise<{ ok: true } | { ok: false; reason: string }>;
+}
+
+/**
+ * Resolve the subject of a review from its ref. A gate: the gate task (its template is the scene).
+ * A judgment: the scene event itself, whose key must equal the key recorded on the `WORK judge`
+ * when it was issued (an intact scene); the review has no task to post on, so its text goes to L1.
+ */
+async function resolveSubject(
+  deps: ReviewDoneDeps,
+  a: ActionRecord,
+  ref: string,
+  events: readonly LogEvent[],
+): Promise<{ ok: true; subject: ReviewSubject } | { ok: false; out: FlowOutcome }> {
+  const m = /^(gate|judge):(.+)$/.exec(ref);
+  if (!m) return { ok: false, out: fail(`this RULE_REVIEW names no known decision (${ref})`) };
+  if (m[1] === "gate") {
+    const gate = m[2];
+    const view = await deps.gates.get(gate);
+    if (!view) return { ok: false, out: fail(`gate ${gate} not found`) };
+    const ask = /^ASK:(.+)$/.exec(view.createdBy);
+    const facts = ask
+      ? ((await deps.log.actions()).get(ask[1])?.input as { ask?: AskFacts } | null)?.ask
+      : undefined;
+    return {
+      ok: true,
+      subject: {
+        what: "gate",
+        label: gate,
+        hasKey: !!view.template && view.key !== "",
+        key: view.key,
+        key_text: view.template?.key_text ?? "",
+        kind: view.kind,
+        notIntact: view.intact ? undefined : view.problems.join("; "),
+        answers: facts?.scene?.answers,
+        source: "gate",
+        post: async (text) => {
+          const r = await deps.gates.postReview(gate, text);
+          return r.ok ? { ok: true } : { ok: false, reason: r.reason };
+        },
+      },
+    };
+  }
+  const work = (await deps.log.actions()).get(m[2]);
+  if (!work || work.kind !== "WORK" || work.detail !== "judge" || !work.done_at) {
+    return { ok: false, out: fail(`${m[2]} is not a reported LLM judgment`) };
+  }
+  const scene = foldScenes(events).states.find((s) => s.scene.id === work.task)?.scene;
+  if (!scene) return { ok: false, out: fail(`scene ${work.task} of the judgment is not recorded`) };
+  const rk = await ruleKey(scene.kind, scene.scene);
+  const recorded = (work.refs ?? []).find((r) => r.startsWith("key:"))?.slice(4);
+  return {
+    ok: true,
+    subject: {
+      what: "scene",
+      label: scene.id,
+      hasKey: true,
+      key: rk.key,
+      key_text: rk.key_text,
+      kind: scene.kind,
+      notIntact: recorded === rk.key
+        ? undefined
+        : "its key differs from the one the judge was issued for",
+      answers: scene.answers,
+      source: "llm_judgment",
+      post: async (text) => {
+        // Once per review action (a retry writes nothing twice). The text is the review comment.
+        if (!hasExec(await deps.log.events(), a.id, "review_note ")) {
+          await deps.log.exec({
+            id: a.id,
+            session: a.session,
+            command: `review_note ${a.id}`,
+            ok: true,
+            detail: text,
+          });
+        }
+        return { ok: true };
+      },
+    },
   };
 }

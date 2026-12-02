@@ -91,9 +91,9 @@ L1（`receive_class`）に残る。
 
 ## gate、ASK、RULE_REVIEW
 
-コードが決められない判断は spec 3.5
-の梯子を下りる。このビルドにあるのは最初の段（ルールストア）と最後の段（人の gate）。orchestrator
-の順序は **RECEIVE > 停止 > RULE_REVIEW > ASK > DISPATCH > WAIT**。
+コードが決められない判断は spec 3.5 の梯子（ルールストア、Jev、LLM 判断、人の
+gate。下の「シーンと梯子」を参照）を下りる。orchestrator の順序は **RECEIVE > 停止 > RULE_REVIEW >
+JUDGE > ASK > DISPATCH > WAIT**。
 
 - **前例の検索。** 保留中の `other` のターンについて、`next`
   はシーンをルールストア（`<state dir>/rules.json`。キー = 判断の種類とシーンの
@@ -125,10 +125,58 @@ L1（`receive_class`）に残る。
 - **制限。** baton の外での gate の close（`bd close`）は次の `next`（または
   `tick`）で気づき、source `external`、トークン `unknown` の `gate_closed` を記録する。idle の
   orchestrator をそのために起こす仕組みは無い。
-- **このビルドに無いもの**（PR B）: Jev の分類器ポート、`WORK judge`（梯子の LLM 段）、判断に対する
-  RULE_REVIEW。R10(b) はそれらに備えて配線済みで（シーンのキーは発行された `WORK judge` イベントの
-  `refs: ["key:<sha256>"]` または `input.key`
-  から読み、ルールストアは発行時点のものを読む）、合成イベントでテストしている。
+
+## シーンと梯子
+
+どの部品も、**シーン** を記録して梯子に判断を渡せる。L1 イベント
+`{type: "scene", id, session, kind, scene, facts, answers, jev_map?, at}` を `ActionLog.scene()`
+で書く（id ごとに冪等。種類表が要る検査は `src/request/scene.ts` の `recordScene()` が足す）。`kind`
+は判断の種類名（`src/rules/kinds.ts`。未知は Irreversible）、`scene`
+は種類と合わせて前例キーを作る平坦な固定フィールド、`facts`
+は短い断片（長さ上限あり、ローカルパスや秘密は不可）、`answers` は閉じた回答集合（2〜8
+個のトークン。`none_of_these`、`superseded`、`precedent_hit`、`question` は予約語。承認の種類は
+`approve`、`reject` ちょうど）。`jev_map: {yes, no}` は Jev の yes / no
+が指す回答を決める。このビルドの生産者は tick の画面ラベル付けだけ。
+
+- **シーンは未ルーティング** で始まり、`scene_routed {scene, by: rule|jev|llm|gate, outcome?}`
+  イベント、回答集合内の答えを持つ done の `WORK judge`、done の ASK のどれかができるまで続く。
+  `none_of_these` で閉じた judge はルーティングしない（gate に進む）。
+- **`next --as orchestrator`** はそのセッションの未ルーティングのシーンを古い順に
+  `src/rules/ladder.ts` で処理する。これは検証済みモデル（`src/core/routing.ts`）を 1
+  段ずつ動かし、不変条件を実行時に確かめる（拒否された段は gate に倒す）。ルールストア（`precedent`
+  を必ず記録。当たりが決める。ただし outcome が回答集合内のときだけ）→ Approval の種類:
+  このビルドに許可リストは無いので gate → Irreversible と未知の種類: gate → Jev
+  が有効（`jev.json`）で `jev_map` が正しい LowRisk: yes / no が決める（`jev`
+  イベント。レビューなし）、pass は judge → Reversible か Jev オフ: judge。ルールか Jev
+  が片付けたシーンはアクション不要で、アクションが要る最初のシーンがそれを出す。つまり 1 回の `next`
+  が出すアクションは高々 1 つ。
+- **`jev.json`**（`<state dir>/jev.json`）:
+  `{enabled, profile: "personal"|"work", workApproved, kinds: {<kind>: {lower, upper}}}`。無い・壊れている場合はオフ。`work`
+  は承認されるまでオフ。尋ねるのは LowRisk
+  の種類だけ（種類表の全種類をテストで確認）。既定のアダプタは常に `unavailable` を返す。
+- **WORK judge。** `WORK <scene id>`（detail `judge`）。facts
+  と閉じた回答集合が表示され、発行イベントには `refs: ["key:<sha256>"]` が付く（R10(b)
+  が読む）。`baton done <id> --result <answer>` は gate
+  ロック下で前提を再確認する（シーンが未ルーティング、レビューが保留でない、ルールストアをもう一度引く:
+  その間に書かれたルールがあればシーンはそれで片付き、judge は `precedent_hit` で閉じる）。先に意図
+  （`scene judged <scene> <answer>`）を記録し、次に `llm` の
+  `scene_routed`、最後にアクションを閉じる。再試行で言える答えは確定済みの答えだけ。`none_of_these`
+  はシーンを gate へ回す（選択肢 A、B、… がシーンの回答を順に表す ASK。gate
+  の前に前例をもう一度引く）。open の judge は RECEIVE
+  や停止を止めず、タスクストアでは確認しない。再提示の前にルールストアをもう一度引く。
+- **判断の RULE_REVIEW。** 判断のあとの次のアクションは `RULE_REVIEW judge:<WORK id>`。`rule`
+  の結果は `llm_judgment` のソースで、シーンの種類とキーのルールを書く（outcome
+  はシーンの回答のどれか。レビューの文面は L1 に残す。投稿先のタスクが無いため）。gate
+  のレビューと同じ流れが両方を扱う。
+- **通知。** tick は保留中の judge のために idle の orchestrator
+  を読み取り専用で起こす（予測であり、ルーティング・検索・Jev 呼び出しは書かない）。R14
+  のスナップショットには未ルーティングのシーンと期限の来た judge
+  が入る。ルールストアが読めないときは `WAIT rule_store_unavailable`。
+- **このビルドに無いもの:** 本物の Jev アダプタ（ポートはインターフェースで、アダプタは skills
+  リポジトリの仕事）、承認の許可リスト、画面ラベル付け以外のシーン生産者、Jev の精度サンプル（spec
+  3.5: 独立した評価者の仕事）。
+
+## report
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json>]`
 は R1-R16 を `{id, requirement, value, evidence}` で出す（JSON

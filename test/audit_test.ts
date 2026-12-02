@@ -218,6 +218,18 @@ Deno.test("audit: a command is not matched to an action issued after it", () => 
   assertEquals(auditCommand(tu(100, "bd close t-1"), actions).offTable.length, 0);
 });
 
+Deno.test("audit: an open orchestrator `WORK judge` is not task work: git add/commit stay off-table", () => {
+  const judge = [
+    act("a-1", 10, [], { kind: "WORK", task: "s1", detail: "judge", role: "orchestrator" }),
+  ];
+  for (const c of ["git add -A", "git commit -m x"]) {
+    assertEquals(auditCommand(tu(20, c), judge).offTable.length, 1, c);
+  }
+  // a task WORK open next to the judge still authorizes them
+  const both = [...judge, act("a-2", 11, [], { kind: "WORK", task: "t-1" })];
+  assertEquals(auditCommand(tu(20, "git commit -m x"), both).offTable.length, 0);
+});
+
 Deno.test("audit: git add and git commit (not push) inside an open WORK are allowed by default", () => {
   const work = [act("a-1", 10, [], { kind: "WORK", task: "t-1" })];
   for (const c of ["git add -A", "git commit -m x", "git add . && git commit -m x"]) {
