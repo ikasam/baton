@@ -89,19 +89,26 @@ export function reviewViolations(
   for (const p of raisedReviews(events)) {
     const since = Date.parse(p.since);
     // the session that raised the review and the sessions that adopted its work since (S8)
-    const owners = new Set([p.session, ...adopterSince(events, p.session).keys()]);
+    // An adopter's actions count only from the time it took the work over: what it did before
+    // adopting (an unrelated ASK, say) never belonged to this review's window.
+    const adopters = adopterSince(events, p.session);
+    const owns = (session: string, at: string): boolean => {
+      if (session === p.session) return true;
+      const since = adopters.get(session);
+      return since !== undefined && Date.parse(at) >= Date.parse(since);
+    };
     // The window ends when the review is DONE, not when it is issued: the decision stays pending
     // (and blocks new decisions) until then, so an action issued in between is still a violation.
     // A RULE_REVIEW whose done is not (yet) recorded can only be said to have started: an action
     // issued after it is not provably inside the window (the done may precede it), so its window
     // ends at its issue; R5 is `unknown` for it anyway while no done is recorded.
     const closes = issued.filter((e) =>
-      owners.has(e.session) && e.kind === "RULE_REVIEW" && Date.parse(e.issued_at) > since &&
+      owns(e.session, e.issued_at) && e.kind === "RULE_REVIEW" && Date.parse(e.issued_at) > since &&
       (e.detail === undefined || e.detail === p.ref) && !superseded.has(e.id)
     ).map((e) => doneAt.get(e.id) ?? Date.parse(e.issued_at));
     const until = closes.length ? Math.min(...closes) : Infinity;
     const bad = issued.filter((e) =>
-      owners.has(e.session) && !SYSTEM_KINDS.includes(e.kind) && e.kind !== "RULE_REVIEW" &&
+      owns(e.session, e.issued_at) && !SYSTEM_KINDS.includes(e.kind) && e.kind !== "RULE_REVIEW" &&
       Date.parse(e.issued_at) > since && Date.parse(e.issued_at) < until
     );
     if (bad.length) out.set(p.ref, bad);
