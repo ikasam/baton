@@ -92,6 +92,8 @@ export interface RetireDeps {
   dispatchLock: GateLock;
   /** The tasks of a session, for the reason-1 re-check before the stop; absent = no re-check. */
   tasks?: (session: string) => Promise<TaskView[]>;
+  /** Hand a task of the retiring `holder` back to the dispatch queue (the orchestrator `release`). */
+  release?: (task: string, holder: string) => Promise<void>;
   runtime?: Pick<RuntimeAdapter, "stop">;
   runHook?: RetroHook;
   read?: (path: string) => Promise<string>;
@@ -141,6 +143,27 @@ const retireCommand = (session: string, step: string) => `session retire ${sessi
 const hasExec = (events: LogEvent[], command: string) =>
   events.some((e) => e.type === "exec" && e.command === command);
 
+/** A claim of the hook younger than this is a retire in progress (the hook timeout + 30 s). */
+export const RETRO_CLAIM_TTL_MS = RETRO_HOOK_TIMEOUT_MS + 30_000;
+
+/** The latest `retro_started` of a session: its time and claimant token (absent in an old record). */
+function latestClaim(
+  events: LogEvent[],
+  session: string,
+): { at: string; token?: string } | undefined {
+  let last: { at: string; token?: string } | undefined;
+  for (const e of events) {
+    if (e.type !== "exec" || e.command !== retroStartedCommand(session)) continue;
+    let token: string | undefined;
+    try {
+      const t = (JSON.parse(e.detail ?? "") as { token?: unknown }).token;
+      if (typeof t === "string") token = t;
+    } catch { /* an old record: no token */ }
+    last = { at: e.at, token };
+  }
+  return last;
+}
+
 const refuse = (why: string): CommandResult => ({
   code: 1,
   out: [],
@@ -187,6 +210,7 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
     deps.log.exec({ ...who, command, ok, detail });
   let wrote = false;
   let hookResult: { ok: boolean; detail: string } | undefined;
+  let myToken: string | undefined;
 
   /**
    * A reason-1 worker that now holds an open task (a dispatch landed before the rollover request
@@ -225,6 +249,47 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
     };
   };
 
+  /**
+   * A reason-2 worker's open tasks (blocked / deferred included: they keep their status) go back
+   * to the dispatch queue through the task store's `release`, each recorded as an exec. A failure
+   * keeps the session `retiring`; a rerun finds only the tasks still assigned. Under both locks.
+   */
+  const releaseHeld = async (): Promise<CommandResult | undefined> => {
+    if (!deps.tasks) return undefined;
+    if (recordedRolloverReason(await deps.log.events(), id) !== 2) return undefined;
+    let open: TaskView[];
+    try {
+      open = (await deps.tasks(id)).filter((t) => t.state.status !== "Closed");
+    } catch (e) {
+      return {
+        code: 1,
+        out,
+        err: [`baton: ${id} stays retiring: its tasks could not be read (${msg(e)}); rerun`],
+        wrote,
+      };
+    }
+    for (const t of open) {
+      try {
+        if (!deps.release) throw new Error("no task store to release it to");
+        await deps.release(t.id, id);
+      } catch (e) {
+        await exec(retireCommand(id, `release ${t.id}`), false, msg(e));
+        return {
+          code: 1,
+          out,
+          err: [
+            `baton: ${id} stays retiring: task ${t.id} could not be released (${msg(e)}); rerun`,
+          ],
+          wrote: true,
+        };
+      }
+      await exec(retireCommand(id, `release ${t.id}`), true);
+      out.push(`released: ${t.id} is back in the dispatch queue`);
+      wrote = true;
+    }
+    return undefined;
+  };
+
   try {
     // Phase A, under the locks: checks, L6 -> retiring, and the decision about the hook. The hook
     // itself runs between the phases, outside every lock.
@@ -240,6 +305,25 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
           done: refuse(`worker session ${id} is ${rec.state}, not rollover_requested or retiring`),
         };
       }
+      // a young claim of the hook is a retire in progress: this run writes and stops nothing
+      {
+        const ev = await deps.log.events();
+        if (!hasExec(ev, retroCommand(id))) {
+          const claim = latestClaim(ev, id);
+          if (claim) {
+            const age = Date.parse(deps.log.now()) - Date.parse(claim.at);
+            if (age < RETRO_CLAIM_TTL_MS) {
+              return {
+                done: refuse(
+                  `a retire of ${id} is in progress (its retrospective hook was claimed ${
+                    Math.max(0, Math.round(age / 1000))
+                  } s ago)`,
+                ),
+              };
+            }
+          }
+        }
+      }
       const held = await recheckHeld(rec);
       if (held) return { done: held };
       // 1. L6 -> retiring
@@ -252,7 +336,7 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
       const events = await deps.log.events();
       if (hasExec(events, retroCommand(id))) return {};
       if (hasExec(events, retroStartedCommand(id))) {
-        // started by an earlier run that did not record its outcome: it is NOT run again
+        // abandoned (older than the hook's timeout plus a margin): NOT run again
         await exec(
           retroCommand(id),
           false,
@@ -273,7 +357,12 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
         await exec(retroCommand(id), false, "no hook runner is available");
         out.push("retrospective: not run (no hook runner); the retire goes on");
       } else {
-        await exec(retroStartedCommand(id), true, cfg.path);
+        myToken = crypto.randomUUID();
+        await exec(
+          retroStartedCommand(id),
+          true,
+          JSON.stringify({ token: myToken, path: cfg.path }),
+        );
         wrote = true;
         return { hookPath: cfg.path };
       }
@@ -298,6 +387,18 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
     // Phase B, under the locks again: the hook's record, the stop, L6 -> retired.
     const b = await underLocks(deps, async (): Promise<CommandResult> => {
       if (hookResult) {
+        // the outcome is recorded only while this run's claim is still the latest one
+        const ev = await deps.log.events();
+        if (hasExec(ev, retroCommand(id)) || latestClaim(ev, id)?.token !== myToken) {
+          return {
+            code: 1,
+            out,
+            err: [
+              `baton: the retire of ${id} was superseded by a later run; nothing more was written`,
+            ],
+            wrote,
+          };
+        }
         await exec(retroCommand(id), hookResult.ok, truncate(hookResult.detail));
         out.push(
           hookResult.ok
@@ -322,6 +423,9 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
       // the window of the hook let a task in: checked again before the stop
       const held = await recheckHeld(rec);
       if (held) return held;
+      // a near-context (reason 2) worker may still hold open tasks: back to the dispatch queue
+      const failed = await releaseHeld();
+      if (failed) return failed;
       // 3. the adapter's stop (confirm absent); a self-registered session has no handle to stop
       if (!rec.handle) {
         if (!hasExec(await deps.log.events(), retireCommand(id, "stop skipped"))) {

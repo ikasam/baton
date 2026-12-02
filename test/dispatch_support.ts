@@ -110,6 +110,8 @@ export class FakeRuntime implements RuntimeAdapter {
 export class FakeStore {
   tasks = new Map<string, DispatchTask>();
   /** Parked tasks: id -> who `wake_to` names (the assignee is cleared). */
+  /** Tasks whose `release` the fake refuses. */
+  releaseFails = new Set<string>();
   wakeTo = new Map<string, "User" | "AgentA" | "AgentB" | "Orch">();
   add(t: Partial<DispatchTask> & { id: string }): DispatchTask {
     const full: DispatchTask = {
@@ -164,6 +166,14 @@ export class FakeStore {
           t.status = "Closed";
         } else if (action.name === "start") {
           t.status = "InProgress";
+        } else if (action.name === "release") {
+          if (this.releaseFails.has(id)) {
+            return Promise.resolve({ ok: false, reason: "release: store refused" });
+          }
+          if (t.assignee === "") return Promise.resolve({ ok: false, reason: "release: not held" });
+          if (t.status !== "Blocked" && t.status !== "Deferred") t.status = "Open";
+          t.assignee = "";
+          t.holder = "none";
         } else {
           return Promise.resolve({ ok: false, reason: `${action.name} unsupported in the fake` });
         }

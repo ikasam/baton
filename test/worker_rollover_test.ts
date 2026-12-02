@@ -621,6 +621,7 @@ Deno.test("session retire: a hook that was started (outcome lost) is not run aga
       command: "retro_started w2",
       ok: true,
     });
+    d.clock.n += 200; // the claim is older than the hook timeout + 30 s: abandoned
     let runs = 0;
     d.h.ctx.runRetroHook = () => {
       runs++;
@@ -759,6 +760,136 @@ Deno.test("orchestrator next: a stuck retire does not starve the next one, and i
     const after = await nextAs(d, "o1");
     assert(!after.head.startsWith("ACTION RETIRE"), after.head);
     assert(after.lines.some((l) => l.includes("retire stuck: w1b")), after.lines.join("\n"));
+  } finally {
+    await d.cleanup();
+  }
+});
+
+/** w1 holds a blocked and a deferred task and has asked to roll over for reason 2 (near context). */
+async function nearWorld() {
+  const d = await setupWorld();
+  d.fake.add({
+    id: "t-1",
+    status: "Blocked",
+    holder: "worker",
+    assignee: "w1",
+    openBlockers: ["t-9"],
+  });
+  d.fake.add({ id: "t-2", status: "Deferred", holder: "worker", assignee: "w1" });
+  await evidenceFile(d, "w1", { context_fraction: 0.95 });
+  assertEquals((await roll(d, "w1", 2)).code, 0);
+  return d;
+}
+
+Deno.test("session retire: a reason-2 worker's open tasks go back to the dispatch queue before the stop, keeping blocked/deferred", async () => {
+  const d = await nearWorld();
+  try {
+    const out = await retire(d, "w1");
+    assertEquals(out.code, 0, out.errs.join("\n"));
+    assertEquals(await d.sessionState("w1"), "retired");
+    for (const [id, status] of [["t-1", "Blocked"], ["t-2", "Deferred"]]) {
+      const t = d.fake.tasks.get(id)!;
+      assertEquals([t.assignee, t.status], ["", status], id);
+      assertEquals((await d.execs(`session retire w1 release ${id}`)).length, 1, id);
+    }
+    assertEquals(d.runtime.stops, ["h-w1"]);
+    // a rerun releases nothing again
+    assertEquals((await retire(d, "w1")).code, 0);
+    assertEquals((await d.execs("session retire w1 release t-1")).length, 1);
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("session retire: a failed release keeps `retiring` and exits 1; the rerun releases only the rest", async () => {
+  const d = await nearWorld();
+  try {
+    d.fake.releaseFails.add("t-2");
+    const first = await retire(d, "w1");
+    assertEquals(first.code, 1);
+    assert(first.errs.join("\n").includes("t-2"), first.errs.join("\n"));
+    assertEquals(await d.sessionState("w1"), "retiring");
+    assertEquals(d.runtime.stopCalls, []);
+    assertEquals(d.fake.tasks.get("t-1")!.assignee, "");
+    assertEquals(d.fake.tasks.get("t-2")!.assignee, "w1");
+    d.fake.releaseFails.clear();
+    const second = await retire(d, "w1");
+    assertEquals(second.code, 0, second.errs.join("\n"));
+    assertEquals(await d.sessionState("w1"), "retired");
+    assertEquals((await d.execs("session retire w1 release t-1")).length, 1, "released once");
+    const t2 = await d.execs("session retire w1 release t-2");
+    assertEquals(t2.map((e) => (e as unknown as { ok: boolean }).ok), [false, true]);
+  } finally {
+    await d.cleanup();
+  }
+});
+
+const claim = (d: D, token: string) =>
+  new ActionLog(`${d.stateDir}/actions.jsonl`, d.h.ctx.clock).exec({
+    id: null,
+    session: "baton",
+    command: "retro_started w2",
+    ok: true,
+    detail: JSON.stringify({ token, path: "/opt/retro" }),
+  });
+
+Deno.test("session retire: a young hook claim is a retire in progress (refused, nothing written); an old one is abandoned", async () => {
+  const d = await setupWorld();
+  try {
+    await requested(d, "w2");
+    await Deno.writeTextFile(
+      `${d.stateDir}/policy.json`,
+      JSON.stringify({ retrospective_hook: "/opt/retro" }),
+    );
+    let runs = 0;
+    d.h.ctx.runRetroHook = () => {
+      runs++;
+      return Promise.resolve({ ok: true, detail: "exit 0" });
+    };
+    await claim(d, "other");
+    const before = (await d.events()).length;
+    const young = await retire(d, "w2");
+    assertEquals(young.code, 1);
+    assert(young.errs.join("\n").includes("in progress"), young.errs.join("\n"));
+    assertEquals(await d.sessionState("w2"), "rollover_requested");
+    assertEquals((await d.events()).length, before, "nothing was written");
+    assertEquals([runs, d.runtime.stopCalls], [0, []]);
+    // 149 s: still young; past the timeout + 30 s: abandoned
+    d.clock.n += 140;
+    assertEquals((await retire(d, "w2")).code, 1);
+    d.clock.n += 20;
+    const old = await retire(d, "w2");
+    assertEquals(old.code, 0, old.errs.join("\n"));
+    assertEquals(runs, 0, "the abandoned hook is not run again");
+    assertEquals(await d.sessionState("w2"), "retired");
+    const rec = (await d.execs("retrospective w2"))[0] as unknown as { ok: boolean };
+    assertEquals(rec.ok, false);
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("session retire: a run whose claim was superseded records no outcome and does not stop", async () => {
+  const d = await setupWorld();
+  try {
+    await requested(d, "w2");
+    await Deno.writeTextFile(
+      `${d.stateDir}/policy.json`,
+      JSON.stringify({ retrospective_hook: "/opt/retro" }),
+    );
+    d.h.ctx.runRetroHook = async () => {
+      await claim(d, "later-run"); // another run claimed the hook while this one waited
+      return { ok: true, detail: "exit 0" };
+    };
+    const out = await retire(d, "w2");
+    assertEquals(out.code, 1);
+    assert(out.errs.join("\n").includes("superseded"), out.errs.join("\n"));
+    assertEquals((await d.execs("retrospective w2")).length, 0);
+    assertEquals(d.runtime.stopCalls, []);
+    assertEquals(await d.sessionState("w2"), "retiring");
+    // an own claim is recorded with a token
+    const mine = (await d.execs("retro_started w2"))[0] as unknown as { detail: string };
+    assert(typeof JSON.parse(mine.detail).token === "string");
   } finally {
     await d.cleanup();
   }

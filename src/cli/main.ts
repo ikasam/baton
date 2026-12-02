@@ -2358,6 +2358,15 @@ async function cmdSessionRetire(ctx: CliContext, dirs: Dirs, id: string): Promis
     lock: gateLockFor(ctx, dirs),
     dispatchLock: dispatchLockFor(ctx, dirs),
     tasks: (s) => storeFor(ctx, dirs, s).listSessionTasks(),
+    // the same orchestrator `release` as S8 (day/consume.ts), guarded on the retiring holder
+    release: async (task, holder) => {
+      const out = await storeFor(ctx, dirs, "baton").apply(
+        task,
+        { name: "release", params: { actor: "Orch", holder_gone: true } },
+        { expectAssignee: holder },
+      );
+      if (!out.ok) throw new Error(out.reason);
+    },
     runtime: runtimeFor(ctx, dirs),
     runHook: ctx.runRetroHook,
     read: ctx.readFile,
