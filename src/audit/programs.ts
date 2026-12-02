@@ -156,9 +156,23 @@ function findVerdict(args: string[]): CommandKind {
   return fromFlags(findFlags(args));
 }
 
+/**
+ * A short cluster of `sort` that writes: `-o f`, `-of`, `-no f`. The rest of the word after a
+ * value-taking flag (-k -S -t -T) is that flag's value, so `-to` is a separator `o`, not `-o`.
+ */
+function clusterWrites(a: string, writeChars: string, valueChars: string): boolean {
+  if (!/^-[^-]/.test(a)) return false;
+  for (const c of a.slice(1)) {
+    if (writeChars.includes(c)) return true;
+    if (valueChars.includes(c)) return false;
+  }
+  return false;
+}
+const sortShortWrites = (a: string) => clusterWrites(a, "o", "kStT");
+
 function sortVerdict(args: string[]): CommandKind {
   // `-o f`, `-of`, `-no f`, `--output f`, `--output=f` and GNU's unambiguous abbreviations
-  const out = args.some((a) => /^--o(u(t(p(u(t)?)?)?)?)?(=|$)/.test(a) || short(a, /^-[A-Za-z]*o/));
+  const out = args.some((a) => /^--o(u(t(p(u(t)?)?)?)?)?(=|$)/.test(a) || sortShortWrites(a));
   if (out) return "state_changing";
   return args.some((a) => /^--comp/.test(a)) ? "unclassified" : "read_only";
 }
@@ -182,8 +196,8 @@ function uniqVerdict(args: string[]): CommandKind {
 }
 
 /** `tree -o f`, `less -o f`/`-O f`: a log or listing written to a file. */
-function outFileVerdict(args: string[], re: RegExp): CommandKind {
-  return args.some((a) => short(a, re) || /^--output(=|$)/.test(a))
+function outFileVerdict(args: string[], writeChars: string, valueChars: string): CommandKind {
+  return args.some((a) => clusterWrites(a, writeChars, valueChars) || /^--output(=|$)/.test(a))
     ? "state_changing"
     : "read_only";
 }
@@ -511,9 +525,9 @@ function classifyKnown(prog: string, args: string[]): CommandKind {
     case "sed":
       return sedVerdict(args);
     case "tree":
-      return outFileVerdict(args, /^-[A-Za-z]*o/);
+      return outFileVerdict(args, "o", "LPIHT");
     case "less":
-      return outFileVerdict(args, /^-[A-Za-z]*[oO]/);
+      return outFileVerdict(args, "oO", "bhjkpPtTyzxD");
     case "xxd":
       return xxdVerdict(args);
     case "file":

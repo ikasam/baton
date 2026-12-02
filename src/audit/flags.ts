@@ -102,7 +102,6 @@ export function flagStep(
   if (spec.num && /^-\d+$/.test(w)) return { verdict: "ok", next: at + 1 };
   let unknown = false;
   let next = at + 1;
-  let ended = false;
   let wrote = false;
   for (let j = 1; j < w.length; j++) {
     const c = w[j];
@@ -112,11 +111,10 @@ export function flagStep(
       wrote = true; // no value: the cluster goes on (`-ao FILE`)
       continue;
     }
-    if (ended) continue; // after a value-taking flag only a writing flag still counts
     if (p.v.includes(c)) {
+      // the rest of the word is this flag's value (`sort -to f`: separator `o`, not `-o`)
       next = at + (rest === "" ? 2 : 1);
-      ended = true;
-      continue;
+      break;
     }
     if (p.s.includes(c)) continue;
     unknown = true;
