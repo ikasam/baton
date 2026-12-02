@@ -48,8 +48,14 @@ export function epicDispatchWindow(
   const counts: Record<string, number> = {};
   const oldest: Record<string, number> = {};
   for (const e of events) {
-    if (e.type !== "exec" || !e.ok || !e.command.startsWith("dispatch ")) continue;
-    const m = /^epic=(\S+)$/.exec(e.detail ?? "");
+    if (e.type !== "exec" || !e.ok) continue;
+    // a PLAN (task creation) counts like a dispatch against its EPIC (R11(3)): its intent exec
+    const plan = /^plan (\S+) intent$/.exec(e.command);
+    const m = plan
+      ? [e.command, plan[1]]
+      : e.command.startsWith("dispatch ")
+      ? /^epic=(\S+)$/.exec(e.detail ?? "")
+      : null;
     if (!m) continue;
     const at = Date.parse(e.at);
     if (Number.isNaN(at) || now.getTime() - at >= windowMs) continue;

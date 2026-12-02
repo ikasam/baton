@@ -61,6 +61,41 @@ export interface TaskStore {
    * not exist. Used to find the sessions whose input a write to `id` changes.
    */
   getDependents?(id: string): Promise<Dependent[] | null>;
+  /**
+   * The direct children of an EPIC, closed ones included (EPIC ownership: PLAN, CLOSE_EPIC), or
+   * null when the epic does not exist. Optional: a store that cannot list them makes the owner's
+   * EPIC unknown, never planned or closed.
+   */
+  listChildren?(epic: string): Promise<ChildInfo[] | null>;
+  /**
+   * Create one child of `epic` (`bd create --parent`): status open, nobody assigned, the plan mark
+   * in its metadata. Returns the new id; reads it back and refuses a child that is not that.
+   */
+  createChild?(epic: string, spec: ChildSpec): Promise<string>;
+  /** Make `blocker` block `child` (`bd dep add`); idempotent for an existing dependency. */
+  addBlocker?(child: string, blocker: string): Promise<void>;
+}
+
+/** One child of an EPIC as the store reads it. */
+export interface ChildInfo {
+  id: string;
+  /** The raw beads status. */
+  status: string;
+  closed: boolean;
+  /** The child's `external_ref`, when it has one. */
+  externalRef?: string;
+  /** The `baton_plan` mark (`<plan hash>:<index>`) of a child a PLAN created. */
+  plan?: string;
+  /** Ids of every `blocks` dependency, closed ones included. */
+  blockers: string[];
+}
+
+export interface ChildSpec {
+  title: string;
+  description: string;
+  labels?: string[];
+  /** The plan mark written to the child's metadata. */
+  plan: string;
 }
 
 export interface Dependent {

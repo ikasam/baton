@@ -513,6 +513,32 @@ implementation where Appendix A left it open:
   recorded hook; a stop that throws leaves `retiring` and exits 1. baton does not run
   /retrospective itself.
 
+**Implementation notes (EPIC owner: PLAN, CLOSE_EPIC, R11; child 8 PR B).**
+- The task model is unchanged. An EPIC owner is a worker whose own started tasks include an
+  `epic`-type task. The worker order stays stop, CAN, rollover, WAIT; PLAN and CLOSE_EPIC are CAN
+  actions. The verdict (`src/epic/model.ts`) is pure: no children (or a begun, unfinished plan) ->
+  PLAN; an open child -> WAIT `task:<id>`; then per child PR open -> `pr:<n>`, closed unmerged ->
+  `pr_closed:<n>`, unknown or unread -> `pr_unknown:<n>`; otherwise CLOSE_EPIC. Unreadable children
+  -> WAIT `epic_unreadable:<id>` (never PLAN or CLOSE_EPIC, never a rollover). A merged-PR wait is a
+  WAIT, not a STOP, and `decide` issues no `STOP epic_done`: after the close the worker holds nothing
+  and ROLLOVER reason 1 applies.
+- PLAN: closed-schema file, validated in full; `depends_on` names only earlier children. Under the
+  gate lock the premise is re-read, the intent exec (hash) is written first, each child is created
+  with a `baton_plan` metadata mark and an exec, then dependencies, then a done exec. A different
+  hash is refused naming the recorded one; children the plan did not make supersede the action. Plan
+  intents count toward the per-epic dispatch window, and a `planned` child is exempt from the "child
+  of a worker-held epic" exclusion (the user-parked exclusion still applies).
+- `baton epic close` re-verifies the same verdict under the gate lock, writes an intent exec, closes
+  through the model (actor = the holder), writes the outcome exec; a rerun finishes the record, and a
+  closed epic with no recorded intent is refused. `done --result ok` of a CLOSE_EPIC needs the epic
+  closed. tick and notify re-decide an open ROLLOVER, PLAN or CLOSE_EPIC and supersede a stale one.
+- R11 (1) reads `epic_action` in the input snapshot (plan/close = CAN, none = not, unknown or
+  absent = unobserved); (2) passes only for `epic close` execs under an issued CLOSE_EPIC for that
+  epic and fails for a close outside one or a WORK close of an epic; (3) counts DISPATCH and PLAN per
+  `input.epic` (more than 3 fails, an unrecorded epic is unknown). R11 (4) is unchanged, so R11 as a
+  whole is never a pass yet. PR state comes from `gh pr view --json state,mergedAt` (30 s); any
+  failure is `unknown`.
+
 ## 4. Verification policy
 
 Following sk-9rop: formal models check designs before code and check the code

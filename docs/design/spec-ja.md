@@ -260,6 +260,12 @@ Jev と LLM のステップに渡すのは、`next` が出力する事実（短�
 - `baton worker rollover` はゲートロックの下で前提を再計算する（`decide()` が ROLLOVER で、理由 1 は open なタスクが無いこと、理由 2 は近いという証拠があること）。そのうえで L6 を `rollover_requested` にし、L1 に exec を書く。同じ理由の再実行は何も書かず、別の理由は記録済みの理由を示して拒否する。`rollover_requested`・`retiring`・`retired`・`stopped` の worker は起こされず、dispatch もされない（共通の `isGoneState`）。
 - orchestrator は `rollover_requested` または `retiring` の worker に `RETIRE`（`baton session retire <id>`）を出す。順序は RECEIVE、day machine、停止の後、review / judge / ASK / DISPATCH の前。`session retire` はゲートロックの下で、L6 `retiring`、retrospective hook point（`policy.json` の `retrospective_hook`。絶対パスを `<path> <session id>` として shell なし・120 秒で実行。無ければ「not configured」と記録。失敗した hook は記録するだけで止めない）、adapter の `stop`（handle の無い自己登録 session は飛ばす）、L6 `retired` の順に進む。再実行は記録された状態から続き、記録済みの hook は繰り返さない。stop が例外なら `retiring` のまま exit 1。baton 自身は /retrospective を実行しない。
 
+**実装メモ（EPIC の担当: PLAN、CLOSE_EPIC、R11。child 8 PR B）。**
+- タスクモデルは変えない。EPIC の担当は、開始済みの自分のタスクに `epic` 型を含む worker。worker の順序は stop、CAN、rollover、WAIT のまま。PLAN と CLOSE_EPIC は CAN アクション。判定（`src/epic/model.ts`）は純粋: 子が無い（または始めて終わっていない plan がある）なら PLAN、open な子があれば WAIT `task:<id>`、次に子の PR ごとに open は `pr:<n>`、merge されず closed は `pr_closed:<n>`、不明・未読は `pr_unknown:<n>`、どれでもなければ CLOSE_EPIC。子が読めないときは WAIT `epic_unreadable:<id>`（PLAN も CLOSE_EPIC も rollover も出さない）。merge 待ちは STOP でなく WAIT で、`decide` は `STOP epic_done` を出さない。close 後は worker が何も持たないので ROLLOVER 理由 1 になる。
+- PLAN: 閉じたスキーマのファイルを全件検証する。`depends_on` は前の子だけを指せる。ゲートロックの下で前提を読み直し、先に intent の exec（hash）を書き、子を `baton_plan` metadata の印と exec 付きで作り、次に依存を張り、最後に done の exec を書く。別の hash は記録済みの hash を示して拒否し、plan が作っていない子があればアクションを supersede する。plan の intent は epic ごとの dispatch の窓に数え、`planned` の子は「worker が持つ epic の子」の除外から外す（user に parked の除外は残る）。
+- `baton epic close` は同じ判定をゲートロックの下で再検証し、intent の exec、モデル経由の close（actor は保持者）、結果の exec の順に書く。再実行は記録を完成させ、intent の無い closed の epic は拒否する。CLOSE_EPIC の `done --result ok` は epic が closed であることを要する。tick と notify は open な ROLLOVER、PLAN、CLOSE_EPIC を再判定し、古いものを supersede する。
+- R11 の (1) は入力 snapshot の `epic_action` を読む（plan/close は CAN、none は CAN でない、unknown や欠落は未観測）。(2) は、その epic の CLOSE_EPIC の下での `epic close` exec だけを pass とし、それ以外での close や epic の WORK close は fail。(3) は `input.epic` ごとに DISPATCH と PLAN を数える（3 を超えれば fail、epic が記録されていなければ unknown）。R11 (4) は変えないので、R11 全体はまだ pass にならない。PR の状態は `gh pr view --json state,mergedAt`（30 秒）で読み、失敗はすべて `unknown`。
+
 ## 4. 検証方針
 
 sk-9rop に従う。形式モデルは、コードの前に設計を検証し、replay でコードを検証する。実行時の判断は TypeScript の `decide()` である。

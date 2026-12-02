@@ -36,6 +36,11 @@ export interface DispatchTask {
   openBlockers: string[];
   /** Parent first, then its parent, and so on. */
   chain: AncestorInfo[];
+  /**
+   * True for a child that a PLAN action created (EPIC ownership): the owner planned it for others,
+   * so it is dispatched even though a worker holds its EPIC. Absent = false.
+   */
+  planned?: boolean;
 }
 
 /** A worker session of L6 with what the decision needs of it. */

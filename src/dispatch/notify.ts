@@ -6,14 +6,14 @@
 // `baton tick`. No resident watcher.
 
 import { type Action } from "../core/actions.ts";
-import { decide, type WorkerView } from "../core/decide.ts";
+import { decide, type TaskView, type WorkerView } from "../core/decide.ts";
 import { textHash } from "../audit/hash.ts";
 import type { ActionLog, Clock, DeliveryEvent } from "../log/actions.ts";
 import { isGoneState, type SessionRecord } from "../log/sessions.ts";
 import { NOTIFY_PROMPT, type RuntimeAdapter } from "../runtime/port.ts";
 import type { StopReason } from "../core/actions.ts";
 import type { TaskStore } from "../store/port.ts";
-import { openActionHolds } from "../tick/premise.ts";
+import { actionTask, isRedecidedKind, openActionHolds, stillDecided } from "../tick/premise.ts";
 import { CAN_NOT, isTurnEndKind, updateStall } from "../tick/stall.ts";
 import { NOTIFY_MAX_RETRIES, NOTIFY_RETRY_MS, readContextOf, snapshot } from "../tick/tick.ts";
 
@@ -140,6 +140,8 @@ export interface WorkerDecisionDeps {
   readRecord?(): Promise<string | undefined>;
   /** The session's context evidence (`near` / `far` / `unknown`); omitted = not read. */
   readContext?(session: string): Promise<"near" | "far" | "unknown">;
+  /** Attaches the facts of each started EPIC to the tasks (as `next` reads them); omitted = none. */
+  attachEpics?(session: string, tasks: TaskView[]): Promise<TaskView[]>;
 }
 
 /**
@@ -152,9 +154,10 @@ export async function workerDecision(
   session: string,
 ): Promise<OwnerDecision> {
   const stop = await deps.readStop();
+  const listed = stop ? [] : await deps.makeStore(session).listSessionTasks();
   const view: WorkerView = {
     session,
-    tasks: stop ? [] : await deps.makeStore(session).listSessionTasks(),
+    tasks: deps.attachEpics ? await deps.attachEpics(session, listed) : listed,
     lifecycleStop: stop,
     lifecycleRecord: stop ? await deps.readRecord?.() : undefined,
     context: await readContextOf(deps.readContext, session, stop),
@@ -162,12 +165,10 @@ export async function workerDecision(
   const mine = [...(await deps.log.actions()).values()].filter((a) => a.session === session);
   let open = stop ? undefined : [...mine].reverse().find((a) => !a.done_at);
   if (open && !(await openActionHolds(open, () => deps.makeStore(session)))) open = undefined;
-  // the same revalidation as the tick: an open ROLLOVER that is no longer the decision is stale
-  if (open?.kind === "ROLLOVER") {
-    const now = decide("worker", view);
-    if (!(now.kind === "ROLLOVER" && now.commands.join("\n") === open.commands.join("\n"))) {
-      open = undefined;
-    }
+  // the same revalidation as the tick: an open ROLLOVER, PLAN or CLOSE_EPIC that is no longer the
+  // decision is stale
+  if (open && isRedecidedKind(open.kind)) {
+    if (!stillDecided(open, decide("worker", view))) open = undefined;
   }
   let kind: string, label: string, fingerprint: string;
   if (open && open.kind !== "WAIT" && open.kind !== "STOP") {
@@ -182,7 +183,7 @@ export async function workerDecision(
   } else {
     const a = decide("worker", view);
     const detail = a.kind === "WAIT" ? a.source : a.kind === "STOP" ? a.reason : undefined;
-    const task = "task" in a ? a.task : undefined;
+    const task = actionTask(a);
     kind = a.kind;
     label = [a.kind, task ?? detail].filter(Boolean).join(" ");
     fingerprint = JSON.stringify([a.kind, task ?? null, detail ?? null, a.commands]);

@@ -794,16 +794,85 @@ const OWNER_STOP_OK = new Set(["epic_done", "gate", "pr_merge"]);
 const SYSTEM_STOPS = new Set(["day_end", "away"]);
 
 interface Snap {
-  tasks?: { status?: string; open_blockers?: unknown[] }[];
+  tasks?: {
+    id?: string;
+    status?: string;
+    open_blockers?: unknown[];
+    type?: string;
+    epic_action?: string;
+  }[];
 }
 
+/**
+ * Did the owner have a CAN action when it was told to end its turn? From the input snapshot of the
+ * WAIT/STOP: a started task is one, except a started EPIC, whose action is only a PLAN or a
+ * CLOSE_EPIC due (`epic_action`); an EPIC whose action was `unknown` (its children could not be read)
+ * or not recorded makes the answer unobserved unless another task is a CAN action.
+ */
 function hadCanAction(e: IssuedEvent): boolean | undefined {
   const tasks = (e.input as Snap | null)?.tasks;
   if (!Array.isArray(tasks)) return undefined;
-  return tasks.some((t) =>
-    (t.status === "InProgress" || t.status === "Blocked" || t.status === "Hooked") &&
-    (t.open_blockers?.length ?? 0) === 0
+  let unobserved = false;
+  for (const t of tasks) {
+    if ((t.open_blockers?.length ?? 0) !== 0) continue;
+    if (t.type === "epic" && t.status === "InProgress") {
+      if (t.epic_action === "plan" || t.epic_action === "close") return true;
+      if (t.epic_action !== "none") unobserved = true;
+      continue;
+    }
+    if (t.status === "InProgress" || t.status === "Blocked" || t.status === "Hooked") return true;
+  }
+  return unobserved ? undefined : false;
+}
+
+/** The (2) and (3) parts of R11 (epic completion, task-creation actions per EPIC), from L1. */
+function r11EpicParts(events: LogEvent[]) {
+  const issued = issuedOf(events);
+  const byId = new Map(issued.map((e) => [e.id, e]));
+  const superseded = new Set(
+    events.flatMap((e) => e.type === "done" && e.result === "superseded" ? [e.id] : []),
   );
+  // (2) an EPIC is closed only by `baton epic close`, run under an issued CLOSE_EPIC action for it
+  const closes = events.filter((e) =>
+    e.type === "exec" && e.ok && /^epic close \S+$/.test(e.command)
+  )
+    .map((e) => e as Extract<LogEvent, { type: "exec" }>);
+  const under = closes.filter((e) => {
+    const a = e.id ? byId.get(e.id) : undefined;
+    return a?.kind === "CLOSE_EPIC" && `epic close ${a.task}` === e.command;
+  });
+  const outside = closes.filter((e) => !under.includes(e)).map((e) => e.command);
+  // an agent's `done` of a WORK whose snapshot says the task is an EPIC: judged by the agent
+  const byAgent = events.flatMap((e) => {
+    const m = e.type === "exec" && e.ok ? /^close (\S+)$/.exec(e.command) : null;
+    const a = m && e.type === "exec" && e.id ? byId.get(e.id) : undefined;
+    const epic = a?.kind === "WORK" &&
+      ((a.input as Snap | null)?.tasks ?? []).some((t) => t.id === m![1] && t.type === "epic");
+    return epic ? [m![0]] : [];
+  });
+  const c2: Verdict = outside.length + byAgent.length > 0
+    ? "fail"
+    : under.length > 0
+    ? "pass"
+    : "unknown";
+  // (3) dispatch and PLAN actions per EPIC (an action closed `superseded` never ran)
+  const perEpic: Record<string, number> = {};
+  const unrecorded: string[] = [];
+  let noEpic = 0;
+  for (const e of issued) {
+    if ((e.kind !== "DISPATCH" && e.kind !== "PLAN") || superseded.has(e.id)) continue;
+    const epic = (e.input as { epic?: unknown } | null)?.epic;
+    if (typeof epic === "string" && epic) perEpic[epic] = (perEpic[epic] ?? 0) + 1;
+    else if (epic === null) noEpic++;
+    else unrecorded.push(e.id);
+  }
+  const over = Object.entries(perEpic).filter(([, n]) => n > 3).map(([k]) => k);
+  const c3: Verdict = over.length > 0
+    ? "fail"
+    : unrecorded.length > 0 || Object.keys(perEpic).length === 0
+    ? "unknown"
+    : "pass";
+  return { c2, under: under.length, outside, byAgent, c3, perEpic, over, unrecorded, noEpic };
 }
 
 function r11(input: ReportInput, supplied: Supplied, totalTokens: number | undefined): ReportRow {
@@ -828,9 +897,7 @@ function r11(input: ReportInput, supplied: Supplied, totalTokens: number | undef
   const badReason = stops.filter((e) => !OWNER_STOP_OK.has(e.detail ?? ""));
   const c4: Verdict = badReason.length > 0 ? "fail" : "unknown";
   // (4) is only decidable for STOP: a WAIT names a wake source, not one of the closed reasons.
-  const orch = issuedOf(input.events).filter((e) => e.kind === "DISPATCH" || e.kind === "PLAN");
-  const perRequest: Record<string, number> = {};
-  for (const e of orch) perRequest[e.request ?? "?"] = (perRequest[e.request ?? "?"] ?? 0) + 1;
+  const ep = r11EpicParts(input.events);
   const tasksSeen = new Set(issued.map((e) => e.task).filter((t) => !!t)).size;
   const tokPerTask = totalTokens !== undefined && tasksSeen > 0
     ? totalTokens / tasksSeen
@@ -841,20 +908,28 @@ function r11(input: ReportInput, supplied: Supplied, totalTokens: number | undef
     : tokPerTask <= base
     ? "pass"
     : "fail";
-  const parts = { c1, c2: "unknown" as Verdict, c3: "unknown" as Verdict, c4, c5 };
+  const parts = { c1, c2: ep.c2, c3: ep.c3, c4, c5 };
   return {
     id: "R11",
     requirement: "EPIC owner: (1)-(5)",
     value: worst(...Object.values(parts)),
-    // (2) and (3) are never observed in this build; only a positive failure is a figure.
+    // (4) is only ever a positive failure, so the row as a whole is only a figure when it fails.
     observed: worst(...Object.values(parts)) === "fail",
     evidence: {
       "1_waitOrStopWithCanAction": { value: c1, count: canWhileEnd, unobserved, ends: ends.length },
-      "2_epicCompletionByAgent": { value: "unknown", reason: "CLOSE_EPIC arrives with child 8" },
+      "2_epicCompletionByAgent": {
+        value: ep.c2,
+        closedByCloseEpic: ep.under,
+        closedOutsideCloseEpic: ep.outside,
+        doneByAgent: ep.byAgent,
+        ...(ep.c2 === "unknown" ? { reason: "no EPIC completion was observed" } : {}),
+      },
       "3_dispatchActionsPerEpic": {
-        value: "unknown",
-        reason: "L1 carries no EPIC id yet; counts per request shown",
-        perRequest,
+        value: ep.c3,
+        perEpic: ep.perEpic,
+        over: ep.over,
+        withoutEpicRecorded: ep.unrecorded,
+        withNoEpic: ep.noEpic,
         limit: 3,
       },
       "4_stopReasonOutsideAllowed": { value: c4, outside: badReason.map((e) => e.id) },

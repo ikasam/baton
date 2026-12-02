@@ -4,14 +4,15 @@
 // cursor. All I/O arrives through `TickDeps`.
 
 import type { StopReason } from "../core/actions.ts";
-import { decide, type WorkerView } from "../core/decide.ts";
+import { decide, isParked, type TaskView, type WorkerView } from "../core/decide.ts";
+import { epicActionOf } from "../epic/model.ts";
 import { textHash } from "../audit/hash.ts";
 import type { AuditSummary } from "../audit/audit.ts";
 import type { ActionLog, ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/actions.ts";
 import { isGoneState, type SessionRecord } from "../log/sessions.ts";
 import type { TaskStore } from "../store/port.ts";
 import { decideWithJev, type JevConfig, type JevPort } from "../classify/jev.ts";
-import { openActionHolds } from "./premise.ts";
+import { actionTask, isRedecidedKind, openActionHolds, stillDecided } from "./premise.ts";
 import { CAN_NOT, isTurnEndKind, openStall, updateStall } from "./stall.ts";
 import type { TickStateStore } from "./state.ts";
 
@@ -51,6 +52,12 @@ export interface TickDeps {
   readRecord?(): Promise<string | undefined>;
   /** The session's context evidence (`near` / `far` / `unknown`); omitted = not read. */
   readContext?(session: string): Promise<"near" | "far" | "unknown">;
+  /**
+   * Attaches the facts of each started EPIC (children, PR states) to the session's tasks, as `next`
+   * reads them (src/epic/facts.ts `attachEpicFacts`); omitted = the tasks as listed (an EPIC is then
+   * held, never planned or closed).
+   */
+  attachEpics?(session: string, tasks: TaskView[]): Promise<TaskView[]>;
   log: ActionLog;
   notifier: Notifier;
   tickState: TickStateStore;
@@ -127,6 +134,16 @@ export function snapshot(session: string, view: WorkerView): unknown {
       status: t.state.status,
       assignee: t.state.assignee,
       open_blockers: t.openBlockers,
+      // an EPIC is not plain work: R11(1) reads whether a PLAN or a CLOSE_EPIC was due (`plan`,
+      // `close`, `none`, or `unknown` when its children could not be read)
+      ...(t.type === "epic"
+        ? {
+          type: "epic",
+          ...(t.state.status === "InProgress" && !isParked(t) && t.openBlockers.length === 0
+            ? { epic_action: epicActionOf(t.id, t.epic) }
+            : {}),
+        }
+        : {}),
     })),
     // the worker's context evidence is an input of the decision (reason 2), so a changed evidence
     // is a changed input (R14); the key exists only when the view carries the reading
@@ -222,9 +239,10 @@ interface Ctx {
 
 async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<SessionTick> {
   const session = rec.id;
+  const listed = c.stop ? [] : await deps.makeStore(session).listSessionTasks();
   const view: WorkerView = {
     session,
-    tasks: c.stop ? [] : await deps.makeStore(session).listSessionTasks(),
+    tasks: deps.attachEpics ? await deps.attachEpics(session, listed) : listed,
     lifecycleStop: c.stop,
     lifecycleRecord: c.record,
     context: await readContextOf(deps.readContext, session, c.stop),
@@ -239,12 +257,12 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     mine = mine.filter((a) => a.id !== stale);
     open = undefined;
   }
-  // An open worker ROLLOVER is re-printed by `next` only while the same rollover is still decided
-  // (its evidence or tasks may have changed since): otherwise it is superseded there, so it is no
-  // pending decision here either (no empty wake-up, R14).
-  if (open?.kind === "ROLLOVER") {
+  // An open worker ROLLOVER, PLAN or CLOSE_EPIC is re-printed by `next` only while the same one is
+  // still decided (its evidence, tasks or the epic's children may have changed since): otherwise it
+  // is superseded there, so it is no pending decision here either (no empty wake-up, R14).
+  if (open && isRedecidedKind(open.kind)) {
     const now = decide("worker", view);
-    if (!(now.kind === "ROLLOVER" && now.commands.join("\n") === open.commands.join("\n"))) {
+    if (!stillDecided(open, now)) {
       const stale = open.id;
       mine = mine.filter((a) => a.id !== stale);
       open = undefined;
@@ -266,7 +284,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
   } else {
     const a = decide("worker", view);
     const detail = a.kind === "WAIT" ? a.source : a.kind === "STOP" ? a.reason : undefined;
-    const task = "task" in a ? a.task : undefined;
+    const task = actionTask(a);
     d = {
       kind: a.kind,
       label: [a.kind, task ?? detail].filter(Boolean).join(" "),

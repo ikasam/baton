@@ -303,6 +303,25 @@ retrospective hook, the adapter stop, L6 `retired`; a rerun continues where it s
 (no shell, 120 s); absent is recorded as "not configured", a failing hook is recorded and does not
 block the retire. baton never runs `/retrospective` itself.
 
+## EPIC owner: PLAN and CLOSE_EPIC (child 8, PR B)
+
+A worker whose own tasks include an `epic`-type task is that epic's owner.
+
+- `PLAN <epic>` is issued when the started epic has no children. The agent writes a JSON file
+  (`{"children": [{"title", "description", "depends_on": [<earlier index>], "labels": [..]}]}`, 1-20
+  children, no other keys) and reports it with
+  `baton done <id> --result filled --file <state dir>/plan-<id>.json`. baton lists every problem in
+  an invalid file and keeps the action open; a valid one is written to the task store. The intent
+  (the plan hash) is recorded first, each child carries a `baton_plan` metadata mark, so a rerun of
+  the same file creates only the missing children, and a different plan for the same action is
+  refused naming the recorded hash.
+- `CLOSE_EPIC <epic>` is issued only when every child is closed and every child PR (the child's
+  `external_ref`, a GitHub PR URL) is merged. The line is `baton epic close <epic> --session <s>`;
+  it re-verifies under the gate lock, closes through the task model, records an exec, and is
+  idempotent. PR state is read through `gh pr view` (the PR port); an unreadable state never closes
+  an epic. While a PR is open or unread the owner just waits.
+- An epic is never closed as WORK: `done --result done` on an epic is refused.
+
 ## Dispatch, notify and throttle
 
 The orchestrator order is RECEIVE, then the day-machine step, then a lifecycle stop, then

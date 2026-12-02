@@ -22,6 +22,7 @@ import {
   RETIRE_STUCK_FAILURES,
   retireTarget,
   stuckRetires,
+  type TaskView,
   type WorkerView,
 } from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
@@ -109,9 +110,15 @@ import {
   WAIT_DISPATCH_UNAVAILABLE,
   WAIT_EPIC_LIMIT,
 } from "../dispatch/types.ts";
-import { ineligibleReason } from "../dispatch/decide.ts";
+import { epicOf, ineligibleReason } from "../dispatch/decide.ts";
+import { isRedecidedKind, stillDecided } from "../tick/premise.ts";
 import { defaultRuntime } from "./runtime_default.ts";
 import { readWorkerContext } from "../day/worker_context.ts";
+import { attachEpicFacts, type PrPort } from "../epic/facts.ts";
+import { ghPrPort } from "../epic/pr.ts";
+import { recordedPlan } from "../epic/facts.ts";
+import { handlePlanDone, PLAN_SCHEMA } from "../epic/plan.ts";
+import { runEpicClose } from "../epic/close.ts";
 import { runWorkerRollover } from "../session/worker_rollover.ts";
 import { type RetroHook, runRetire, runRetroHook } from "../session/retire.ts";
 
@@ -151,6 +158,13 @@ export interface CliContext {
   /** Runs the retrospective hook of `session retire` (path + session id); default `Deno.Command`. */
   runRetroHook?: RetroHook;
   /**
+   * The state of a GitHub PR (CLOSE_EPIC's precondition); default `gh pr view`. Absent = every PR
+   * state is unknown, so no EPIC is closed.
+   */
+  makePrPort?(): PrPort;
+  /** Overall deadline of one epic's PR reads in ms (default 20 s; a test shortens it). */
+  prDeadlineMs?: number;
+  /**
    * S4: the wake-due and overdue listing of the task store (read-only). Default: `bd` through
    * `src/day/timed.ts` on the beads dir; tests inject a fake.
    */
@@ -169,6 +183,7 @@ export function realContext(): CliContext {
     cwd: () => Deno.cwd(),
     runHook: runHookCommand,
     runRetroHook,
+    makePrPort: () => ghPrPort(),
   };
 }
 
@@ -195,6 +210,8 @@ const USAGE = [
   "  baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>] [--beads-dir <dir>] [--state-dir <dir>]   (the line a DISPATCH action prints)",
   "  baton worker rollover --session <name> --reason <1|2> [--beads-dir <dir>] [--state-dir <dir>]   (the line a worker's ROLLOVER action prints)",
   "  baton session retire <id> [--beads-dir <dir>] [--state-dir <dir>]   (the line a RETIRE action prints)",
+  "  baton epic close <epic> --session <name> [--beads-dir <dir>] [--state-dir <dir>]   (the line a CLOSE_EPIC action prints)",
+  "  baton done <action-id> --result filled --file <json>   (PLAN: the child-task list)",
 ].join("\n");
 
 export async function run(argv: string[], ctx: CliContext): Promise<number> {
@@ -313,6 +330,18 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
       }
       return await cmdWorkerRollover(ctx, dirs, values.session, values.reason === "1" ? 1 : 2);
     }
+    case "epic": {
+      if (rest.length !== 2 || rest[0] !== "close") {
+        throw new UsageError("epic: close <epic> --session <name>");
+      }
+      if (!/^[A-Za-z0-9._][A-Za-z0-9._-]*$/.test(rest[1])) {
+        throw new UsageError(
+          "epic close: the epic id may contain only letters, digits, '.', '_' and '-'",
+        );
+      }
+      if (!values.session) throw new UsageError("epic close: --session is required");
+      return await cmdEpicClose(ctx, dirs, rest[1], values.session);
+    }
     case "session": {
       if (rest.length !== 2 || rest[0] !== "retire") {
         throw new UsageError("session: retire <id>");
@@ -426,6 +455,7 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     readRecord: () => readLifecycleRecord(dirs.stateDir),
     readContext: async (s) =>
       (await readWorkerContext(dirs.stateDir, s, ctx.clock(), ctx.readFile)).context,
+    attachEpics: attachEpicsFor(ctx, dirs),
     log,
     notifier,
     tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
@@ -684,6 +714,21 @@ function storeFor(ctx: CliContext, dirs: Dirs, session: string): TaskStore {
   return ctx.makeStore({ beadsDir: requireBeadsDir(dirs), session });
 }
 
+/**
+ * Attaches the facts of each started EPIC (children, PR states, a PLAN begun) to a worker's tasks:
+ * the ONE read every worker decision uses (`next`, tick, notify, the rollover re-check), so they all
+ * decide the same. A read that fails leaves the EPIC unknown (held), never failing the caller.
+ */
+function attachEpicsFor(ctx: CliContext, dirs: Dirs) {
+  return (session: string, tasks: TaskView[]): Promise<TaskView[]> =>
+    attachEpicFacts({
+      store: storeFor(ctx, dirs, session),
+      pr: ctx.makePrPort?.(),
+      prDeadlineMs: ctx.prDeadlineMs,
+      events: () => logFor(ctx, dirs).events(),
+    }, tasks);
+}
+
 // ---- report -------------------------------------------------------------------
 
 /**
@@ -906,14 +951,16 @@ async function cmdNextHeld(
   // A worker's open ROLLOVER is decided afresh too: it is re-printed only while the predicate still
   // selects the very same line (a task that arrived since, or evidence that went stale, closes it
   // as superseded), so it never sends the worker to a `worker rollover` that would refuse.
-  if (role === "worker" && open?.kind === "ROLLOVER") {
+  // A PLAN or CLOSE_EPIC is the same: computed from the epic's children (and PRs), so it is
+  // re-printed only while it is still the decision.
+  if (role === "worker" && open && isRedecidedKind(open.kind)) {
     reopen = open;
     open = null;
   }
   await nextStalls(ctx, dirs, claude, log, session, "before", { kind: "" });
   if (open && !isTurnEndKind(open.kind)) {
     await nextStalls(ctx, dirs, claude, log, session, "after", { kind: open.kind, open });
-    print(ctx, dirs, open, true);
+    await print(ctx, dirs, open, true);
     return 0;
   }
 
@@ -968,7 +1015,10 @@ async function cmdNextHeld(
     }
     const view: WorkerView = {
       session,
-      tasks: stop ? [] : await storeFor(ctx, dirs, session).listSessionTasks(),
+      tasks: stop ? [] : await attachEpicsFor(ctx, dirs)(
+        session,
+        await storeFor(ctx, dirs, session).listSessionTasks(),
+      ),
       lifecycleStop: stop,
       lifecycleRecord: stopRecord,
       context,
@@ -976,6 +1026,10 @@ async function cmdNextHeld(
     action = decide("worker", view);
     // the same snapshot `tick` and the E2 notify record (R14); a STOP carries the record instance
     input = snapshot(session, view);
+    // R11(3) groups PLAN actions by the EPIC they are for
+    if (action.kind === "PLAN") {
+      input = { ...(input as Record<string, unknown>), epic: action.target };
+    }
     // R13 reads the predicate that justified a ROLLOVER from the record of the action itself
     if (action.kind === "ROLLOVER") {
       input = {
@@ -993,6 +1047,8 @@ async function cmdNextHeld(
       ? action.kind === "DISPATCH" && action.target === reopen.task &&
         action.to === reopen.detail &&
         action.commands.join("\n") === reopen.commands.join("\n")
+      : reopen.kind === "PLAN" || reopen.kind === "CLOSE_EPIC"
+      ? stillDecided(reopen, action)
       : reopen.kind === "RUN" || reopen.kind === "ROLLOVER" || reopen.kind === "RETIRE"
       ? action.kind === reopen.kind && action.commands.join("\n") === reopen.commands.join("\n")
       : reopen.kind === "ASK"
@@ -1005,12 +1061,12 @@ async function cmdNextHeld(
         kind: reopen.kind,
         open: reopen,
       });
-      print(ctx, dirs, reopen, true, joinNotes(usageNote, ruleLines));
+      await print(ctx, dirs, reopen, true, joinNotes(usageNote, ruleLines));
       return 0;
     }
     if (
       reopen.kind === "DISPATCH" || reopen.kind === "RUN" || reopen.kind === "ROLLOVER" ||
-      reopen.kind === "RETIRE"
+      reopen.kind === "RETIRE" || reopen.kind === "PLAN" || reopen.kind === "CLOSE_EPIC"
     ) {
       await log.done(reopen.id, "superseded");
     } else if (!(await log.actions()).get(reopen.id)?.done_at) {
@@ -1025,7 +1081,8 @@ async function cmdNextHeld(
     session,
     task: "task" in action
       ? action.task
-      : action.kind === "DISPATCH" || (action.kind === "RULE_REVIEW" && !action.judge)
+      : action.kind === "DISPATCH" || action.kind === "PLAN" || action.kind === "CLOSE_EPIC" ||
+          (action.kind === "RULE_REVIEW" && !action.judge)
       ? action.target
       : undefined,
     kind: action.kind,
@@ -1044,7 +1101,7 @@ async function cmdNextHeld(
     open: isTurnEnd(action) ? undefined : (await log.actions()).get(id),
   });
   const { type: _t, ...record } = rec;
-  print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines));
+  await print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines));
   return 0;
 }
 
@@ -1598,6 +1655,13 @@ async function orchestratorDecisionFor(
     if (rec) input.record = rec;
   }
   if (view) input.dispatch = dispatchInput(view);
+  // R11(3) groups the DISPATCH actions by the EPIC of their task: `null` = the task has no EPIC
+  // (counted nowhere), and no key at all = not recorded (unknown for that action)
+  if (action.kind === "DISPATCH" && view) {
+    const dispatchTarget = action.target;
+    const dispatched = view.queue.find((t) => t.id === dispatchTarget);
+    if (dispatched) input.epic = epicOf(dispatched) ?? null;
+  }
   const gate = gateInput({ open: openGates, review: reviewRefs, ask: found?.facts.turn ?? null });
   if (gate !== undefined) input.gate = gate;
   if (action.kind === "ASK" && found) input.ask = found.facts;
@@ -1681,6 +1745,7 @@ function affectedDeps(
     readRecord: () => readLifecycleRecord(dirs.stateDir),
     readContext: async (s) =>
       (await readWorkerContext(dirs.stateDir, s, ctx.clock(), ctx.readFile)).context,
+    attachEpics: attachEpicsFor(ctx, dirs),
     activityAfter: async (s, since) => {
       const rec = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list())
         .find((r) => r.id === s);
@@ -1806,13 +1871,13 @@ export function receiveNewRequestTemplate(
   return withDirs(newRequestCommand(actionId, criteria, due), dirs);
 }
 
-function print(
+async function print(
   ctx: CliContext,
   dirs: Dirs,
   rec: ActionRecord,
   reprint: boolean,
   note?: string,
-): void {
+): Promise<void> {
   const a = { ...rec, commands: rec.commands.map((c) => withDirs(c, dirs)) };
   const head = a.task ? `${a.kind} ${a.task}` : a.detail ? `${a.kind} ${a.detail}` : a.kind;
   ctx.out(`ACTION ${head}${reprint ? "  (still open: same action as before)" : ""}`);
@@ -1839,6 +1904,41 @@ function print(
     case "RETIRE":
       ctx.out(
         `Worker session ${a.detail} asked for a rollover. Run exactly this line, then report:`,
+      );
+      for (const c of a.commands) ctx.out(`  ${c}`);
+      break;
+    case "PLAN": {
+      const path = `${dirs.stateDir}/plan-${a.id}.json`;
+      ctx.out(
+        `Epic ${a.task} has no child tasks yet. Plan them: write a JSON file (for example ${path}) ` +
+          "in exactly this schema:",
+      );
+      ctx.out(`  ${PLAN_SCHEMA}`);
+      // a half-made plan: only the SAME file finishes it (another plan is refused)
+      let partial = false;
+      try {
+        const rp = recordedPlan(await logFor(ctx, dirs).events(), a.task ?? "");
+        partial = rp !== undefined && !rp.done;
+      } catch {
+        // unreadable: print the ordinary text
+      }
+      if (partial) {
+        ctx.out(
+          `A partial plan for ${a.task} already exists (some of its tasks were created). Send the ` +
+            "SAME file again to finish it; a different plan is refused.",
+        );
+      }
+      ctx.out(
+        "depends_on names only EARLIER children (by index). Never put secrets or local paths in the " +
+          "file. baton validates it, lists every problem, and creates the tasks itself: never create " +
+          "tasks or close the epic by hand.",
+      );
+      break;
+    }
+    case "CLOSE_EPIC":
+      ctx.out(
+        `Every child of epic ${a.task} is closed and every child PR is merged (baton computed it). ` +
+          "Run exactly this line, then report:",
       );
       for (const c of a.commands) ctx.out(`  ${c}`);
       break;
@@ -2016,6 +2116,11 @@ function print(
       `baton done ${a.id} --result rule --file ${shq(`${dirs.stateDir}/review-${a.id}.json`)}`,
       dirs,
     )
+    : a.kind === "PLAN"
+    ? withDirs(
+      `baton done ${a.id} --result filled --file ${shq(`${dirs.stateDir}/plan-${a.id}.json`)}`,
+      dirs,
+    )
     : withDirs(`baton done ${a.id} --result <value>`, dirs);
   if (needsDone) ctx.out(`Report with: ${doneCmd}   (result: ${a.accepts.join("|")})`);
   ctx.out(JSON.stringify({
@@ -2070,17 +2175,57 @@ async function cmdDone(
     );
     return 1;
   }
-  const takesFile = a.kind === "RECEIVE" || a.kind === "ASK" || a.kind === "RULE_REVIEW";
+  const takesFile = a.kind === "RECEIVE" || a.kind === "ASK" || a.kind === "RULE_REVIEW" ||
+    a.kind === "PLAN";
   if (
     (file !== undefined && !takesFile) ||
     ((inline.criteria !== undefined || inline.due !== undefined || inline.answer !== undefined) &&
       a.kind !== "RECEIVE")
   ) {
     ctx.err(
-      "baton: --file is for RECEIVE new_request, ASK and RULE_REVIEW; " +
+      "baton: --file is for RECEIVE new_request, ASK, RULE_REVIEW and PLAN; " +
         "--criteria/--due/--answer are only for RECEIVE",
     );
     return 2;
+  }
+  let notifyOrchestratorsToo = false;
+  if (a.kind === "PLAN") {
+    // The child list: validated, then created by baton (src/epic/plan.ts). A refusal lists every
+    // problem and the action stays open; an epic that is no longer yours / already planned closes it.
+    const out = await handlePlanDone(
+      {
+        log,
+        lock: gateLockFor(ctx, dirs),
+        dispatchLock: dispatchLockFor(ctx, dirs),
+        store: storeFor(ctx, dirs, a.session),
+        readFile: ctx.readFile ?? ((p) => Deno.readTextFile(p)),
+        readStop: () => readLifecycleStop(dirs.stateDir),
+      },
+      a,
+      file,
+    );
+    if (!out.ok) {
+      if (out.supersede) {
+        await log.done(id, "superseded");
+        ctx.err(`baton: ${out.error}; the action is closed as superseded`);
+        return 1;
+      }
+      ctx.err(`baton: refused: ${out.error}; the action stays open`);
+      return 1;
+    }
+    for (const m of out.messages) ctx.out(m);
+    notifyOrchestratorsToo = true;
+  }
+  if (a.kind === "CLOSE_EPIC" && result === "ok") {
+    // `ok` is only the report of the close line: the epic must be closed now
+    const t = await storeFor(ctx, dirs, a.session).getTask(a.task ?? "");
+    if (!t || t.state.status !== "Closed") {
+      ctx.err(
+        `baton: refused: epic ${a.task} is not closed; run the printed close line first; ` +
+          "the action stays open",
+      );
+      return 1;
+    }
   }
   if (a.kind === "ASK" || a.kind === "RULE_REVIEW") {
     const readFile = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
@@ -2183,6 +2328,16 @@ async function cmdDone(
     // already in the reported state. A retry must then only log, not re-apply (which would
     // fail "already closed" forever).
     const cur = await store.getTask(task);
+    // An EPIC is closed only by CLOSE_EPIC's computed precondition, never by an agent's report
+    // (R11(2)): refuse and print the route.
+    if (result === "done" && cur?.type === "epic" && cur.state.status !== "Closed") {
+      ctx.err(
+        `baton: refused: ${task} is an epic; it is closed only by a CLOSE_EPIC action ` +
+          "(baton issues it when every child is closed and every child PR is merged); " +
+          "the action stays open",
+      );
+      return 1;
+    }
     const already = !!cur &&
       (result === "done"
         ? cur.state.status === "Closed"
@@ -2215,7 +2370,10 @@ async function cmdDone(
   // RUN: the command already applied itself (`baton task ...`); WAIT/STOP: nothing to apply.
   await log.done(id, result);
   ctx.out(`recorded: ${id} = ${result}`);
+  // the epic's close changes what the orchestrators and the epic's ancestors see, like a task close
+  if (a.kind === "CLOSE_EPIC" && result === "ok" && a.task) notifyTask = a.task;
   if (notifyTask) await notifyAfterWrite(ctx, dirs, notifyTask, a.session);
+  if (notifyOrchestratorsToo) await notifyOrchestratorsAfterWrite(ctx, dirs);
   return 0;
 }
 
@@ -2331,7 +2489,8 @@ async function cmdWorkerRollover(
       registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
       lock: gateLockFor(ctx, dirs),
       dispatchLock: dispatchLockFor(ctx, dirs),
-      tasks: () => store.listSessionTasks(),
+      // with the EPIC facts: an EPIC with a PLAN or CLOSE_EPIC due is a CAN action, never rolled over
+      tasks: async () => await attachEpicsFor(ctx, dirs)(session, await store.listSessionTasks()),
       readStop: () => readLifecycleStop(dirs.stateDir),
       readContext: () => readWorkerContext(dirs.stateDir, session, ctx.clock(), ctx.readFile),
       underActionId: underAction?.id,
@@ -2344,6 +2503,38 @@ async function cmdWorkerRollover(
   for (const l of res.err) ctx.err(l);
   // The orchestrator's decision changed (a RETIRE is due): wake it, best effort.
   if (res.wrote) await notifyOrchestratorsAfterWrite(ctx, dirs);
+  return res.code;
+}
+
+/** `baton epic close <epic> --session S` (src/epic/close.ts): the line a CLOSE_EPIC action prints. */
+async function cmdEpicClose(
+  ctx: CliContext,
+  dirs: Dirs,
+  epic: string,
+  session: string,
+): Promise<number> {
+  const log = logFor(ctx, dirs);
+  const under = await log.openAction(session);
+  const underAction = under && under.kind === "CLOSE_EPIC" && under.task === epic
+    ? under
+    : undefined;
+  const res = await runEpicClose(
+    {
+      log,
+      lock: gateLockFor(ctx, dirs),
+      dispatchLock: dispatchLockFor(ctx, dirs),
+      store: storeFor(ctx, dirs, session),
+      pr: ctx.makePrPort?.(),
+      prDeadlineMs: ctx.prDeadlineMs,
+      readStop: () => readLifecycleStop(dirs.stateDir),
+      underActionId: underAction?.id,
+    },
+    epic,
+    session,
+  );
+  if (underAction && !underAction.started_at) await log.started(underAction.id);
+  for (const l of res.out) ctx.out(l);
+  for (const l of res.err) ctx.err(l);
   return res.code;
 }
 

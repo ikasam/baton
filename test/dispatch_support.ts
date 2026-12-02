@@ -133,6 +133,22 @@ export class FakeStore {
   }
   /** Task id -> the session its `defer` parked it for (assignee cleared, `wake_to` = that session). */
   parkedFor = new Map<string, string>();
+  /** EPIC ownership: child id -> its epic, a child's `external_ref`, plan mark and `blocks` ids. */
+  parentOf = new Map<string, string>();
+  externalRefs = new Map<string, string>();
+  planMarks = new Map<string, string>();
+  blockersOf = new Map<string, string[]>();
+  /** `createChild` calls that were made, and the call number (1-based) that throws, if any. */
+  createCalls = 0;
+  createFailsAt: number | undefined;
+  listChildrenFails = false;
+  /** Add a child task of `epic` (closed or open). */
+  addChild(epic: string, id: string, o: Partial<DispatchTask> & { ref?: string } = {}) {
+    const { ref, ...rest } = o;
+    this.add({ id, ...rest });
+    this.parentOf.set(id, epic);
+    if (ref) this.externalRefs.set(id, ref);
+  }
   /** A store view for one acting session. */
   forSession(session: string): TaskStore {
     const view = (t: DispatchTask): TaskView => ({
@@ -148,8 +164,42 @@ export class FakeStore {
           : (this.wakeTo.get(t.id) ?? "NoOne"),
       },
       openBlockers: t.openBlockers,
+      ...(t.type && t.type !== "task" ? { type: t.type } : {}),
     });
     return {
+      listChildren: (epic) => {
+        if (this.listChildrenFails) return Promise.reject(new Error("bd list failed"));
+        if (!this.tasks.has(epic)) return Promise.resolve(null);
+        return Promise.resolve(
+          [...this.tasks.values()].filter((t) => this.parentOf.get(t.id) === epic).map((t) => ({
+            id: t.id,
+            status: t.status === "Closed" ? "closed" : "open",
+            closed: t.status === "Closed",
+            ...(this.externalRefs.has(t.id) ? { externalRef: this.externalRefs.get(t.id) } : {}),
+            ...(this.planMarks.has(t.id) ? { plan: this.planMarks.get(t.id) } : {}),
+            blockers: this.blockersOf.get(t.id) ?? [],
+          })).sort((a, b) => (a.id < b.id ? -1 : 1)),
+        );
+      },
+      createChild: (epic, spec) => {
+        this.createCalls++;
+        if (this.createFailsAt === this.createCalls) {
+          return Promise.reject(new Error("bd create failed"));
+        }
+        const id = `${epic}.${[...this.parentOf.values()].filter((p) => p === epic).length + 1}`;
+        this.addChild(epic, id, { title: spec.title, labels: spec.labels ?? [], planned: true });
+        this.planMarks.set(id, spec.plan);
+        return Promise.resolve(id);
+      },
+      addBlocker: (child, blocker) => {
+        const cur = this.blockersOf.get(child) ?? [];
+        if (!cur.includes(blocker)) this.blockersOf.set(child, [...cur, blocker]);
+        const t = this.tasks.get(child)!;
+        if (this.tasks.get(blocker)?.status !== "Closed" && !t.openBlockers.includes(blocker)) {
+          t.openBlockers = [...t.openBlockers, blocker];
+        }
+        return Promise.resolve();
+      },
       listSessionTasks: () =>
         Promise.resolve(
           [...this.tasks.values()].filter((t) =>

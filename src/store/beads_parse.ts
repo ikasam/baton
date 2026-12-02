@@ -21,6 +21,8 @@ export const LABEL_USER_FEEDBACK = "user-feedback";
 export const META_STARTED = "status_started";
 export const META_CONFIRM_ASKED = "status_confirm_asked";
 export const META_WAKE_TO = "status_wake_to";
+/** Metadata `baton_plan` = `<plan hash>:<index>` on a child task that a PLAN action created. */
+export const META_PLAN = "baton_plan";
 
 export interface BeadsDependency {
   id: string;
@@ -47,6 +49,8 @@ export interface BeadsIssue {
   type: string;
   /** The parent task id (`parent-child` dependency), if any. */
   parent?: string;
+  /** The issue's `external_ref` (a child's PR URL, for example), when it has one. */
+  externalRef?: string;
 }
 
 /** Names that stand for the people-ish roles; every other assignee is a worker. */
@@ -153,6 +157,9 @@ export function parseShow(text: string): BeadsIssue[] {
         ? o.metadata as Record<string, unknown>
         : {},
       deferUntil: typeof o.defer_until === "string" ? o.defer_until : undefined,
+      ...(typeof o.external_ref === "string" && o.external_ref
+        ? { externalRef: o.external_ref }
+        : {}),
       dependencies,
     };
   });

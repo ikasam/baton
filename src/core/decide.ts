@@ -7,6 +7,7 @@ import { decideReceive, type ReceiveView } from "../request/receive.ts";
 import { decideDispatch } from "../dispatch/decide.ts";
 import type { DispatchView } from "../dispatch/types.ts";
 import type { DayView } from "../day/state.ts";
+import { type EpicFacts, epicVerdict } from "../epic/model.ts";
 
 /** The WAIT source of an orchestrator whose day.json cannot be read (fail closed, with a reason). */
 export const DAY_UNREADABLE = "day_state_unreadable";
@@ -20,6 +21,14 @@ export interface TaskView {
   openBlockers: string[];
   /** Ids of every `blocks` dependency, closed ones included (recovery of a blocked report). */
   allBlockers?: string[];
+  /** The beads issue type (`task`, `epic`, ...); absent = not known (never an EPIC). */
+  type?: string;
+  /**
+   * The owner's facts about this task when it is an EPIC that is started and held (src/epic/facts.ts
+   * `attachEpicFacts`): its children and their PRs. `null` = they could not be read; absent on an
+   * EPIC = never read. Both are unknown: the EPIC is then held, never planned or closed.
+   */
+  epic?: EpicFacts | null;
 }
 
 export interface WorkerView {
@@ -217,7 +226,8 @@ function rolloverAction(session: string, reason: 1 | 2): Action {
 const byId = (a: TaskView, b: TaskView) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * Worker order (spec §3.2): 0 lifecycle stop; 1 a CAN action; 2 context near -> ROLLOVER
+ * Worker order (spec §3.2; an owned EPIC's PLAN / CLOSE_EPIC are CAN actions, §3.3): 0 lifecycle
+ * stop; 1 a CAN action; 2 context near -> ROLLOVER
  * reason 2; 3 nothing held -> ROLLOVER reason 1; 4 otherwise WAIT.
  * Among CAN actions in_progress comes first (finish started work), then
  * unblocking, then starting; ties by task id.
@@ -235,14 +245,35 @@ export function decide(role: Role, view: WorkerView): Action {
   const can = open.filter((t) => !isParked(t));
   const noBlocker = (t: TaskView) => t.openBlockers.length === 0 && !t.state.open_blocker;
 
-  const inProgress = can.find((t) => t.state.status === "InProgress" && noBlocker(t));
-  if (inProgress) {
-    return {
-      kind: "WORK",
-      task: inProgress.id,
-      commands: [],
-      accepts: ["done", "blocked:<task>", "question"],
-    };
+  // Started work, in id order. An owned EPIC is not WORK: its action is computed (PLAN with no
+  // children, CLOSE_EPIC when every child is closed and every child PR merged); otherwise it is only
+  // held (its wait source is an open child or a PR), and never rolled over while that is unknown.
+  let epicWait: string | undefined;
+  let epicUnknown: string | undefined;
+  for (const t of can) {
+    if (t.state.status !== "InProgress" || !noBlocker(t)) continue;
+    if (t.type !== "epic") {
+      return {
+        kind: "WORK",
+        task: t.id,
+        commands: [],
+        accepts: ["done", "blocked:<task>", "question"],
+      };
+    }
+    const v = epicVerdict(t.id, t.epic);
+    if (v.kind === "plan") {
+      return { kind: "PLAN", target: t.id, commands: [], accepts: ["filled"] };
+    }
+    if (v.kind === "close") {
+      return {
+        kind: "CLOSE_EPIC",
+        target: t.id,
+        commands: [`baton epic close ${t.id} --session ${view.session}`],
+        accepts: ["ok", "failed"],
+      };
+    }
+    if (!t.epic) epicUnknown ??= v.source;
+    else epicWait ??= v.source;
   }
 
   const unblock = can.find((t) => t.state.status === "Blocked" && noBlocker(t));
@@ -269,6 +300,10 @@ export function decide(role: Role, view: WorkerView): Action {
   // context is provably near (unknown never is); step 3, nothing is held (no open task of the
   // session at all, a parked one included: any left is blocked, deferred or waiting, and is a wake
   // source).
+  // An EPIC whose children could not be read may have a PLAN or a CLOSE_EPIC due: never roll over.
+  if (epicUnknown !== undefined) {
+    return { kind: "WAIT", source: epicUnknown, commands: [], accepts: ["none"] };
+  }
   if (view.context === "near") return rolloverAction(view.session, 2);
   if (open.length === 0) return rolloverAction(view.session, 1);
   const blocked = open.find((t) => t.openBlockers.length > 0);
@@ -280,5 +315,5 @@ export function decide(role: Role, view: WorkerView): Action {
       accepts: ["none"],
     };
   }
-  return { kind: "WAIT", source: "none", commands: [], accepts: ["none"] };
+  return { kind: "WAIT", source: epicWait ?? "none", commands: [], accepts: ["none"] };
 }
