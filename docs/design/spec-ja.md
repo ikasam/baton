@@ -266,6 +266,10 @@ Jev と LLM のステップに渡すのは、`next` が出力する事実（短�
 - `baton epic close` は同じ判定をゲートロックの下で再検証し、intent の exec、モデル経由の close（actor は保持者）、結果の exec の順に書く。再実行は記録を完成させ、intent の無い closed の epic は拒否する。CLOSE_EPIC の `done --result ok` は epic が closed であることを要する。tick と notify は open な ROLLOVER、PLAN、CLOSE_EPIC を再判定し、古いものを supersede する。
 - R11 の (1) は入力 snapshot の `epic_action` を読む（plan/close は CAN、none は CAN でない、unknown や欠落は未観測）。(2) は、その epic の CLOSE_EPIC の下での `epic close` exec だけを pass とし、それ以外での close や epic の WORK close は fail。(3) は `input.epic` ごとに DISPATCH と PLAN を数える（3 を超えれば fail、epic が記録されていなければ unknown）。R11 (4) は変えないので、R11 全体はまだ pass にならない。PR の状態は `gh pr view --json state,mergedAt`（30 秒）で読み、失敗はすべて `unknown`。
 
+**実装メモ（試験運用の範囲。bt-rcq.9 の準備）。**
+- `dispatch-policy.json` の `scopeLabel`（§6 の 3、O7）: その label を持つ task だけが配車の queue に入る。判定の場所は `ineligibleReason(task, scopeLabel)` の 1 か所で、`next`、`baton dispatch`（`out of scope` で拒否し、何も書かない）、tick、notify、R14 の snapshot がすべてこれを使うので、範囲外の task のための wake-up は出ない。未指定なら範囲なし（今までの動き）。plain な label でない値は fail closed（何も範囲内にならない）。label は task 自身に付ける。epic から子には継がれない。
+- PLAN の実際の作り（上の PR B のメモの修正）: 子はまず pending の印（`baton_plan_pending`）付きで作られ、まだ配車できない。すべての子が作られ、すべての依存が書かれた後の commit 段階で `baton_plan`（これで `planned` の子になる）を付け、その後に done の記録を書く。途中で止まった plan の子は配車の対象にならず、同じファイルをもう一度送ると完成する。
+
 ## 4. 検証方針
 
 sk-9rop に従う。形式モデルは、コードの前に設計を検証し、replay でコードを検証する。実行時の判断は TypeScript の `decide()` である。

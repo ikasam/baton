@@ -332,7 +332,12 @@ holds or that its owner parked (assignee cleared, `wake_to` set). The target is 
 no active task, else a new `w-<n>` session (up to 2 live workers by default) with a model from a
 label table (`model:opus` and so on, default `sonnet`). Context size is never an input. Optional
 overrides are read from `dispatch-policy.json` in the state dir (`maxWorkers`, `epicLimit`,
-`defaultModel`, `modelByLabel`, `cwd`, `epicWindowHours`, `fiveHourLimit`).
+`defaultModel`, `modelByLabel`, `cwd`, `epicWindowHours`, `fiveHourLimit`, `scopeLabel`). The pilot
+scope `scopeLabel` (spec §6 step 3) limits baton to the tasks that carry that label: any other task
+is out of range (`out of scope (no label <x>)`) for `next`, `baton dispatch`, tick and notify alike,
+and the R14 snapshot lists only the tasks in range. It is unset by default (every task is in range);
+a value that is not a plain label (letters, digits, `.`, `_`, `:`, `-`, at most 64) puts every task
+out of range rather than none.
 
 The printed line is `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`. It
 checks that the task is still in the queue (otherwise exit 1, nothing written), then creates the

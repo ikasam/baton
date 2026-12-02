@@ -152,7 +152,7 @@ async function runDispatchLocked(
     }
     return await finishDispatch(deps, a, info, out, err, execDone);
   }
-  const why = ineligibleReason(info);
+  const why = ineligibleReason(info, (await readPolicy(deps.stateDir, deps.read)).scopeLabel);
   if (why) {
     return fail(
       `dispatch: ${a.task} is not an unassigned open dispatch-queue task (${why}); nothing written`,

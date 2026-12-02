@@ -542,6 +542,19 @@ implementation where Appendix A left it open:
   whole is never a pass yet. PR state comes from `gh pr view --json state,mergedAt` (30 s); any
   failure is `unknown`.
 
+**Implementation notes (pilot scope; bt-rcq.9 preparation).**
+- `dispatch-policy.json` `scopeLabel` (§6 step 3, O7): only tasks carrying the label are in the
+  dispatch queue. `ineligibleReason(task, scopeLabel)` is the one place: `next`, `baton dispatch`
+  (refused with `out of scope`, nothing written), tick, notify and the R14 snapshot all use it, so a
+  wake-up is never issued for an out-of-range task. Unset = no scope (today's behaviour). A value that
+  is not a plain label fails closed (nothing is in range). The label must be on the task itself; a
+  child does not inherit it from its epic.
+- PLAN as built (fix of the PR B note above): a child is first created with a pending mark
+  (`baton_plan_pending`), not yet dispatchable; once every child exists and every dependency is
+  persisted a commit phase sets `baton_plan` (what makes it a `planned` child), and only then is the
+  done record written. A plan that stops half way leaves its children ineligible, and the same file
+  sent again finishes it.
+
 ## 4. Verification policy
 
 Following sk-9rop: formal models check designs before code and check the code
