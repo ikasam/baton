@@ -40,7 +40,10 @@ deno task test    # 単体、適合性、（任意で）beads を使うテスト
 - `src/request/` リクエストの状態遷移、ストア、RECEIVE。`src/telemetry/` L7 リーダー。`src/report/`
 - `src/runtime/` ランタイムアダプターのポート、送信プロトコル、再開 spec。`herdr/`
   が最初のアダプター
-- `spec/` 形式モデルとリプレイ適合性の fixture、`test/`、`docs/design/`
+- `spec/` 形式モデルとリプレイ適合性の fixture、`test/`、`docs/design/`（設計書と、試験運用の手順書
+  `pilot-ja.md`）
+- `scripts/release.ts` は git tag を repo の外に build し、使う release
+  を切り替え・戻す（試験運用の固定した release、spec §6 の 3）
 
 場所は明示する: タスクストアは `--beads-dir` / `BATON_BEADS_DIR`、ログは `--state-dir` /
 `BATON_HOME`（既定 `$HOME/.local/state/baton`）。

@@ -39,7 +39,10 @@ write access to it); without them they skip with a message. They never touch the
 - `src/dispatch/` the pure dispatch decision, usage throttle, notify-and-pull, `baton dispatch`
 - `src/request/` request lifecycle, store and RECEIVE; `src/telemetry/` L7 reader; `src/report/`
 - `src/runtime/` runtime adapter port, the send protocol, resume spec; `herdr/` is the first adapter
-- `spec/` formal models and replay-conformance fixtures; `test/`; `docs/design/`
+- `spec/` formal models and replay-conformance fixtures; `test/`; `docs/design/` (the spec and the
+  pilot runbook `pilot.md`)
+- `scripts/release.ts` builds a git tag outside the repository and switches or rolls back the
+  release in use (the pinned release of the pilot, spec §6 step 3)
 
 Locations are explicit: `--beads-dir` / `BATON_BEADS_DIR` for the task store, `--state-dir` /
 `BATON_HOME` (default `$HOME/.local/state/baton`) for logs.

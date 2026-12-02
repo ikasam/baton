@@ -1,0 +1,93 @@
+# baton pilot runbook (bt-rcq.9)
+
+The pilot is spec §6 steps 3 and 4: baton drives ONE real worker on baton's own tasks (label
+`baton`), the current orchestrator dispatches everything else, and an independent evaluator
+(codex-audit, O6) accepts L1–L6 as records. Observation starts at that acceptance (no backfill). L7
+(the OTel collector) is not part of the pilot: it is a cutover acceptance item of bt-rcq.10 (O5), and
+no collector is started. Sweep and patrol alerts on pilot tasks are accepted as noise (O7); only
+their number is recorded.
+
+Everything below the line "Live steps" changes the user's machine or the live task database, so it
+runs only after the user has answered the gate (one gate for the whole list, with this runbook).
+Everything above it is done and verified without touching anything live.
+
+## Prepared and verified (no live change)
+
+- `dispatch-policy.json` `scopeLabel`: baton dispatches only tasks that carry the label; any other
+  task is out of range for `next`, `baton dispatch`, tick and notify (README, "Dispatch, notify and
+  throttle"). Tests: `test/dispatch_scope_test.ts`.
+- `scripts/release.ts`: builds a tag outside the repository (`git archive` + `deno compile`),
+  switches the release in use, rolls back. Tests: `test/release_test.ts`. Rehearsed against a
+  sandbox clone and root (install, switch, run through `bin/baton`).
+- The rehearsal commands, with any sandbox root `R` and a git directory `G` holding the tag `T`:
+
+```
+deno run --allow-read --allow-write=R --allow-run=git,tar,deno scripts/release.ts install T --root R --repo G
+deno run --allow-read --allow-write=R --allow-run=git,tar,deno scripts/release.ts switch T --root R
+R/bin/baton day status --state-dir <a throwaway dir>
+```
+
+## What the gate asks the user (each is a live change)
+
+1. **A tag** on `main` (the orchestrator creates and pushes it; baton's self-hosting rule: the
+   running baton is a pinned release, never the worktree being edited).
+2. **An install root** outside every repository (suggested `$HOME/.local/share/baton`) and that
+   `<root>/bin` is put on the PATH of the orchestrator and worker sessions (a profile or launcher
+   change).
+3. **The live state directory** (`$HOME/.local/state/baton`, created by the first run) and the
+   policy file in it (below).
+4. **The label `baton` on the pilot tasks** in the live task database (a write to tasks the current
+   sweeps also see; they stay in normal states, I1–I10).
+5. **One real worker**, started by baton through Herdr on a pilot task (a real session, real model
+   usage).
+6. **A new orchestrator session name for each day** in the launcher (bt-rcq.7): baton's day start
+   begins at the first `next` of a session that has not run the day-end step; reusing yesterday's
+   name keeps returning `STOP day_end`.
+
+The gate states, for each: what it changes, how to undo it (below), and the recommendation.
+
+## Live steps (after the gate)
+
+1. Install: `release.ts install <tag>` then `release.ts switch <tag>` with the root of item 2. Check
+   `release.ts status` and `<root>/bin/baton day status --state-dir <state dir>`.
+2. Policy file `<state dir>/dispatch-policy.json`:
+   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>"}`.
+   `maxWorkers: 1` is the pilot's one worker; without `scopeLabel` baton would dispatch every task.
+3. Label the pilot tasks: `bd label add <task> baton` in the live DB (or the equivalent subcommand
+   of the status wrapper if the raw command is refused). Start with one.
+4. Start the orchestrator with a new session name: `baton next --as orchestrator --session <name>
+   --beads-dir <live db>`; do what it prints. A self-registered orchestrator has no adapter handle, so
+   tick cannot wake it: the launcher runs `next` itself (open item, bt-rcq.10).
+5. Run `baton tick --beads-dir <live db> --claude-dir <claude config dir>` by hand (O5: no cron during
+   the pilot), for example whenever a worker is idle or the orchestrator waits.
+6. The `DISPATCH` that `next` prints creates the one worker (`baton dispatch <task> --to w-1 --create
+   ...`). The worker runs `baton next --as worker --session w-1` and follows what it prints.
+7. Day end: follow the printed `baton day e1..e8` steps; the next day starts with a new name (item 6).
+8. Daily, on bt-rcq.9: the number of sweep/patrol alerts on label-`baton` tasks (O7), anything that
+   needed a human, and `baton report` output.
+
+## Watch during the pilot (not exercised for real before)
+
+- The real Herdr `stop` (RETIRE) and the real retrospective hook process spawn (the hook is
+  `policy.json` `retrospective_hook`, an absolute path; fakes were used so far).
+- `gh pr view` and its 10 s / 20 s limits on the real network (EPIC close).
+- A worker whose adapter session exits unexpectedly (L6 `stuck` after 3 failed stops).
+- Any `unknown` in `baton report` is not a pass: write down which record is missing.
+
+## Acceptance and the start of observation
+
+The evaluator (codex-audit) is given the state directory records L1–L6 (the action log, the session
+registry and the others named in spec §3.1) and the `baton report` output, and writes the acceptance
+as a comment on bt-rcq.9. It is not written by the worker that built baton. When it says the records
+are acceptable, the time of that comment is the observation start; it is recorded as one line on
+bt-rcq.9 (`observation start: <RFC3339>`), and bt-rcq.9 is closed. If it names gaps, they become
+tasks, the pilot goes on, and the evaluator is asked again.
+
+## Roll back
+
+- A bad release: `release.ts rollback --root <root>` (the previous tag is current again).
+- Stop baton dispatching: set `scopeLabel` to a label no task carries, or remove the label from
+  the pilot tasks; stop the worker; the current orchestration keeps working as before (it is frozen,
+  not retired).
+- A pilot task baton holds: release it with the current tooling (`bd` status/assignee), as for any
+  stuck task.
