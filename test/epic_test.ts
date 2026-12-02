@@ -472,6 +472,85 @@ Deno.test("PLAN: a crash after child 1 -> a rerun creates only the rest; another
   }
 });
 
+const EPIC_CHAIN = [{
+  id: "E",
+  type: "epic",
+  status: "InProgress",
+  holder: "worker",
+  assignee: "w1",
+  labels: [],
+}] as DispatchTask["chain"];
+/** The fake's children carry no ancestry; give them the worker-held epic's. */
+const withChain = (d: Awaited<ReturnType<typeof world>>["d"]) => {
+  for (const id of d.fake.parentOf.keys()) d.fake.tasks.get(id)!.chain = EPIC_CHAIN;
+};
+
+Deno.test("PLAN: a failed dependency write leaves the children ineligible (pending); a rerun releases them", async () => {
+  const { d } = await world();
+  try {
+    const r = await d.workerNext("w1");
+    const file = await writePlan(d, "plan", PLAN_3);
+    d.fake.blockerFailsAt = 1;
+    const out = await planDone(d, r.p.id, file);
+    assertEquals(out.code, 1);
+    assert(out.errs.join("\n").includes("could not be added"), out.errs.join("\n"));
+    assertEquals(d.fake.createCalls, 3);
+    assertEquals((await d.execs("plan E done")).length, 0);
+    withChain(d);
+    await d.addWorker("w2", "idle", "working");
+    for (const id of ["E.1", "E.2", "E.3"]) {
+      const t = d.fake.tasks.get(id)!;
+      assertEquals(t.planned, undefined, id);
+      assertEquals(ineligibleReason(t), "child of an epic held by a worker", id);
+    }
+    // the pending children still count as children: no new PLAN, and the dispatcher hands out nothing
+    assertEquals(
+      (await d.workerNext("w1")).head,
+      "ACTION PLAN E  (still open: same action as before)",
+    );
+    assertEquals((await nextAs(d, "o1")).p.kind !== "DISPATCH", true);
+    // the same file: nothing new is created, the dependency is added, then the children are released
+    const again = await planDone(d, r.p.id, file);
+    assertEquals(again.code, 0, again.errs.join("\n"));
+    assertEquals(d.fake.createCalls, 3);
+    assertEquals(d.fake.blockersOf.get("E.2"), ["E.1"]);
+    for (const id of ["E.1", "E.2", "E.3"]) assertEquals(d.fake.tasks.get(id)!.planned, true, id);
+    assertEquals((await d.execs("plan E done")).length, 1);
+    assertEquals((await nextAs(d, "o1")).p.kind, "DISPATCH");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("PLAN: a crash after child 1 keeps every child pending until the rerun completes; a failed release is resumable", async () => {
+  const { d } = await world();
+  try {
+    const r = await d.workerNext("w1");
+    const file = await writePlan(d, "plan", PLAN_3);
+    d.fake.createFailsAt = 2;
+    assertEquals((await planDone(d, r.p.id, file)).code, 1);
+    assertEquals(d.fake.tasks.get("E.1")?.planned, undefined);
+    // the rerun creates the rest and releases, but the second release write fails
+    d.fake.markFailsAt = 2;
+    const half = await planDone(d, r.p.id, file);
+    assertEquals(half.code, 1);
+    assert(half.errs.join("\n").includes("could not be released"), half.errs.join("\n"));
+    assertEquals(d.fake.tasks.get("E.1")?.planned, true);
+    assertEquals(d.fake.tasks.get("E.2")?.planned, undefined);
+    assertEquals((await d.execs("plan E done")).length, 0);
+    // again: only the unreleased children are written, then the plan is recorded as done
+    const markBefore = d.fake.markCalls;
+    const done = await planDone(d, r.p.id, file);
+    assertEquals(done.code, 0, done.errs.join("\n"));
+    assertEquals(d.fake.markCalls - markBefore, 2);
+    assertEquals(d.fake.createCalls, 4);
+    for (const id of ["E.1", "E.2", "E.3"]) assertEquals(d.fake.tasks.get(id)!.planned, true, id);
+    assertEquals((await d.execs("plan E done")).length, 1);
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("PLAN: a child the plan did not make supersedes the action; nothing is created", async () => {
   const { d } = await world();
   try {
@@ -774,7 +853,9 @@ Deno.test("BeadsStore: listChildren reads closed children and their refs, create
       calls.push(args);
       const ok = (v: unknown) =>
         Promise.resolve({ code: 0, stdout: JSON.stringify(v), stderr: "" });
-      if (args[0] === "list") return ok([{ id: "E.1" }, { id: "E.2" }]);
+      if (args[0] === "list") {
+        return ok([...rows.keys()].filter((k) => k !== "E" && k !== "E.3").map((id) => ({ id })));
+      }
       if (args[0] === "create") {
         rows.set(
           "E.3",
@@ -798,8 +879,16 @@ Deno.test("BeadsStore: listChildren reads closed children and their refs, create
       externalRef: "https://github.com/o/r/pull/3",
       blockers: [],
     },
-    { id: "E.2", status: "open", closed: false, plan: "abc:1", blockers: [] },
+    { id: "E.2", status: "open", closed: false, plan: "abc:1", planned: true, blockers: [] },
   ]);
+  // a pending mark is listed (so a resume finds it) but is not planned, and not dispatchable
+  rows.set("E.4", issue("E.4", "open", { metadata: { baton_plan_pending: "abc:3" } }));
+  const withPending = await store.listChildren!("E");
+  const pend = withPending?.find((k) => k.id === "E.4");
+  assertEquals([pend?.plan, pend?.planned], ["abc:3", false]);
+  assertEquals((await store.getDispatchTask!("E.4"))?.planned, undefined);
+  assertEquals((await store.getDispatchTask!("E.2"))?.planned, true);
+  rows.delete("E.4");
   const list = calls.find((c) => c[0] === "list")!;
   assert(list.includes("--parent") && list.includes("--all"), list.join(" "));
   assertEquals(await store.listChildren!("nope"), null);
@@ -814,7 +903,10 @@ Deno.test("BeadsStore: listChildren reads closed children and their refs, create
   assertEquals(create.slice(0, 5), ["create", "--title", "-t", "--description", "d"]);
   assert(create.includes("--parent") && create.includes("--no-inherit-labels"));
   assertEquals(create[create.indexOf("--labels") + 1], "x,y");
-  assertEquals(JSON.parse(create[create.indexOf("--metadata") + 1]), { baton_plan: "abc:2" });
+  // created PENDING only: `baton_plan` (dispatchable) is written by markPlanned
+  assertEquals(JSON.parse(create[create.indexOf("--metadata") + 1]), {
+    baton_plan_pending: "abc:2",
+  });
   // a created child that is not an open, unassigned child of the epic is refused
   assignOnCreate = "orchestrator";
   await assertRejects(() => store.createChild!("E", { title: "t", description: "d", plan: "p" }));

@@ -54,10 +54,29 @@ Deno.test({
       assertEquals((await store.getDispatchTask!(a))?.labels, ["lane-x"]);
       assertEquals((await store.getDispatchTask!(b))?.labels, []);
 
-      // the plan mark is in the raw metadata
+      // created PENDING: the raw metadata holds the pending mark only, and the child is listed
+      // (so a resume finds it) but is not dispatchable (`planned` unset)
       const shown = JSON.parse(await bd(db, "show", a, "--json"));
       const row = Array.isArray(shown) ? shown[0] : shown;
-      assertEquals(row.metadata?.baton_plan, "h1:0");
+      assertEquals(row.metadata?.baton_plan_pending, "h1:0");
+      assertEquals(row.metadata?.baton_plan, undefined);
+      for (const id of [a, b]) {
+        assertEquals((await store.getDispatchTask!(id))?.planned, undefined, id);
+        const open = (await store.listUnassignedOpen!()).find((t) => t.id === id);
+        assertEquals(open?.planned, undefined, id);
+      }
+      let pending = await store.listChildren!(epic);
+      assertEquals(pending?.map((k) => [k.plan, k.planned]), [["h1:0", false], ["h1:1", false]]);
+
+      // the commit: markPlanned makes a child dispatchable, and is idempotent
+      await store.markPlanned!(a, "h1:0");
+      await store.markPlanned!(a, "h1:0");
+      assertEquals((await store.getDispatchTask!(a))?.planned, true);
+      assertEquals((await store.getDispatchTask!(b))?.planned, undefined);
+      assertEquals((await store.listUnassignedOpen!()).find((t) => t.id === a)?.planned, true);
+      pending = await store.listChildren!(epic);
+      assertEquals(pending?.map((k) => [k.plan, k.planned]), [["h1:0", true], ["h1:1", false]]);
+      await store.markPlanned!(b, "h1:1");
 
       await bd(db, "update", a, "--external-ref", "gh-pr-7");
       let kids = await store.listChildren!(epic);

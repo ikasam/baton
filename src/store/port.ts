@@ -74,6 +74,11 @@ export interface TaskStore {
   createChild?(epic: string, spec: ChildSpec): Promise<string>;
   /** Make `blocker` block `child` (`bd dep add`); idempotent for an existing dependency. */
   addBlocker?(child: string, blocker: string): Promise<void>;
+  /**
+   * Make a child of a complete plan dispatchable (sets the `baton_plan` mark; `createChild` leaves
+   * only a pending mark, which does not). Idempotent.
+   */
+  markPlanned?(id: string, mark: string): Promise<void>;
 }
 
 /** One child of an EPIC as the store reads it. */
@@ -84,8 +89,10 @@ export interface ChildInfo {
   closed: boolean;
   /** The child's `external_ref`, when it has one. */
   externalRef?: string;
-  /** The `baton_plan` mark (`<plan hash>:<index>`) of a child a PLAN created. */
+  /** The plan mark (`<plan hash>:<index>`) of a child a PLAN created, pending or committed. */
   plan?: string;
+  /** True once the plan was committed (the child is dispatchable); false while it is pending. */
+  planned?: boolean;
   /** Ids of every `blocks` dependency, closed ones included. */
   blockers: string[];
 }
@@ -94,7 +101,7 @@ export interface ChildSpec {
   title: string;
   description: string;
   labels?: string[];
-  /** The plan mark written to the child's metadata. */
+  /** The plan mark written to the child's metadata as PENDING (not dispatchable until markPlanned). */
   plan: string;
 }
 

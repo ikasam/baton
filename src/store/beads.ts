@@ -37,6 +37,7 @@ import {
   DEFAULT_USER,
   type Identity,
   META_PLAN,
+  META_PLAN_PENDING,
   META_WAKE_TO,
   openBlockers,
   parseListIds,
@@ -297,7 +298,9 @@ export class BeadsStore implements TaskStore {
       closed: i.status === "closed",
       ...(i.externalRef ? { externalRef: i.externalRef } : {}),
       ...(typeof i.metadata[META_PLAN] === "string"
-        ? { plan: i.metadata[META_PLAN] as string }
+        ? { plan: i.metadata[META_PLAN] as string, planned: true }
+        : typeof i.metadata[META_PLAN_PENDING] === "string"
+        ? { plan: i.metadata[META_PLAN_PENDING] as string, planned: false }
         : {}),
       blockers: allBlockers(i),
     })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -315,7 +318,8 @@ export class BeadsStore implements TaskStore {
       "--no-inherit-labels",
       ...(spec.labels && spec.labels.length > 0 ? ["--labels", spec.labels.join(",")] : []),
       "--metadata",
-      JSON.stringify({ [META_PLAN]: spec.plan }),
+      // pending only: `baton_plan` (what makes a child dispatchable) is set by markPlanned
+      JSON.stringify({ [META_PLAN_PENDING]: spec.plan }),
     ]);
     const data: unknown = JSON.parse(out);
     const row = Array.isArray(data) ? data[0] : data;
@@ -330,6 +334,17 @@ export class BeadsStore implements TaskStore {
       throw new Error(`the created child ${id} is not an open, unassigned child of ${epic}`);
     }
     return id;
+  }
+
+  async markPlanned(id: string, mark: string): Promise<void> {
+    const issue = await this.#showOne(id);
+    if (!issue) throw new Error(`task ${id} not found`);
+    if (issue.metadata[META_PLAN] === mark) return;
+    await this.#bdOk(["update", id, "--set-metadata", `${META_PLAN}=${mark}`]);
+    const after = await this.#showOne(id);
+    if (after?.metadata[META_PLAN] !== mark) {
+      throw new Error(`the plan mark of ${id} could not be written`);
+    }
   }
 
   async addBlocker(child: string, blocker: string): Promise<void> {

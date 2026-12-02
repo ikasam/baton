@@ -23,6 +23,8 @@ export const META_CONFIRM_ASKED = "status_confirm_asked";
 export const META_WAKE_TO = "status_wake_to";
 /** Metadata `baton_plan` = `<plan hash>:<index>` on a child task that a PLAN action created. */
 export const META_PLAN = "baton_plan";
+/** Metadata `baton_plan_pending` = the same mark on a child of a plan that is not complete yet (not dispatchable). */
+export const META_PLAN_PENDING = "baton_plan_pending";
 
 export interface BeadsDependency {
   id: string;

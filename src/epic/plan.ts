@@ -3,8 +3,10 @@
 // never creates a task itself.
 //
 // Partial failure: the intent (an L1 exec with the hash of the plan) is written first, every child
-// is marked in the task store (`baton_plan` metadata = `<hash>:<index>`) and recorded in L1 as it is
-// made, so a rerun creates only the missing ones. A different plan for the same epic is refused,
+// is marked PENDING in the task store (`baton_plan_pending` = `<hash>:<index>`, which does not make
+// it dispatchable) and recorded in L1 as it is made, so a rerun creates only the missing ones. Only
+// when every child exists and every dependency is recorded does a commit phase set `baton_plan` on
+// each (markPlanned), which is what lets the dispatcher hand a child out. A different plan for the same epic is refused,
 // naming the recorded hash.
 
 import { textHash } from "../audit/hash.ts";
@@ -174,7 +176,7 @@ export async function handlePlanDone(
   const plan = v.plan;
   const hash = await planHash(epic, plan);
   const store = deps.store;
-  if (!store.listChildren || !store.createChild || !store.addBlocker) {
+  if (!store.listChildren || !store.createChild || !store.addBlocker || !store.markPlanned) {
     return fail("the task store cannot create children");
   }
   // Lock order, everywhere: the dispatch lock first, then the gate lock. The children are made
@@ -219,12 +221,15 @@ export async function handlePlanDone(
       );
     }
     const mine = new Map<number, string>();
+    const committed = new Set<number>(); // children already released (their mark is not pending)
     const foreign: string[] = [];
     for (const k of kids) {
       const m = k.plan ? new RegExp(`^${hash}:(\\d+)$`).exec(k.plan) : null;
       const i = m ? Number(m[1]) : -1;
-      if (i >= 0 && i < plan.children.length && !mine.has(i)) mine.set(i, k.id);
-      else foreign.push(k.id);
+      if (i >= 0 && i < plan.children.length && !mine.has(i)) {
+        mine.set(i, k.id);
+        if (k.planned !== false) committed.add(i);
+      } else foreign.push(k.id);
     }
     if (foreign.length > 0) {
       return fail(
@@ -291,6 +296,28 @@ export async function handlePlanDone(
               "report the same file again to finish",
           );
         }
+      }
+    }
+    // Commit phase: only now, with every child made and every dependency recorded, do the children
+    // become dispatchable. Done before the L1 done record: if it is lost, a rerun finds the children
+    // committed (idempotent) and writes the record; the other order could record a plan whose
+    // children are stuck pending.
+    for (let i = 0; i < plan.children.length; i++) {
+      if (committed.has(i)) continue;
+      try {
+        await store.markPlanned(mine.get(i)!, `${hash}:${i}`);
+      } catch (e) {
+        await deps.log.exec({
+          id: a.id,
+          session: a.session,
+          command: `plan ${epic} commit ${i}`,
+          ok: false,
+          detail: msg(e),
+        });
+        return fail(
+          `child ${i} could not be released to the queue (${msg(e)}); ` +
+            "report the same file again to finish",
+        );
       }
     }
     await deps.log.exec({

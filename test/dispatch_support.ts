@@ -142,6 +142,11 @@ export class FakeStore {
   createCalls = 0;
   createFailsAt: number | undefined;
   listChildrenFails = false;
+  /** `addBlocker` / `markPlanned` call counters and the call number (1-based) that throws. */
+  blockerCalls = 0;
+  blockerFailsAt: number | undefined;
+  markCalls = 0;
+  markFailsAt: number | undefined;
   /** Add a child task of `epic` (closed or open). */
   addChild(epic: string, id: string, o: Partial<DispatchTask> & { ref?: string } = {}) {
     const { ref, ...rest } = o;
@@ -176,7 +181,9 @@ export class FakeStore {
             status: t.status === "Closed" ? "closed" : "open",
             closed: t.status === "Closed",
             ...(this.externalRefs.has(t.id) ? { externalRef: this.externalRefs.get(t.id) } : {}),
-            ...(this.planMarks.has(t.id) ? { plan: this.planMarks.get(t.id) } : {}),
+            ...(this.planMarks.has(t.id)
+              ? { plan: this.planMarks.get(t.id), planned: t.planned === true }
+              : {}),
             blockers: this.blockersOf.get(t.id) ?? [],
           })).sort((a, b) => (a.id < b.id ? -1 : 1)),
         );
@@ -187,11 +194,24 @@ export class FakeStore {
           return Promise.reject(new Error("bd create failed"));
         }
         const id = `${epic}.${[...this.parentOf.values()].filter((p) => p === epic).length + 1}`;
-        this.addChild(epic, id, { title: spec.title, labels: spec.labels ?? [], planned: true });
+        // pending: not dispatchable (`planned` unset) until markPlanned
+        this.addChild(epic, id, { title: spec.title, labels: spec.labels ?? [] });
         this.planMarks.set(id, spec.plan);
         return Promise.resolve(id);
       },
+      markPlanned: (id, mark) => {
+        if (this.markFailsAt !== undefined && ++this.markCalls === this.markFailsAt) {
+          return Promise.reject(new Error("bd update failed"));
+        }
+        this.tasks.get(id)!.planned = true;
+        this.planMarks.set(id, mark);
+        return Promise.resolve();
+      },
       addBlocker: (child, blocker) => {
+        this.blockerCalls++;
+        if (this.blockerFailsAt === this.blockerCalls) {
+          return Promise.reject(new Error("bd dep add failed"));
+        }
         const cur = this.blockersOf.get(child) ?? [];
         if (!cur.includes(blocker)) this.blockersOf.set(child, [...cur, blocker]);
         const t = this.tasks.get(child)!;
