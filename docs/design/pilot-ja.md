@@ -2,8 +2,9 @@
 
 試験運用は spec §6 の 3 と 4。baton が、baton 自身の task（label `baton`）で実際の worker を 1 本だけ動かし、
 ほかは今の orchestrator が配車する。独立した評価者（codex-audit、O6）が L1〜L6 を記録として受け入れる。
-観測はその受入から始まる（過去の分は遡らない）。L7（OTel collector）は試験運用に含めない。bt-rcq.10 の切り替えの
-受入項目（O5）で、collector は起動しない。試験運用の task への sweep や patrol の警告は雑音として受け入れ（O7）、
+観測はその受入から始まる（過去の分は遡らない）。L7（OTel collector）は試験運用に含めない（spec §6 の 4 の試験運用の
+例外。O8 は S9 で collector を起動するが、collector が設定されていなければ S9 は `not_configured` を記録する）。L7 と
+collector の受入は、周期 trigger の形（O5）と一緒に bt-rcq.10 の切り替えの項目とする。試験運用では collector を起動しない。試験運用の task への sweep や patrol の警告は雑音として受け入れ（O7）、
 件数だけを記録する。
 
 「実運用の手順」から下は、ユーザーのマシンまたは実際の task DB を変えるので、ユーザーがゲートに答えた後に
@@ -48,7 +49,9 @@ R/bin/baton day status --state-dir <使い捨てのディレクトリ>
    `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>"}`。
    `maxWorkers: 1` が試験運用の worker 1 本。`scopeLabel` が無いと baton はすべての task を配車してしまう。
 3. 試験運用の task に label を付ける: 実際の DB で `bd label add <task> baton`（生のコマンドが拒否されたら
-   status wrapper の同等の subcommand）。最初は 1 つから。
+   status wrapper の同等の subcommand）。最初は 1 つから。label は task 自身に付ける: 子は epic から継がず、PLAN は
+   子を継承する label 無しで作るので、試験運用の EPIC の plan ファイルの子にはすべて `"labels":["baton"]` が要る。
+   無いと、その子は範囲外のままで、原因が見えないまま試験運用が待つ。
 4. orchestrator を新しい session 名で始める: `baton next --as orchestrator --session <name> --beads-dir <live db>`
    を実行し、出力どおりに動く。自己登録した orchestrator は adapter の handle を持たないので tick で起こせない。起動側が
    自分で `next` を実行する（未決の項目、bt-rcq.10）。

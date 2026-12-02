@@ -547,8 +547,9 @@ implementation where Appendix A left it open:
   dispatch queue. `ineligibleReason(task, scopeLabel)` is the one place: `next`, `baton dispatch`
   (refused with `out of scope`, nothing written), tick, notify and the R14 snapshot all use it, so a
   wake-up is never issued for an out-of-range task. Unset = no scope (today's behaviour). A value that
-  is not a plain label fails closed (nothing is in range). The label must be on the task itself; a
-  child does not inherit it from its epic.
+  is not a plain label, or a policy file that is present but unreadable or corrupt, fails closed
+  (nothing is in range); a missing file is no scope. The label must be on the task itself; a child
+  does not inherit it from its epic (a PLAN's children need it in the plan file).
 - PLAN as built (fix of the PR B note above): a child is first created with a pending mark
   (`baton_plan_pending`), not yet dispatchable; once every child exists and every dependency is
   persisted a commit phase sets `baton_plan` (what makes it a `planned` child), and only then is the
@@ -633,6 +634,9 @@ Japanese counterparts (`*-ja.md`) live next to each English document.
    until §6 step 7) remains the fallback for driving the fix.
 4. **Acceptance of the collection path**: the evaluator accepts L1–L7 as
    records. Observation starts here (no backfill; sk-3lo7.11 only as baseline).
+   Pilot exception (orchestrator, 2026-12-02): the pilot's acceptance covers L1–L6 and starts no
+   collector (S9 records `not_configured`); acceptance of L7 and the collector is an item of the
+   cutover (child 10, with the trigger form O5).
 5. **Orchestrator on baton**: day start/end and `tick` replace the current
    periodic check one for one, in the orchestrator's own trigger setup, not in
    the frozen skill files (O4, O5).

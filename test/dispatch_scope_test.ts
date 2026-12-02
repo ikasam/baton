@@ -78,6 +78,10 @@ Deno.test("scope: dispatch-policy.json scopeLabel is read; a bad value fails clo
     assertEquals(await read(undefined), undefined); // no file
     assertEquals(await read("{}"), undefined);
     assertEquals(await read('{"scopeLabel":"baton"}'), "baton");
+    // a file that is there but corrupt or not an object may have held a scope: fail closed too
+    for (const corrupt of ['{"scopeLabel":"baton","maxWorkers":1', "[]", "null", "not json"]) {
+      assertEquals(await read(corrupt), INVALID_SCOPE_LABEL, corrupt);
+    }
     for (const bad of ['""', "null", "5", '"a b"', '"-x"', '"$(x)"', `"${"a".repeat(65)}"`]) {
       assertEquals(await read(`{"scopeLabel":${bad}}`), INVALID_SCOPE_LABEL, bad);
     }

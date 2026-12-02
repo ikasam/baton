@@ -104,6 +104,9 @@ Deno.test("release: switch needs a built tag, keeps the previous one and rollbac
     assertEquals((await Deno.readTextFile(`${root}/previous`)).trim(), "v1");
     assertEquals((await rollback(deps, root))[0], "switch: current is now v1 (was v2)");
     assertEquals(await status(root), ["current: v1", "previous: v2", "built: v1 v2"]);
+    // a current release whose directory is gone does not look healthy
+    await Deno.remove(`${root}/releases/v1`, { recursive: true });
+    assertEquals((await status(root))[0], "current: v1 (MISSING: not built)");
     const history = (await Deno.readTextFile(`${root}/history.jsonl`)).trim().split("\n")
       .map((l) => JSON.parse(l));
     assertEquals(history.map((h) => [h.from, h.to]), [

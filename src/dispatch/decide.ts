@@ -41,7 +41,7 @@ export function ineligibleReason(t: DispatchTask, scopeLabel?: string): string |
   // tick and notify alike. Unset = every task is in range.
   if (scopeLabel !== undefined && !t.labels.includes(scopeLabel)) {
     return scopeLabel === INVALID_SCOPE_LABEL
-      ? "out of scope (the policy scopeLabel is not a plain label)"
+      ? "out of scope (dispatch-policy.json is unreadable or its scopeLabel is not a plain label)"
       : `out of scope (no label ${scopeLabel})`;
   }
   // An unassigned Blocked task is what a reason-2 retire leaves (the release keeps the status):

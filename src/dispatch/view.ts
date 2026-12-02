@@ -116,12 +116,23 @@ export async function readPolicy(
     modelByLabel: { ...DEFAULT_DISPATCH_POLICY.modelByLabel },
   };
   let o: Record<string, unknown>;
+  let text: string;
   try {
-    const j = JSON.parse(await read(`${stateDir}/dispatch-policy.json`));
-    if (typeof j !== "object" || j === null || Array.isArray(j)) return p;
+    text = await read(`${stateDir}/dispatch-policy.json`);
+  } catch (e) {
+    // no file = no policy (the defaults); a file that is there but cannot be read may hold a scope
+    if (e instanceof Deno.errors.NotFound) return p;
+    return { ...p, scopeLabel: INVALID_SCOPE_LABEL };
+  }
+  try {
+    const j = JSON.parse(text);
+    if (typeof j !== "object" || j === null || Array.isArray(j)) {
+      return { ...p, scopeLabel: INVALID_SCOPE_LABEL };
+    }
     o = j as Record<string, unknown>;
   } catch {
-    return p;
+    // a truncated or corrupt file must not silently drop a scope it may have held: fail closed
+    return { ...p, scopeLabel: INVALID_SCOPE_LABEL };
   }
   const posInt = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 1;
   if (posInt(o.maxWorkers)) p.maxWorkers = o.maxWorkers as number;

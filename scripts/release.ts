@@ -171,7 +171,7 @@ export async function status(root: string): Promise<string[]> {
     }
   } catch { /* nothing built */ }
   return [
-    `current: ${cur ?? "(none)"}`,
+    `current: ${cur ?? "(none)"}${cur && !built.includes(cur) ? " (MISSING: not built)" : ""}`,
     `previous: ${prev ?? "(none)"}`,
     `built: ${built.sort().join(" ") || "(none)"}`,
   ];
@@ -193,6 +193,7 @@ export async function main(args: string[], deps: ReleaseDeps = realDeps): Promis
     let out: string[];
     switch (pos[0]) {
       case "install":
+        if (opt.repo === "") throw new Error("install: --repo needs a git directory");
         out = await install(deps, root, opt.repo ?? ".", pos[1] ?? "");
         break;
       case "switch":

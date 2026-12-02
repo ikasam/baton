@@ -3,8 +3,10 @@
 The pilot is spec §6 steps 3 and 4: baton drives ONE real worker on baton's own tasks (label
 `baton`), the current orchestrator dispatches everything else, and an independent evaluator
 (codex-audit, O6) accepts L1–L6 as records. Observation starts at that acceptance (no backfill). L7
-(the OTel collector) is not part of the pilot: it is a cutover acceptance item of bt-rcq.10 (O5), and
-no collector is started. Sweep and patrol alerts on pilot tasks are accepted as noise (O7); only
+(the OTel collector) is not part of the pilot (the pilot exception in spec §6 step 4; O8 starts the
+collector at S9, and without a configured collector S9 records `not_configured`). Accepting L7 and
+the collector is a cutover item of bt-rcq.10, together with the trigger form (O5). No collector is
+started in the pilot. Sweep and patrol alerts on pilot tasks are accepted as noise (O7); only
 their number is recorded.
 
 Everything below the line "Live steps" changes the user's machine or the live task database, so it
@@ -54,7 +56,10 @@ The gate states, for each: what it changes, how to undo it (below), and the reco
    `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>"}`.
    `maxWorkers: 1` is the pilot's one worker; without `scopeLabel` baton would dispatch every task.
 3. Label the pilot tasks: `bd label add <task> baton` in the live DB (or the equivalent subcommand
-   of the status wrapper if the raw command is refused). Start with one.
+   of the status wrapper if the raw command is refused). Start with one. The label must be on each
+   task itself: a child does not inherit it from its epic, and a PLAN creates its children without
+   inherited labels, so every child in a plan file of a pilot EPIC needs `"labels":["baton"]`;
+   otherwise those children stay out of range and the pilot waits with no visible cause.
 4. Start the orchestrator with a new session name: `baton next --as orchestrator --session <name>
    --beads-dir <live db>`; do what it prints. A self-registered orchestrator has no adapter handle, so
    tick cannot wake it: the launcher runs `next` itself (open item, bt-rcq.10).

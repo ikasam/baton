@@ -346,7 +346,7 @@ open のタスクで、gate・request・`needs-reply` ラベル付き・blocker 
 は範囲外（`out of scope (no label <x>)`）で、`next`・`baton dispatch`・tick・notify
 のどれでも配車の対象にならず、R14 の snapshot にも範囲内の task だけが載る。既定は未指定（すべての
 task が範囲内）。plain な label（英数字と `.` `_` `:` `-`、64
-文字まで）でない値は、無視ではなく「すべて範囲外」になる。
+文字まで）でない値や、あるのに読めない・解釈できない方針ファイルは、無視ではなく「すべて範囲外」になる。
 
 出力される行は
 `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`。まずタスクが

@@ -339,8 +339,8 @@ overrides are read from `dispatch-policy.json` in the state dir (`maxWorkers`, `
 scope `scopeLabel` (spec §6 step 3) limits baton to the tasks that carry that label: any other task
 is out of range (`out of scope (no label <x>)`) for `next`, `baton dispatch`, tick and notify alike,
 and the R14 snapshot lists only the tasks in range. It is unset by default (every task is in range);
-a value that is not a plain label (letters, digits, `.`, `_`, `:`, `-`, at most 64) puts every task
-out of range rather than none.
+a value that is not a plain label (letters, digits, `.`, `_`, `:`, `-`, at most 64), or a policy
+file that exists but cannot be read or parsed, puts every task out of range rather than none.
 
 The printed line is `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`. It
 checks that the task is still in the queue (otherwise exit 1, nothing written), then creates the
