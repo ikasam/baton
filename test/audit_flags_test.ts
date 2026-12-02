@@ -77,6 +77,8 @@ Deno.test("flags: sort, uniq, diff and comparison tools", () => {
     ["sort -rnk2 a", RO],
     ["sort -t, -k 2 a", RO],
     ["sort -o out a", SC],
+    ["sort -to a", RO],
+    ["sort -rto a", RO],
     ["sort --output=out a", SC],
     ["sort --bogus a", UN],
     ["sort --compress-program=gzip a", UN],

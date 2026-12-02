@@ -194,6 +194,18 @@ Deno.test("programs: other allowlisted programs with output flags are state_chan
     ["sort --output out.txt a.txt", ["state_changing"]],
     ["sort --out=out.txt a.txt", ["state_changing"]],
     ["sort -n a.txt", ["read_only"]],
+    // the rest of a word after a value-taking flag is its value: `-to` is separator `o`, not `-o`
+    ["sort -to a.txt", ["read_only"]],
+    ["sort -rto a.txt", ["read_only"]],
+    ["sort -ko a.txt", ["read_only"]],
+    ["sort -nto a.txt", ["read_only"]],
+    ["sort -nro out.txt a.txt", ["state_changing"]],
+    // the same boundary for tree (-I PATTERN, -P PATTERN) and less (-p PATTERN, -t TAG)
+    ["tree -Io .", ["read_only"]],
+    ["tree -ao out .", ["state_changing"]],
+    ["less -po file", ["read_only"]],
+    ["less -to file", ["read_only"]],
+    ["less -Oout file", ["state_changing"]],
     ["uniq a.txt out.txt", ["state_changing"]],
     ["uniq -c a.txt out.txt", ["state_changing"]],
     ["uniq -f 1 a.txt", ["read_only"]],
