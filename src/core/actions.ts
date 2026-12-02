@@ -44,14 +44,18 @@ interface Common {
 
 export type Action =
   | ({ kind: "RUN"; task: string } & Common)
-  | ({ kind: "WORK"; task: string } & Common)
+  // `judge`: the LLM step of the ladder (spec §3.5 step 3): `task` is the scene id, the accepted
+  // results are its closed answer set plus `none_of_these`.
+  | ({ kind: "WORK"; task: string; judge?: boolean } & Common)
   | ({ kind: "WAIT"; source: string } & Common)
   | ({ kind: "STOP"; reason: StopReason } & Common)
   // Kinds that later children issue; shape fixed here so the union is closed.
   | (
-    & { kind: "PLAN" | "CLOSE_EPIC" | "WRITE" | "ASK" | "RULE_REVIEW" | "RECEIVE"; target: string }
+    & { kind: "PLAN" | "CLOSE_EPIC" | "WRITE" | "ASK" | "RECEIVE"; target: string }
     & Common
   )
+  // RULE_REVIEW: `target` is the gate id, or (`judge`) the id of the `WORK judge` action.
+  | ({ kind: "RULE_REVIEW"; target: string; judge?: boolean } & Common)
   // DISPATCH: `target` is the task, `to` the worker session that receives it.
   | ({ kind: "DISPATCH"; target: string; to: string } & Common)
   | ({ kind: "MERGE" | "REPORT"; target: string } & Common)

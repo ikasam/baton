@@ -86,9 +86,9 @@ in L1 (`receive_class`).
 
 ## Gates, ASK and RULE_REVIEW
 
-A decision the code cannot settle goes down the ladder of spec 3.5. This build has the first and the
-last step: the rule store, then a human gate. The orchestrator order is **RECEIVE > stop >
-RULE_REVIEW > ASK > DISPATCH > WAIT**.
+A decision the code cannot settle goes down the ladder of spec 3.5 (rule store, Jev, the LLM
+judgment, a human gate; see "Scenes and the ladder" below). The orchestrator order is **RECEIVE >
+stop > RULE_REVIEW > JUDGE > ASK > DISPATCH > WAIT**.
 
 - **Precedent lookup.** For a pending `other` turn `next` looks the scene up in the rule store
   (`<state dir>/rules.json`; key = sha256 of the decision kind and scene, exact match only) and
@@ -120,10 +120,58 @@ RULE_REVIEW > ASK > DISPATCH > WAIT**.
 - **Limit.** A gate closed outside baton (`bd close`) is noticed at the next `next` (or `tick`
   pass), which records `gate_closed` with source `external` and token `unknown`; nothing wakes an
   idle orchestrator for it.
-- **Not in this build** (PR B): the Jev classifier port, `WORK judge` (the LLM step of the ladder),
-  and a RULE_REVIEW for a judgment. R10(b) is wired for them (the scene key is read from the issued
-  `WORK judge` event, `refs: ["key:<sha256>"]` or `input.key`; the rule store is read as of its
-  issue time) and tested with synthetic events.
+
+## Scenes and the ladder
+
+Any component may hand the ladder a decision by recording a **scene**: the L1 event
+`{type: "scene", id, session, kind, scene, facts, answers, jev_map?, at}` through
+`ActionLog.scene()` (idempotent per id; `recordScene()` in `src/request/scene.ts` adds the checks
+that need the kind table). `kind` is a decision kind name (`src/rules/kinds.ts`; unknown =
+Irreversible), `scene` the fixed flat fields that, with the kind, make the precedent key, `facts`
+short snippets (capped, no local path or secret), `answers` the closed answer set (2 to 8 tokens;
+`none_of_these`, `superseded`, `precedent_hit` and `question` are reserved; an approval kind is
+answered exactly `approve`, `reject`). `jev_map: {yes, no}` names the answers a Jev yes / no stands
+for. No producer other than the tick's screen labeling exists in this build.
+
+- **A scene is unrouted** until a `scene_routed {scene, by: rule|jev|llm|gate, outcome?}` event, a
+  done `WORK judge` with an answer of its set, or a done ASK exists for it. A judge closed
+  `none_of_these` does not route it: it goes on to the gate.
+- **`next --as orchestrator` routes** the session's unrouted scenes, oldest first, through
+  `src/rules/ladder.ts`, which drives the verified model (`src/core/routing.ts`) step by step and
+  asserts its invariants (a refused step fails closed to the gate): the rule store (a logged
+  `precedent`, hit or miss; a hit decides, outcome inside the closed set only) -> an Approval kind:
+  no allow list exists in this build, so the gate -> an Irreversible or unknown kind: the gate ->
+  LowRisk with Jev on (`jev.json`) and a valid `jev_map`: yes / no decides (logged `jev` event, not
+  reviewed), pass -> the judge -> Reversible, or Jev off: the judge. Scenes a rule or Jev settle
+  need no action; the first that needs one yields it, so one `next` issues at most one action.
+- **`jev.json`** (`<state dir>/jev.json`):
+  `{enabled, profile: "personal"|"work", workApproved,
+  kinds: {<kind>: {lower, upper}}}`. A
+  missing or malformed file is OFF; `work` is OFF unless approved; only LowRisk kinds are ever asked
+  (a test covers every kind of the table). The default adapter always answers `unavailable`.
+- **WORK judge.** `WORK <scene id>` with detail `judge`: the facts and the closed answer set are
+  printed, `refs: ["key:<sha256>"]` on the issued event (R10(b) reads it).
+  `baton done <id> --result
+  <answer>` re-checks the premise under the gate lock (scene unrouted,
+  no review pending, the rule store again: a rule written meanwhile settles the scene and closes the
+  judge as `precedent_hit`), records the intent (`scene judged <scene> <answer>`) first, then
+  `scene_routed` by `llm`, then closes the action; a retry may only repeat the committed answer.
+  `none_of_these` routes the scene to the gate (an ASK whose options A, B, ... stand for the scene's
+  answers in order; the precedent lookup runs again first). An open judge never blocks RECEIVE or
+  the stop and is never checked against the task store; the rule store is consulted again before it
+  is re-offered.
+- **RULE_REVIEW of a judgment.** After a judgment the next action is `RULE_REVIEW judge:<WORK id>`;
+  its `rule` result writes the rule store with source `llm_judgment` and the scene's kind and key
+  (the outcome must be one of the scene's answers; the review text is kept in L1, there is no task
+  to post it on). The same flow as the gate review handles both.
+- **Notify.** The tick wakes an idle orchestrator for a pending judge read-only (a prediction: no
+  routing, lookup or Jev call is written); the R14 snapshot lists the unrouted scenes and the due
+  judge. A rule store that cannot be read gives `WAIT rule_store_unavailable`.
+- **Not in this build:** a real Jev adapter (the port is an interface; the adapter belongs to the
+  skills repo), an approval allow list, any scene producer besides screen labeling, and a Jev
+  accuracy sample (spec 3.5: an independent evaluator).
+
+## Report
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]
 [--l3-events <json>]`

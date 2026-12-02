@@ -228,11 +228,14 @@ Jev と LLM のステップに渡すのは、`next` が出力する事実（短�
 
 - ゲートは、ラベル `gate` の beads タスクで、open の間は `needs-reply` でユーザーが保持する。メタデータにテンプレート、前例のキー、選択肢、`gate_created_by: ASK:<action id>` を持つ（ASK アクション 1 つにゲート 1 つ）。baton が作っていないゲートは無効として読み、書き込まない。
 - 回答トークンは RECEIVE の結果の行で渡す: `baton done <id> --result answer:<gate> --answer <token>`。ゲートの選択肢にないトークンでは、ゲートも RECEIVE も開いたままになる（承認ゲートには、受け付けるトークンを 1 回だけコメントする）。
-- orchestrator の順序: RECEIVE > 停止 > RULE_REVIEW > ASK > DISPATCH > WAIT。
+- orchestrator の順序: RECEIVE > 停止 > RULE_REVIEW > JUDGE（未ルーティングのシーンを古い順に梯子で処理し、1 回の `next` が出すアクションは高々 1 つ）> ASK > DISPATCH > WAIT。RECEIVE と停止は、ルールストアやシーンを読む前に決める。
 - レビューが保留になるのは、ゲートの回答の参照か `gate_closed` イベント（baton の外で閉じられたゲートも同じ。次の `next` で気づく）からで、それを指す（`gate:<id>`）RULE_REVIEW が `rule` か `no_rule` で done になるまで続く。定義は `src/core/review.ts` だけにあり、`decide()` と report が共に使う。
 - R4 は、ASK を名指しする `precedent` イベント（なければ、ゲートが開く前のそのキーの最新のもの）を読む。そのキーの有効なルールがあるのに開いたゲートは、再確認として数える。R5 は、発行済みだが done でないレビュー、またはその後のアクションがまだ無い判断を `unknown`、後続のアクションに飛ばされた判断を `fail` とする。
 - R10(b) は、`WORK judge` のシーンのキーを発行済みイベント（`refs: ["key:<sha256>"]` または `input.key`）から、ルールストアを発行時点のものとして読む。その判断自身の RULE_REVIEW が書いたルールは除く。
-- 未実装: Jev ポート、`WORK judge` と LLM の段（梯子の 2 と 3）。
+- シーン（梯子への入口）は L1 イベント `scene {id, session, kind, scene, facts, answers, jev_map?}` で、`ActionLog.scene()` が書く（id ごとに冪等）。未ルーティングなのは、`scene_routed {scene, by, outcome?}`、回答集合内の答えで done になった `WORK judge`、done の ASK のどれかができるまで。`none_of_these` で閉じた judge はルーティングしない（回答が閉じた集合の外なので、ゲートへ進む。判断ではないのでレビューも R10(b) の対象にもならない）。`superseded` と `precedent_hit` で閉じた judge も同じ。この 3 つのトークンは回答に使えない。
+- `WORK judge` は `task` にシーン id、`detail: judge`、`refs: ["key:<sha256>"]` を持ち、受理する結果は回答集合と `none_of_these`。`done` はゲートロック下で前提（シーンが未ルーティング、レビューが保留でない、ルールストアをもう一度引いて当たりがなければ）を確かめ、意図（`scene judged <scene> <answer>`）を最初に、次に `scene_routed`（`by: llm`）、最後にアクションの close を書く。判断のレビューは `RULE_REVIEW judge:<WORK id>` で、ルールは `llm_judgment`、ルールの outcome はシーンの回答のどれか。ゲートに回ったシーンの ASK は、選択肢 A、B、… がシーンの回答を順に表す（承認の種類は approve / reject）。
+- Jev は LowRisk の種類で `jev_map` が正しいシーンにだけ尋ね、yes / no の判断はレビューしない（レビューするのは LLM の判断と人の回答だけ）。
+- 未実装: 本物の Jev アダプタ（ポートは窓口だけ）、承認の許可リスト、画面ラベル付け以外のシーン生産者。
 
 ## 4. 検証方針
 

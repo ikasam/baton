@@ -35,6 +35,14 @@ export interface PendingReview {
   since: string;
 }
 
+/**
+ * The results a `WORK judge` is closed with that are NOT an answer of its closed set, so they make
+ * no judgment and raise no review: the LLM named none of the answers (the scene goes to the gate,
+ * whose answer raises its own review), a rule settled the scene while the judge was open
+ * (`precedent_hit`), or the action went stale (`superseded`). No scene may use them as answers.
+ */
+export const JUDGE_NO_ANSWER: readonly string[] = ["none_of_these", "superseded", "precedent_hit"];
+
 /** Kinds that issue while a review is pending, and that "the next action" skips. */
 export const SYSTEM_KINDS: readonly string[] = ["RECEIVE", "STOP", "WAIT"];
 
@@ -111,6 +119,7 @@ function scanReviews(
       const a = issuedById.get(ev.id);
       if (!a) continue;
       if (a.kind === "WORK" && a.detail === "judge") {
+        if (JUDGE_NO_ANSWER.includes(ev.result)) continue;
         raise({ ref: `judge:${a.id}`, kind: "judge", session: a.session, since: ev.done_at });
       } else if (a.kind === "RULE_REVIEW") {
         let i = a.detail !== undefined ? pending.findIndex((p) => p.ref === a.detail) : -1;

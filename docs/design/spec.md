@@ -364,7 +364,9 @@ the text above left it open:
   `baton done <id> --result answer:<gate> --answer <token>`. A token outside
   the gate's options leaves the gate and the RECEIVE open (an approval gate gets
   the accepted tokens as a comment, once).
-- Orchestrator order: RECEIVE > stop > RULE_REVIEW > ASK > DISPATCH > WAIT.
+- Orchestrator order: RECEIVE > stop > RULE_REVIEW > JUDGE (route the unrouted scenes,
+  oldest first; one `next` issues at most one action) > ASK > DISPATCH > WAIT. RECEIVE and
+  the stop are decided before the rule store or any scene is read.
 - A review is pending from a gate answer reference or a `gate_closed` event
   (also for a gate closed outside baton, noticed at the next `next`) until a
   RULE_REVIEW naming it (`gate:<id>`) is done with `rule` or `no_rule`;
@@ -378,8 +380,27 @@ the text above left it open:
 - R10(b) reads the scene key of a `WORK judge` from its issued event
   (`refs: ["key:<sha256>"]` or `input.key`) and the rule store as of its issue
   time, without the rule written by its own RULE_REVIEW.
-- Not yet built: the Jev port, `WORK judge` and the LLM step (ladder steps 2
-  and 3).
+- A scene (the way into the ladder) is the L1 event `scene {id, session, kind,
+  scene, facts, answers, jev_map?}`, written by `ActionLog.scene()` (idempotent per
+  id). It is unrouted until a `scene_routed {scene, by, outcome?}` event, a
+  `WORK judge` done with an answer of its closed set, or a done ASK exists. A judge
+  closed `none_of_these` does not route it: the answer is outside the closed set,
+  so the scene goes to the gate, and since no judgment was made it raises no review
+  and is not an R10(b) judgment (nor is a judge closed `superseded` or
+  `precedent_hit`). Those three tokens cannot be answers.
+- `WORK judge` carries the scene id as `task`, `detail: judge` and `refs:
+  ["key:<sha256>"]`; it accepts the answers and `none_of_these`. `done` runs under the
+  gate lock: it re-checks the premise (scene unrouted, no review pending, the rule
+  store again), writes the intent (`scene judged <scene> <answer>`) first, then
+  `scene_routed` (`by: llm`), then closes the action; a retry may only repeat the
+  committed answer. The review is `RULE_REVIEW judge:<WORK id>`; its rule has source
+  `llm_judgment` and an outcome that is one of the scene's answers. A scene sent to
+  the gate gets an ASK whose options A, B, ... stand for its answers in order
+  (approve / reject for an approval kind).
+- Jev is asked only for a LowRisk scene with a valid `jev_map`; its yes / no is not
+  reviewed (only LLM judgments and human answers are).
+- Not yet built: a real Jev adapter (the port is an interface), the approval allow
+  list, and scene producers other than screen labeling.
 
 ## 4. Verification policy
 

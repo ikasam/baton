@@ -36,8 +36,16 @@ export interface OrchestratorView {
   lifecycleStop?: StopReason;
   /** The dispatch queue, workers, usage and policy; absent = nothing to dispatch. */
   dispatch?: DispatchView;
-  /** The gate whose decision awaits RULE_REVIEW (src/core/review.ts): the gate id. */
-  review?: { gate: string };
+  /**
+   * The decision that awaits RULE_REVIEW (src/core/review.ts): a gate (its id) or an LLM
+   * judgment (the id of its `WORK judge` action).
+   */
+  review?: { gate: string; judge?: undefined } | { judge: string; gate?: undefined };
+  /**
+   * The scene whose LLM judgment is due (ladder step 3): a `WORK judge` for it. Absent while a
+   * review is pending. Outranks an ASK.
+   */
+  judge?: { scene: string; answers: string[] };
   /**
    * The `other` turn that needs an ASK (a precedent miss, or an ASK already issued and still
    * open). Absent while a review is pending: no new ladder decision starts then.
@@ -49,10 +57,11 @@ export interface OrchestratorView {
 
 /**
  * Orchestrator order: RECEIVE for the first human turn that no action references (spec §3.3 hook
- * point, before the stop); then the lifecycle stop; then RULE_REVIEW of a decided gate; then ASK
- * for an `other` turn (a ladder decision: never while a review is pending, which the caller
- * enforces by not passing `ask`); then DISPATCH (or the WAIT that says why work is held back);
- * otherwise WAIT, naming the open gate when one waits for the user.
+ * point, before the stop); then the lifecycle stop; then RULE_REVIEW of a decided gate or LLM
+ * judgment; then the JUDGE of a scene (a `WORK judge`); then ASK for an `other` turn or a scene
+ * routed to the gate (ladder decisions: never while a review is pending, which the caller
+ * enforces by not passing `judge` or `ask`); then DISPATCH (or the WAIT that says why work is held
+ * back); otherwise WAIT, naming the open gate when one waits for the user.
  */
 export function decideOrchestrator(view: OrchestratorView): Action {
   // Orchestrator only: RECEIVE precedes the stop (spec §3.3 hook point), or the user's `return`
@@ -63,11 +72,28 @@ export function decideOrchestrator(view: OrchestratorView): Action {
     return { kind: "STOP", reason: view.lifecycleStop, commands: [], accepts: ["none"] };
   }
   if (view.review) {
+    return view.review.judge !== undefined
+      ? {
+        kind: "RULE_REVIEW",
+        target: view.review.judge,
+        judge: true,
+        commands: [],
+        accepts: ["rule", "no_rule"],
+      }
+      : {
+        kind: "RULE_REVIEW",
+        target: view.review.gate!,
+        commands: [],
+        accepts: ["rule", "no_rule"],
+      };
+  }
+  if (view.judge) {
     return {
-      kind: "RULE_REVIEW",
-      target: view.review.gate,
+      kind: "WORK",
+      task: view.judge.scene,
+      judge: true,
       commands: [],
-      accepts: ["rule", "no_rule"],
+      accepts: [...view.judge.answers, "none_of_these"],
     };
   }
   if (view.ask) {

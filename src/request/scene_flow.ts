@@ -1,0 +1,212 @@
+// The orchestrator's JUDGE step (spec §3.5, design6b): route the session's unrouted scenes down the
+// ladder, oldest first, until one needs an ACTION: a `WORK judge` (the LLM step) or an ASK (the
+// human gate). Scenes a rule or Jev decides need no action: they are recorded (`scene_routed`) and
+// the loop goes on, so one `next` settles any number of those and issues at most ONE action.
+//
+// `write: true` is the `next` path: the ladder runs for real (logged `precedent` lookups, Jev
+// calls, routing records, the close of a judge or ASK a rule settled meanwhile). `write: false` is
+// the notify path: read-only, a prediction (`peekScene`), nothing written, no port called.
+
+import type { JevConfig, JevPort } from "../classify/jev.ts";
+import { APPROVAL_OPTIONS, LETTER_OPTIONS } from "../gate/template.ts";
+import type { ActionLog, ActionRecord, LogEvent, SceneEvent } from "../log/actions.ts";
+import { peekScene, routeScene } from "../rules/ladder.ts";
+import { kindOf } from "../rules/kinds.ts";
+import type { RuleStore } from "../rules/store.ts";
+import { type AskFacts, closeOnce, type FoundAsk, PRECEDENT_HIT } from "./gate_flow.ts";
+import {
+  foldScenes,
+  judgeIntent,
+  NONE_OF_THESE,
+  pendingScenes,
+  sceneKindProblem,
+  sceneRef,
+} from "./scene.ts";
+import { ruleKey } from "../rules/key.ts";
+
+/** A scene whose LLM judgment is due. */
+export interface JudgeDue {
+  scene: SceneEvent;
+  key: string;
+  key_text: string;
+  /** The `WORK judge` already issued for it and not reported done: it is re-printed. */
+  open?: ActionRecord;
+  /** The id to issue a new `WORK judge` with (the precedent event of the lookup names it). */
+  id?: string;
+}
+
+export interface SceneStep {
+  judge?: JudgeDue;
+  /** A scene routed to the gate: its ASK (new, or the one already open). */
+  ask?: FoundAsk;
+  /** The rule store (or the log) could not be read: no scene was routed past this point. */
+  unavailable?: string;
+  /** Scene events that are not valid: never routed. */
+  invalid: { id: string; why: string }[];
+  /** Ids of scenes unrouted when the pass started (the R14 snapshot lists them). */
+  pending: string[];
+  /** Of those, the ids the pass settled (a rule, Jev or a committed judgment) or found invalid. */
+  settled: string[];
+}
+
+export interface SceneFlowDeps {
+  log: ActionLog;
+  rules: Pick<RuleStore, "lookup">;
+  session: string;
+  events: LogEvent[];
+  actions: Map<string, ActionRecord>;
+  newId(): string;
+  /** Jev's config and port, read lazily: only a LowRisk scene needs them. */
+  getJev(): Promise<{ config: JevConfig; port: JevPort }>;
+  write: boolean;
+}
+
+/** The facts an ASK for a scene fixes: options are letters A.. for the answers in order. */
+export function sceneAskFacts(scene: SceneEvent, key: string, key_text: string): AskFacts {
+  const approval = kindOf(scene.kind) === "Approval";
+  return {
+    turn: sceneRef(scene.id),
+    at: scene.at,
+    kind: scene.kind,
+    key,
+    key_text,
+    text_hash: null,
+    options: approval ? [...APPROVAL_OPTIONS] : LETTER_OPTIONS.slice(0, scene.answers.length),
+    approval,
+    scene: {
+      id: scene.id,
+      fields: scene.scene,
+      answers: [...scene.answers],
+      facts: scene.facts,
+    },
+  };
+}
+
+export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
+  const fold = foldScenes(deps.events);
+  const todo = pendingScenes(fold, deps.session);
+  const step: SceneStep = {
+    invalid: [...fold.invalid],
+    pending: todo.map((s) => s.scene.id),
+    settled: [],
+  };
+  for (const st of todo) {
+    const scene = st.scene;
+    try {
+      const bad = await sceneKindProblem(scene);
+      if (bad) {
+        step.invalid.push({ id: scene.id, why: bad });
+        step.settled.push(scene.id);
+        continue;
+      }
+      let resume: "judge" | "gate" | undefined = st.openJudge
+        ? "judge"
+        : st.toGate
+        ? "gate"
+        : undefined;
+      // A judge whose answer was committed (its `scene judged` exec) but not yet routed or closed:
+      // finish that judgment, never re-ask. A committed `none_of_these` goes on to the gate.
+      if (st.openJudge) {
+        const intent = judgeIntent(deps.events, st.openJudge.id);
+        if (intent) {
+          if (intent.answer === NONE_OF_THESE) {
+            if (deps.write) await closeOnce(deps.log, st.openJudge.id, NONE_OF_THESE);
+            resume = "gate";
+          } else {
+            if (deps.write) {
+              await deps.log.sceneRouted({
+                scene: scene.id,
+                session: deps.session,
+                by: "llm",
+                outcome: intent.answer,
+                action: st.openJudge.id,
+              });
+              await closeOnce(deps.log, st.openJudge.id, intent.answer);
+            }
+            step.settled.push(scene.id);
+            // the judgment raised its review: no further ladder decision starts in this pass
+            return step;
+          }
+        }
+      }
+      const open = resume === "judge" ? st.openJudge : st.openAsk;
+      const rk = await ruleKey(scene.kind, scene.scene);
+      if (!deps.write) {
+        const p = await peekScene(deps.rules, scene, resume);
+        if (p === "settled") {
+          step.settled.push(scene.id);
+          continue;
+        }
+        if (p === "judge") {
+          step.judge = { scene, key: rk.key, key_text: rk.key_text, open };
+        } else {
+          step.ask = askFor(st.openAsk, scene, rk, undefined);
+        }
+        return step;
+      }
+      const preId = open?.id ?? deps.newId();
+      const r = await routeScene(
+        {
+          log: deps.log,
+          rules: deps.rules,
+          session: deps.session,
+          jev: await deps.getJev(),
+          reviewPending: false,
+        },
+        scene,
+        { action: preId, resume },
+      );
+      if ("by" in r) {
+        await deps.log.sceneRouted({
+          scene: scene.id,
+          session: deps.session,
+          by: r.by,
+          outcome: r.outcome,
+          ...(r.by === "rule" ? { rule: r.rule.id } : {}),
+        });
+        // the judge or ASK that was open when a rule settled the scene is closed with it
+        if (open) await closeOnce(deps.log, open.id, PRECEDENT_HIT);
+        step.settled.push(scene.id);
+        continue;
+      }
+      if (r.note) {
+        try {
+          await deps.log.exec({
+            id: null,
+            session: deps.session,
+            command: `ladder_fallback ${scene.id}`,
+            ok: false,
+            detail: r.note.slice(0, 300),
+          });
+        } catch { /* recording must not break `next` */ }
+      }
+      if (r.next === "judge") {
+        step.judge = {
+          scene,
+          key: r.key,
+          key_text: r.key_text,
+          open,
+          id: open ? undefined : preId,
+        };
+      } else {
+        step.ask = askFor(st.openAsk, scene, r, open ? undefined : preId);
+      }
+      return step;
+    } catch (e) {
+      step.unavailable = e instanceof Error ? e.message : String(e);
+      return step;
+    }
+  }
+  return step;
+}
+
+function askFor(
+  openAsk: ActionRecord | undefined,
+  scene: SceneEvent,
+  k: { key: string; key_text: string },
+  askId: string | undefined,
+): FoundAsk {
+  const stored = (openAsk?.input as { ask?: AskFacts } | null | undefined)?.ask;
+  if (openAsk && stored) return { facts: stored, open: openAsk };
+  return { facts: sceneAskFacts(scene, k.key, k.key_text), askId };
+}

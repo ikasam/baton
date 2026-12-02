@@ -197,6 +197,18 @@ export function gateInput(g: {
   return { open, review: [...g.review].sort(), ask: g.ask };
 }
 
+/**
+ * The part of the orchestrator's L1 input snapshot that comes from scenes (R14 compares it): the
+ * scenes not routed yet and the scene whose LLM judgment is due. Changes when a scene appears, is
+ * routed (by a rule, Jev, the judgment or the gate) or a judge becomes due, so a wake that follows
+ * such a change is not empty. Undefined when there are none (the snapshot of a session without
+ * scenes is unchanged).
+ */
+export function sceneInput(s: { pending: string[]; judge: string | null }): unknown {
+  if (s.pending.length === 0 && s.judge === null) return undefined;
+  return { pending: [...s.pending].sort(), judge: s.judge };
+}
+
 /** The part of the orchestrator's L1 input snapshot that comes from dispatch (R14 compares it). */
 export function dispatchInput(view: DispatchView | undefined): unknown {
   if (!view) return null;

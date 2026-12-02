@@ -5,7 +5,8 @@
 // need no wall-clock timing.
 
 import type { ActionKind } from "../core/actions.ts";
-import type { GateClosedEvent } from "../core/review.ts";
+import { type GateClosedEvent, JUDGE_NO_ANSWER } from "../core/review.ts";
+import { forbiddenReason } from "../core/sanitize.ts";
 import { writeAll } from "./write_all.ts";
 
 export type Clock = () => Date;
@@ -161,7 +162,49 @@ export interface JevEvent {
   at: string;
 }
 
+/** A scene field value: flat primitives only (the precedent key is canonical JSON of them). */
+export type SceneFieldValue = string | number | boolean | null;
+
+/**
+ * A decision scene a component recorded for the ladder (spec §3.5, src/rules/ladder.ts). `kind` is
+ * a decision kind NAME; `scene` the fixed fields that identify it (with the kind they make the
+ * precedent key); `facts` the short sanitized snippets `next` prints for the judgment; `answers`
+ * the closed answer set (2..8 tokens). `jev_map` says which answer a Jev yes / no stands for (both
+ * must be answers, else Jev is not asked). A scene is unrouted until a `scene_routed` event, a done
+ * `WORK judge` with an answer or a done ASK exists for it.
+ */
+export interface SceneEvent {
+  type: "scene";
+  id: string;
+  /** The orchestrator session whose `next` routes the scene. */
+  session: string;
+  kind: string;
+  scene: Record<string, SceneFieldValue>;
+  facts: Record<string, string>;
+  answers: string[];
+  jev_map?: { yes: string; no: string };
+  at: string;
+}
+
+/** Who routed a scene, and to what outcome. `gate`: handed to a human gate (the answer is the gate's). */
+export interface SceneRoutedEvent {
+  type: "scene_routed";
+  scene: string;
+  session: string;
+  by: "rule" | "jev" | "llm" | "gate";
+  outcome?: string;
+  /** The rule id, when `by` is `rule`. */
+  rule?: string;
+  /** The gate id, when `by` is `gate`. */
+  gate?: string;
+  /** The action that routed it (the `WORK judge` or the ASK), when one did. */
+  action?: string;
+  at: string;
+}
+
 export type LogEvent =
+  | SceneEvent
+  | SceneRoutedEvent
   | JevEvent
   | GateClosedEvent
   | IssuedEvent
@@ -174,6 +217,111 @@ export type LogEvent =
   | ReceiveRefEvent
   | ReceiveOtherEvent
   | PrecedentEvent;
+
+/** Results a `WORK judge` or an ASK is closed with that are not answers of the closed set. */
+export const RESERVED_ANSWERS: readonly string[] = [...JUDGE_NO_ANSWER, "question"];
+
+export const SCENE_LIMITS = {
+  id: 64,
+  fields: 16,
+  fieldName: 64,
+  fieldValue: 200,
+  facts: 16,
+  factName: 64,
+  factValue: 300,
+  answers: [2, 8],
+  answerToken: 32,
+} as const;
+
+const SCENE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const SESSION = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const KIND_NAME = /^[a-z][a-z0-9_]*$/;
+const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+const ANSWER_TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+const hasControl = (s: string) => {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 32 || c === 127) return true;
+  }
+  return false;
+};
+
+/**
+ * Shape, size and secrecy problems of a scene event body (empty = fine). Pure. Kind-aware checks
+ * (an approval kind's answers, the key length) live next to the kind table (src/request/scene.ts):
+ * this log imports nothing from src/rules.
+ */
+export function sceneProblems(e: Omit<SceneEvent, "type" | "at">): string[] {
+  const p: string[] = [];
+  const isRec = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  if (typeof e.id !== "string" || e.id.length > SCENE_LIMITS.id || !SCENE_ID.test(e.id)) {
+    p.push("id must be 1-64 letters, digits, '.', '_' or '-'");
+  }
+  if (typeof e.session !== "string" || !SESSION.test(e.session)) p.push("bad session name");
+  if (typeof e.kind !== "string" || e.kind.length > 64 || !KIND_NAME.test(e.kind)) {
+    p.push("kind must be a decision kind name (lowercase letters, digits, underscore)");
+  }
+  if (!isRec(e.scene)) p.push("scene must be an object of fixed fields");
+  else {
+    const names = Object.keys(e.scene);
+    if (names.length > SCENE_LIMITS.fields) p.push("too many scene fields");
+    for (const n of names) {
+      const v = e.scene[n];
+      if (n.length > SCENE_LIMITS.fieldName || !FIELD_NAME.test(n)) {
+        p.push(`bad scene field name ${n}`);
+      }
+      if (typeof v === "string") {
+        if (v.length > SCENE_LIMITS.fieldValue) p.push(`scene field ${n} is too long`);
+        else if (hasControl(v)) p.push(`scene field ${n} has control characters`);
+        else {
+          const bad = forbiddenReason(v);
+          if (bad) p.push(`scene field ${n} ${bad}`);
+        }
+      } else if (
+        !(v === null || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)))
+      ) p.push(`scene field ${n} must be a string, finite number, boolean or null`);
+    }
+  }
+  if (!isRec(e.facts)) p.push("facts must be an object of short strings");
+  else {
+    const names = Object.keys(e.facts);
+    if (names.length > SCENE_LIMITS.facts) p.push("too many facts");
+    for (const n of names) {
+      const v = e.facts[n];
+      if (n.length > SCENE_LIMITS.factName || forbiddenReason(n)) p.push(`bad fact name ${n}`);
+      if (typeof v !== "string") p.push(`fact ${n} must be a string`);
+      else if (v.length > SCENE_LIMITS.factValue) p.push(`fact ${n} is longer than 300`);
+      else if (hasControl(v.replace(/[\r\n\t]/g, " "))) p.push(`fact ${n} has control characters`);
+      else {
+        const bad = forbiddenReason(v);
+        if (bad) p.push(`fact ${n} ${bad}`);
+      }
+    }
+  }
+  const a = e.answers;
+  if (!Array.isArray(a) || a.some((t) => typeof t !== "string")) {
+    p.push("answers must be an array of tokens");
+  } else {
+    if (a.length < SCENE_LIMITS.answers[0] || a.length > SCENE_LIMITS.answers[1]) {
+      p.push("answers must hold 2 to 8 tokens");
+    }
+    if (new Set(a).size !== a.length) p.push("answer tokens must be unique");
+    for (const t of a) {
+      if (t.length > SCENE_LIMITS.answerToken || !ANSWER_TOKEN.test(t)) {
+        p.push(`bad answer token ${JSON.stringify(t)}`);
+      } else if (RESERVED_ANSWERS.includes(t)) p.push(`answer token ${t} is reserved`);
+    }
+    if (e.jev_map !== undefined) {
+      const m = e.jev_map as { yes?: unknown; no?: unknown };
+      if (
+        !isRec(m) || typeof m.yes !== "string" || typeof m.no !== "string" ||
+        !a.includes(m.yes) || !a.includes(m.no) || m.yes === m.no
+      ) p.push("jev_map must map yes and no to two different answers of the set");
+    }
+  }
+  return p;
+}
 
 /** An action as folded from its events. */
 export interface ActionRecord extends Omit<IssuedEvent, "type"> {
@@ -273,6 +421,27 @@ export class ActionLog {
 
   async jev(e: Omit<JevEvent, "type" | "at">): Promise<void> {
     await this.#append({ type: "jev", ...e, at: this.now() });
+  }
+
+  /**
+   * Record a scene for the ladder. Idempotent per scene id: a second call with an id already
+   * recorded writes nothing and returns false. A body that fails `sceneProblems` throws.
+   */
+  async scene(e: Omit<SceneEvent, "type" | "at">): Promise<boolean> {
+    const problems = sceneProblems(e);
+    if (problems.length) throw new Error(`bad scene: ${problems.join("; ")}`);
+    if ((await this.events()).some((x) => x.type === "scene" && x.id === e.id)) return false;
+    await this.#append({ type: "scene", ...e, at: this.now() });
+    return true;
+  }
+
+  /** A scene was routed (rule, Jev, LLM judgment or gate). Idempotent per scene: the first one stands. */
+  async sceneRouted(e: Omit<SceneRoutedEvent, "type" | "at">): Promise<boolean> {
+    if ((await this.events()).some((x) => x.type === "scene_routed" && x.scene === e.scene)) {
+      return false;
+    }
+    await this.#append({ type: "scene_routed", ...e, at: this.now() });
+    return true;
   }
 
   /** A gate closed (by baton's answer or outside baton); R5 reads these. */
