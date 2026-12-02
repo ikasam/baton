@@ -8,6 +8,7 @@ import {
   type DispatchPolicy,
   type DispatchTask,
   type DispatchView,
+  INVALID_SCOPE_LABEL,
   WAIT_EPIC_LIMIT,
   WAIT_NO_CAPACITY,
   WAIT_NO_CWD,
@@ -34,8 +35,15 @@ export function epicOf(t: DispatchTask): string | undefined {
  * itself), tasks waiting for a reply or held by anyone, tasks with an open blocker, and children
  * of an EPIC that a worker holds are all excluded.
  */
-export function ineligibleReason(t: DispatchTask): string | undefined {
+export function ineligibleReason(t: DispatchTask, scopeLabel?: string): string | undefined {
   if (!validId(t.id)) return "task id has characters that are not safe on a command line";
+  // The pilot scope (policy `scopeLabel`): a task without the label is out of range, for dispatch,
+  // tick and notify alike. Unset = every task is in range.
+  if (scopeLabel !== undefined && !t.labels.includes(scopeLabel)) {
+    return scopeLabel === INVALID_SCOPE_LABEL
+      ? "out of scope (dispatch-policy.json is unreadable or its scopeLabel is not a plain label)"
+      : `out of scope (no label ${scopeLabel})`;
+  }
   // An unassigned Blocked task is what a reason-2 retire leaves (the release keeps the status):
   // once its blockers are closed the dispatch unblocks it before the handoff (src/dispatch/run.ts).
   // While one is open it is not eligible, and the reason says so.
@@ -107,7 +115,9 @@ const wait = (source: string): Action => ({
  * silent drop), and null when the queue has nothing eligible.
  */
 export function decideDispatch(view: DispatchView): Action | null {
-  const eligible = view.queue.filter((t) => ineligibleReason(t) === undefined).sort(byId);
+  const eligible = view.queue
+    .filter((t) => ineligibleReason(t, view.policy.scopeLabel) === undefined)
+    .sort(byId);
   if (eligible.length === 0) return null;
 
   let held: string | undefined;

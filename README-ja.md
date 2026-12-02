@@ -40,7 +40,10 @@ deno task test    # 単体、適合性、（任意で）beads を使うテスト
 - `src/request/` リクエストの状態遷移、ストア、RECEIVE。`src/telemetry/` L7 リーダー。`src/report/`
 - `src/runtime/` ランタイムアダプターのポート、送信プロトコル、再開 spec。`herdr/`
   が最初のアダプター
-- `spec/` 形式モデルとリプレイ適合性の fixture、`test/`、`docs/design/`
+- `spec/` 形式モデルとリプレイ適合性の fixture、`test/`、`docs/design/`（設計書と、試験運用の手順書
+  `pilot-ja.md`）
+- `scripts/release.ts` は git tag を repo の外に build し、使う release
+  を切り替え・戻す（試験運用の固定した release、spec §6 の 3）
 
 場所は明示する: タスクストアは `--beads-dir` / `BATON_BEADS_DIR`、ログは `--state-dir` /
 `BATON_HOME`（既定 `$HOME/.local/state/baton`）。
@@ -338,7 +341,12 @@ open のタスクで、gate・request・`needs-reply` ラベル付き・blocker 
 を設定済み）の子、のいずれでもないもの。宛先は、実行中のタスクが無い idle の worker。なければ新しい
 `w-<n>` セッション（既定で同時に生きる worker は 2 つまで）で、モデルはラベル表（`model:opus` など、
 既定は `sonnet`）で決める。コンテキストの大きさは入力にしない。状態ディレクトリの
-`dispatch-policy.json`（`maxWorkers`、`epicLimit`、`defaultModel`、`modelByLabel`、`cwd`、`epicWindowHours`、`fiveHourLimit`）で上書きできる。
+`dispatch-policy.json`（`maxWorkers`、`epicLimit`、`defaultModel`、`modelByLabel`、`cwd`、`epicWindowHours`、`fiveHourLimit`、`scopeLabel`）で上書きできる。試験運用の範囲
+`scopeLabel`（spec §6 の 3）を指定すると、baton はその label を持つ task だけを扱う。持たない task
+は範囲外（`out of scope (no label <x>)`）で、`next`・`baton dispatch`・tick・notify
+のどれでも配車の対象にならず、R14 の snapshot にも範囲内の task だけが載る。既定は未指定（すべての
+task が範囲内）。plain な label（英数字と `.` `_` `:` `-`、64
+文字まで）でない値や、あるのに読めない・解釈できない方針ファイルは、無視ではなく「すべて範囲外」になる。
 
 出力される行は
 `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`。まずタスクが

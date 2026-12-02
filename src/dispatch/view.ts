@@ -13,6 +13,8 @@ import {
   type DispatchTask,
   type DispatchView,
   type Holder,
+  INVALID_SCOPE_LABEL,
+  SCOPE_LABEL,
   type WorkerSlot,
 } from "./types.ts";
 
@@ -114,12 +116,23 @@ export async function readPolicy(
     modelByLabel: { ...DEFAULT_DISPATCH_POLICY.modelByLabel },
   };
   let o: Record<string, unknown>;
+  let text: string;
   try {
-    const j = JSON.parse(await read(`${stateDir}/dispatch-policy.json`));
-    if (typeof j !== "object" || j === null || Array.isArray(j)) return p;
+    text = await read(`${stateDir}/dispatch-policy.json`);
+  } catch (e) {
+    // no file = no policy (the defaults); a file that is there but cannot be read may hold a scope
+    if (e instanceof Deno.errors.NotFound) return p;
+    return { ...p, scopeLabel: INVALID_SCOPE_LABEL };
+  }
+  try {
+    const j = JSON.parse(text);
+    if (typeof j !== "object" || j === null || Array.isArray(j)) {
+      return { ...p, scopeLabel: INVALID_SCOPE_LABEL };
+    }
     o = j as Record<string, unknown>;
   } catch {
-    return p;
+    // a truncated or corrupt file must not silently drop a scope it may have held: fail closed
+    return { ...p, scopeLabel: INVALID_SCOPE_LABEL };
   }
   const posInt = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 1;
   if (posInt(o.maxWorkers)) p.maxWorkers = o.maxWorkers as number;
@@ -132,6 +145,12 @@ export async function readPolicy(
   }
   if (typeof o.defaultModel === "string" && o.defaultModel) p.defaultModel = o.defaultModel;
   if (typeof o.cwd === "string" && o.cwd) p.cwd = o.cwd;
+  if (o.scopeLabel !== undefined) {
+    // fail closed: a scope that is set but not a plain label keeps every task out of range
+    p.scopeLabel = typeof o.scopeLabel === "string" && SCOPE_LABEL.test(o.scopeLabel)
+      ? o.scopeLabel
+      : INVALID_SCOPE_LABEL;
+  }
   if (typeof o.modelByLabel === "object" && o.modelByLabel !== null) {
     for (const [k, v] of Object.entries(o.modelByLabel)) {
       if (typeof v === "string" && v) p.modelByLabel[k] = v;
@@ -229,7 +248,10 @@ export function sceneInput(s: { pending: string[]; judge: string | null }): unkn
 export function dispatchInput(view: DispatchView | undefined): unknown {
   if (!view) return null;
   return {
-    eligible: view.queue.filter((t) => ineligibleReason(t) === undefined).map((t) => t.id).sort(),
+    eligible: view.queue
+      .filter((t) => ineligibleReason(t, view.policy.scopeLabel) === undefined)
+      .map((t) => t.id)
+      .sort(),
     workers: view.workers.map((w) => [w.id, w.runtime, w.activeTasks]).sort(),
     usage: view.usage.known ? "known" : "unknown",
     // The throttle verdict per eligible task, not the raw shares: a reading that crosses a
@@ -237,7 +259,7 @@ export function dispatchInput(view: DispatchView | undefined): unknown {
     // verdict does not make every wake look like a change.
     throttled: view.queue
       .filter((t) =>
-        ineligibleReason(t) === undefined &&
+        ineligibleReason(t, view.policy.scopeLabel) === undefined &&
         throttle(view.usage, t, view.policy.fiveHourLimit).throttled
       )
       .map((t) => t.id)

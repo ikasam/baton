@@ -928,7 +928,8 @@ async function cmdNextHeld(
   // selects the same DISPATCH, else superseded), so no task-store read comes before RECEIVE.
   if (open?.kind === "DISPATCH" && role !== "orchestrator" && dirs.beadsDir) {
     const t = await readDispatchTask(storeFor(ctx, dirs, session), open.task ?? "");
-    if (!t || ineligibleReason(t) !== undefined) {
+    const scope = (await readPolicy(dirs.stateDir, ctx.readFile)).scopeLabel;
+    if (!t || ineligibleReason(t, scope) !== undefined) {
       await log.done(open.id, "superseded");
       open = null;
     }

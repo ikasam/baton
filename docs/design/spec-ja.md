@@ -266,6 +266,10 @@ Jev と LLM のステップに渡すのは、`next` が出力する事実（短�
 - `baton epic close` は同じ判定をゲートロックの下で再検証し、intent の exec、モデル経由の close（actor は保持者）、結果の exec の順に書く。再実行は記録を完成させ、intent の無い closed の epic は拒否する。CLOSE_EPIC の `done --result ok` は epic が closed であることを要する。tick と notify は open な ROLLOVER、PLAN、CLOSE_EPIC を再判定し、古いものを supersede する。
 - R11 の (1) は入力 snapshot の `epic_action` を読む（plan/close は CAN、none は CAN でない、unknown や欠落は未観測）。(2) は、その epic の CLOSE_EPIC の下での `epic close` exec だけを pass とし、それ以外での close や epic の WORK close は fail。(3) は `input.epic` ごとに DISPATCH と PLAN を数える（3 を超えれば fail、epic が記録されていなければ unknown）。R11 (4) は変えないので、R11 全体はまだ pass にならない。PR の状態は `gh pr view --json state,mergedAt`（30 秒）で読み、失敗はすべて `unknown`。
 
+**実装メモ（試験運用の範囲。bt-rcq.9 の準備）。**
+- `dispatch-policy.json` の `scopeLabel`（§6 の 3、O7）: その label を持つ task だけが配車の queue に入る。判定の場所は `ineligibleReason(task, scopeLabel)` の 1 か所で、`next`、`baton dispatch`（`out of scope` で拒否し、何も書かない）、tick、notify、R14 の snapshot がすべてこれを使うので、範囲外の task のための wake-up は出ない。未指定なら範囲なし（今までの動き）。plain な label でない値や、あるのに読めない・壊れた方針ファイルは fail closed（何も範囲内にならない）。ファイルが無ければ範囲なし。label は task 自身に付ける。epic から子には継がれない（PLAN の子には plan ファイルで付ける）。
+- PLAN の実際の作り（上の PR B のメモの修正）: 子はまず pending の印（`baton_plan_pending`）付きで作られ、まだ配車できない。すべての子が作られ、すべての依存が書かれた後の commit 段階で `baton_plan`（これで `planned` の子になる）を付け、その後に done の記録を書く。途中で止まった plan の子は配車の対象にならず、同じファイルをもう一度送ると完成する。
+
 ## 4. 検証方針
 
 sk-9rop に従う。形式モデルは、コードの前に設計を検証し、replay でコードを検証する。実行時の判断は TypeScript の `decide()` である。
@@ -321,7 +325,7 @@ skills リポジトリに残す（移さない）もの: bash guard、sanitize h
 2. **コアを単独で作る**: 子 1–4（§8）。使い捨ての beads DB だけを相手にする。
 3. **パイロット**: baton が、baton 自身の子タスクで実際の worker を 1 つ動かす。それ以外はすべて現行の orchestrator が dispatch する。パイロットのタスクにはラベル `baton` を付ける。baton の書き込みは I1–I10 を守るので、現行の sweep からは普通の状態に見える（O7）。
    **自己開発の規則**（baton で baton を開発する）: 動かす baton は、版を固定したリリース（リポジトリの外に入れた、タグ付きのビルド）であり、編集中の worktree ではない。変更が動いている baton に入るのは、モデルの検証とテストが通り、merge されてタグが付いたあとだけである。動かすリリースの切り替えは、業務開始時の `RUN` の段で行う。動いている baton が壊れたら一つ前のタグに戻す。修正を進める予備の手段として、現行の skill（凍結中。§6 の手順 7 までは退役させない）が残る。
-4. **収集経路の受入**: 評価者が L1–L7 を記録として受け入れる。観測はここから始める（backfill はしない。sk-3lo7.11 はベースラインとしてのみ使う）。
+4. **収集経路の受入**: 評価者が L1–L7 を記録として受け入れる。観測はここから始める（backfill はしない。sk-3lo7.11 はベースラインとしてのみ使う）。試験運用の例外（orchestrator、2026-12-02）: 試験運用の受入は L1–L6 とし、collector は起動しない（S9 は `not_configured` を記録する）。L7 と collector の受入は切り替え（子 10、周期 trigger の形 O5 と一緒に）の項目とする。
 5. **orchestrator を baton に移す**: 日次開始/終了と `tick` が、現行の定期チェックを 1 対 1 で置き換える。置き換えは、凍結された skill ファイルではなく、orchestrator 自身のトリガー設定で行う（O4、O5）。
 6. **DB ごとの切り替え**: 先に default DB、後に work DB。初期評価（2 週間 / 20 リクエスト）で R1–R16 を満たすか、評価者が不足点を指摘したあとで行う。
 7. **現行 skill を退役**し、凍結が解除された後に、skills リポジトリとの結合を変更する。

@@ -89,7 +89,18 @@ export interface DispatchPolicy {
   fiveHourLimit: number;
   /** Working directory of a new worker session. */
   cwd?: string;
+  /**
+   * The pilot scope (spec §6 step 3): only tasks carrying this label are dispatched. A task without
+   * it is out of range for dispatch, tick and notify. Unset (the default) = no scope.
+   */
+  scopeLabel?: string;
 }
+
+/** A `scopeLabel` that is set but not a plain label: no task carries it (fail closed). */
+export const INVALID_SCOPE_LABEL = "\u0000";
+
+/** A plain label: letters, digits, `.`, `_`, `:`, `-`; at most 64 characters. */
+export const SCOPE_LABEL = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 
 /** Documented defaults; `dispatch-policy.json` in the state dir overrides any field. */
 export const DEFAULT_DISPATCH_POLICY: DispatchPolicy = {
