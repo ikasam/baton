@@ -279,6 +279,47 @@ Deno.test("R5: a decision started while the review was pending fails even when t
   }
 });
 
+Deno.test("R5: an adopter's actions count only from its adoption time (an unrelated ASK before adopting is not a violation)", () => {
+  const adopt = (min: number): LogEvent => ({
+    type: "session_adopt",
+    from: "o1",
+    to: "o2",
+    record: "rec",
+    at: at(min),
+  });
+  const base = (): LogEvent[] => [
+    closed(1), // under o1
+    issued("a-new", { session: "o2", kind: "ASK", detail: "t9", issued_at: at(2) }),
+    adopt(3),
+    issued("rr", {
+      session: "o2",
+      kind: "RULE_REVIEW",
+      detail: "gate:g1",
+      task: "g1",
+      issued_at: at(4),
+    }),
+    done("rr", 5, "no_rule"),
+  ];
+  // o2's ASK at t2 happened BEFORE it adopted the review at t3: not in this review's window
+  const ok = r5Review(base());
+  assertEquals([ok.status, ok.skipped], ["pass", []]);
+  // the same ASK AFTER the adoption and before the review is done IS a violation
+  const bad = r5Review([
+    closed(1),
+    adopt(3),
+    issued("a-late", { session: "o2", kind: "ASK", detail: "t9", issued_at: at(4) }),
+    issued("rr", {
+      session: "o2",
+      kind: "RULE_REVIEW",
+      detail: "gate:g1",
+      task: "g1",
+      issued_at: at(5),
+    }),
+    done("rr", 6, "no_rule"),
+  ]);
+  assertEquals([bad.status, bad.skipped], ["fail", ["gate:g1"]]);
+});
+
 Deno.test("R5: an answer whose gate_closed event is lost is still a decision", () => {
   assertEquals(r5Review([answer(5)]).status, "unknown");
   assertEquals(

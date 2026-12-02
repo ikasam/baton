@@ -175,9 +175,18 @@ export function foldScenes(events: readonly LogEvent[]): SceneFold {
   return { states, invalid };
 }
 
-/** The scenes of `session` that are not routed yet, oldest first. */
-export const pendingScenes = (fold: SceneFold, session: string): SceneState[] =>
-  fold.states.filter((s) => s.scene.session === session && s.phase !== "routed");
+/**
+ * The scenes of `session` (or of any session name of an owned set: the work it adopted) that are
+ * not routed yet, oldest first.
+ */
+export const pendingScenes = (
+  fold: SceneFold,
+  session: string | ReadonlySet<string>,
+): SceneState[] =>
+  fold.states.filter((s) =>
+    (typeof session === "string" ? s.scene.session === session : session.has(s.scene.session)) &&
+    s.phase !== "routed"
+  );
 
 /** True when the scene exists and carries a routing (any `by`). */
 export const sceneRouted = (events: readonly LogEvent[], id: string): SceneState["routed"] =>

@@ -14,13 +14,21 @@
 // the file or the key is absent, `ran` when the hook exited 0. A hook that fails (or a hooks file
 // that does not parse) fails the step: it is never recorded as `not_configured` or `ran`. Hooks
 // should be idempotent: a crash between the hook and the state write runs it again on the retry.
+//
+// S9 (the day start) is the mirror image: `enableSwitch` runs the optional hooks
+//   { "trigger_enable": [...], "collector_start": [...] }
+// and then writes `{ enabled: true, record, at, hook }` (the same two results, never a silent ok).
 
 export type Switch = "trigger" | "collector";
 
 const FILE: Record<Switch, string> = { trigger: "trigger.json", collector: "collector.json" };
-const HOOK_KEY: Record<Switch, string> = {
+const DISABLE_KEY: Record<Switch, string> = {
   trigger: "trigger_disable",
   collector: "collector_stop",
+};
+const ENABLE_KEY: Record<Switch, string> = {
+  trigger: "trigger_enable",
+  collector: "collector_start",
 };
 
 export interface SwitchState {
@@ -63,7 +71,12 @@ export async function writeSwitch(stateDir: string, sw: Switch, s: SwitchState):
 }
 
 /** The configured hook of a switch: undefined = not configured; throws when the file is unusable. */
-export async function readHook(stateDir: string, sw: Switch): Promise<string[] | undefined> {
+export async function readHook(
+  stateDir: string,
+  sw: Switch,
+  enable = false,
+): Promise<string[] | undefined> {
+  const HOOK_KEY = enable ? ENABLE_KEY : DISABLE_KEY;
   let text: string;
   try {
     text = await Deno.readTextFile(`${stateDir}/hooks.json`);
@@ -101,25 +114,48 @@ export type DisableResult =
   | { ok: false; error: string };
 
 /** Disable one switch under `record`: the hook (if configured) first, then the baton-owned state. */
-export async function disableSwitch(
+export function disableSwitch(
   stateDir: string,
   sw: Switch,
   record: string,
   at: string,
   run: RunHook | undefined,
 ): Promise<DisableResult> {
+  return setSwitch(stateDir, sw, record, at, run, false);
+}
+
+/** Enable one switch under `record` (S9): the hook (if configured) first, then the state. */
+export function enableSwitch(
+  stateDir: string,
+  sw: Switch,
+  record: string,
+  at: string,
+  run: RunHook | undefined,
+): Promise<DisableResult> {
+  return setSwitch(stateDir, sw, record, at, run, true);
+}
+
+async function setSwitch(
+  stateDir: string,
+  sw: Switch,
+  record: string,
+  at: string,
+  run: RunHook | undefined,
+  enable: boolean,
+): Promise<DisableResult> {
+  const HOOK_KEY = enable ? ENABLE_KEY : DISABLE_KEY;
   let cur: SwitchState;
   try {
     cur = await readSwitch(stateDir, sw);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
-  if (!cur.enabled && cur.record === record) {
+  if (cur.enabled === enable && cur.record === record) {
     return { ok: true, already: true, hook: cur.hook ?? "not_configured" };
   }
   let hook: string[] | undefined;
   try {
-    hook = await readHook(stateDir, sw);
+    hook = await readHook(stateDir, sw, enable);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -139,6 +175,6 @@ export async function disableSwitch(
     }
     result = "ran";
   }
-  await writeSwitch(stateDir, sw, { version: 1, enabled: false, record, at, hook: result });
+  await writeSwitch(stateDir, sw, { version: 1, enabled: enable, record, at, hook: result });
   return { ok: true, already: false, hook: result };
 }

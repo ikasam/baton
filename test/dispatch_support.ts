@@ -68,8 +68,28 @@ export class FakeRuntime implements RuntimeAdapter {
   send(): Promise<SendResult> {
     throw new Error("not used");
   }
-  resume(): Promise<SessionRecord> {
-    throw new Error("not used");
+  /** Handles (or ids) whose adapter resume throws (the session stays absent). */
+  resumeFails = new Set<string>();
+  /** Every adapter resume that was attempted (failures included), by session id. */
+  resumes: string[] = [];
+  /** The state a resumed session starts in. */
+  resumedState: RuntimeState = "idle";
+  async resume(target: string | SessionRecord): Promise<SessionRecord> {
+    const rec = typeof target === "string"
+      ? (await this.registry.list()).find((r) => r.id === target || r.handle === target)
+      : target;
+    if (!rec) throw new Error("resume: no session record for that handle");
+    this.resumes.push(rec.id);
+    if (this.resumeFails.has(rec.handle) || this.resumeFails.has(rec.id)) {
+      throw new Error("herdr resume failed");
+    }
+    const s = this.states.get(rec.handle) ?? "absent";
+    if (s !== "absent" && s !== "exited") throw new Error(`resume: the old handle is still ${s}`);
+    // like the real adapter: L6 says `resuming` for the restarted session
+    const out: SessionRecord = { ...rec, state: "resuming" };
+    await this.registry.upsert(out);
+    this.states.set(rec.handle, this.resumedState);
+    return out;
   }
   /** Handles whose adapter stop throws (the session is still there). */
   stopFails = new Set<string>();

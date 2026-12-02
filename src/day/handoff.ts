@@ -6,8 +6,14 @@
 // E6 writes it for ALL open items. The item kinds are a CLOSED list: each kind has exactly ONE fixed
 // consuming action text (`CONSUMERS`), and `next_action` of an item is that text. E6 FAILS CLOSED
 // when the scan finds an open thing whose kind has no consumer: it writes nothing and names the
-// thing, it never drops it. Consuming the items is the day start's S8 (PR B of child 7): the
-// consuming runtime is not part of this build, only the closed table it will read.
+// thing, it never drops it. Consuming the items is the day start's S8 (src/day/consume.ts): ONE
+// action per item, `baton day s8 --item <id>`. Its effect is the same for every kind: the subject is
+// RE-VERIFIED against the live system; still open -> TAKEN OVER by the day-start orchestrator for
+// real (work owned by a predecessor session is adopted by an L1 `session_adopt` event and its open
+// actions are closed `superseded`; a task of a gone holder is released to the queue) and then left to
+// the ordinary flow (the order RECEIVE > ... > DISPATCH > WAIT picks it up, as the NEW session's);
+// no longer open -> recorded as resolved. Either way the item is marked consumed once. The texts below
+// are the per-kind wording of that effect (what "open" means and who picks it up).
 
 import type { ActionRecord, LogEvent } from "../log/actions.ts";
 import { pendingReview } from "../core/review.ts";
@@ -19,31 +25,48 @@ export const HANDOFF_FILE = "handoff.json";
 /** kind -> its one fixed consuming action. A kind that is not a key here cannot be handed off. */
 export const CONSUMERS = {
   unconfirmed_worker:
-    "Read the adapter state of the worker (ref): absent: mark it stopped in L6 and resume it; " +
-    "still running: treat it as working.",
+    "Read the worker (ref) in L6 and the adapter: still stopped, or running in L6 but absent in the " +
+    "adapter: open, taken over (day start S6 resumed or reported it; the ordinary rules apply); " +
+    "running or gone: resolved.",
   held_task:
-    "Read the task (ref) and its holder: a holder that is gone hands it back to the dispatch " +
-    "queue; a holder that runs keeps it.",
+    "Read the task (ref) in the task store: not closed: open, taken over (a live or resumed holder " +
+    "keeps it; a holder that is gone - retired, not in L6, or stopped and absent after S6 gave up - " +
+    "loses it: the task is released to the unassigned open queue and the ordinary dispatch takes " +
+    "it); closed: resolved.",
   open_gate:
-    "Read the gate (ref): answered: issue its RULE_REVIEW; still open: wait for the user's answer.",
-  pending_review: "Issue the RULE_REVIEW of the decision (ref) with `baton next` and finish it.",
+    "Read the gate (ref): still waiting for the user: open, taken over (the orchestrator WAITs on " +
+    "it); answered or closed: resolved (its RULE_REVIEW is issued by the ordinary order).",
+  pending_review:
+    "Read L1: the review of the decision (ref) is still pending: open, taken over (its session's " +
+    "work is adopted by the day-start session, which issues the RULE_REVIEW in the ordinary " +
+    "order); done: resolved.",
   unrouted_scene:
-    "Route the scene (ref) through the ladder: `baton next` does it (rule, Jev, judge, gate).",
+    "Read L1: the scene (ref) is still unrouted: open, taken over (its session's work is adopted; " +
+    "the new session's ladder routes it in the ordinary order: rule, Jev, judge, gate); routed: " +
+    "resolved.",
   pending_other:
-    "Settle the human turn (ref) that was classified `other`: `baton next` looks up a rule or " +
-    "issues the ASK.",
+    "Read L1: the human turn (ref) classified `other` is still pending: open, taken over (its " +
+    "session's work is adopted; the new session looks up a rule or issues the ASK); settled: " +
+    "resolved.",
   open_ask:
-    "Print the open ASK action (ref) again with `baton next` and finish it, or let `next` " +
-    "supersede it.",
+    "Read L1: the ASK action (ref) is still open: open, taken over (the work is adopted and the " +
+    "ASK is closed `superseded`; the new session's `baton next` issues it again; an ASK whose gate " +
+    "is already opened fails S8 closed); closed: resolved.",
   open_judge:
-    "Print the open `WORK judge` action (ref) again with `baton next` and finish it, or let " +
-    "`next` supersede it.",
+    "Read L1: the `WORK judge` action (ref) is still open: open, taken over (the work is adopted " +
+    "and the judge is closed `superseded`, issued again to the new session; a committed judgment " +
+    "is finished by the new session); closed: resolved.",
   open_receive:
-    "Print the open RECEIVE action (ref) again with `baton next` and classify the human turn.",
+    "Read L1: the RECEIVE action (ref) is still open: open, taken over (the work is adopted and " +
+    "the RECEIVE is closed `superseded`, which frees its turn: the new session receives it); " +
+    "closed: resolved.",
   open_dispatch:
-    "Print the open DISPATCH action (ref) again with `baton next`, or let `next` supersede it.",
+    "Read L1: the DISPATCH action (ref) is still open: open, taken over (the work is adopted and " +
+    "the DISPATCH is closed `superseded`; the new session's `baton next` decides it again from " +
+    "the queue); closed: resolved.",
   pending_rollover:
-    "Start the orchestrator's successor now (day start S7) and retire the old session.",
+    "Read day.json: the orchestrator rollover is still pending: open, taken over; cleared (day " +
+    "start S7 starts the successor = this session and retires the old record): resolved.",
 } as const;
 
 export type HandoffKind = keyof typeof CONSUMERS;
@@ -63,6 +86,9 @@ export interface HandoffItem {
   ref: string;
   next_action: string;
   consumed: boolean;
+  /** Set by S8 with `consumed`: the verdict (`open` = taken over, `resolved`). */
+  outcome?: "open" | "resolved";
+  consumed_at?: string;
 }
 
 export interface HandoffFile {
@@ -87,7 +113,8 @@ export interface ScanInput {
 
 /** A day-step RUN (the E6 action itself, among others) is not an open item. */
 export const isDayStepAction = (a: Pick<ActionRecord, "kind" | "commands">): boolean =>
-  a.kind === "RUN" && a.commands.length > 0 && a.commands.every((c) => c.startsWith("baton day "));
+  (a.kind === "RUN" || a.kind === "ROLLOVER") && a.commands.length > 0 &&
+  a.commands.every((c) => c.startsWith("baton day "));
 
 /** Every open thing, sorted and deduplicated. Pure. */
 export function scanOpenThings(i: ScanInput): OpenThing[] {
@@ -152,9 +179,40 @@ export async function readHandoff(stateDir: string): Promise<HandoffFile | null>
     if (e instanceof Deno.errors.NotFound) return null;
     throw e;
   }
-  const o = JSON.parse(text);
-  if (o?.version !== 1 || !Array.isArray(o.items)) throw new Error("handoff.json is not a handoff");
-  return o as HandoffFile;
+  let o: unknown;
+  try {
+    o = JSON.parse(text);
+  } catch {
+    throw new Error("handoff.json is not valid JSON");
+  }
+  return checkHandoff(o);
+}
+
+/**
+ * Validate the shape of a handoff (fail closed: a handoff that is not exactly this is corrupt and
+ * is never read as `missing` or `empty`). A kind this build has no consumer for is NOT a shape
+ * error here: it is found at S8, which refuses it by name.
+ */
+export function checkHandoff(o: unknown): HandoffFile {
+  const h = o as Record<string, unknown> | null;
+  if (typeof h !== "object" || h === null || h.version !== 1 || !Array.isArray(h.items)) {
+    throw new Error("handoff.json is not a handoff");
+  }
+  const seen = new Set<string>();
+  for (const i of h.items as unknown[]) {
+    const x = i as Record<string, unknown> | null;
+    if (
+      typeof x !== "object" || x === null || typeof x.id !== "string" || x.id === "" ||
+      typeof x.kind !== "string" || typeof x.ref !== "string" ||
+      typeof x.next_action !== "string" || typeof x.consumed !== "boolean"
+    ) throw new Error("handoff.json: an item is malformed");
+    if (seen.has(x.id)) throw new Error(`handoff.json: duplicate item id ${x.id}`);
+    seen.add(x.id);
+  }
+  if (typeof h.record !== "string" || typeof h.written_at !== "string") {
+    throw new Error("handoff.json: record / written_at are missing");
+  }
+  return h as unknown as HandoffFile;
 }
 
 export const hasUnconsumed = (h: HandoffFile | null): boolean =>

@@ -1,6 +1,7 @@
 // The day end and away steps (spec Appendix A E1-E8, away E1-E4; model spec/lifecycle.fsl) as
 // commands the runtime executes: `begin` (from RECEIVE `away` / `day_end`), `baton day e1 ... e8`.
-// PR A of child 7; the day start, return, handoff consumption and the rollover flag are PR B.
+// (PR A of child 7; the day start, return, handoff consumption and the rollover flag are PR B:
+// src/day/start.ts.)
 //
 // Every step, when it RUNS:
 //   1. takes the ONE gate lock (so two runs, a `next` and a RECEIVE never interleave) and reads
@@ -53,15 +54,19 @@ import {
   DayStateError,
   type DayStepName,
   readDay,
+  type StartStepName,
   stepCommand,
   writeDay,
 } from "./state.ts";
 import { disableSwitch, readSwitch, type RunHook } from "./trigger.ts";
+import { readFlag } from "./rollover.ts";
+import { runStartStep } from "./start.ts";
+import type { TaskInfo } from "./consume.ts";
 
 /** E3 gives up on workers that do not stop within this long (spec Appendix A E3: 30 min). */
 export const E3_TIMEOUT_MS = 30 * 60_000;
 /** An adapter call is tried once more before the step is reported (the stated retry). */
-const ATTEMPTS = 2;
+export const ATTEMPTS = 2;
 
 export const REPORT_PREFIX = "REPORT ";
 /** The L5 usage record file (E5): one JSON line per day end. */
@@ -74,9 +79,36 @@ export interface DayDeps {
   newId(): string;
   newUuid?(): string;
   registry: Pick<SessionRegistry, "list" | "get" | "upsert">;
-  runtime: Pick<RuntimeAdapter, "state" | "notify" | "stop"> | undefined;
+  runtime:
+    | Pick<RuntimeAdapter, "state" | "notify" | "stop"> & Partial<Pick<RuntimeAdapter, "resume">>
+    | undefined;
   /** The ONE gate lock; absent in a single-process caller. */
   lock?: GateLock;
+  /** S3: the audit catch-up (the same code path as `baton audit`); returns its summary. */
+  audit?(): Promise<unknown>;
+  /** S4: deferred tasks whose wake time passed and tasks past their due; throws when unreadable. */
+  listTimed?(now: Date): Promise<TimedListing>;
+  /** S8: the status and holder of a task in the task store (held_task items); throws when unreadable. */
+  taskInfo?(id: string): Promise<TaskInfo>;
+  /**
+   * S8: give a task whose holder is gone back to the unassigned open queue (the model's
+   * orchestrator `release`), guarded on the holder that was read; throws when the store refuses.
+   */
+  releaseTask?(id: string, holder: string): Promise<void>;
+  /**
+   * S8: the gates that wait for the user, read from the gate store every time (E6's `openGates`
+   * may answer `none` without reading when no gate was ever opened: S8 never takes that shortcut,
+   * an item is not resolved on a guess); throws when the store cannot be read.
+   */
+  verifyGates?(): Promise<string[]>;
+  /** S5: the dispatch policy's five-hour limit (the throttle the dispatch already applies). */
+  fiveHourLimit?: number;
+  /** S1: the orchestrator's own Claude session id, when known (`CLAUDE_SESSION_ID`). */
+  claudeSessionId?: string;
+  /** S1: the working directory recorded for a self-registered orchestrator. */
+  cwd?: string;
+  /** Reads policy.json / evidence files (tests); default the file system. */
+  read?(path: string): Promise<string>;
   /** The current usage reading (E5). */
   readUsage?(): Promise<UsageReading>;
   /** Open tasks held by the given workers (E6); throws when the task store cannot be read. */
@@ -94,6 +126,14 @@ export interface StepCaller {
   session: string;
 }
 
+/** What S4 lists (read-only); ids only. */
+export interface TimedListing {
+  /** Deferred tasks whose wake time is at or before now. */
+  wakeDue: string[];
+  /** Open tasks (and requests) past their due date. */
+  overdue: string[];
+}
+
 export interface StepOutcome {
   ok: boolean;
   lines: string[];
@@ -103,8 +143,12 @@ export interface StepOutcome {
   already?: boolean;
 }
 
-const fail = (error: string, lines: string[] = []): StepOutcome => ({ ok: false, error, lines });
-const msg = (e: unknown) => e instanceof Error ? e.message : String(e);
+export const fail = (error: string, lines: string[] = []): StepOutcome => ({
+  ok: false,
+  error,
+  lines,
+});
+export const msg = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 const STEP_PHASE: Record<DayStepName, Phase> = {
   e1: "E1",
@@ -116,6 +160,11 @@ const STEP_PHASE: Record<DayStepName, Phase> = {
   e7: "E7",
   e8: "E8",
 };
+/** The phase a step (E, S or rollover) runs at. */
+export const phaseOfStep = (step: DayStepName | StartStepName): Phase =>
+  step === "rollover" ? "RollingOver" : (STEP_PHASE as Record<string, Phase>)[step] ??
+    (step.toUpperCase() as Phase);
+
 const RANK: Partial<Record<Phase, number>> = {
   E1: 1,
   E2: 2,
@@ -129,7 +178,7 @@ const RANK: Partial<Record<Phase, number>> = {
   Off: 9,
 };
 
-async function underLock<T>(
+export async function underLock<T>(
   lock: GateLock | undefined,
   fn: () => Promise<T>,
 ): Promise<T | { lockError: string }> {
@@ -147,10 +196,10 @@ async function underLock<T>(
   }
 }
 
-const isLockError = (x: unknown): x is { lockError: string } =>
+export const isLockError = (x: unknown): x is { lockError: string } =>
   typeof x === "object" && x !== null && "lockError" in x;
 
-const lockFailure = (m: string) =>
+export const lockFailure = (m: string) =>
   fail(`the gate lock could not be taken (${m}); nothing was written, retry`);
 
 const kindOf = (mode: DayState["mode"]): "day_end" | "away" | undefined =>
@@ -158,14 +207,14 @@ const kindOf = (mode: DayState["mode"]): "day_end" | "away" | undefined =>
 
 // ---- L1 records of a step ----------------------------------------------------------------------
 
-const key = (step: string, record: string, worker?: string) =>
+export const key = (step: string, record: string, worker?: string) =>
   `day ${step} ${record}${worker ? ` ${worker}` : ""}`;
 
-async function execOf(deps: Pick<DayDeps, "log">, command: string) {
+export async function execOf(deps: Pick<DayDeps, "log">, command: string) {
   return (await deps.log.events()).find((e) => e.type === "exec" && e.command === command);
 }
 
-async function writeExec(
+export async function writeExec(
   deps: Pick<DayDeps, "log">,
   who: StepCaller,
   command: string,
@@ -179,7 +228,7 @@ async function writeExec(
  * Record the intent of a step (or of one worker's part of it) once. A retry finds it and returns
  * `retry`; a retry whose parameters differ from the committed intent is `conflict`, naming it.
  */
-async function intent(
+export async function intent(
   deps: DayDeps,
   who: StepCaller,
   step: string,
@@ -202,7 +251,7 @@ async function intent(
 }
 
 /** A REPORT: an L1 exec, once per (topic, record, worker). Returns the printed line. */
-async function report(
+export async function report(
   deps: DayDeps,
   who: StepCaller,
   topic: string,
@@ -217,10 +266,10 @@ async function report(
 }
 
 /** The REPORT of a failed step; the machine stays at it. */
-async function failStep(
+export async function failStep(
   deps: DayDeps,
   who: StepCaller,
-  step: DayStepName,
+  step: DayStepName | StartStepName,
   record: string,
   worker: string | undefined,
   why: string,
@@ -229,13 +278,13 @@ async function failStep(
   // mark the attempt failed: the orchestrator waits (no loop of RUNs), `tick` retries the step
   try {
     const day = await readDay(deps.stateDir);
-    if (day.phase === STEP_PHASE[step] && day.record === record) {
+    if (day.phase === phaseOfStep(step) && day.record === record) {
       await writeDay(deps.stateDir, { ...day, failed: { step, record, reason: why } });
     }
   } catch { /* the REPORT is written; the marker is best effort */ }
   return {
     ok: false,
-    error: `${step}: ${why}; the machine stays at ${STEP_PHASE[step]}`,
+    error: `${step}: ${why}; the machine stays at ${phaseOfStep(step)}`,
     lines: [line],
   };
 }
@@ -288,7 +337,27 @@ export async function machineWorkers(deps: DayDeps): Promise<SessionRecord[]> {
 }
 
 /** Project the real facts (see src/day/projection.ts for where every field comes from). */
-export async function loadFacts(deps: DayDeps, day: DayState): Promise<DayFacts> {
+export async function loadFacts(
+  deps: DayDeps,
+  day: DayState,
+  /**
+   * How the port fact `ho` is read. `strict` (E6, E7, E8): a handoff that cannot be read fails the
+   * step. `none` (S1, S8 read the handoff themselves, and fail closed). `tolerant` (every other
+   * step, the default): a presence check where an unreadable file counts as holding items
+   * (fail-safe), so a corrupt handoff.json never blocks a step that does not depend on it.
+   */
+  opts: { handoff?: "strict" | "tolerant" | "none" } = {},
+): Promise<DayFacts> {
+  const mode = opts.handoff ?? "tolerant";
+  let ho = false;
+  if (mode === "strict") ho = hasUnconsumed(await readHandoff(deps.stateDir));
+  else if (mode === "tolerant") {
+    try {
+      ho = hasUnconsumed(await readHandoff(deps.stateDir));
+    } catch {
+      ho = true;
+    }
+  }
   const lc = await readLifecycleFile(deps.stateDir);
   const actions = [...(await deps.log.actions()).values()];
   const workers: WorkerFact[] = [];
@@ -325,8 +394,9 @@ export async function loadFacts(deps: DayDeps, day: DayState): Promise<DayFacts>
     raw: lc.kinds.includes("away"),
     trig: (await readSwitch(deps.stateDir, "trigger")).enabled,
     coll: (await readSwitch(deps.stateDir, "collector")).enabled,
-    ho: hasUnconsumed(await readHandoff(deps.stateDir)),
+    ho,
     items: false,
+    flag: await readFlag(deps.stateDir, deps.read),
     workers,
   };
 }
@@ -388,14 +458,16 @@ export async function beginDay(
         ok: false,
         refused: `the machine is at ${p}: ${kind} starts only from running` +
           (kind === "day_end" ? " or away" : "") +
-          (p === "Off" ? " (the day start is not built yet: PR B of child 7)" : ""),
+          (p === "Off"
+            ? " (the day is off: the next orchestrator session's first `next` starts " +
+              "the day)"
+            : ""),
       };
     }
     if (kind === "away" && p === "Away") {
       return {
         ok: false,
-        refused: "away is already active (the return machine is PR B of child 7: `return` only " +
-          "releases the record for now, the phase stays away)",
+        refused: "away is already active (report `return` first, or `day_end` to end the day)",
       };
     }
     // legacy: a day_end record written outside the machine keeps refusing `away`
@@ -473,17 +545,28 @@ export async function beginDay(
 export interface StepOpts {
   /** The record id the printed command line carries. */
   record?: string;
+  /** S6: the worker to work on (default: the next one that needs an action). */
+  worker?: string;
+  /** S8: the item to consume (default: the next unconsumed one). */
+  item?: string;
 }
 
 /** Run one step (E3 runs one pass of it). */
 export async function runStep(
   deps: DayDeps,
-  step: DayStepName,
+  step: DayStepName | StartStepName,
   who: StepCaller,
   opts: StepOpts = {},
 ): Promise<StepOutcome> {
   if (step === "e3") return await e3Pass(deps, who, opts);
-  const r = await underLock(deps.lock, () => stepUnderLock(deps, step, who, opts));
+  if (step.startsWith("s") || step === "rollover") {
+    const r = await underLock(
+      deps.lock,
+      () => runStartStep(deps, step as StartStepName, who, opts),
+    );
+    return isLockError(r) ? lockFailure(r.lockError) : r;
+  }
+  const r = await underLock(deps.lock, () => stepUnderLock(deps, step as DayStepName, who, opts));
   return isLockError(r) ? lockFailure(r.lockError) : r;
 }
 
@@ -561,7 +644,7 @@ async function stepUnderLock(
   }
 }
 
-function advance(day: DayState, phase: Phase, patch: Partial<DayState> = {}): DayState {
+export function advance(day: DayState, phase: Phase, patch: Partial<DayState> = {}): DayState {
   return { ...day, ...patch, phase, failed: null };
 }
 
@@ -994,7 +1077,7 @@ async function e6(
   day: DayState,
   record: string,
 ): Promise<StepOutcome> {
-  const facts = await loadFacts(deps, day);
+  const facts = await loadFacts(deps, day, { handoff: "strict" });
   // The handoff holds ALL open items: the held tasks of EVERY worker, stopped or not, confirmed
   // or not (a worker that crashed absent was marked stopped without a STOP and still holds its task).
   const unconfirmed = day.unconfirmed;
@@ -1066,7 +1149,7 @@ async function e7(
   day: DayState,
   record: string,
 ): Promise<StepOutcome> {
-  const facts = await loadFacts(deps, day);
+  const facts = await loadFacts(deps, day, { handoff: "strict" });
   const legal = legalPhase(facts, "e7");
   if (!legal.ok) return fail(`E7 is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "e7", record, undefined, "switches");
@@ -1090,7 +1173,7 @@ async function e8(
   day: DayState,
   record: string,
 ): Promise<StepOutcome> {
-  const facts = await loadFacts(deps, day);
+  const facts = await loadFacts(deps, day, { handoff: "strict" });
   const legal = legalPhase(facts, "e8");
   if (!legal.ok) return fail(`E8 is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "e8", record, undefined, "report");

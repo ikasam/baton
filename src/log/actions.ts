@@ -202,7 +202,23 @@ export interface SceneRoutedEvent {
   at: string;
 }
 
+/**
+ * The day start's S8 hands the work of a predecessor orchestrator session over to the session that
+ * runs the new day: from now on `to` owns everything the ordinary flow filters by `from` (reviews,
+ * `other` turns, scenes, human turns, the gate closures). One event per (from, to, record); the
+ * ownership fold is `adoptedSessions` (src/log/adopt.ts).
+ */
+export interface SessionAdoptEvent {
+  type: "session_adopt";
+  from: string;
+  to: string;
+  /** The day-start record under which S8 wrote it. */
+  record: string;
+  at: string;
+}
+
 export type LogEvent =
+  | SessionAdoptEvent
   | SceneEvent
   | SceneRoutedEvent
   | JevEvent
@@ -441,6 +457,24 @@ export class ActionLog {
       return false;
     }
     await this.#append({ type: "scene_routed", ...e, at: this.now() });
+    return true;
+  }
+
+  /**
+   * `to` adopts the work of `from` (S8). Idempotent per (from, to, record): a second call writes
+   * nothing and returns false. A self-adoption or a malformed name throws.
+   */
+  async adopt(e: Omit<SessionAdoptEvent, "type" | "at">): Promise<boolean> {
+    if (e.from === e.to) throw new Error("a session cannot adopt its own work");
+    for (const s of [e.from, e.to]) {
+      if (typeof s !== "string" || !SESSION.test(s)) throw new Error(`bad session name ${s}`);
+    }
+    if (
+      (await this.events()).some((x) =>
+        x.type === "session_adopt" && x.from === e.from && x.to === e.to && x.record === e.record
+      )
+    ) return false;
+    await this.#append({ type: "session_adopt", ...e, at: this.now() });
     return true;
   }
 

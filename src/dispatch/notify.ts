@@ -73,6 +73,9 @@ export async function notifySession(
     return { outcome: "skipped", detail: `session is ${rec.state}` };
   }
   if (!deps.runtime) return await skip("no runtime adapter");
+  // A session registered by the day start itself (no adapter handle: baton did not create it)
+  // cannot be woken through the adapter: baton never notifies a handle it does not own.
+  if (!rec.handle) return { outcome: "skipped", detail: "no runtime handle (self-registered)" };
   const events = await deps.log.events();
   const prior = events.filter((e): e is DeliveryEvent =>
     e.type === "delivery" && e.session === rec.id && e.channel === "notify" &&
@@ -214,7 +217,7 @@ export async function orchestratorOwnerDecision(
   // the step and the record id in the fingerprint (the printed command), so a step change is not an
   // empty wake-up (R14). A day-step WAIT (E3 waits for the tick) is not woken for.
   const actionable = kind === "DISPATCH" || kind === "RULE_REVIEW" || kind === "ASK" ||
-    kind === "WORK" || kind === "RUN";
+    kind === "WORK" || kind === "RUN" || kind === "ROLLOVER";
   const fingerprint = JSON.stringify([
     kind,
     target,

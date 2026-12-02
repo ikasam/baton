@@ -77,13 +77,15 @@ the worker order is unchanged). The agent classifies the turn and reports
 `baton done <id> --result <token>`: `new_request --criteria <text> --due <RFC 3339 with zone>`
 creates the request (inline, no file; `--file <json>` still works); `away` / `day_end` BEGIN the day
 machine (next section; its E1 step writes the lifecycle record, which holds several independent stop
-reasons: `away` is refused while `day_end` is active) and `return` removes only `away` (PR B of
-child 7 replaces it with the return machine; until then it is refused while a shutdown is at E1-E4
-and the machine stays in the `away` phase); `answer:<gate>` / `comment:<task>` only record a
-reference (`answer:<gate>` also closes the gate, see below); `other` is recorded (`receive_other`)
-and settled by the next orchestrator `next` through the precedent lookup, or an `ASK` (next
-section); `baton other-handled <turn> --session <name>` still resolves a pending `other` turn by
-hand. `due` must be RFC 3339 with an explicit zone. Every token is recorded in L1 (`receive_class`).
+reasons: `away` is refused while `day_end` is active) and `return` BEGINS the return machine while
+the phase is `away` (S2-S6, then `running`; see Day start and return below; it is refused while a
+shutdown is at E1-E4 or a day start runs, and in any other phase it keeps its legacy effect of
+removing an `away` record that sits outside the machine); `answer:<gate>` / `comment:<task>` only
+record a reference (`answer:<gate>` also closes the gate, see below); `other` is recorded
+(`receive_other`) and settled by the next orchestrator `next` through the precedent lookup, or an
+`ASK` (next section); `baton other-handled <turn> --session <name>` still resolves a pending `other`
+turn by hand. `due` must be RFC 3339 with an explicit zone. Every token is recorded in L1
+(`receive_class`).
 
 ## Gates, ASK and RULE_REVIEW
 
@@ -217,7 +219,7 @@ closes the RECEIVE). Then the orchestrator is given one step at a time as a `RUN
 | E5   | appends the usage reading (unknown stays unknown) to `usage-samples.jsonl`                                                                                                                                                                                                     |
 | E6   | writes `handoff.json` (`{version, items:[{id, kind, ref, next_action, consumed}]}`) for ALL open items; the item kinds are a closed table (`src/day/handoff.ts`), E6 fails closed on an open thing of a kind with no consuming action                                          |
 | E7   | disables the trigger and the collector: `trigger.json` / `collector.json`, plus an optional hook per switch from `hooks.json` (`{"trigger_disable": [argv], "collector_stop": [argv]}`); `not_configured` is recorded explicitly; `tick` does nothing while the trigger is off |
-| E8   | REPORT day end -> `off` (the orchestrator's next is `STOP day_end`; the day start is PR B)                                                                                                                                                                                     |
+| E8   | REPORT day end -> `off` (the session that ran it gets `STOP day_end`; a new session starts the day, see PR B)                                                                                                                                                                  |
 
 Away runs E1-E4 and stays in the `away` phase (the trigger stays enabled). Each step re-checks its
 premise when it runs, writes its intent (an L1 `exec`) before the effect and completes only what is
@@ -228,6 +230,58 @@ machine moves. Order: RECEIVE > day step > stop > RULE_REVIEW > JUDGE > ASK > DI
 under its own `day_end` record the orchestrator still gets E2-E8. `tick` also wakes an idle
 orchestrator for a pending step (the machine state is in the input snapshot). STOP actions carry
 `input.record`.
+
+## Day start, return, the handoff and the rollover flag (child 7, PR B)
+
+**Entry points** (no new RECEIVE token). The day start begins when the first writing
+`baton next --as orchestrator --session <name>` of a NEW session finds the phase `off` (the model's
+`start`): a session that has already acted since the last shutdown began (the one that ran the day
+end gets `STOP day_end`) never starts a day, so use a fresh session name each day; two concurrent
+first `next` calls begin one S1. The begin registers the session in L6 (role `orchestrator`, state
+`working`, `env.CLAUDE_SESSION_ID` when the process env has it; idempotent, an existing record keeps
+its handle, runtime and env). baton starts no process: a self-registered session has no adapter
+handle and is never notified. RECEIVE `return` while the phase is `away` begins the return (S2-S6,
+then `running`; S1 and S7-S10 are skipped and the handoff is not read); `away` is allowed again once
+it finished. A fresh state dir with no `day.json` stays `running`.
+
+Each step is `baton day s<n> --record <id>` (`--worker <id>` for S6, `--item <id>` for S8, in the
+printed line), a `RUN` of the orchestrator, under the same discipline as E1-E8 (the port decides,
+intent first, a retry completes only what is missing, a conflicting retry is refused naming the
+committed one, one gate lock, a failing step REPORTs and the machine stays: `tick` retries it, also
+while the trigger is off, and wakes the idle orchestrator).
+
+| Step | What it does                                                                                                                                                                                                                                                                                                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1   | reads the predecessor's `handoff.json`: ok -> S2; missing -> S2 with a REPORT; unreadable or corrupt is NOT missing: REPORT, the machine stays                                                                                                                                                                                                                                        |
+| S2   | releases the `day_end` / `away` record (completed or not; `quota` is kept) and resets the per-worker S6 counters                                                                                                                                                                                                                                                                      |
+| S3   | the audit catch-up through the same code path as `baton audit`; its summary is one L1 exec                                                                                                                                                                                                                                                                                            |
+| S4   | the read-only listing of deferred tasks whose wake time passed and tasks (and requests) past their due, one L1 exec; an unreadable store REPORTs and stays (`src/day/timed.ts`, through `bd`)                                                                                                                                                                                         |
+| S5   | the usage reading appended to `usage-samples.jsonl`; over the limit records `throttling in force` (the dispatch throttle reads `usage.json` every time); unknown stays unknown                                                                                                                                                                                                        |
+| S6   | one worker per action: a worker whose L6 state is `stopped` and whose adapter reads `absent` right before is resumed (`runtime.resume`); an active worker the adapter reads `absent` is marked stopped (a resumed one that is absent again counts as a failed attempt) and resumed; three failed attempts REPORT and go on; a worker whose L6 state is not `stopped` is never resumed |
+| S7   | if `rpend`: the PREDECESSOR orchestrator L6 records are marked `retired` (the successor is the current session; baton creates no process) and `rpend` is cleared; else skipped                                                                                                                                                                                                        |
+| S8   | consumes each handoff item, one action per item; S9 is not reachable until all are consumed                                                                                                                                                                                                                                                                                           |
+| S9   | enables the trigger and the collector (`trigger.json`, `collector.json`; optional `hooks.json` `{"trigger_enable": [argv], "collector_start": [argv]}`; `not_configured` is recorded explicitly; a failing hook REPORTs and the machine stays at S9)                                                                                                                                  |
+| S10  | REPORT day start -> `running`                                                                                                                                                                                                                                                                                                                                                         |
+
+**Handoff consumption.** Every kind of the closed table has one fixed effect: the subject is
+re-verified against the live system; still open -> recorded as taken over by the day-start
+orchestrator and left to the ordinary flow (an open gate stays `WAIT gate:<id>`, a pending review is
+issued by the ordinary order); no longer open -> recorded resolved; both mark the item consumed once
+(`consumed`, `outcome`, `consumed_at` in `handoff.json`; the verdict is committed in L1 first and
+honoured on a retry). An item of a kind with no consumer (a file written by another version) fails
+S8 closed. S8 changes nothing of the subject.
+
+**Rollover flag.** `policy.json` `orchestrator_midday_rollover` is `prohibited` or `allowed`; a
+missing or malformed file or any other value is `prohibited` for decisions (`baton report` keeps
+`unknown`). The threshold is an input: `rollover-evidence.json`
+`{"threshold_reached": true|false, "observed_at": "<ISO>"}` or
+`{"context_fraction": 0..1, "observed_at": "<ISO>"}` (reached at 0.8 or more), written by whatever
+observes the harness; missing, malformed or older than 15 minutes is unknown (and so is a reading
+from before the last day start or rollover: it observed the previous session) and never sets `rpend`
+or rolls over. When it is reached (the writing `next`, phase `running`, no stop): `prohibited` sets
+`rpend` once and the orchestrator keeps issuing work (S7 starts the successor at the next day
+start); `allowed` issues a `ROLLOVER` whose line `baton day rollover --record <id>` retires the
+session's L6 record and returns to `running` (R12 spacing and limits do not apply, O2).
 
 ## Dispatch, notify and throttle
 

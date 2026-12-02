@@ -43,8 +43,15 @@ export interface DayState {
   to4: boolean;
   de_done: boolean;
   ret_done: boolean;
-  /** Orchestrator rollover pending for the next day start (PR B). */
+  /** Orchestrator rollover pending for the next day start (S7). */
   rpend: boolean;
+  /**
+   * The orchestrator session that began the current day start / return / rollover (the
+   * "successor" of S7: the session that runs the steps). null before any of them ran.
+   */
+  orch: string | null;
+  /** The record instance of the shutdown the current day start / return follows (S2 releases it). */
+  prev_record: string | null;
   workers: Record<string, DayWorker>;
   /** The workers E4 reported as not confirmed absent: their open items go into the handoff. */
   unconfirmed: string[];
@@ -72,6 +79,8 @@ export function defaultDay(): DayState {
     de_done: false,
     ret_done: false,
     rpend: false,
+    orch: null,
+    prev_record: null,
     workers: {},
     unconfirmed: [],
     handoff: { written: false, consumed: 0 },
@@ -147,6 +156,9 @@ export function parseDay(text: string): DayState {
     de_done: bool("de_done"),
     ret_done: bool("ret_done"),
     rpend: bool("rpend"),
+    // (fields added by PR B: a day.json written by PR A has neither)
+    orch: r.orch === undefined ? null : strOrNull("orch"),
+    prev_record: r.prev_record === undefined ? null : strOrNull("prev_record"),
     workers,
     unconfirmed: r.unconfirmed as string[],
     handoff: { written: h.written, consumed: h.consumed },
@@ -190,26 +202,84 @@ export async function writeDay(stateDir: string, day: DayState): Promise<void> {
 export const RUN_STEPS = ["e1", "e2", "e4", "e5", "e6", "e7", "e8"] as const;
 export type DayStepName = typeof RUN_STEPS[number] | "e3";
 
+/**
+ * The day start / return steps (PR B): `s1` .. `s10`; `rollover` is the allowed mid-day
+ * orchestrator rollover (phase RollingOver).
+ */
+export const START_STEPS = [
+  "s1",
+  "s2",
+  "s3",
+  "s4",
+  "s5",
+  "s6",
+  "s7",
+  "s8",
+  "s9",
+  "s10",
+] as const;
+export type StartStepName = typeof START_STEPS[number] | "rollover";
+
 /** What the orchestrator's decide() sees of the day machine. */
 export type DayView =
   | { kind: "idle" }
-  | { kind: "step"; step: DayStepName; record: string; command: string }
-  | { kind: "wait"; source: string; step?: DayStepName }
+  | { kind: "step"; step: DayStepName | StartStepName; record: string; command: string }
+  /** The allowed orchestrator rollover (phase RollingOver): a ROLLOVER action, not a RUN. */
+  | { kind: "rollover"; record: string; command: string }
+  | { kind: "wait"; source: string; step?: DayStepName | StartStepName }
   | { kind: "unreadable"; reason: string };
 
-export const stepCommand = (step: DayStepName, record: string) =>
+export const stepCommand = (step: DayStepName | StartStepName, record: string) =>
   `baton day ${step} --record ${record}`;
+
+/** What the printed command of the machine's step is aimed at (S8: the next unconsumed item). */
+export interface ViewHint {
+  /** The next unconsumed handoff item (S8), or undefined when none is left / none was read. */
+  item?: string;
+  /** The handoff could not be read at S8 (the view waits; nothing is consumed). */
+  handoffUnreadable?: string;
+}
+
+/** An item id that can be printed into a command line as it is. */
+export const SAFE_ITEM = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 
 /**
  * The orchestrator's view of a day state. `Running`, `Away` and `Off` are no step (the decisions are
  * the ordinary ones: the stop, the rule review, ...). E3 is a WAIT that names the step (the tick
  * drives it, spec Appendix A E3). A phase this build does not run (the day start and return steps,
- * PR B) is a WAIT too, never a silent `running`.
+ * PR B: the S-steps and RollingOver are views above) is a WAIT too, never a silent `running`.
  */
-export function dayView(day: DayState): DayView {
+export function dayView(day: DayState, hint: ViewHint = {}): DayView {
   const p = day.phase;
-  if (p === "Running" || p === "Away" || p === "Off" || p === "RollingOver") {
-    return { kind: "idle" };
+  if (p === "Running" || p === "Away" || p === "Off") return { kind: "idle" };
+  if (p === "RollingOver") {
+    if (!day.record) return { kind: "wait", source: "day:rollover:no_record" };
+    if (day.failed && day.failed.record === day.record && day.failed.step === "rollover") {
+      return { kind: "wait", source: "day:rollover:failed", step: "rollover" };
+    }
+    return { kind: "rollover", record: day.record, command: stepCommand("rollover", day.record) };
+  }
+  const sm = /^S(10|[1-9])$/.exec(p);
+  if (sm) {
+    const step = `s${sm[1]}` as StartStepName;
+    if (!day.record) return { kind: "wait", source: `day:${step}:no_record` };
+    if (day.failed && day.failed.record === day.record && day.failed.step === step) {
+      return { kind: "wait", source: `day:${step}:failed`, step };
+    }
+    if (step === "s8") {
+      if (hint.handoffUnreadable !== undefined) {
+        return { kind: "wait", source: "day:s8:handoff_unreadable", step };
+      }
+      if (hint.item !== undefined) {
+        return {
+          kind: "step",
+          step,
+          record: day.record,
+          command: `${stepCommand(step, day.record)} --item ${hint.item}`,
+        };
+      }
+    }
+    return { kind: "step", step, record: day.record, command: stepCommand(step, day.record) };
   }
   const m = /^E([1-8])$/.exec(p);
   if (!m) return { kind: "wait", source: `day:${p.toLowerCase()}` };
@@ -226,10 +296,18 @@ export function dayView(day: DayState): DayView {
 /** The part of the day machine in the orchestrator's input snapshot (R14); undefined = nothing. */
 export function dayInput(day: DayState): unknown {
   if (day.phase === "Running" && day.record === null) return undefined;
+  // Progress inside S6 (per worker) and S8 (items consumed) changes what the next step does, so it
+  // is part of the snapshot: the second `RUN day:s6` is not an empty wake-up.
+  const progress = day.phase === "S6"
+    ? { s6: Object.entries(day.workers).sort().map(([id, w]) => [id, w.tries, w.done6]) }
+    : day.phase === "S8"
+    ? { s8: day.handoff.consumed }
+    : {};
   return {
     phase: day.phase,
     mode: day.mode,
     record: day.record,
     ...(day.failed ? { failed: day.failed.step } : {}),
+    ...progress,
   };
 }

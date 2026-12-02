@@ -24,6 +24,11 @@ export interface ReceiveView {
   turns: HumanTurn[];
   /** Turn ids already referenced by an issued RECEIVE or a recorded classification. */
   referenced: ReadonlySet<string>;
+  /**
+   * The session names whose turns are the acting session's to receive: itself and the sessions
+   * whose work it adopted (src/log/adopt.ts). Absent: only the acting session's own.
+   */
+  sessions?: ReadonlySet<string>;
 }
 
 /**
@@ -33,7 +38,10 @@ export interface ReceiveView {
  */
 export function decideReceive(view: ReceiveView): Action | null {
   const open = view.turns
-    .filter((t) => t.session === view.session && !view.referenced.has(t.id))
+    .filter((t) =>
+      (view.sessions ? view.sessions.has(t.session) : t.session === view.session) &&
+      !view.referenced.has(t.id)
+    )
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const turn = open[0];
   if (!turn) return null;

@@ -140,9 +140,15 @@ Deno.test("away / day_end begin the day machine, return releases only away", asy
       newId: () => "x",
       registry,
       runtime: undefined,
+      audit: () => Promise.resolve({}),
+      listTimed: () => Promise.resolve({ wakeDue: [], overdue: [] }),
     };
-    const step = async (s: "e1" | "e2" | "e3" | "e4" | "e5" | "e6" | "e7" | "e8") =>
-      assert((await runStep(steps, s, { session: "o1" })).ok, s);
+    const step = async (
+      s: "e1" | "e2" | "e3" | "e4" | "e5" | "e6" | "e7" | "e8" | "s2" | "s3" | "s4" | "s5" | "s6",
+    ) => {
+      const out = await runStep(steps, s, { session: "o1" });
+      assert(out.ok, `${s}: ${out.error}`);
+    };
     const run = async (id: string, token: string) =>
       handleReceiveDone(deps, await issue(id), token, undefined);
     assertEquals((await run("a1", "away")).ok, true);
@@ -153,11 +159,21 @@ Deno.test("away / day_end begin the day machine, return releases only away", asy
     for (const s of ["e1", "e2", "e3"] as const) await step(s); // no workers: E3 completes at once
     assertEquals(await readLifecycleStop(dir), "away");
     assertEquals((await readDay(dir)).phase, "Away");
+    // CHANGED in child 7 (PR B), on purpose: `return` BEGINS the return machine (it no longer
+    // releases the record at once and leaves the phase at away); S2 releases the away record.
     await run("a3", "return");
+    assertEquals(await readLifecycleStop(dir), "away"); // S2 has not run
+    assertEquals((await readDay(dir)).phase, "S2");
+    const dup = await run("a3b", "away"); // refused while the return runs
+    assert(refused(dup), "away while the return runs");
+    for (const s of ["s2", "s3", "s4", "s5", "s6"] as const) await step(s);
     assertEquals(await readLifecycleStop(dir), undefined);
-    assertEquals((await readDay(dir)).phase, "Away"); // the return machine is PR B
-    const dup = await run("a3b", "away"); // away is already active until the return machine exists
-    assert(refused(dup), "away while away");
+    assertEquals((await readDay(dir)).phase, "Running");
+    // `away` is allowed again after a completed return
+    assertEquals((await run("a3c", "away")).ok, true);
+    assertEquals((await readDay(dir)).phase, "E1");
+    for (const s of ["e1", "e2", "e3"] as const) await step(s);
+    assertEquals((await readDay(dir)).phase, "Away");
     await run("a4", "day_end"); // begin_day_end is legal from away
     assertEquals((await readDay(dir)).phase, "E1");
     await step("e1");
@@ -175,6 +191,7 @@ Deno.test("away / day_end begin the day machine, return releases only away", asy
       "away",
       "return",
       "return",
+      "away",
       "away",
       "day_end",
       "away",

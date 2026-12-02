@@ -5,9 +5,9 @@
 //    machine's kinds (`day_end`, `away`) with one record of kind `<k>` and a fresh instance id;
 //    `quota` is outside the machine and is kept as it is.
 //  - `writeLifecycleStop` / `releaseAway`: the legacy helpers (the record without an instance id).
-//    RECEIVE `away` / `day_end` no longer call them (they BEGIN the machine); `return` still calls
-//    `releaseAway` (the return machine is PR B of child 7: for now `return` keeps its record
-//    effect).
+//    RECEIVE `away` / `day_end` no longer call them (they BEGIN the machine); `return` calls
+//    `releaseAway` only outside the machine (a legacy `away` record with no `away` phase).
+//  - `releaseMachineRecord`: S2 of the day start / return releases the machine's record.
 // The record holds a list of independent active stop reasons: recording one never touches the
 // others.
 
@@ -66,6 +66,19 @@ export async function replaceMachineRecord(
   const cur = await readLifecycleFile(stateDir);
   const rest = cur.kinds.filter((k) => !MACHINE_KINDS.includes(k));
   await writeStops(stateDir, sorted([...rest, kind]), record);
+}
+
+/**
+ * S2: release the record of the machine's kinds (`day_end` or `away`, whether its shutdown
+ * completed or not). Other kinds (`quota`) are kept. Returns the kinds that were released
+ * (empty = there was no machine record). Idempotent.
+ */
+export async function releaseMachineRecord(stateDir: string): Promise<StopReason[]> {
+  const file = await readLifecycleFile(stateDir);
+  const released = file.kinds.filter((k) => MACHINE_KINDS.includes(k));
+  if (released.length === 0) return [];
+  await writeStops(stateDir, file.kinds.filter((k) => !MACHINE_KINDS.includes(k)));
+  return released;
 }
 
 /**

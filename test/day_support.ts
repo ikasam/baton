@@ -18,6 +18,18 @@ export type { S };
 
 export async function daySetup() {
   const s = await setup();
+  // S4's listing is injected (the real one runs `bd`): tests change `timed` between steps
+  // the audit runner is faked by the harness; the claude dir is only resolved, never read
+  s.h.ctx.env = (n) => n === "CLAUDE_CONFIG_DIR" ? `${s.stateDir}/claude` : undefined;
+  const timed = { wakeDue: [] as string[], overdue: [] as string[], fail: false, calls: 0 };
+  s.h.ctx.makeTimedReader = () => (now: Date) => {
+    timed.calls++;
+    if (timed.fail) return Promise.reject(new Error("bd list failed (injected)"));
+    return Promise.resolve({ wakeDue: timed.wakeDue, overdue: timed.overdue, now } as {
+      wakeDue: string[];
+      overdue: string[];
+    });
+  };
   const addWorker = async (
     id: string,
     state: RuntimeState,
@@ -120,6 +132,7 @@ export async function daySetup() {
     deps,
     clock,
     useClock,
+    timed,
   };
 }
 export type D = Awaited<ReturnType<typeof daySetup>>;
