@@ -33,6 +33,14 @@ export interface SessionRecord {
  * it is leaving (`rollover_requested` -> `retiring` -> `retired`). One shared test, so dispatch,
  * notify and tick cannot drift apart.
  */
+/**
+ * Leaving but not yet confirmed absent (`rollover_requested`, `retiring`): never woken or dispatched
+ * to, yet its runtime may still be there, so it keeps occupying a worker slot until the adapter
+ * says it is gone (a retire whose stop keeps failing must not free capacity).
+ */
+export const isLeavingState = (state: string): boolean =>
+  state === "rollover_requested" || state === "retiring";
+
 export const isGoneState = (state: string): boolean =>
   state === "stopped" || state === "retired" || state === "retiring" ||
   state === "rollover_requested";

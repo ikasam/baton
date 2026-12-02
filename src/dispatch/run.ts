@@ -5,7 +5,7 @@
 
 import { textHash } from "../audit/hash.ts";
 import { acquireDirLock, type LockOptions } from "../log/lock.ts";
-import { isGoneState, type SessionRecord } from "../log/sessions.ts";
+import { isGoneState, isLeavingState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
 import { epicOf, ineligibleReason, isLiveRuntime, validId } from "./decide.ts";
@@ -255,7 +255,12 @@ async function runDispatchLocked(
       let live = 0;
       try {
         for (const r of await deps.registry.list()) {
-          if (r.role !== "worker" || r.id === a.to || isTerminalState(r.state)) continue;
+          // a leaving session (rollover_requested / retiring) still occupies a slot while its runtime
+          // is there
+          if (
+            r.role !== "worker" || r.id === a.to ||
+            (isTerminalState(r.state) && !isLeavingState(r.state))
+          ) continue;
           if (isLiveRuntime(await currentRuntime(deps, r))) live++;
         }
       } catch (e) {

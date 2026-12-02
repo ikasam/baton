@@ -820,6 +820,31 @@ Deno.test("orchestrator next: a stuck retire does not starve the next one, and i
   }
 });
 
+Deno.test("a stuck retiree (its runtime still there) keeps counting against the live-worker cap; it is never chosen as a free worker", async () => {
+  const d = await setupWorld();
+  try {
+    await requested(d, "w1b");
+    d.runtime.stopFails.add("h-w1b");
+    for (let i = 0; i < 3; i++) assertEquals((await retire(d, "w1b")).code, 1);
+    // w1 is busy, w1b is stuck: two live workers, the cap is 2
+    d.fake.add({ id: "t-1", status: "Hooked", holder: "worker", assignee: "w1" });
+    d.fake.add({ id: "t-q", status: "Open" });
+    await Deno.writeTextFile(
+      `${d.stateDir}/dispatch-policy.json`,
+      JSON.stringify({ maxWorkers: 2, cwd: "/work" }),
+    );
+    const held = await nextAs(d, "o1");
+    assert(!held.head.startsWith("ACTION DISPATCH"), held.head);
+    // once the adapter confirms it is gone it frees the slot
+    d.runtime.states.set("h-w1b", "absent");
+    const freed = await nextAs(d, "o1");
+    assert(freed.head.startsWith("ACTION DISPATCH"), freed.head);
+    assert(!freed.p.commands.join("\n").includes("--to w1b"), freed.p.commands.join("\n"));
+  } finally {
+    await d.cleanup();
+  }
+});
+
 /** w1 holds a blocked and a deferred task and has asked to roll over for reason 2 (near context). */
 async function nearWorld() {
   const d = await setupWorld();

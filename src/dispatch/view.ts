@@ -2,7 +2,7 @@
 // the dispatch decision is here; decide.ts stays pure.
 
 import type { ActionLog, Clock, LogEvent } from "../log/actions.ts";
-import { isGoneState, type SessionRecord } from "../log/sessions.ts";
+import { isGoneState, isLeavingState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { TaskStore } from "../store/port.ts";
 import { ineligibleReason, isLiveRuntime } from "./decide.ts";
@@ -146,7 +146,17 @@ export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | u
   for (const r of await deps.sessions.list()) {
     if (r.role !== "worker") continue;
     if (isGoneState(r.state)) {
-      workers.push({ id: r.id, runtime: "stopped", activeTasks: 0 });
+      if (isLeavingState(r.state) && deps.runtime) {
+        // still counted against the live-worker cap while its runtime is there, never chosen as
+        // free (`activeTasks: 1`)
+        let runtime: WorkerSlot["runtime"] = "unknown";
+        try {
+          runtime = await deps.runtime.state(r.handle);
+        } catch { /* unknown counts as live */ }
+        workers.push({ id: r.id, runtime, activeTasks: 1 });
+      } else {
+        workers.push({ id: r.id, runtime: "stopped", activeTasks: 0 });
+      }
       continue;
     }
     let runtime: WorkerSlot["runtime"] = "unknown";
