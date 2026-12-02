@@ -316,6 +316,11 @@ Deno.test("plan file schema: every problem is listed; nothing outside the schema
     ],
     ["a secret", child({ description: "token ghp_" + "a".repeat(30) }), /GitHub token/],
   ];
+  // a rejected value is never echoed back: it may be the very secret the check is for
+  const leak = "ghp_" + "b".repeat(30);
+  for (const raw of [child({ labels: [leak] }), child({ labels: [leak + " x"] })]) {
+    assert(!validatePlan(raw).problems.join(" | ").includes(leak), "a rejected label is echoed");
+  }
   for (const [name, raw, why] of bad) {
     const r = validatePlan(raw);
     assertEquals(r.plan, undefined, name);

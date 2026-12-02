@@ -99,7 +99,7 @@ export function validatePlan(raw: unknown): { plan?: Plan; problems: string[] } 
         for (const d of c.depends_on) {
           if (!Number.isInteger(d) || (d as number) < 0 || (d as number) >= i) {
             problems.push(
-              `${at}.depends_on: ${JSON.stringify(d)} is not the index of an earlier child`,
+              `${at}.depends_on has an entry (${typeof d}) that is not the index of an earlier child`,
             );
           } else if (depends_on.includes(d as number)) {
             problems.push(`${at}.depends_on lists ${d} twice`);
@@ -116,12 +116,13 @@ export function validatePlan(raw: unknown): { plan?: Plan; problems: string[] } 
         }
         for (const l of c.labels) {
           if (typeof l !== "string" || !LABEL.test(l) || l.length > PLAN_LIMITS.label) {
-            problems.push(`${at}.labels: ${JSON.stringify(l)} is not a plain label`);
+            // the rejected value is never echoed: it may be the secret the check exists for
+            problems.push(`${at}.labels has an entry that is not a plain label`);
           } else if (RESERVED_LABELS.has(l)) {
             problems.push(`${at}.labels: "${l}" is reserved`);
           } else if (forbiddenReason(l)) {
             // the same secret / local-path boundary as the title and description
-            problems.push(`${at}.labels: ${JSON.stringify(l)} ${forbiddenReason(l)}`);
+            problems.push(`${at}.labels has an entry that ${forbiddenReason(l)}`);
           } else if (!labels.includes(l)) labels.push(l);
         }
       }
