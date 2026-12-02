@@ -804,6 +804,28 @@ Deno.test("worker rollover is refused while the epic has a PLAN due, even with n
   }
 });
 
+Deno.test("an epic waiting on an unknown PR state holds nothing special: reason 2 rolls over like any held epic (bt-rcq.13)", async () => {
+  const { d } = await world();
+  try {
+    // the only child is closed and its ref looks like a PR but is not exact: pr_unknown
+    d.fake.addChild("E", "E.1", { status: "Closed", ref: "o/r#12" });
+    const first = await d.workerNext("w1");
+    assertEquals(first.head, "ACTION WAIT pr_unknown:0", first.lines.join("\n"));
+    // without near-context evidence there is no rollover (reason 1 needs nothing held)
+    const none = await d.h.cli("worker", "rollover", "--session", "w1", "--reason", "1");
+    assertEquals(none.code, 1);
+    // with fresh near-context evidence the held epic is released and the successor reads the same facts
+    await Deno.mkdir(`${d.stateDir}/context`, { recursive: true });
+    await Deno.writeTextFile(
+      `${d.stateDir}/context/w1.json`,
+      JSON.stringify({ observed_at: d.h.ctx.clock().toISOString(), threshold_reached: true }),
+    );
+    assertEquals((await d.workerNext("w1")).head, "ACTION ROLLOVER 2");
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("the orchestrator dispatches a planned child under the worker-held epic and records the EPIC (R11(3))", async () => {
   const { d } = await world();
   try {
