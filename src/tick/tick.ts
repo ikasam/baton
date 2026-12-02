@@ -239,6 +239,17 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     mine = mine.filter((a) => a.id !== stale);
     open = undefined;
   }
+  // An open worker ROLLOVER is re-printed by `next` only while the same rollover is still decided
+  // (its evidence or tasks may have changed since): otherwise it is superseded there, so it is no
+  // pending decision here either (no empty wake-up, R14).
+  if (open?.kind === "ROLLOVER") {
+    const now = decide("worker", view);
+    if (!(now.kind === "ROLLOVER" && now.commands.join("\n") === open.commands.join("\n"))) {
+      const stale = open.id;
+      mine = mine.filter((a) => a.id !== stale);
+      open = undefined;
+    }
+  }
   let d: Decision;
   if (open && !isTurnEndKind(open.kind)) {
     d = {

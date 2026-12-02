@@ -159,6 +159,13 @@ export async function workerDecision(
   const mine = [...(await deps.log.actions()).values()].filter((a) => a.session === session);
   let open = stop ? undefined : [...mine].reverse().find((a) => !a.done_at);
   if (open && !(await openActionHolds(open, () => deps.makeStore(session)))) open = undefined;
+  // the same revalidation as the tick: an open ROLLOVER that is no longer the decision is stale
+  if (open?.kind === "ROLLOVER") {
+    const now = decide("worker", view);
+    if (!(now.kind === "ROLLOVER" && now.commands.join("\n") === open.commands.join("\n"))) {
+      open = undefined;
+    }
+  }
   let kind: string, label: string, fingerprint: string;
   if (open && open.kind !== "WAIT" && open.kind !== "STOP") {
     kind = open.kind;

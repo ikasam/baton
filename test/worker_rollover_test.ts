@@ -979,6 +979,37 @@ Deno.test("workerDecision (the E2 notify) reads the same context evidence: near 
   }
 });
 
+Deno.test("an open reason-2 ROLLOVER whose evidence expired is no pending decision for tick and notify (no empty wake-up)", async () => {
+  const d = await setupWorld();
+  try {
+    d.fake.add({
+      id: "t-1",
+      status: "Blocked",
+      holder: "worker",
+      assignee: "w1",
+      openBlockers: ["t-9"],
+    });
+    await evidenceFile(d, "w1", { context_fraction: 0.95 });
+    assertEquals((await d.workerNext("w1")).head, "ACTION ROLLOVER 2"); // issued, left open
+    const log = new ActionLog(`${d.stateDir}/actions.jsonl`, d.h.ctx.clock);
+    const deps = (c: "near" | "far") => ({
+      log,
+      makeStore: (s: string) => d.fake.forSession(s),
+      readStop: () => Promise.resolve(undefined),
+      readContext: () => Promise.resolve(c),
+    });
+    assertEquals((await workerDecision(deps("near"), "w1")).actionable, true);
+    // the evidence is gone (expired): `next` would supersede it and return WAIT
+    await Deno.remove(`${d.stateDir}/context/w1.json`);
+    assertEquals((await workerDecision(deps("far"), "w1")).actionable, false);
+    const before = d.runtime.notifies.length;
+    await d.tick();
+    assertEquals(d.runtime.notifies.length, before, "tick does not wake it for a stale ROLLOVER");
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("a blocked task released by a reason-2 retire is unblocked and dispatched once its blocker closes; while a blocker is open it is not eligible", async () => {
   const d = await nearWorld();
   try {
