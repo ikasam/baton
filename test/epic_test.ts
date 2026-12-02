@@ -308,6 +308,7 @@ Deno.test("plan file schema: every problem is listed; nothing outside the schema
     ["label with space", child({ labels: ["a b"] }), /not a plain label/],
     ["reserved label", child({ labels: ["request"] }), /"request" is reserved/],
     ["labels not an array", child({ labels: "x" }), /labels must be an array/],
+    ["a secret in a label", child({ labels: ["ghp_" + "a".repeat(30)] }), /GitHub token/],
     [
       "a local path",
       child({ description: "see /" + "Users/someone/x" }),

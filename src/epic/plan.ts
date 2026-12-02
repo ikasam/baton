@@ -119,6 +119,9 @@ export function validatePlan(raw: unknown): { plan?: Plan; problems: string[] } 
             problems.push(`${at}.labels: ${JSON.stringify(l)} is not a plain label`);
           } else if (RESERVED_LABELS.has(l)) {
             problems.push(`${at}.labels: "${l}" is reserved`);
+          } else if (forbiddenReason(l)) {
+            // the same secret / local-path boundary as the title and description
+            problems.push(`${at}.labels: ${JSON.stringify(l)} ${forbiddenReason(l)}`);
           } else if (!labels.includes(l)) labels.push(l);
         }
       }
