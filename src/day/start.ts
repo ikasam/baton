@@ -144,14 +144,19 @@ export async function beginStart(deps: BeginDeps, who: StepCaller): Promise<Star
     }
     if (day.phase === "S1" && day.orch === who.session) return { kind: "already" };
     if (day.phase !== "Off") return { kind: "no", why: `the machine is at ${day.phase}` };
+    // A NEW session issued NO day-step action (a RUN `day:*`) and no STOP of the shutdown record
+    // since the shutdown began. A RECEIVE, a RULE_REVIEW, a WAIT ... issued in the interim do not
+    // count; a session that ran the E-steps (the day-end session) is the old one.
     const acted = [...(await deps.log.actions()).values()].some((a) =>
-      a.session === who.session && (!day.begun_at || a.issued_at >= day.begun_at)
+      a.session === who.session && (!day.begun_at || a.issued_at >= day.begun_at) &&
+      ((a.kind === "RUN" && (a.task ?? "").startsWith("day:")) ||
+        (a.kind === "STOP" && (a.detail === "day_end" || a.detail === "away")))
     );
     if (acted) {
       return {
         kind: "no",
-        why: "this session already acted since the last shutdown began: a day start is the " +
-          "first `next` of a NEW orchestrator session",
+        why: "this session already ran a day step or was stopped since the last shutdown began: " +
+          "a day start is the first `next` of a NEW orchestrator session",
       };
     }
     const legal = legalPhase(await basicFacts(deps.stateDir, day), "start");
@@ -368,7 +373,7 @@ const done = (
 
 // S1: read the predecessor's structured handoff.
 async function s1(deps: DayDeps, who: StepCaller, day: DayState, record: string) {
-  const facts = await loadFacts(deps, day, { handoff: false });
+  const facts = await loadFacts(deps, day, { handoff: "none" });
   const legal = legalPhase(facts, "s1");
   if (!legal.ok) return fail(`S1 is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "s1", record, undefined, "read");
@@ -586,6 +591,14 @@ async function s5(deps: DayDeps, who: StepCaller, day: DayState, record: string)
   };
 }
 
+/**
+ * A resumed worker (done6) that was absent again: its L6 record was marked `stopped` but the crash
+ * came before day.json counted the failed attempt. A legitimate `Stopped` + done6 worker has
+ * exactly three failed attempts, so `tries < 3` can only be this half-done mark: the retry completes
+ * the counting (once: the count is committed by the day.json write).
+ */
+const halfMarked = (w: WorkerFact) => w.l6 === "Stopped" && w.done6 && w.tries < 3;
+
 /** The workers S6 looks at: `planned` / `starting` sessions are not alive yet (never resumed). */
 async function s6Facts(deps: DayDeps, day: DayState) {
   const facts = await loadFacts(deps, day);
@@ -627,7 +640,7 @@ async function s6(
     );
   }
   const need = (w: WorkerFact) =>
-    (w.l6 === "Stopped" && !w.done6) || (w.l6 === "Active" && w.ad === "Absent");
+    (w.l6 === "Stopped" && !w.done6) || (w.l6 === "Active" && w.ad === "Absent") || halfMarked(w);
   let target: WorkerFact | undefined;
   if (opts.worker !== undefined) {
     target = facts.workers.find((w) => w.id === opts.worker);
@@ -698,12 +711,24 @@ async function s6Worker(
   let cur = target;
   let dayNow = day;
   const setWorker = async (tries: number, done6: boolean) => {
-    dayNow = { ...dayNow, workers: { ...dayNow.workers, [id]: { nt: false, tries, done6 } } };
+    // progress clears an earlier failure marker of this step (the orchestrator is not held at
+    // `day:s6:failed` while tick advances one worker per run)
+    dayNow = {
+      ...dayNow,
+      failed: null,
+      workers: { ...dayNow.workers, [id]: { nt: false, tries, done6 } },
+    };
     await writeDay(deps.stateDir, dayNow);
   };
   // 1. ordinary rules for a session in another state: the adapter says absent -> mark it stopped (a
   // resumed session that is absent again counts as a failed attempt: the port does the arithmetic)
-  if (cur.l6 === "Active" && cur.ad === "Absent") {
+  if ((cur.l6 === "Active" && cur.ad === "Absent") || halfMarked(cur)) {
+    if (halfMarked(cur)) {
+      // the registry was marked, the count was not written: the port is asked on the state before
+      // the mark (active and absent), so the attempt is counted exactly once
+      cur = { ...cur, l6: "Active", ad: "Absent" };
+      facts = withWorker(facts, cur);
+    }
     const legal = legalWorker(facts, "s6_reconcile", id);
     if (!legal.ok) return fail(`S6: marking ${id} stopped is not legal: ${legal.reason}`);
     const mk = `s6.mark.${cur.tries}.${cur.done6 ? 1 : 0}`;
@@ -891,7 +916,7 @@ async function s8(
       `handoff.json cannot be read (${msg(e)}); nothing was consumed`,
     );
   }
-  const facts = await loadFacts(deps, day);
+  const facts = await loadFacts(deps, day, { handoff: "none" }); // (read strictly above)
   const open = h?.items.filter((i) => !i.consumed) ?? [];
   if (opts.item === undefined && open.length === 0) {
     // all consumed: S8 is done
@@ -959,6 +984,7 @@ async function s8(
   await writeHandoff(deps.stateDir, updated);
   await writeDay(deps.stateDir, {
     ...day,
+    failed: null, // progress: an earlier failure of this step no longer holds the orchestrator
     handoff: {
       written: day.handoff.written,
       consumed: updated.items.filter((i) => i.consumed).length,
@@ -1066,7 +1092,12 @@ async function rolloverStep(deps: DayDeps, who: StepCaller, opts: StepOpts): Pro
       `the orchestrator ${day.orch ?? "?"} rolled over mid-day (flag allowed): its L6 record is ` +
         "retired; start the successor session",
     );
-    await writeDay(deps.stateDir, advance(day, legal.state.phase, { rpend: legal.state.rpend }));
+    // begun_at is the time the rollover COMPLETED: a reading the predecessor's harness wrote while
+    // the machine was rolling over predates the successor and must not start a second rollover
+    await writeDay(
+      deps.stateDir,
+      advance(day, legal.state.phase, { rpend: legal.state.rpend, begun_at: deps.log.now() }),
+    );
     await done(deps, who, "rollover", record);
     return {
       ok: true,

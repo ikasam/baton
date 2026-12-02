@@ -334,9 +334,24 @@ export async function machineWorkers(deps: DayDeps): Promise<SessionRecord[]> {
 export async function loadFacts(
   deps: DayDeps,
   day: DayState,
-  /** S1 reads the handoff itself (it must tell a corrupt file from a missing one). */
-  opts: { handoff?: boolean } = {},
+  /**
+   * How the port fact `ho` is read. `strict` (E6, E7, E8): a handoff that cannot be read fails the
+   * step. `none` (S1, S8 read the handoff themselves, and fail closed). `tolerant` (every other
+   * step, the default): a presence check where an unreadable file counts as holding items
+   * (fail-safe), so a corrupt handoff.json never blocks a step that does not depend on it.
+   */
+  opts: { handoff?: "strict" | "tolerant" | "none" } = {},
 ): Promise<DayFacts> {
+  const mode = opts.handoff ?? "tolerant";
+  let ho = false;
+  if (mode === "strict") ho = hasUnconsumed(await readHandoff(deps.stateDir));
+  else if (mode === "tolerant") {
+    try {
+      ho = hasUnconsumed(await readHandoff(deps.stateDir));
+    } catch {
+      ho = true;
+    }
+  }
   const lc = await readLifecycleFile(deps.stateDir);
   const actions = [...(await deps.log.actions()).values()];
   const workers: WorkerFact[] = [];
@@ -373,7 +388,7 @@ export async function loadFacts(
     raw: lc.kinds.includes("away"),
     trig: (await readSwitch(deps.stateDir, "trigger")).enabled,
     coll: (await readSwitch(deps.stateDir, "collector")).enabled,
-    ho: opts.handoff === false ? false : hasUnconsumed(await readHandoff(deps.stateDir)),
+    ho,
     items: false,
     flag: await readFlag(deps.stateDir, deps.read),
     workers,
@@ -1056,7 +1071,7 @@ async function e6(
   day: DayState,
   record: string,
 ): Promise<StepOutcome> {
-  const facts = await loadFacts(deps, day);
+  const facts = await loadFacts(deps, day, { handoff: "strict" });
   // The handoff holds ALL open items: the held tasks of EVERY worker, stopped or not, confirmed
   // or not (a worker that crashed absent was marked stopped without a STOP and still holds its task).
   const unconfirmed = day.unconfirmed;
@@ -1128,7 +1143,7 @@ async function e7(
   day: DayState,
   record: string,
 ): Promise<StepOutcome> {
-  const facts = await loadFacts(deps, day);
+  const facts = await loadFacts(deps, day, { handoff: "strict" });
   const legal = legalPhase(facts, "e7");
   if (!legal.ok) return fail(`E7 is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "e7", record, undefined, "switches");
@@ -1152,7 +1167,7 @@ async function e8(
   day: DayState,
   record: string,
 ): Promise<StepOutcome> {
-  const facts = await loadFacts(deps, day);
+  const facts = await loadFacts(deps, day, { handoff: "strict" });
   const legal = legalPhase(facts, "e8");
   if (!legal.ok) return fail(`E8 is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "e8", record, undefined, "report");

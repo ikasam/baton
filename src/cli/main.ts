@@ -1129,8 +1129,10 @@ async function orchestratorDecisionFor(
         // machine is off begins the day start (S1). A session that already acted since the last
         // shutdown began (the one that ran the day end) just gets the ordinary decisions.
         const b = await beginStart(beginDeps, { actionId: null, session });
-        if (b.kind === "started" || b.kind === "already") dayState = await readDay(dirs.stateDir);
-        else if (b.kind === "transient") startFailed = b.why;
+        // (after a refusal the day state is read again: another session may have won the race
+        // and the machine is at S1 now, not at the stale off snapshot)
+        if (b.kind === "transient") startFailed = b.why;
+        else dayState = await readDay(dirs.stateDir);
       } else if (refresh && dayState.phase === "Running" && !stop) {
         // The orchestrator's own threshold (flag + evidence, src/day/rollover.ts)
         const t = await checkThreshold({

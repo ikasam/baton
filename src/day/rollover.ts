@@ -76,6 +76,9 @@ export function parseEvidence(text: string, now: Date): Evidence {
     return unknown("rollover-evidence.json: observed_at is not an ISO time");
   }
   const age = now.getTime() - Date.parse(r.observed_at);
+  if (age < 0) {
+    return unknown("rollover evidence is dated in the future (the clocks disagree): not trusted");
+  }
   if (age > ROLLOVER_EVIDENCE_MAX_AGE_MS) {
     return unknown(`rollover evidence is stale (${Math.round(age / 60_000)} min old)`);
   }
