@@ -30,6 +30,53 @@ export const ROUTING_SPEC: ConformanceSpec = {
   depth: 3,
 };
 
+/**
+ * The lifecycle model's fixture. Depth 1 only (42 states, 3570 vectors): depth 2 is ~100k vectors
+ * / ~199 MB of JSON. The S/E chains it cannot reach are covered by the witness fixture.
+ */
+export const LIFECYCLE_SPEC: ConformanceSpec = {
+  model: "spec/lifecycle.fsl",
+  fixture: "spec/results/lifecycle-conformance-d1.json.gz",
+  depth: 1,
+};
+
+/** The lifecycle witness fixture: the `reachable` witnesses of `fslc verify` at depth 32. */
+export const LIFECYCLE_WITNESS_FIXTURE = "spec/results/lifecycle-witnesses.json.gz";
+/** The exact `fslc verify` arguments (after the `fslc` command) that emit the witnesses. */
+export const LIFECYCLE_WITNESS_ARGS: readonly string[] = [
+  "verify",
+  "spec/lifecycle.fsl",
+  "--depth",
+  "32",
+  "--exclude-property",
+  "L_stop_reached",
+  "--exclude-property",
+  "L_e3_completes",
+  "--exclude-property",
+  "L_day_end",
+  "--exclude-property",
+  "L_day_start",
+  "--exclude-property",
+  "L_r6_woken",
+  "--exclude-property",
+  "L_rpend_at_day_start",
+];
+
+/** Read a gzip-compressed JSON fixture. */
+export async function readGzipJson<T>(path: string): Promise<T> {
+  const file = await Deno.open(path);
+  const text = await new Response(file.readable.pipeThrough(new DecompressionStream("gzip")))
+    .text();
+  return JSON.parse(text) as T;
+}
+
+export async function writeGzipJson(path: string, value: unknown): Promise<number> {
+  const gz = new Blob([JSON.stringify(value)]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(gz).arrayBuffer());
+  await Deno.writeFile(path, bytes);
+  return bytes.length;
+}
+
 export const MODEL_PATH = TASK_SPEC.model;
 export const FIXTURE_PATH = TASK_SPEC.fixture;
 export const FIXTURE_DEPTH = TASK_SPEC.depth;
