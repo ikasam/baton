@@ -57,6 +57,7 @@ import {
   runAudit,
 } from "../audit/audit.ts";
 import { transcriptPathFor } from "../audit/transcript.ts";
+import { type JevPort, loadJevConfig, unavailableJevPort } from "../classify/jev.ts";
 import { FileTickState } from "../tick/state.ts";
 import { openActionHolds } from "../tick/premise.ts";
 import { CAN_NOT, closeStalls, updateStall } from "../tick/stall.ts";
@@ -98,6 +99,8 @@ export interface CliContext {
   writeFile?(path: string, text: string): Promise<void>;
   /** Overrides the notifier `tick` uses; by default it is the runtime from `makeRuntime`. */
   makeNotifier?(): Notifier;
+  /** The Jev port `tick` labels unknown screens with; defaults to one that is always unavailable. */
+  makeJevPort?(): JevPort;
   /** Reads a file the agent wrote (`--file`, `--supplied`); defaults to the filesystem. */
   readFile?(path: string): Promise<string>;
   /** The audit runner (tick, audit and the orchestrator's `next` refresh); defaults to `runAudit`. */
@@ -305,6 +308,10 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
       return p ? firstActivityAfter(p, since) : Promise.resolve(null);
     },
     audit: async () => (ctx.runAudit ?? runAudit)(await auditDeps(ctx, dirs, claude)),
+    jev: {
+      config: await loadJevConfig(dirs.stateDir),
+      port: ctx.makeJevPort?.() ?? unavailableJevPort,
+    },
   });
   // The orchestrator is pushed too, but only when its decision is a DISPATCH (never for WAIT).
   let orchestrators: unknown[] = [];

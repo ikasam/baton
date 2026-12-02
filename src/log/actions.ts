@@ -144,7 +144,25 @@ export interface PrecedentEvent {
   at: string;
 }
 
+/**
+ * One Jev classification call that was not `off` (spec §3.5 step 4). `facts_hash` is the sha256 of
+ * the sanitized facts the port saw (never the facts); `note` says why a call became `pass`.
+ */
+export interface JevEvent {
+  type: "jev";
+  session: string;
+  kind: string;
+  key: string;
+  facts_hash: string;
+  score?: number;
+  verdict: "yes" | "no" | "pass" | "unavailable";
+  thresholds?: { lower: number; upper: number };
+  note?: string;
+  at: string;
+}
+
 export type LogEvent =
+  | JevEvent
   | GateClosedEvent
   | IssuedEvent
   | StartedEvent
@@ -251,6 +269,10 @@ export class ActionLog {
 
   async precedent(e: Omit<PrecedentEvent, "type" | "at">): Promise<void> {
     await this.#append({ type: "precedent", ...e, at: this.now() });
+  }
+
+  async jev(e: Omit<JevEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "jev", ...e, at: this.now() });
   }
 
   /** A gate closed (by baton's answer or outside baton); R5 reads these. */

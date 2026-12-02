@@ -10,6 +10,7 @@ import type { AuditSummary } from "../audit/audit.ts";
 import type { ActionLog, ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/actions.ts";
 import type { SessionRecord } from "../log/sessions.ts";
 import type { TaskStore } from "../store/port.ts";
+import { decideWithJev, type JevConfig, type JevPort } from "../classify/jev.ts";
 import { openActionHolds } from "./premise.ts";
 import { CAN_NOT, isTurnEndKind, openStall, updateStall } from "./stall.ts";
 import type { TickStateStore } from "./state.ts";
@@ -64,7 +65,12 @@ export interface TickDeps {
    */
   notifyRetryMs?: number;
   maxNotifyRetries?: number;
+  /** Jev, for labeling an `unknown` screen in the record only; omitted = no labeling. */
+  jev?: { config: JevConfig; port: JevPort };
 }
+
+/** The pseudo-kind (src/rules/kinds.ts) of screen labeling. */
+const SCREEN_LABEL_KIND = "screen_state_label";
 
 export type TickOutcome =
   | "notified"
@@ -256,6 +262,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     if (n >= c.limit) {
       c.result.needsReport.push({ session, reason: "state_unknown", ticks: n });
     }
+    await labelUnknownScreen(deps, session, n);
     return { session, decision: d.label, state, outcome: "state_unknown", detail: `${n} in a row` };
   }
   delete c.unknown[session];
@@ -312,6 +319,25 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     outcome: "notified",
     detail: retry ? `retry ${retry}` : undefined,
   };
+}
+
+/**
+ * Jev labels an `unknown` screen FOR THE RECORD ONLY (spec §3.5): at most one L1 `jev` event, and
+ * nothing else changes. The label is never read back, so `send` is never issued on it and the
+ * unknown handling above is identical with Jev on or off. Any failure is swallowed.
+ */
+async function labelUnknownScreen(deps: TickDeps, session: string, n: number): Promise<void> {
+  if (!deps.jev) return;
+  try {
+    await decideWithJev(
+      { config: deps.jev.config, port: deps.jev.port, log: deps.log, session },
+      {
+        kind: SCREEN_LABEL_KIND,
+        facts: { state: "unknown", consecutive_ticks: String(n) },
+        key: await textHash(`${SCREEN_LABEL_KIND}|${session}|${n}`),
+      },
+    );
+  } catch { /* record only: never affects the tick */ }
 }
 
 function lastNotify(events: LogEvent[], session: string): DeliveryEvent | undefined {
