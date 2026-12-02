@@ -190,6 +190,52 @@ Deno.test("rollover: the successor adopts once, however often or concurrently it
   }
 });
 
+Deno.test("the adoption chain is followed to its root however long: 80 successive day starts still reach the oldest session", async () => {
+  const d = await rolloverSetup();
+  try {
+    const log = liveLog(d);
+    for (let i = 0; i < 80; i++) {
+      await log.adopt({ from: `s${i}`, to: `s${i + 1}`, record: `r${i}` });
+    }
+    const owned = adoptedSessions(await log.events(), "s80");
+    assert(owned.has("s0"), "the oldest session's work is still owned by the current one");
+    assertEquals(owned.size, 81);
+    assert(isAdoptedAway(await log.events(), "s0"));
+    assertEquals(adoptedSessions(await log.events(), "s0").size, 0);
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("an adoption whose closes were cut short is finished by the next sweep: the adoption event alone is not completion", async () => {
+  const d = await rolloverSetup();
+  try {
+    const log = liveLog(d);
+    await log.receiveOther({ action: "a-oth", session: "o1", turn: "turn-b" });
+    await issueAs(log, "o1", "ask-2", "ASK", { detail: "turn-b", accepts: ["filled"] });
+    // the process died after the event, before the `superseded` close
+    await log.adopt({ from: "o1", to: "o2", record: "rec-x" });
+    assertEquals((await log.actions()).get("ask-2")?.done_at, undefined);
+    const { adoptEarlierOrchestrators } = await import("../src/day/adoption.ts");
+    const done = await adoptEarlierOrchestrators(
+      { log, registry: d.registry },
+      "o2",
+      "rec-y",
+    );
+    assertEquals(done.map((x) => x.from), ["o1"]);
+    assertEquals((await log.actions()).get("ask-2")?.result, "superseded");
+    // and never a second adoption event
+    assertEquals((await log.events()).filter((e) => e.type === "session_adopt").length, 1);
+    // finished: a later sweep has nothing left to do
+    assertEquals(
+      (await adoptEarlierOrchestrators({ log, registry: d.registry }, "o2", "rec-z")).length,
+      0,
+    );
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("rollover is not issued while the predecessor holds a partially-effected item; it fails closed (REPORT, stays Running) and goes ahead once the item is finished", async () => {
   const d = await rolloverSetup();
   try {

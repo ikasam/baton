@@ -27,13 +27,17 @@ function ownerMap(events: readonly LogEvent[]): Map<string, Adopt> {
 
 /** The session that owns `s` now: follows the adoptions forward to the last adopter. */
 function rootOf(owner: Map<string, Adopt>, s: string): string {
+  // Follow the chain to its root, however long (one link per day start or rollover, never
+  // truncated); a cycle cannot form (see ownerMap) but is guarded so the walk always ends.
   let x = s;
-  for (let i = 0; i < 64; i++) {
+  const seen = new Set<string>([x]);
+  for (;;) {
     const n = owner.get(x);
     if (!n) return x;
+    if (seen.has(n.to)) return x;
+    seen.add(n.to);
     x = n.to;
   }
-  return x;
 }
 
 /**
@@ -63,9 +67,9 @@ export function adopterSince(events: readonly LogEvent[], session: string): Map<
   const out = new Map<string, string>();
   let x = session;
   let since = "";
-  for (let i = 0; i < 64; i++) {
+  for (;;) {
     const n = owner.get(x);
-    if (!n || out.has(n.to)) break;
+    if (!n || out.has(n.to) || n.to === session) break;
     if (n.at > since) since = n.at;
     out.set(n.to, since);
     x = n.to;

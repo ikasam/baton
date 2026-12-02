@@ -106,7 +106,13 @@ export async function earlierOrchestrators(
       if (a.role === "orchestrator") out.add(a.session);
     }
   }
-  return [...out].filter((s) => s !== to && !isAdoptedAway(events, s)).sort();
+  // A session already adopted by `to` whose hand-over was cut short (the event was written, the
+  // `superseded` closes of its open actions were not) still belongs in the sweep: the adoption
+  // event alone is not completion.
+  const actions = await deps.log.actions();
+  const unfinished = (s: string) =>
+    adopterSince(events, s).has(to) && planHandover(events, actions, s).length > 0;
+  return [...out].filter((s) => s !== to && (!isAdoptedAway(events, s) || unfinished(s))).sort();
 }
 
 /**
