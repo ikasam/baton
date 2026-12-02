@@ -97,6 +97,20 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
     pending: todo.map((s) => s.scene.id),
     settled: [],
   };
+  // Read-only pass: a judge already routed by its OWN llm record but not yet closed (the crash
+  // came after the routing record) is no longer an unrouted scene, yet a writing `next` closes it
+  // and so raises the review it owes; the prediction must say so too.
+  if (!deps.write) {
+    for (const st of fold.states) {
+      const j = st.openJudge;
+      const r = st.routed;
+      if (st.scene.session !== deps.session || !j || !r || r.derived) continue;
+      if (r.by === "llm" && r.action === j.id && r.outcome) {
+        step.recoveringJudge = j.id;
+        return step;
+      }
+    }
+  }
   for (const st of todo) {
     const scene = st.scene;
     try {

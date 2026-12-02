@@ -405,6 +405,34 @@ withSetup(
 );
 
 withSetup(
+  "the tick wakes for a judge routed by its own llm record but not closed (the crash came after the routing), read-only",
+  async (s) => {
+    await s.scene("s1", "reversible_scene", { t: "d" }, ["ship", "hold"]);
+    const j = await expectJudge(s, "s1");
+    await s.log.exec({ id: j.p.id, session: "o1", command: "scene judged s1 ship", ok: true });
+    await s.log.sceneRouted({
+      scene: "s1",
+      session: "o1",
+      by: "llm",
+      outcome: "ship",
+      action: j.p.id,
+    });
+    await idleOrchestrator(s);
+    const before = (await s.events()).length;
+    await tickOnce(s);
+    assertEquals(s.runtime.notifies, ["h-o1"], "woken for the review it owes");
+    const added = (await s.events()).slice(before);
+    assertEquals(
+      added.filter((e) => ["scene_routed", "done", "issued", "precedent"].includes(e.type)),
+      [],
+      "the notify path completes nothing",
+    );
+    const r = await s.next();
+    assertEquals([r.p.kind, r.p.detail], ["RULE_REVIEW", `judge:${j.p.id}`]);
+  },
+);
+
+withSetup(
   "a wake that ends with a scene settled silently is not an empty one: the snapshot changed",
   async (s) => {
     await idleOrchestrator(s);
