@@ -16,7 +16,14 @@ import {
   RESULT_BLOCKED_PREFIX,
   type StopReason,
 } from "../core/actions.ts";
-import { decide, decideOrchestrator, type WorkerView } from "../core/decide.ts";
+import {
+  decide,
+  decideOrchestrator,
+  RETIRE_STUCK_FAILURES,
+  retireTarget,
+  stuckRetires,
+  type WorkerView,
+} from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
 import { newRequestCommand } from "../request/receive.ts";
 import { RequestStore } from "../request/store.ts";
@@ -104,6 +111,9 @@ import {
 } from "../dispatch/types.ts";
 import { ineligibleReason } from "../dispatch/decide.ts";
 import { defaultRuntime } from "./runtime_default.ts";
+import { readWorkerContext } from "../day/worker_context.ts";
+import { runWorkerRollover } from "../session/worker_rollover.ts";
+import { type RetroHook, runRetire, runRetroHook } from "../session/retire.ts";
 
 export interface CliContext {
   out(line: string): void;
@@ -138,6 +148,8 @@ export interface CliContext {
   newUuid?(): string;
   /** Runs an E7 / S9 hook command (an argument vector, no shell); default `Deno.Command`. */
   runHook?: RunHook;
+  /** Runs the retrospective hook of `session retire` (path + session id); default `Deno.Command`. */
+  runRetroHook?: RetroHook;
   /**
    * S4: the wake-due and overdue listing of the task store (read-only). Default: `bd` through
    * `src/day/timed.ts` on the beads dir; tests inject a fake.
@@ -156,6 +168,7 @@ export function realContext(): CliContext {
     makeRuntime: defaultRuntime,
     cwd: () => Deno.cwd(),
     runHook: runHookCommand,
+    runRetroHook,
   };
 }
 
@@ -180,6 +193,8 @@ const USAGE = [
   "  baton day rollover [--record <id>]   (the allowed mid-day orchestrator rollover: the line a ROLLOVER action prints)",
   "  baton day status [--state-dir <dir>]   (the day machine: phase, mode, record)",
   "  baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>] [--beads-dir <dir>] [--state-dir <dir>]   (the line a DISPATCH action prints)",
+  "  baton worker rollover --session <name> --reason <1|2> [--beads-dir <dir>] [--state-dir <dir>]   (the line a worker's ROLLOVER action prints)",
+  "  baton session retire <id> [--beads-dir <dir>] [--state-dir <dir>]   (the line a RETIRE action prints)",
 ].join("\n");
 
 export async function run(argv: string[], ctx: CliContext): Promise<number> {
@@ -222,6 +237,7 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         record: { type: "string" },
         worker: { type: "string" },
         item: { type: "string" },
+        reason: { type: "string" },
       },
     });
   } catch (e) {
@@ -286,6 +302,27 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         model: values.model,
         cwd: values.cwd,
       }, values["claude-dir"]);
+    }
+    case "worker": {
+      if (rest.length !== 1 || rest[0] !== "rollover") {
+        throw new UsageError("worker: rollover --session <name> --reason <1|2>");
+      }
+      if (!values.session) throw new UsageError("worker rollover: --session is required");
+      if (values.reason !== "1" && values.reason !== "2") {
+        throw new UsageError("worker rollover: --reason is 1 or 2");
+      }
+      return await cmdWorkerRollover(ctx, dirs, values.session, values.reason === "1" ? 1 : 2);
+    }
+    case "session": {
+      if (rest.length !== 2 || rest[0] !== "retire") {
+        throw new UsageError("session: retire <id>");
+      }
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(rest[1])) {
+        throw new UsageError(
+          "session retire: the id may contain only letters, digits, '.', '_' and '-'",
+        );
+      }
+      return await cmdSessionRetire(ctx, dirs, rest[1]);
     }
     case "day": {
       if (rest.length !== 1) {
@@ -387,6 +424,8 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     makeStore: (session) => storeFor(ctx, dirs, session),
     readStop: () => readLifecycleStop(dirs.stateDir),
     readRecord: () => readLifecycleRecord(dirs.stateDir),
+    readContext: async (s) =>
+      (await readWorkerContext(dirs.stateDir, s, ctx.clock(), ctx.readFile)).context,
     log,
     notifier,
     tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
@@ -859,8 +898,15 @@ async function cmdNextHeld(
   if (
     role === "orchestrator" &&
     (open?.kind === "DISPATCH" || open?.kind === "ASK" || open?.kind === "RULE_REVIEW" ||
-      openJudge)
+      open?.kind === "RETIRE" || openJudge)
   ) {
+    reopen = open;
+    open = null;
+  }
+  // A worker's open ROLLOVER is decided afresh too: it is re-printed only while the predicate still
+  // selects the very same line (a task that arrived since, or evidence that went stale, closes it
+  // as superseded), so it never sends the worker to a `worker rollover` that would refuse.
+  if (role === "worker" && open?.kind === "ROLLOVER") {
     reopen = open;
     open = null;
   }
@@ -891,6 +937,7 @@ async function cmdNextHeld(
     input = d.input;
     refs = d.refs;
     issueId = d.issueId;
+    ruleLines.push(...(d.notes ?? []));
     // A turn a rule settled is never dropped silently: say so once (dedupe on the handled exec).
     const settledEvents = await log.events();
     const settled = unshownRuleSettled(settledEvents, adoptedSessions(settledEvents, session));
@@ -910,22 +957,43 @@ async function cmdNextHeld(
       }
     }
   } else {
+    // The context evidence is read only here, with no stop (a stop outranks and needs no read); a
+    // read that fails is `unknown`, which never gives reason 2 and never fails `next`.
+    let context: "near" | "far" | "unknown" = "unknown";
+    if (!stop) {
+      try {
+        context = (await readWorkerContext(dirs.stateDir, session, ctx.clock(), ctx.readFile))
+          .context;
+      } catch { /* unknown */ }
+    }
     const view: WorkerView = {
       session,
       tasks: stop ? [] : await storeFor(ctx, dirs, session).listSessionTasks(),
       lifecycleStop: stop,
       lifecycleRecord: stopRecord,
+      context,
     };
     action = decide("worker", view);
     // the same snapshot `tick` and the E2 notify record (R14); a STOP carries the record instance
     input = snapshot(session, view);
+    // R13 reads the predicate that justified a ROLLOVER from the record of the action itself
+    if (action.kind === "ROLLOVER") {
+      input = {
+        ...(input as Record<string, unknown>),
+        predicate: {
+          reason: action.reason,
+          context,
+          open_tasks: view.tasks.filter((t) => t.state.status !== "Closed").length,
+        },
+      };
+    }
   }
   if (reopen) {
     const same = reopen.kind === "DISPATCH"
       ? action.kind === "DISPATCH" && action.target === reopen.task &&
         action.to === reopen.detail &&
         action.commands.join("\n") === reopen.commands.join("\n")
-      : reopen.kind === "RUN" || reopen.kind === "ROLLOVER"
+      : reopen.kind === "RUN" || reopen.kind === "ROLLOVER" || reopen.kind === "RETIRE"
       ? action.kind === reopen.kind && action.commands.join("\n") === reopen.commands.join("\n")
       : reopen.kind === "ASK"
       ? action.kind === "ASK" && action.target === reopen.detail
@@ -940,7 +1008,10 @@ async function cmdNextHeld(
       print(ctx, dirs, reopen, true, joinNotes(usageNote, ruleLines));
       return 0;
     }
-    if (reopen.kind === "DISPATCH" || reopen.kind === "RUN" || reopen.kind === "ROLLOVER") {
+    if (
+      reopen.kind === "DISPATCH" || reopen.kind === "RUN" || reopen.kind === "ROLLOVER" ||
+      reopen.kind === "RETIRE"
+    ) {
       await log.done(reopen.id, "superseded");
     } else if (!(await log.actions()).get(reopen.id)?.done_at) {
       // (an ASK the decision just settled by a rule is already closed)
@@ -1043,6 +1114,17 @@ const gateLockFor = (ctx: CliContext, dirs: Dirs): GateLock => () =>
     what: "the gate lock",
   });
 
+/**
+ * The lock `dispatch` holds around its checks and the handoff. Lock order, everywhere: this one
+ * FIRST, then the gate lock (dispatch itself takes no gate lock, so no cycle exists).
+ */
+const dispatchLockFor = (ctx: CliContext, dirs: Dirs): GateLock => () =>
+  acquireDirLock({
+    ...ctx.gateLock,
+    dir: `${dirs.stateDir}/locks/dispatch.lock`,
+    what: "the dispatch lock",
+  });
+
 /** The gate port of a review that has no gate (an LLM judgment's): any use is a bug. */
 const NO_GATES = new Proxy({}, {
   get: (_t, p) => () => {
@@ -1126,7 +1208,14 @@ async function orchestratorDecisionFor(
   refresh: boolean,
   lockWith?: { hold: NextHold; seenOpen: string | undefined },
 ): Promise<
-  { action: Action; input: unknown; refs?: string[]; view?: DispatchView; issueId?: string }
+  {
+    action: Action;
+    input: unknown;
+    refs?: string[];
+    view?: DispatchView;
+    issueId?: string;
+    notes?: string[];
+  }
 > {
   const log = logFor(ctx, dirs);
   let events = await log.events();
@@ -1263,6 +1352,8 @@ async function orchestratorDecisionFor(
   let found: Awaited<ReturnType<typeof findAsk>>["found"];
   let ruleDown: string | undefined;
   let sceneStep: SceneStep | undefined;
+  let sessionList: { id: string; role: string; state: string; stopFailures?: number }[] | undefined;
+  const notes: string[] = [];
   if (action.kind === "WAIT" && !day) {
     if (refresh && lockWith) {
       // RECEIVE and the stop are decided: from here `next` WRITES (scene routing, a judge, an ASK),
@@ -1286,6 +1377,40 @@ async function orchestratorDecisionFor(
         lockWith.hold.fresh = now;
       }
     }
+    // RETIRE: a worker that asked for a rollover is retired before any ladder or dispatch decision
+    // (deterministic cleanup), so nothing below routes scenes or asks while one is due. Read only
+    // now, after RECEIVE and the stop; a registry that cannot be read means "no retire" (a note).
+    if (!isAdoptedAway(events, session)) {
+      try {
+        sessionList = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list()).map((
+          r,
+        ) => ({
+          id: r.id,
+          role: r.role,
+          state: r.state,
+          // failed stops of its retire, from the log: >= 3 and it is stuck (decide() skips it)
+          stopFailures: events.filter((e) =>
+            e.type === "exec" && !e.ok && e.command === `session retire ${r.id} stop`
+          ).length,
+        }));
+        const stuck = stuckRetires(sessionList);
+        if (stuck.length > 0) {
+          notes.push(
+            `retire stuck: ${stuck.join(", ")} (its stop failed ${RETIRE_STUCK_FAILURES}+ times; ` +
+              "not retried here; fix the runtime, then run `baton session retire <id>` by hand)",
+          );
+        }
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        ctx.err(`WARNING: the session registry could not be read (${m}); no RETIRE is issued`);
+        if (refresh) {
+          try {
+            await log.exec({ id: null, session, command: "retire_scan", ok: false, detail: m });
+          } catch { /* recording must not break `next` */ }
+        }
+      }
+    }
+    const retireDue = retireTarget(sessionList) !== undefined;
     // Gates closed outside baton are synced here, AFTER RECEIVE and the stop were decided; an
     // outage skips the sync and never fails `next`. A gate was never opened: nothing to read.
     if (dirs.beadsDir && gatesEverOpened(events)) {
@@ -1315,7 +1440,7 @@ async function orchestratorDecisionFor(
     let firstReview = reviews[0];
     // A pending review blocks every new ladder decision (JUDGE and ASK included): no lookup, no
     // scene routing, no judge, no ASK.
-    if (reviews.length === 0) {
+    if (reviews.length === 0 && !retireDue) {
       // JUDGE: route the unrouted scenes (rule / Jev settle them silently; the first that needs
       // an action yields a `WORK judge` or an ASK). A problem here degrades to a WAIT with a
       // reason, never fails `next`.
@@ -1404,6 +1529,7 @@ async function orchestratorDecisionFor(
         : undefined,
       ask: found ? { turn: found.facts.turn } : undefined,
       openGate: openGates?.[0],
+      sessions: sessionList,
     });
   }
   // (a session whose work was adopted at a day start is a predecessor: it owns nothing, and the
@@ -1528,7 +1654,7 @@ async function orchestratorDecisionFor(
     action = { kind: "WAIT", source: WAIT_RULE_STORE_UNAVAILABLE, commands: [], accepts: ["none"] };
   }
   const issueId = action.kind === "ASK" ? found?.askId : judgeDue ? judgeDue.id : undefined;
-  return { action, input, refs: refs2, view, issueId };
+  return { action, input, refs: refs2, view, issueId, notes };
 }
 
 const WAIT_RULE_STORE_UNAVAILABLE = "rule_store_unavailable";
@@ -1553,6 +1679,8 @@ function affectedDeps(
     makeStore: (s) => storeFor(ctx, dirs, s),
     readStop: () => readLifecycleStop(dirs.stateDir),
     readRecord: () => readLifecycleRecord(dirs.stateDir),
+    readContext: async (s) =>
+      (await readWorkerContext(dirs.stateDir, s, ctx.clock(), ctx.readFile)).context,
     activityAfter: async (s, since) => {
       const rec = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list())
         .find((r) => r.id === s);
@@ -1652,6 +1780,9 @@ function detailOf(a: Action): string | undefined {
   // The ref `pendingReview` clears by (src/core/review.ts).
   if (a.kind === "RULE_REVIEW") return a.judge ? `judge:${a.target}` : `gate:${a.target}`;
   if (a.kind === "DISPATCH") return a.to;
+  // R13 reads the reason of a worker ROLLOVER from the detail; RETIRE names the session
+  if (a.kind === "ROLLOVER") return a.reason === undefined ? undefined : String(a.reason);
+  if (a.kind === "RETIRE") return a.target;
   return undefined;
 }
 
@@ -1694,8 +1825,20 @@ function print(
       break;
     case "ROLLOVER":
       ctx.out(
-        "Your context threshold was reached and the rollover flag allows a rollover now. Run " +
-          "exactly these lines, report, then end your turn (a successor session takes over):",
+        a.role === "worker"
+          ? `Rollover (reason ${a.detail}: ${
+            a.detail === "2"
+              ? "your context is near its compaction threshold"
+              : "you hold no open task"
+          }). Run exactly this line, report it done, then end your turn (you are retired and the work goes on in a new session):`
+          : "Your context threshold was reached and the rollover flag allows a rollover now. Run " +
+            "exactly these lines, report, then end your turn (a successor session takes over):",
+      );
+      for (const c of a.commands) ctx.out(`  ${c}`);
+      break;
+    case "RETIRE":
+      ctx.out(
+        `Worker session ${a.detail} asked for a rollover. Run exactly this line, then report:`,
       );
       for (const c of a.commands) ctx.out(`  ${c}`);
       break;
@@ -2164,6 +2307,89 @@ async function cmdDispatch(
   for (const l of res.out) ctx.out(l);
   for (const l of res.err) ctx.err(l);
   return res.code;
+}
+
+// ---- worker rollover | session retire ---------------------------------------------
+
+/** `baton worker rollover --session S --reason N` (src/session/worker_rollover.ts). */
+async function cmdWorkerRollover(
+  ctx: CliContext,
+  dirs: Dirs,
+  session: string,
+  reason: 1 | 2,
+): Promise<number> {
+  const log = logFor(ctx, dirs);
+  const printed = `baton worker rollover --session ${session} --reason ${reason}`;
+  const under = await log.openAction(session);
+  const underAction = under && under.kind === "ROLLOVER" && under.commands.includes(printed)
+    ? under
+    : undefined;
+  const store = storeFor(ctx, dirs, session);
+  const res = await runWorkerRollover(
+    {
+      log,
+      registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+      lock: gateLockFor(ctx, dirs),
+      dispatchLock: dispatchLockFor(ctx, dirs),
+      tasks: () => store.listSessionTasks(),
+      readStop: () => readLifecycleStop(dirs.stateDir),
+      readContext: () => readWorkerContext(dirs.stateDir, session, ctx.clock(), ctx.readFile),
+      underActionId: underAction?.id,
+    },
+    session,
+    reason,
+  );
+  if (underAction && !underAction.started_at) await log.started(underAction.id);
+  for (const l of res.out) ctx.out(l);
+  for (const l of res.err) ctx.err(l);
+  // The orchestrator's decision changed (a RETIRE is due): wake it, best effort.
+  if (res.wrote) await notifyOrchestratorsAfterWrite(ctx, dirs);
+  return res.code;
+}
+
+/** `baton session retire <id>` (src/session/retire.ts). */
+async function cmdSessionRetire(ctx: CliContext, dirs: Dirs, id: string): Promise<number> {
+  const log = logFor(ctx, dirs);
+  const printed = `baton session retire ${id}`;
+  let under: ActionRecord | undefined;
+  for (const a of (await log.actions()).values()) {
+    if (a.kind === "RETIRE" && !a.done_at && a.commands.includes(printed)) under = a;
+  }
+  const res = await runRetire({
+    stateDir: dirs.stateDir,
+    log,
+    registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+    lock: gateLockFor(ctx, dirs),
+    dispatchLock: dispatchLockFor(ctx, dirs),
+    tasks: (s) => storeFor(ctx, dirs, s).listSessionTasks(),
+    // the same orchestrator `release` as S8 (day/consume.ts), guarded on the retiring holder
+    release: async (task, holder) => {
+      const out = await storeFor(ctx, dirs, "baton").apply(
+        task,
+        { name: "release", params: { actor: "Orch", holder_gone: true } },
+        { expectAssignee: holder },
+      );
+      if (!out.ok) throw new Error(out.reason);
+    },
+    runtime: runtimeFor(ctx, dirs),
+    runHook: ctx.runRetroHook,
+    read: ctx.readFile,
+    under: under ? { id: under.id, session: under.session } : undefined,
+  }, id);
+  if (under && !under.started_at) await log.started(under.id);
+  for (const l of res.out) ctx.out(l);
+  for (const l of res.err) ctx.err(l);
+  return res.code;
+}
+
+/** After a write that changes what the orchestrators pull: notify them (best effort). */
+async function notifyOrchestratorsAfterWrite(ctx: CliContext, dirs: Dirs): Promise<void> {
+  if (!dirs.beadsDir) return;
+  const runtime = runtimeFor(ctx, dirs);
+  if (!runtime) return;
+  try {
+    await notifyOrchestrators(affectedDeps(ctx, dirs, undefined, runtime));
+  } catch { /* the write already happened; a notify never fails it */ }
 }
 
 if (import.meta.main) {

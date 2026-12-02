@@ -110,6 +110,8 @@ export class FakeRuntime implements RuntimeAdapter {
 export class FakeStore {
   tasks = new Map<string, DispatchTask>();
   /** Parked tasks: id -> who `wake_to` names (the assignee is cleared). */
+  /** Tasks whose `release` the fake refuses. */
+  releaseFails = new Set<string>();
   wakeTo = new Map<string, "User" | "AgentA" | "AgentB" | "Orch">();
   add(t: Partial<DispatchTask> & { id: string }): DispatchTask {
     const full: DispatchTask = {
@@ -129,6 +131,8 @@ export class FakeStore {
   setStatus(id: string, status: Status) {
     this.tasks.get(id)!.status = status;
   }
+  /** Task id -> the session its `defer` parked it for (assignee cleared, `wake_to` = that session). */
+  parkedFor = new Map<string, string>();
   /** A store view for one acting session. */
   forSession(session: string): TaskStore {
     const view = (t: DispatchTask): TaskView => ({
@@ -139,15 +143,19 @@ export class FakeStore {
         status: t.status,
         assignee: t.assignee === session ? "AgentA" : t.assignee ? "AgentB" : "NoOne",
         started: t.status === "InProgress",
-        wake_to: this.wakeTo.get(t.id) ?? "NoOne",
+        wake_to: this.parkedFor.get(t.id) === session
+          ? "AgentA"
+          : (this.wakeTo.get(t.id) ?? "NoOne"),
       },
       openBlockers: t.openBlockers,
     });
     return {
       listSessionTasks: () =>
         Promise.resolve(
-          [...this.tasks.values()].filter((t) => t.assignee === session && t.status !== "Closed")
-            .map(view),
+          [...this.tasks.values()].filter((t) =>
+            t.status !== "Closed" &&
+            (t.assignee === session || (t.assignee === "" && this.parkedFor.get(t.id) === session))
+          ).map(view),
         ),
       getTask: (id) => Promise.resolve(this.tasks.has(id) ? view(this.tasks.get(id)!) : null),
       apply: (id, action): Promise<ApplyOutcome> => {
@@ -164,6 +172,20 @@ export class FakeStore {
           t.status = "Closed";
         } else if (action.name === "start") {
           t.status = "InProgress";
+        } else if (action.name === "unblock") {
+          if (t.status !== "Blocked") return Promise.resolve({ ok: false, reason: "not blocked" });
+          if (t.openBlockers.length > 0) {
+            return Promise.resolve({ ok: false, reason: "unblock: a blocker is still open" });
+          }
+          t.status = t.assignee === "" ? "Open" : "Hooked";
+        } else if (action.name === "release") {
+          if (this.releaseFails.has(id)) {
+            return Promise.resolve({ ok: false, reason: "release: store refused" });
+          }
+          if (t.assignee === "") return Promise.resolve({ ok: false, reason: "release: not held" });
+          if (t.status !== "Blocked" && t.status !== "Deferred") t.status = "Open";
+          t.assignee = "";
+          t.holder = "none";
         } else {
           return Promise.resolve({ ok: false, reason: `${action.name} unsupported in the fake` });
         }
@@ -171,7 +193,9 @@ export class FakeStore {
       },
       listUnassignedOpen: () =>
         Promise.resolve(
-          [...this.tasks.values()].filter((t) => t.status === "Open" && t.assignee === ""),
+          [...this.tasks.values()].filter((t) =>
+            (t.status === "Open" || t.status === "Blocked") && t.assignee === ""
+          ),
         ),
       getDispatchTask: (id) => Promise.resolve(this.tasks.get(id) ?? null),
     };

@@ -8,7 +8,7 @@ import { decide, type WorkerView } from "../core/decide.ts";
 import { textHash } from "../audit/hash.ts";
 import type { AuditSummary } from "../audit/audit.ts";
 import type { ActionLog, ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/actions.ts";
-import type { SessionRecord } from "../log/sessions.ts";
+import { isGoneState, type SessionRecord } from "../log/sessions.ts";
 import type { TaskStore } from "../store/port.ts";
 import { decideWithJev, type JevConfig, type JevPort } from "../classify/jev.ts";
 import { openActionHolds } from "./premise.ts";
@@ -49,6 +49,8 @@ export interface TickDeps {
   readStop(): Promise<StopReason | undefined>;
   /** The record instance id of the active day_end / away stop (put in the input snapshot). */
   readRecord?(): Promise<string | undefined>;
+  /** The session's context evidence (`near` / `far` / `unknown`); omitted = not read. */
+  readContext?(session: string): Promise<"near" | "far" | "unknown">;
   log: ActionLog;
   notifier: Notifier;
   tickState: TickStateStore;
@@ -126,7 +128,28 @@ export function snapshot(session: string, view: WorkerView): unknown {
       assignee: t.state.assignee,
       open_blockers: t.openBlockers,
     })),
+    // the worker's context evidence is an input of the decision (reason 2), so a changed evidence
+    // is a changed input (R14); the key exists only when the view carries the reading
+    ...(view.context !== undefined ? { context: view.context } : {}),
   };
+}
+
+/**
+ * The worker's context evidence for a decision: no stop (a stop outranks and needs no read) and a
+ * reader; any failure is `unknown`, which never gives reason 2 and never fails the caller.
+ */
+export async function readContextOf(
+  read: ((session: string) => Promise<"near" | "far" | "unknown">) | undefined,
+  session: string,
+  stop: StopReason | undefined,
+): Promise<"near" | "far" | "unknown" | undefined> {
+  if (!read) return undefined;
+  if (stop) return "unknown";
+  try {
+    return await read(session);
+  } catch {
+    return "unknown";
+  }
 }
 
 export async function runTick(deps: TickDeps): Promise<TickResult> {
@@ -151,10 +174,7 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
 
   for (const rec of await deps.sessions.list()) {
     // a stopped, retired or retiring session is never woken (src/dispatch/notify.ts `isGone`)
-    if (
-      rec.role !== "worker" || rec.state === "stopped" || rec.state === "retired" ||
-      rec.state === "retiring"
-    ) continue;
+    if (rec.role !== "worker" || isGoneState(rec.state)) continue;
     try {
       const st = await tickSession(deps, rec, {
         at,
@@ -207,6 +227,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     tasks: c.stop ? [] : await deps.makeStore(session).listSessionTasks(),
     lifecycleStop: c.stop,
     lifecycleRecord: c.record,
+    context: await readContextOf(deps.readContext, session, c.stop),
   };
   // `next` prints an open action again instead of deciding anew (a stop comes first), but only
   // while its premise holds (the shared check): a stale WORK is superseded there, and here it is
@@ -217,6 +238,17 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     const stale = open.id;
     mine = mine.filter((a) => a.id !== stale);
     open = undefined;
+  }
+  // An open worker ROLLOVER is re-printed by `next` only while the same rollover is still decided
+  // (its evidence or tasks may have changed since): otherwise it is superseded there, so it is no
+  // pending decision here either (no empty wake-up, R14).
+  if (open?.kind === "ROLLOVER") {
+    const now = decide("worker", view);
+    if (!(now.kind === "ROLLOVER" && now.commands.join("\n") === open.commands.join("\n"))) {
+      const stale = open.id;
+      mine = mine.filter((a) => a.id !== stale);
+      open = undefined;
+    }
   }
   let d: Decision;
   if (open && !isTurnEndKind(open.kind)) {

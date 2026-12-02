@@ -119,14 +119,23 @@ Deno.test({
       assertEquals((await cli("done", a5.id, "--result", "done")).code, 0);
       assertEquals(await status(t), "Closed");
       const a6 = await next();
-      assertEquals([a6.kind, a6.detail], ["WAIT", "none"]);
+      // (the worker holds nothing now: spec 3.2 rollover reason 1, not a WAIT)
+      assertEquals([a6.kind, a6.detail], ["ROLLOVER", "1"]);
 
       // L1 holds the whole story, in order, with timestamps from the injected clock
       const log = new ActionLog(`${stateDir}/actions.jsonl`, ctx.clock);
       const acts = [...(await log.actions()).values()];
-      assertEquals(acts.map((a) => a.kind), ["RUN", "WORK", "WAIT", "RUN", "WORK", "WAIT"]);
-      assertEquals(acts.map((a) => a.result), ["ok", "blocked:" + b, "none", "ok", "done", "none"]);
-      assert(acts.every((a) => a.issued_at && a.done_at));
+      assertEquals(acts.map((a) => a.kind), ["RUN", "WORK", "WAIT", "RUN", "WORK", "ROLLOVER"]);
+      // the ROLLOVER is still open: the worker has not run its line yet
+      assertEquals(acts.map((a) => a.result), [
+        "ok",
+        "blocked:" + b,
+        "none",
+        "ok",
+        "done",
+        undefined,
+      ]);
+      assert(acts.every((a) => a.issued_at && (a.done_at || a.kind === "ROLLOVER")));
       assert(acts[0].started_at, "the printed command marks the RUN action as started");
     } finally {
       await db.dispose();

@@ -488,6 +488,31 @@ implementation where Appendix A left it open:
   --record <id>` (the model's `orch_rollover_done`: the session's L6 record is retired);
   R12's spacing and daily limit do not apply (O2). R13 counts worker rollovers only.
 
+**Implementation notes (worker rollover, RETIRE, retrospective hook point; child 8 PR A).**
+- Worker `decide()` follows the verified model `dec`: stop, CAN, context near -> `ROLLOVER`
+  reason 2, nothing held (no open task of the session at all) -> `ROLLOVER` reason 1, else
+  `WAIT`. Context evidence is an input, `<state dir>/context/<session id>.json` (the shape and
+  parser of `rollover-evidence.json`; a worker that rolled over is a new session, so a per-session
+  file is enough); missing, malformed, stale (15 min), future-dated or an id that is not a plain
+  id = unknown, which never gives reason 2. It is read only by the worker's writing `next`, with
+  no stop. The ROLLOVER prints the fixed line `baton worker rollover --session <s> --reason <1|2>`
+  and records its predicate (`reason`, `context`, `open_tasks`) in the issued input; R13 fails a
+  reason that its predicate does not justify and keeps a missing predicate `unknown`.
+- `baton worker rollover` recomputes the premise under the gate lock (`decide()` is ROLLOVER, and
+  reason 1 holds no open task / reason 2 has near evidence), then writes L6 `rollover_requested`
+  and an L1 exec. Same reason again: nothing written; another reason: refused naming the
+  recorded one. A `rollover_requested`, `retiring`, `retired` or `stopped` worker is never woken
+  nor dispatched to (one shared `isGoneState`).
+- The orchestrator issues `RETIRE` (`baton session retire <id>`) for a worker at
+  `rollover_requested` or `retiring`, after RECEIVE, the day machine and the stop and before
+  review / judge / ASK / DISPATCH. `session retire` runs under the gate lock: L6 `retiring`; the
+  retrospective hook point (`policy.json` `retrospective_hook`, an absolute path run as
+  `<path> <session id>`, no shell, 120 s; absent = recorded "not configured"; a failing hook is
+  recorded and does not block); the adapter `stop` (skipped for a self-registered session
+  without a handle); L6 `retired`. A rerun continues from the recorded state and never repeats a
+  recorded hook; a stop that throws leaves `retiring` and exits 1. baton does not run
+  /retrospective itself.
+
 ## 4. Verification policy
 
 Following sk-9rop: formal models check designs before code and check the code

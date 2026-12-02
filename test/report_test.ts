@@ -261,14 +261,34 @@ Deno.test("R13 table", () => {
     reason: "no_slot",
     ...over,
   });
-  assertEquals(r13Rollover([roll("r", "1")], []).status, "pass");
-  assertEquals(r13Rollover([roll("r", "2")], []).status, "pass");
+  const p1 = { predicate: { reason: 1, context: "unknown", open_tasks: 0 } };
+  const p2 = { predicate: { reason: 2, context: "near", open_tasks: 1 } };
+  const r13 = (e: ReturnType<typeof roll>) => r13Rollover([e], []).status;
+  // a recorded predicate that justifies the reason passes
+  assertEquals(r13(roll("r", "1", p1)), "pass");
+  assertEquals(r13(roll("r", "2", p2)), "pass");
+  assertEquals(r13(roll("r", undefined, p2)), "pass", "the reason read from the predicate");
+  // a predicate that does not justify it fails: reason 2 needs near, reason 1 needs no open task
+  for (const context of ["far", "unknown"]) {
+    assertEquals(r13(roll("r", "2", { predicate: { ...p2.predicate, context } })), "fail", context);
+  }
+  assertEquals(r13(roll("r", "1", { predicate: { ...p1.predicate, open_tasks: 1 } })), "fail");
+  assertEquals(r13(roll("r", "2", p1)), "fail", "detail and predicate name different reasons");
+  assertEquals(r13(roll("r", "3")), "fail");
+  // a rollover whose predicate is missing or incomplete is unknown, never a pass
+  assertEquals(r13(roll("r", "1")), "unknown", "no recorded predicate");
+  assertEquals(r13(roll("r", "2", {})), "unknown", "no recorded predicate");
+  assertEquals(r13(roll("r", "2", { predicate: { reason: 2 } })), "unknown", "no context");
+  assertEquals(r13(roll("r", "1", { predicate: { reason: 1 } })), "unknown", "no open_tasks");
+  assertEquals(r13(roll("r", "1", { predicate: { open_tasks: "0" } })), "unknown");
+  assertEquals(r13(roll("r")), "unknown", "no reason at all");
+  assertEquals(r13Rollover([roll("r", "1", p1), roll("s", "2", {})], []).status, "unknown");
   assertEquals(
-    r13Rollover([roll("r", undefined, { predicate: { reason: 2 } })], []).status,
-    "pass",
+    r13Rollover([roll("r", "2", { predicate: { reason: 2, context: "far" } }), roll("s")], [])
+      .status,
+    "fail",
+    "a fail outranks an unknown",
   );
-  assertEquals(r13Rollover([roll("r", "3")], []).status, "fail");
-  assertEquals(r13Rollover([roll("r")], []).status, "unknown", "no recorded predicate");
   assertEquals(r13Rollover([], undefined).status, "unknown", "dispatch delays not observed");
   assertEquals(r13Rollover([], [delay()]).status, "pass");
   assertEquals(r13Rollover([], [delay({ reason: "context_size" })]).status, "fail");

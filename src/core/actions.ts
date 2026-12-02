@@ -59,7 +59,9 @@ export type Action =
   // DISPATCH: `target` is the task, `to` the worker session that receives it.
   | ({ kind: "DISPATCH"; target: string; to: string } & Common)
   | ({ kind: "MERGE" | "REPORT"; target: string } & Common)
-  | ({ kind: "ROLLOVER" | "RETIRE" } & Common);
+  // ROLLOVER of a worker carries its predicate `reason` (spec §3.2: 1 nothing held, 2 context near);
+  // the orchestrator's has none. RETIRE's `target` is the worker session to retire.
+  | ({ kind: "ROLLOVER" | "RETIRE"; reason?: 1 | 2; target?: string } & Common);
 
 /** Result tokens of RECEIVE (spec §3.3); `answer:<gate>` and `comment:<task>` are patterns. */
 export const RECEIVE_ACCEPTS = [

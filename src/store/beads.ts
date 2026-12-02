@@ -34,6 +34,7 @@ import {
   DEFAULT_ORCHESTRATOR,
   DEFAULT_USER,
   type Identity,
+  META_WAKE_TO,
   openBlockers,
   parseListIds,
   parseShow,
@@ -166,13 +167,29 @@ export class BeadsStore implements TaskStore {
   }
 
   async listSessionTasks(): Promise<TaskView[]> {
-    const ids = parseListIds(
-      await this.#bdOk(["list", "--assignee", this.#id.session, "--limit", "0"]),
-    );
-    const issues = await this.#showAll(ids);
-    return issues.filter((i) => i.status !== "closed" && i.assignee === this.#id.session).map((i) =>
-      this.#view(i)
-    );
+    // Assigned to the session, plus PARKED for it: a task its `defer` left unassigned with
+    // `wake_to` = the session (an epic too). Those are held (a wake source) though no assignee names
+    // the session; callers must not treat them as actionable (see isParked in core/decide.ts).
+    const session = this.#id.session;
+    const ids = [
+      ...parseListIds(await this.#bdOk(["list", "--assignee", session, "--limit", "0"])),
+      ...parseListIds(
+        await this.#bdOk([
+          "list",
+          "--metadata-field",
+          `${META_WAKE_TO}=${session}`,
+          "--limit",
+          "0",
+        ]),
+      ),
+    ];
+    const issues = await this.#showAll([...new Set(ids)]);
+    return issues
+      .filter((i) =>
+        i.status !== "closed" &&
+        (i.assignee === session || (i.assignee === "" && i.metadata[META_WAKE_TO] === session))
+      )
+      .map((i) => this.#view(i));
   }
 
   async getTask(id: string): Promise<TaskView | null> {
@@ -228,12 +245,20 @@ export class BeadsStore implements TaskStore {
   }
 
   async listUnassignedOpen(): Promise<DispatchTask[]> {
-    const ids = parseListIds(await this.#bdOk(["list", "--status", "open", "--limit", "0"]));
-    const issues = await this.#showAll(ids);
+    // Unassigned Blocked tasks too: a reason-2 retire releases a blocked task and keeps its status,
+    // and nobody else would ever unblock it. The dispatch unblocks one whose blockers are closed
+    // before the handoff; one with an open blocker is listed but not eligible.
+    const ids = [
+      ...parseListIds(await this.#bdOk(["list", "--status", "open", "--limit", "0"])),
+      ...parseListIds(await this.#bdOk(["list", "--status", "blocked", "--limit", "0"])),
+    ];
+    const issues = await this.#showAll([...new Set(ids)]);
     const known = new Map(issues.map((i) => [i.id, i]));
     const out: DispatchTask[] = [];
     for (const i of issues) {
-      if (i.status === "open" && i.assignee === "") out.push(await this.#dispatchTask(i, known));
+      if ((i.status === "open" || i.status === "blocked") && i.assignee === "") {
+        out.push(await this.#dispatchTask(i, known));
+      }
     }
     return out;
   }

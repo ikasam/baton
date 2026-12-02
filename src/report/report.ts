@@ -695,6 +695,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
     {
       rollovers: r13.rollovers.length,
       badRollovers: r13.badRollovers,
+      unjustifiedRollovers: r13.unjustifiedRollovers,
       contextDelays: r13.contextDelays.length,
       reasons: r13.reasons,
     },

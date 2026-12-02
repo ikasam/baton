@@ -5,7 +5,7 @@
 
 import { textHash } from "../audit/hash.ts";
 import { acquireDirLock, type LockOptions } from "../log/lock.ts";
-import type { SessionRecord } from "../log/sessions.ts";
+import { isGoneState, isLeavingState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
 import { epicOf, ineligibleReason, isLiveRuntime, validId } from "./decide.ts";
@@ -70,7 +70,7 @@ async function currentRuntime(deps: RunDispatchDeps, r: SessionRecord) {
   }
 }
 /** A lifecycle state dispatch bookkeeping never overwrites. */
-const isTerminalState = (s: string) => s === "stopped" || s === "retired" || s === "retiring";
+const isTerminalState = isGoneState;
 
 /** Names that are never worker sessions (the user and the orchestrator). */
 const RESERVED_SESSIONS: ReadonlySet<string> = new Set(["user", "orchestrator", "orch"]);
@@ -204,7 +204,7 @@ async function runDispatchLocked(
   const rec = await deps.registry.get(a.to);
   if (rec) {
     if (rec.role !== "worker") return fail(`dispatch: ${a.to} is not a worker session`);
-    if (rec.state === "stopped" || rec.state === "retired" || rec.state === "retiring") {
+    if (isGoneState(rec.state)) {
       return fail(`dispatch: worker session ${a.to} is ${rec.state}`);
     }
     // A planned worker has not received its bootstrap (it learns its session name and
@@ -255,7 +255,12 @@ async function runDispatchLocked(
       let live = 0;
       try {
         for (const r of await deps.registry.list()) {
-          if (r.role !== "worker" || r.id === a.to || isTerminalState(r.state)) continue;
+          // a leaving session (rollover_requested / retiring) still occupies a slot while its runtime
+          // is there
+          if (
+            r.role !== "worker" || r.id === a.to ||
+            (isTerminalState(r.state) && !isLeavingState(r.state))
+          ) continue;
           if (isLiveRuntime(await currentRuntime(deps, r))) live++;
         }
       } catch (e) {
@@ -355,6 +360,25 @@ async function runDispatchLocked(
       }
       await logExec(deps, a, false, `create failed: ${msg(e)}`);
       return fail(`dispatch: creating session ${a.to} failed: ${msg(e)}; nothing else changed`);
+    }
+  }
+
+  // (a2) a Blocked unassigned task (left by a reason-2 retire) whose blockers are closed is
+  // unblocked first (the model's `unblock`, by the orchestrator: it returns to Open, unassigned).
+  // If the handoff then fails, the task is an ordinary Open one in the queue.
+  if (info.status === "Blocked") {
+    let un;
+    try {
+      un = await store.apply(a.task, { name: "unblock", params: { actor: "Orch" } });
+    } catch (e) {
+      un = { ok: false as const, reason: msg(e) };
+    }
+    if (!un.ok) {
+      await logExec(deps, a, false, `unblock refused: ${un.reason}`);
+      return fail(
+        `dispatch: unblocking ${a.task} before the handoff was refused: ${un.reason}` +
+          (created ? `; the session ${a.to} stays registered and idle` : ""),
+      );
     }
   }
 

@@ -39,11 +39,47 @@ interface Case {
 }
 
 const cases: Case[] = [
-  { name: "no tasks -> WAIT none", view: view([]), want: { kind: "WAIT", source: "none" } },
   {
-    name: "only closed -> WAIT none",
+    name: "no tasks -> ROLLOVER reason 1 (nothing held)",
+    view: view([]),
+    want: {
+      kind: "ROLLOVER",
+      reason: 1,
+      commands: ["baton worker rollover --session w1 --reason 1"],
+    },
+  },
+  {
+    name: "only closed -> ROLLOVER reason 1 (nothing held)",
     view: view([task("t-1", "Closed")]),
+    want: { kind: "ROLLOVER", reason: 1 },
+  },
+  {
+    name: "only a parked wake_to task (defer cleared the assignee) -> WAIT, not ROLLOVER",
+    view: view([task("t-1", "Deferred", { assignee: "NoOne", wake_to: "AgentA", snoozed: true })]),
     want: { kind: "WAIT", source: "none" },
+  },
+  {
+    name: "a parked Blocked / Open wake_to task is never a CAN action (no unblock RUN) -> WAIT",
+    view: view([
+      task("t-1", "Blocked", { assignee: "NoOne", wake_to: "AgentA" }),
+      task("t-2", "Open", { wake_to: "AgentA" }),
+    ]),
+    want: { kind: "WAIT", source: "none" },
+  },
+  {
+    name: "a parked task and near evidence -> ROLLOVER reason 2; a CAN task still beats it",
+    view: view([task("t-1", "Deferred", { assignee: "NoOne", wake_to: "AgentA", snoozed: true })], {
+      context: "near",
+    }),
+    want: { kind: "ROLLOVER", reason: 2 },
+  },
+  {
+    name: "a parked task beside a hooked one -> the hooked one is the CAN action",
+    view: view([
+      task("t-1", "Deferred", { assignee: "NoOne", wake_to: "AgentA", snoozed: true }),
+      task("t-2", "Hooked"),
+    ]),
+    want: { kind: "RUN", task: "t-2" },
   },
   {
     name: "hooked, no blocker -> RUN start",

@@ -33,8 +33,9 @@ write access to it); without them they skip with a message. They never touch the
 - `src/core/` action kinds, `decide()`, the task transition function
 - `src/store/` task store port and the beads implementation
 - `src/log/` action log (L1), session record (L6)
-- `src/cli/` the `baton` entry point (`next`, `done`, `task start|unblock`, `dispatch`, `tick`,
-  `audit`, `report`)
+- `src/cli/` the `baton` entry point (`next`, `done`, `task start|unblock`, `dispatch`,
+  `worker rollover`, `session retire`, `tick`, `audit`, `report`)
+- `src/session/` `baton worker rollover` and `baton session retire` (the retrospective hook point)
 - `src/dispatch/` the pure dispatch decision, usage throttle, notify-and-pull, `baton dispatch`
 - `src/request/` request lifecycle, store and RECEIVE; `src/telemetry/` L7 reader; `src/report/`
 - `src/runtime/` runtime adapter port, the send protocol, resume spec; `herdr/` is the first adapter
@@ -282,6 +283,25 @@ or rolls over. When it is reached (the writing `next`, phase `running`, no stop)
 `rpend` once and the orchestrator keeps issuing work (S7 starts the successor at the next day
 start); `allowed` issues a `ROLLOVER` whose line `baton day rollover --record <id>` retires the
 session's L6 record and returns to `running` (R12 spacing and limits do not apply, O2).
+
+## Worker rollover, RETIRE and the retrospective hook
+
+A worker's `next` order is stop, a CAN action, then the rollover predicate: context near ->
+`ROLLOVER` reason 2; nothing held (no open task) -> `ROLLOVER` reason 1; otherwise `WAIT`. The
+context evidence is an input, `<state dir>/context/<session id>.json`
+(`{"threshold_reached": true|false,
+"observed_at": "<ISO>"}` or
+`{"context_fraction": 0..1, "observed_at": "<ISO>"}`, near at 0.8 or more), written by whatever
+observes the harness; missing, malformed, older than 15 minutes or future-dated is unknown and never
+gives reason 2. The printed line is `baton worker rollover
+--session <s> --reason <1|2>`: it
+re-checks the premise and writes L6 `rollover_requested` once (rerunning it is a no-op; another
+reason is refused). Such a worker is not woken or dispatched to. The orchestrator then gets `RETIRE`
+with `baton session retire <id>` (before any review, ASK or DISPATCH): L6 `retiring`, the
+retrospective hook, the adapter stop, L6 `retired`; a rerun continues where it stopped. The hook is
+`policy.json` `retrospective_hook`, the absolute path of an executable run as `<path> <session id>`
+(no shell, 120 s); absent is recorded as "not configured", a failing hook is recorded and does not
+block the retire. baton never runs `/retrospective` itself.
 
 ## Dispatch, notify and throttle
 

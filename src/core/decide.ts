@@ -25,12 +25,21 @@ export interface TaskView {
 export interface WorkerView {
   /** The acting session's name; used in printed command lines. */
   session: string;
-  /** The session's own tasks (assignee = the session). */
+  /**
+   * The session's own tasks: assigned to it, or PARKED for it (assignee cleared by its `defer`,
+   * `wake_to` = the session; see `isParked`). A parked task is held (a wake source) but never a CAN
+   * action.
+   */
   tasks: TaskView[];
   /** Active lifecycle stop record kind, if any (step 0). */
   lifecycleStop?: StopReason;
   /** The id of that record's instance (a STOP carries it as `input.record`; spec Appendix A E2). */
   lifecycleRecord?: string;
+  /**
+   * The worker's context evidence (src/day/worker_context.ts): `near` only with fresh evidence that
+   * auto-compaction is near; absent or `unknown` (missing, stale, malformed) never gives reason 2.
+   */
+  context?: "near" | "far" | "unknown";
 }
 
 export type Role = "worker";
@@ -66,6 +75,37 @@ export interface OrchestratorView {
   ask?: { turn: string };
   /** The first open gate (it waits for the user): the WAIT source when nothing else is actionable. */
   openGate?: string;
+  /**
+   * The L6 sessions (id, role, state), for RETIRE: a worker at `rollover_requested` or `retiring`
+   * (a half-done retire) is retired before any ladder or dispatch decision. Absent = none.
+   */
+  sessions?: { id: string; role: string; state: string; stopFailures?: number }[];
+}
+
+/** A retire whose stop failed this many times is stuck: it no longer holds the queue (a human's). */
+export const RETIRE_STUCK_FAILURES = 3;
+
+const retirable = (s: NonNullable<OrchestratorView["sessions"]>[number]) =>
+  s.role === "worker" && (s.state === "rollover_requested" || s.state === "retiring");
+
+/** The retirable workers whose retire is stuck (>= RETIRE_STUCK_FAILURES recorded failed stops). */
+export function stuckRetires(sessions: OrchestratorView["sessions"]): string[] {
+  return (sessions ?? [])
+    .filter((s) => retirable(s) && (s.stopFailures ?? 0) >= RETIRE_STUCK_FAILURES)
+    .map((s) => s.id)
+    .sort();
+}
+
+/**
+ * The worker the orchestrator retires next: requested a rollover, or a retire left half done. A
+ * stuck one is skipped (one failing stop must not starve everything behind it); when only stuck
+ * ones remain there is no target.
+ */
+export function retireTarget(sessions: OrchestratorView["sessions"]): string | undefined {
+  return (sessions ?? [])
+    .filter((s) => retirable(s) && (s.stopFailures ?? 0) < RETIRE_STUCK_FAILURES)
+    .map((s) => s.id)
+    .sort()[0];
 }
 
 /**
@@ -108,6 +148,16 @@ export function decideOrchestrator(view: OrchestratorView): Action {
   if (view.lifecycleStop) {
     return { kind: "STOP", reason: view.lifecycleStop, commands: [], accepts: ["none"] };
   }
+  // Deterministic cleanup of a worker that asked to roll over: before any judgment or dispatch.
+  const retire = retireTarget(view.sessions);
+  if (retire !== undefined) {
+    return {
+      kind: "RETIRE",
+      target: retire,
+      commands: [`baton session retire ${retire}`],
+      accepts: ["ok", "failed"],
+    };
+  }
   if (view.review) {
     return view.review.judge !== undefined
       ? {
@@ -146,13 +196,31 @@ export function decideOrchestrator(view: OrchestratorView): Action {
   };
 }
 
+/**
+ * A task its owner parked with `defer` (an EPIC too): the assignee is cleared and `wake_to` names the
+ * session (AgentA in a session's own view). Not closed. It belongs to the session, a wake source
+ * (spec reason 1: no CAN, no wait target, no assigned task), but it is not actionable until woken.
+ */
+export const isParked = (t: TaskView): boolean =>
+  t.state.status !== "Closed" && t.state.assignee === "NoOne" && t.state.wake_to === "AgentA";
+
+/** The worker's rollover line: fixed, no judgment; `baton worker rollover` re-verifies the premise. */
+function rolloverAction(session: string, reason: 1 | 2): Action {
+  return {
+    kind: "ROLLOVER",
+    reason,
+    commands: [`baton worker rollover --session ${session} --reason ${reason}`],
+    accepts: ["ok", "failed"],
+  };
+}
+
 const byId = (a: TaskView, b: TaskView) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * Worker order (spec §3.2): 0 lifecycle stop; 1 a CAN action; otherwise WAIT.
+ * Worker order (spec §3.2): 0 lifecycle stop; 1 a CAN action; 2 context near -> ROLLOVER
+ * reason 2; 3 nothing held -> ROLLOVER reason 1; 4 otherwise WAIT.
  * Among CAN actions in_progress comes first (finish started work), then
- * unblocking, then starting; ties by task id. Steps 2-3 (rollover) belong to
- * child 8.
+ * unblocking, then starting; ties by task id.
  */
 export function decide(role: Role, view: WorkerView): Action {
   if (role !== "worker") throw new Error(`unsupported role: ${role}`);
@@ -162,9 +230,12 @@ export function decide(role: Role, view: WorkerView): Action {
   }
 
   const open = view.tasks.filter((t) => t.state.status !== "Closed").sort(byId);
+  // a parked task is held but never a CAN action (a Deferred one waits for its date; an Open or
+  // Blocked one with `wake_to` waits for its owner's `undefer`)
+  const can = open.filter((t) => !isParked(t));
   const noBlocker = (t: TaskView) => t.openBlockers.length === 0 && !t.state.open_blocker;
 
-  const inProgress = open.find((t) => t.state.status === "InProgress" && noBlocker(t));
+  const inProgress = can.find((t) => t.state.status === "InProgress" && noBlocker(t));
   if (inProgress) {
     return {
       kind: "WORK",
@@ -174,7 +245,7 @@ export function decide(role: Role, view: WorkerView): Action {
     };
   }
 
-  const unblock = open.find((t) => t.state.status === "Blocked" && noBlocker(t));
+  const unblock = can.find((t) => t.state.status === "Blocked" && noBlocker(t));
   if (unblock) {
     return {
       kind: "RUN",
@@ -184,7 +255,7 @@ export function decide(role: Role, view: WorkerView): Action {
     };
   }
 
-  const start = open.find((t) => t.state.status === "Hooked" && noBlocker(t));
+  const start = can.find((t) => t.state.status === "Hooked" && noBlocker(t));
   if (start) {
     return {
       kind: "RUN",
@@ -194,7 +265,12 @@ export function decide(role: Role, view: WorkerView): Action {
     };
   }
 
-  // No CAN action. TODO(child 8): worker rollover predicate (steps 2-3) goes here.
+  // No CAN action. The rollover predicate (spec §3.2 steps 2-3; the model's `dec`): step 2, the
+  // context is provably near (unknown never is); step 3, nothing is held (no open task of the
+  // session at all, a parked one included: any left is blocked, deferred or waiting, and is a wake
+  // source).
+  if (view.context === "near") return rolloverAction(view.session, 2);
+  if (open.length === 0) return rolloverAction(view.session, 1);
   const blocked = open.find((t) => t.openBlockers.length > 0);
   if (blocked) {
     return {

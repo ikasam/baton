@@ -33,8 +33,9 @@ deno task test    # 単体、適合性、（任意で）beads を使うテスト
 - `src/core/` アクションの種類、`decide()`、タスク遷移関数
 - `src/store/` タスクストアのポートと beads 実装
 - `src/log/` アクションログ（L1）、セッション記録（L6）
-- `src/cli/` `baton` の入口（`next`、`done`、`task start|unblock`、`dispatch`、`tick`、`audit`、
-  `report`）
+- `src/cli/` `baton` の入口（`next`、`done`、`task start|unblock`、`dispatch`、
+  `worker rollover`、`session retire`、`tick`、`audit`、`report`）
+- `src/session/` `baton worker rollover` と `baton session retire`（retrospective hook point）
 - `src/dispatch/` 純粋な dispatch 判断、使用量スロットリング、通知とプル、`baton dispatch`
 - `src/request/` リクエストの状態遷移、ストア、RECEIVE。`src/telemetry/` L7 リーダー。`src/report/`
 - `src/runtime/` ランタイムアダプターのポート、送信プロトコル、再開 spec。`herdr/`
@@ -290,6 +291,23 @@ closed する。S8 は対象に何も変更を加えない。
 を 1 回立て、orchestrator は作業を出し続ける（次の業務開始の S7 が後任を始める）。`allowed` なら
 `ROLLOVER` を出し、その行 `baton day rollover --record <id>` が session の L6 記録を retired にして
 `running` に戻す（R12 の間隔・回数の制限は適用しない。O2）。
+
+## worker の rollover、RETIRE、retrospective hook
+
+worker の `next` の順序は、停止、CAN アクション、rollover の述語。context が近い -> `ROLLOVER` 理由
+2、何も抱えていない（open なタスクが無い）-> `ROLLOVER` 理由 1、それ以外は `WAIT`。 context
+の証拠は入力で、`<state dir>/context/<session id>.json`（`{"threshold_reached":
+true|false, "observed_at": "<ISO>"}`
+または `{"context_fraction": 0..1, "observed_at": "<ISO>"}`、 0.8 以上で近い）を harness
+を観測するものが書く。無い・壊れている・15 分より古い・未来の日付は unknown で、理由 2
+にはならない。出す行は `baton worker rollover --session <s> --reason <1|2>`。 前提を確かめ直し、L6
+を `rollover_requested` にする（1 回だけ。再実行は何も書かない。別の理由は 拒否）。この状態の worker
+は起こされず、dispatch もされない。続いて orchestrator に
+`RETIRE`（`baton session retire <id>`）が出る（review、ASK、DISPATCH より前）。L6 `retiring`、
+retrospective hook、adapter の stop、L6 `retired` の順で、再実行は止まったところから続く。hook は
+`policy.json` の `retrospective_hook`（実行ファイルの絶対パス。`<path> <session id>` として、shell
+なし・120 秒で実行）。無ければ「not configured」と記録し、失敗した hook も記録するだけで retire は
+止めない。baton 自身は `/retrospective` を実行しない。
 
 ## dispatch、通知、スロットリング
 
