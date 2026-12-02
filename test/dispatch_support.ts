@@ -131,6 +131,8 @@ export class FakeStore {
   setStatus(id: string, status: Status) {
     this.tasks.get(id)!.status = status;
   }
+  /** Task id -> the session its `defer` parked it for (assignee cleared, `wake_to` = that session). */
+  parkedFor = new Map<string, string>();
   /** A store view for one acting session. */
   forSession(session: string): TaskStore {
     const view = (t: DispatchTask): TaskView => ({
@@ -141,15 +143,19 @@ export class FakeStore {
         status: t.status,
         assignee: t.assignee === session ? "AgentA" : t.assignee ? "AgentB" : "NoOne",
         started: t.status === "InProgress",
-        wake_to: this.wakeTo.get(t.id) ?? "NoOne",
+        wake_to: this.parkedFor.get(t.id) === session
+          ? "AgentA"
+          : (this.wakeTo.get(t.id) ?? "NoOne"),
       },
       openBlockers: t.openBlockers,
     });
     return {
       listSessionTasks: () =>
         Promise.resolve(
-          [...this.tasks.values()].filter((t) => t.assignee === session && t.status !== "Closed")
-            .map(view),
+          [...this.tasks.values()].filter((t) =>
+            t.status !== "Closed" &&
+            (t.assignee === session || (t.assignee === "" && this.parkedFor.get(t.id) === session))
+          ).map(view),
         ),
       getTask: (id) => Promise.resolve(this.tasks.has(id) ? view(this.tasks.get(id)!) : null),
       apply: (id, action): Promise<ApplyOutcome> => {

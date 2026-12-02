@@ -985,3 +985,77 @@ Deno.test("a blocked task released by a reason-2 retire is unblocked and dispatc
     await d.cleanup();
   }
 });
+
+// A task its owner parked with `defer`: the assignee is cleared, wake_to names the session.
+const park = (d: D, id: string, session: string, status: Status = "Deferred") => {
+  d.fake.add({ id, status, holder: "none", assignee: "" });
+  d.fake.parkedFor.set(id, session);
+};
+
+Deno.test("a worker whose only task is parked (defer cleared the assignee, wake_to = it) holds it: WAIT, not ROLLOVER; the E2 notify agrees", async () => {
+  const d = await setupWorld();
+  try {
+    park(d, "t-1", "w1");
+    park(d, "t-2", "w1", "Blocked"); // never an unblock RUN either
+    const r = await d.workerNext("w1");
+    assertEquals(r.head, "ACTION WAIT none");
+    const log = new ActionLog(`${d.stateDir}/actions.jsonl`, d.h.ctx.clock);
+    const w = await workerDecision({
+      log,
+      makeStore: (s: string) => d.fake.forSession(s),
+      readStop: () => Promise.resolve(undefined),
+      readContext: () => Promise.resolve("far" as const),
+    }, "w1");
+    assertEquals([w.actionable, w.label], [false, "WAIT none"]);
+    // another session's parked task is not w1's
+    park(d, "t-3", "w2");
+    d.fake.tasks.get("t-1")!.status = "Closed";
+    d.fake.tasks.get("t-2")!.status = "Closed";
+    assertEquals((await d.workerNext("w1")).head, "ACTION ROLLOVER 1");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("worker rollover reason 1 refuses while a parked task is held; session retire of a reason-1 worker that parked a task goes back to working", async () => {
+  const d = await setupWorld();
+  try {
+    park(d, "t-1", "w1");
+    const before = (await d.events()).length;
+    const out = await roll(d, "w1", 1);
+    assertEquals(out.code, 1, out.lines.join("\n"));
+    assert(
+      /premise no longer holds|needs no open task/.test(out.errs.join("\n")),
+      out.errs.join("\n"),
+    );
+    assertEquals(await d.sessionState("w1"), "working");
+    assertEquals((await d.events()).length, before, "nothing was written");
+    // a reason-1 request that was recorded while it held nothing, then it parked its last task
+    d.fake.tasks.get("t-1")!.status = "Closed";
+    assertEquals((await roll(d, "w1", 1)).code, 0);
+    d.fake.tasks.get("t-1")!.status = "Deferred";
+    const r = await retire(d, "w1");
+    assertEquals(r.code, 1);
+    assert(r.errs.join("\n").includes("orphan"), r.errs.join("\n"));
+    assertEquals(await d.sessionState("w1"), "working");
+    assertEquals(d.runtime.stopCalls, []);
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("session retire: a reason-2 worker's parked task is reported, not released (the model's release needs a holder); the retire still finishes", async () => {
+  const d = await nearWorld();
+  try {
+    park(d, "t-3", "w1");
+    const out = await retire(d, "w1");
+    assertEquals(out.code, 0, out.errs.join("\n"));
+    assertEquals(await d.sessionState("w1"), "retired");
+    assert(out.lines.some((l) => l.includes("parked: t-3")), out.lines.join("\n"));
+    assertEquals((await d.execs("session retire w1 release t-3")).length, 0);
+    assertEquals((await d.execs("session retire w1 release t-1")).length, 1);
+    assertEquals(d.fake.parkedFor.get("t-3"), "w1");
+  } finally {
+    await d.cleanup();
+  }
+});

@@ -34,6 +34,54 @@ Deno.test("child bd env is a clean allowlist: other BEADS_*/BD_* of the parent a
   });
 });
 
+Deno.test("listSessionTasks also returns the tasks parked for the session (wake_to = it, no assignee), not closed ones or another session's", async () => {
+  const issue = (id: string, status: string, assignee: string, wake?: string) => ({
+    id,
+    title: id,
+    status,
+    assignee,
+    issue_type: "task",
+    metadata: wake ? { status_wake_to: wake } : {},
+    dependencies: [],
+  });
+  const all = [
+    issue("t-held", "hooked", "w1"),
+    issue("t-parked", "deferred", "", "w1"),
+    issue("t-epic", "open", "", "w1"),
+    issue("t-closed", "closed", "", "w1"),
+    issue("t-other", "deferred", "", "w2"),
+  ];
+  const calls: string[][] = [];
+  const store = new BeadsStore({
+    beadsDir: "/abs/.beads",
+    session: "w1",
+    runner: (args) => {
+      calls.push(args);
+      const ok = (v: unknown) =>
+        Promise.resolve({ code: 0, stdout: JSON.stringify(v), stderr: "" });
+      if (args[0] === "list") {
+        return ok(
+          args.includes("--assignee")
+            ? [{ id: "t-held" }]
+            : [{ id: "t-parked" }, { id: "t-epic" }, { id: "t-closed" }, { id: "t-other" }],
+        );
+      }
+      return ok(all.filter((i) => args.includes(i.id)));
+    },
+  });
+  const tasks = await store.listSessionTasks();
+  assertEquals(tasks.map((t) => [t.id, t.state.status, t.state.assignee, t.state.wake_to]), [
+    ["t-held", "Hooked", "AgentA", "NoOne"],
+    ["t-parked", "Deferred", "NoOne", "AgentA"],
+    ["t-epic", "Open", "NoOne", "AgentA"],
+  ]);
+  assert(
+    calls.some((a) =>
+      a[0] === "list" && a.includes("--metadata-field") && a.includes("status_wake_to=w1")
+    ),
+  );
+});
+
 Deno.test({
   name: "a block that stopped before adding the dependency is completed by a retry",
   ignore: !!skip,

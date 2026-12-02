@@ -25,7 +25,11 @@ export interface TaskView {
 export interface WorkerView {
   /** The acting session's name; used in printed command lines. */
   session: string;
-  /** The session's own tasks (assignee = the session). */
+  /**
+   * The session's own tasks: assigned to it, or PARKED for it (assignee cleared by its `defer`,
+   * `wake_to` = the session; see `isParked`). A parked task is held (a wake source) but never a CAN
+   * action.
+   */
   tasks: TaskView[];
   /** Active lifecycle stop record kind, if any (step 0). */
   lifecycleStop?: StopReason;
@@ -192,6 +196,14 @@ export function decideOrchestrator(view: OrchestratorView): Action {
   };
 }
 
+/**
+ * A task its owner parked with `defer` (an EPIC too): the assignee is cleared and `wake_to` names the
+ * session (AgentA in a session's own view). Not closed. It belongs to the session, a wake source
+ * (spec reason 1: no CAN, no wait target, no assigned task), but it is not actionable until woken.
+ */
+export const isParked = (t: TaskView): boolean =>
+  t.state.status !== "Closed" && t.state.assignee === "NoOne" && t.state.wake_to === "AgentA";
+
 /** The worker's rollover line: fixed, no judgment; `baton worker rollover` re-verifies the premise. */
 function rolloverAction(session: string, reason: 1 | 2): Action {
   return {
@@ -218,9 +230,12 @@ export function decide(role: Role, view: WorkerView): Action {
   }
 
   const open = view.tasks.filter((t) => t.state.status !== "Closed").sort(byId);
+  // a parked task is held but never a CAN action (a Deferred one waits for its date; an Open or
+  // Blocked one with `wake_to` waits for its owner's `undefer`)
+  const can = open.filter((t) => !isParked(t));
   const noBlocker = (t: TaskView) => t.openBlockers.length === 0 && !t.state.open_blocker;
 
-  const inProgress = open.find((t) => t.state.status === "InProgress" && noBlocker(t));
+  const inProgress = can.find((t) => t.state.status === "InProgress" && noBlocker(t));
   if (inProgress) {
     return {
       kind: "WORK",
@@ -230,7 +245,7 @@ export function decide(role: Role, view: WorkerView): Action {
     };
   }
 
-  const unblock = open.find((t) => t.state.status === "Blocked" && noBlocker(t));
+  const unblock = can.find((t) => t.state.status === "Blocked" && noBlocker(t));
   if (unblock) {
     return {
       kind: "RUN",
@@ -240,7 +255,7 @@ export function decide(role: Role, view: WorkerView): Action {
     };
   }
 
-  const start = open.find((t) => t.state.status === "Hooked" && noBlocker(t));
+  const start = can.find((t) => t.state.status === "Hooked" && noBlocker(t));
   if (start) {
     return {
       kind: "RUN",
@@ -252,7 +267,8 @@ export function decide(role: Role, view: WorkerView): Action {
 
   // No CAN action. The rollover predicate (spec §3.2 steps 2-3; the model's `dec`): step 2, the
   // context is provably near (unknown never is); step 3, nothing is held (no open task of the
-  // session at all: any left is blocked, deferred or waiting, and is a wake source).
+  // session at all, a parked one included: any left is blocked, deferred or waiting, and is a wake
+  // source).
   if (view.context === "near") return rolloverAction(view.session, 2);
   if (open.length === 0) return rolloverAction(view.session, 1);
   const blocked = open.find((t) => t.openBlockers.length > 0);

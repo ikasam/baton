@@ -23,7 +23,7 @@ import {
   recordedRolloverReason,
   rolloverCancelCommand,
 } from "./worker_rollover.ts";
-import type { TaskView } from "../core/decide.ts";
+import { isParked, type TaskView } from "../core/decide.ts";
 
 export const RETRO_HOOK_KEY = "retrospective_hook";
 export const RETRO_HOOK_TIMEOUT_MS = 120_000;
@@ -269,6 +269,15 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
       };
     }
     for (const t of open) {
+      if (isParked(t)) {
+        // The model's `release` needs an assigned holder; a parked task has none (its `defer`
+        // cleared it), so it is not released. Reported, never silent: its `wake_to` still names
+        // this session, which `undefer` / an orchestrator re-route must deal with.
+        out.push(
+          `parked: ${t.id} keeps wake_to=${id} (release needs a holder); not released, needs a re-route`,
+        );
+        continue;
+      }
       try {
         if (!deps.release) throw new Error("no task store to release it to");
         await deps.release(t.id, id);

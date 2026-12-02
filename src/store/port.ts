@@ -36,7 +36,11 @@ export class InvariantError extends Error {
 }
 
 export interface TaskStore {
-  /** Tasks assigned to the acting session that are not closed. */
+  /**
+   * Tasks held by the acting session that are not closed: assigned to it, plus the tasks PARKED
+   * for it (its `defer` cleared the assignee and set `wake_to` to the session; `isParked`). A
+   * parked task is a wake source the session still owns, never an actionable one.
+   */
   listSessionTasks(): Promise<TaskView[]>;
   /** Any task by id, or null when it does not exist. */
   getTask(id: string): Promise<TaskView | null>;
