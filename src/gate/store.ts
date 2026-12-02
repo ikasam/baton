@@ -60,6 +60,12 @@ export interface GateView {
   /** False when the task is not a gate this store may write (see `problems`). */
   valid: boolean;
   problems: string[];
+  /**
+   * The stored template, its hash, key, kind, approval flag and options agree and the gate was made
+   * by an ASK: the scene the user answered is the scene the key names. Independent of the gate's
+   * state, so an otherwise intact gate closed outside baton is still intact.
+   */
+  intact: boolean;
   /** Present when the stored template parsed. */
   template?: GateTemplate;
   /** sha256 precedent key. */
@@ -386,6 +392,10 @@ export async function toGateView(issue: BeadsIssue, id: Identity): Promise<GateV
   const createdBy = s(META_CREATED_BY);
   if (!/^ASK:.+/.test(createdBy)) problems.push("not created by ASK");
 
+  // The scene the user answered is intact when the stored template, its hash, key, kind, approval
+  // flag and options all agree (the problems recorded between these two marks) and the gate was
+  // made by an ASK. A rule is only ever written for an intact scene.
+  const problemsBefore = problems.length;
   let template: GateTemplate | undefined;
   try {
     const checked = await validateGateTemplate(JSON.parse(s(META_TEMPLATE)));
@@ -413,6 +423,8 @@ export async function toGateView(issue: BeadsIssue, id: Identity): Promise<GateV
       problems.push(`${META_OPTIONS} does not match the template`);
     }
   }
+  const intact = template !== undefined && problems.length === problemsBefore &&
+    problemsBefore === 0;
   const state = s(META_STATE);
   if (state !== "open" && state !== "answered") problems.push(`${META_STATE} is not open|answered`);
   const answer = s(META_ANSWER);
@@ -440,6 +452,7 @@ export async function toGateView(issue: BeadsIssue, id: Identity): Promise<GateV
     title: issue.title,
     valid: problems.length === 0,
     problems,
+    intact,
     template,
     key,
     kind: template?.kind ?? s(META_KIND),

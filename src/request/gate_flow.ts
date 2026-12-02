@@ -670,6 +670,15 @@ async function reviewDone(
     if (!view.template || view.key === "") {
       return fail(`gate ${gate} has no usable key; report no_rule`);
     }
+    // A rule is written only for the scene the user answered: a template edited after the gate
+    // was made (hash/key mismatch) names another scene, so it is refused before anything is
+    // posted. An otherwise intact gate closed outside baton is fine.
+    if (!view.intact) {
+      return fail(
+        `gate ${gate} no longer matches the scene it was made for (${view.problems.join("; ")}); ` +
+          `no rule is written, report no_rule`,
+      );
+    }
     try {
       existing = await deps.rules.lookup(view.key);
     } catch (e) {

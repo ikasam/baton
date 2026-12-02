@@ -958,6 +958,45 @@ Deno.test("RULE_REVIEW checks key, rule store and premise before posting: a refu
   }
 });
 
+Deno.test("a rule is never written for a gate whose template was edited after it was answered", async () => {
+  const s = await setup();
+  try {
+    const { gate } = await openGate(s);
+    await answerTurn(s, gate, "t2", 5, "A");
+    const rr = await s.next();
+    const rf = await s.file("review.json", REVIEW_FILE);
+    // the stored template is edited between the answer and the review
+    s.gates.recs.get(gate)!.tampered = true;
+    const bad = await s.done(rr.p.id, "rule", "--file", rf);
+    assertEquals(bad.code, 1);
+    assert(bad.errs.join("\n").includes("no longer matches the scene"), bad.errs.join("\n"));
+    assertEquals((await s.rules.list()).length, 0, "no rule");
+    assertEquals(s.gates.reviews(gate).length, 0, "nothing posted");
+    // no_rule is still possible, and an otherwise intact gate closed outside baton may get a rule
+    assertEquals((await s.done(rr.p.id, "no_rule")).code, 0);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("an intact gate closed outside baton still gets its rule", async () => {
+  const s = await setup();
+  try {
+    const { gate } = await openGate(s);
+    s.gates.recs.get(gate)!.external = true;
+    s.gates.recs.get(gate)!.status = "closed";
+    await s.next(); // syncs the external closure and raises the review
+    const rr = await s.next();
+    assertEquals(rr.p.kind, "RULE_REVIEW");
+    const rf = await s.file("review.json", REVIEW_FILE);
+    const ok = await s.done(rr.p.id, "rule", "--file", rf);
+    assertEquals(ok.code, 0, ok.errs.join("\n"));
+    assertEquals((await s.rules.list()).length, 1);
+  } finally {
+    await s.cleanup();
+  }
+});
+
 // ---- PR 8 round 1: a rule written while an ASK is open; a review that is committed first -------
 
 /** A rule for the `other` scene of text hash `hash`, written the way a RULE_REVIEW would. */

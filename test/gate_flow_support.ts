@@ -19,6 +19,8 @@ interface Rec {
   status: "open" | "closed";
   /** Closed with `bd close`: gate_state still says open. */
   external: boolean;
+  /** The stored template was edited after the gate was made (hash/key mismatch). */
+  tampered?: boolean;
   comments: string[];
 }
 
@@ -40,11 +42,13 @@ export class FakeGates implements GatePort {
   #view(r: Rec): GateView {
     const problems: string[] = [];
     if (r.external) problems.push("gate_state open but the task is not open");
+    if (r.tampered) problems.push("template does not match its hash (edited outside baton)");
     return {
       id: r.id,
       title: `Gate: ${r.template.decide}`,
       valid: problems.length === 0,
       problems,
+      intact: !r.tampered,
       template: r.template,
       key: r.key,
       kind: r.template.kind,

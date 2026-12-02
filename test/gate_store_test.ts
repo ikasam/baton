@@ -401,10 +401,23 @@ Deno.test("gate view: what open() writes reads valid; each tamper reads invalid"
   const good = await goodIssue();
   const v = await toGateView(good, ID);
   assert(v.valid, v.problems.join(";"));
+  assert(v.intact, "what open() writes is intact");
   assertEquals(v.state, "open");
   const bad = async (patch: Partial<BeadsIssue>, part: string) => {
     const x = await toGateView({ ...good, ...patch }, ID);
     assert(!x.valid && x.problems.some((p) => p.includes(part)), `${part}: ${x.problems}`);
+    // `intact` is about the scene only: template, hash, key, kind, approval, options, creator
+    const sceneParts = [
+      "no `gate` label",
+      "hash",
+      "gate_key",
+      "gate_kind",
+      "gate_approval",
+      "stored template",
+    ];
+    const sceneBroken = sceneParts.includes(part) || part === "stored template invalid" ||
+      part === "missing" || part === "not created by ASK";
+    assertEquals(x.intact, !sceneBroken, `${part}: intact=${x.intact}`);
   };
   await bad({ labels: ["needs-reply"] }, "no `gate` label");
   await bad({ labels: ["gate"] }, "needs-reply");
