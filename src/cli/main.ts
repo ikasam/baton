@@ -40,7 +40,7 @@ import {
   syncGateClosures,
 } from "../request/gate_flow.ts";
 import { handleJudgeDone } from "../request/judge.ts";
-import { routeScenes, type SceneStep } from "../request/scene_flow.ts";
+import { closeRoutedJudges, routeScenes, type SceneStep } from "../request/scene_flow.ts";
 import { foldScenes, isSceneRef, sceneIdOf } from "../request/scene.ts";
 import { GateStore } from "../gate/store.ts";
 import { RuleStore } from "../rules/store.ts";
@@ -479,12 +479,38 @@ async function nextStalls(
   } catch { /* bookkeeping must not break `next` */ }
 }
 
+/**
+ * What an orchestrator `next` holds while it routes scenes and issues the action: the ONE gate
+ * lock (taken after RECEIVE and the stop were decided, released when the action is printed), and
+ * the open gate action another `next` issued before the lock was ours.
+ */
+interface NextHold {
+  release?: () => Promise<void>;
+  fresh?: ActionRecord;
+}
+
 async function cmdNext(
   ctx: CliContext,
   dirs: Dirs,
   role: "worker" | "orchestrator",
   session: string,
   claude: string | undefined,
+): Promise<number> {
+  const hold: NextHold = {};
+  try {
+    return await cmdNextHeld(ctx, dirs, role, session, claude, hold);
+  } finally {
+    await hold.release?.().catch(() => {});
+  }
+}
+
+async function cmdNextHeld(
+  ctx: CliContext,
+  dirs: Dirs,
+  role: "worker" | "orchestrator",
+  session: string,
+  claude: string | undefined,
+  hold: NextHold,
 ): Promise<number> {
   const log = logFor(ctx, dirs);
 
@@ -550,7 +576,13 @@ async function cmdNext(
   const ruleLines: string[] = [];
   let issueId: string | undefined;
   if (role === "orchestrator") {
-    const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true);
+    const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true, {
+      hold,
+      seenOpen: reopen?.id,
+    });
+    // another `next` issued a gate action while this one waited for the lock: it is that action
+    // that is open now, and the decision is checked against it like any re-print
+    if (hold.fresh) reopen = hold.fresh;
     action = d.action;
     input = d.input;
     refs = d.refs;
@@ -734,6 +766,7 @@ async function orchestratorDecisionFor(
   claude: string | undefined,
   stop: StopReason | undefined,
   refresh: boolean,
+  lockWith?: { hold: NextHold; seenOpen: string | undefined },
 ): Promise<
   { action: Action; input: unknown; refs?: string[]; view?: DispatchView; issueId?: string }
 > {
@@ -797,6 +830,28 @@ async function orchestratorDecisionFor(
   let ruleDown: string | undefined;
   let sceneStep: SceneStep | undefined;
   if (action.kind === "WAIT") {
+    if (refresh && lockWith) {
+      // RECEIVE and the stop are decided: from here `next` WRITES (scene routing, a judge, an ASK),
+      // so it serializes with `done` and with another `next` under the gate lock, held until the
+      // action it issues is printed. What the log said before the lock is read again.
+      try {
+        lockWith.hold.release = await gateLockFor(ctx, dirs)();
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        throw new Error(`the gate lock could not be taken (${m}); nothing was written, retry`);
+      }
+      // A judge whose own judgment already routed its scene (a crash before its close) is closed
+      // with the committed answer first: the review it owes outranks any new ladder decision.
+      await closeRoutedJudges(log, session);
+      events = await log.events();
+      const now = await log.openAction(session);
+      if (
+        now && now.id !== lockWith.seenOpen &&
+        (now.kind === "ASK" || now.kind === "RULE_REVIEW" || isJudgeAction(now))
+      ) {
+        lockWith.hold.fresh = now;
+      }
+    }
     // Gates closed outside baton are synced here, AFTER RECEIVE and the stop were decided; an
     // outage skips the sync and never fails `next`. A gate was never opened: nothing to read.
     if (dirs.beadsDir && gatesEverOpened(events)) {

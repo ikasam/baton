@@ -10,7 +10,7 @@
 import type { JevConfig, JevPort } from "../classify/jev.ts";
 import { APPROVAL_OPTIONS, LETTER_OPTIONS } from "../gate/template.ts";
 import type { ActionLog, ActionRecord, LogEvent, SceneEvent } from "../log/actions.ts";
-import { peekScene, routeScene } from "../rules/ladder.ts";
+import { outcomeFits, peekScene, routeScene } from "../rules/ladder.ts";
 import { kindOf } from "../rules/kinds.ts";
 import type { RuleStore } from "../rules/store.ts";
 import { type AskFacts, closeOnce, type FoundAsk, PRECEDENT_HIT } from "./gate_flow.ts";
@@ -21,6 +21,7 @@ import {
   pendingScenes,
   sceneKindProblem,
   sceneRef,
+  type SceneState,
 } from "./scene.ts";
 import { ruleKey } from "../rules/key.ts";
 
@@ -144,7 +145,13 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
         }
         return step;
       }
-      const preId = open?.id ?? deps.newId();
+      let preId = open?.id ?? deps.newId();
+      if (open && resume === "judge") {
+        // A rule whose outcome is outside the answers sends the scene to the gate, replacing this
+        // judge by an ASK: the precedent event must then name the ASK's id, not the judge's.
+        const rule = await deps.rules.lookup(rk.key);
+        if (rule && !outcomeFits(scene, rule.outcome)) preId = deps.newId();
+      }
       const r = await routeScene(
         {
           log: deps.log,
@@ -157,6 +164,15 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
         { action: preId, resume },
       );
       if ("by" in r) {
+        // Re-read before writing: a judgment that routed this scene since the snapshot (its `done`
+        // or a crash that wrote the routing but not the close) is never undone by a rule, and its
+        // judge is never closed as `precedent_hit`.
+        const now = foldScenes(await deps.log.events()).states.find((x) => x.scene.id === scene.id);
+        if (now?.routed) {
+          if (open) await closeOnce(deps.log, open.id, closeResultOf(now.routed, open));
+          step.settled.push(scene.id);
+          continue;
+        }
         await deps.log.sceneRouted({
           scene: scene.id,
           session: deps.session,
@@ -168,6 +184,11 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
         if (open) await closeOnce(deps.log, open.id, PRECEDENT_HIT);
         step.settled.push(scene.id);
         continue;
+      }
+      // A judge replaced by the gate (a rule outside its answers, or a ladder fault) made no
+      // judgment: it is closed, the ASK takes over.
+      if (r.next === "gate" && open && resume === "judge") {
+        await closeOnce(deps.log, open.id, "superseded");
       }
       if (r.note) {
         try {
@@ -189,7 +210,10 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
           id: open ? undefined : preId,
         };
       } else {
-        step.ask = askFor(st.openAsk, scene, r, open ? undefined : preId);
+        // The ASK's id is the one the precedent event names. It is never a judge's id (the judge
+        // is a different action).
+        const askId = st.openAsk ? undefined : open && open.id === preId ? deps.newId() : preId;
+        step.ask = askFor(st.openAsk, scene, r, askId);
       }
       return step;
     } catch (e) {
@@ -198,6 +222,34 @@ export async function routeScenes(deps: SceneFlowDeps): Promise<SceneStep> {
     }
   }
   return step;
+}
+
+/** The result an open action of an already routed scene is closed with (its own judgment wins). */
+function closeResultOf(routed: NonNullable<SceneState["routed"]>, open: ActionRecord): string {
+  return open.kind === "WORK" && routed.by === "llm" && routed.action === open.id &&
+      routed.outcome
+    ? routed.outcome
+    : "superseded";
+}
+
+/**
+ * Close the open `WORK judge` of every scene of `session` that its OWN judgment already routed
+ * (its `scene_routed` by `llm` names the judge): a crash between that record and the close left it
+ * open. The close is the one `done` would have written, with the committed answer, so the review
+ * the judgment owes is raised before anything else is decided. Under the gate lock; `next` only.
+ */
+export async function closeRoutedJudges(log: ActionLog, session: string): Promise<string[]> {
+  const closed: string[] = [];
+  for (const st of foldScenes(await log.events()).states) {
+    const j = st.openJudge;
+    const r = st.routed;
+    if (st.scene.session !== session || !j || !r || r.derived) continue;
+    if (r.by === "llm" && r.action === j.id && r.outcome) {
+      await closeOnce(log, j.id, r.outcome);
+      closed.push(j.id);
+    }
+  }
+  return closed;
 }
 
 function askFor(

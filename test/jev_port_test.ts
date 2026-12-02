@@ -266,6 +266,101 @@ Deno.test("a port exception or `unavailable` is a pass, and is logged", async ()
   }
 });
 
+Deno.test("a port that never answers is bounded: verdict unavailable, logged, a late answer ignored", async () => {
+  const r = await rig();
+  // Fake timers (no new dependency): a timer of 500 ms or more is captured and fired by hand;
+  // shorter ones (file-lock polls) stay real.
+  const realSet = globalThis.setTimeout;
+  const realClear = globalThis.clearTimeout;
+  const timers = new Map<number, { fn: () => void; ms: number }>();
+  let nextTimer = 1_000_000;
+  const time = {
+    /** Fire the captured timer(s) that are due after `ms` have passed since they were set. */
+    tickAsync: async (ms: number) => {
+      for (const [id, t] of [...timers]) {
+        t.ms -= ms;
+        if (t.ms <= 0) {
+          timers.delete(id);
+          t.fn();
+        }
+      }
+      for (let i = 0; i < 20; i++) await new Promise<void>((res) => realSet(res, 0));
+    },
+    restore: () => {
+      globalThis.setTimeout = realSet;
+      globalThis.clearTimeout = realClear;
+    },
+  };
+  /** Wait until the code under test has armed its (captured) timeout. */
+  const armed = async () => {
+    for (let i = 0; i < 200 && timers.size === 0; i++) {
+      await new Promise<void>((res) => realSet(res, 1));
+    }
+    assert(timers.size > 0, "the bound was never armed");
+  };
+  globalThis.setTimeout = ((fn: () => void, ms?: number) => {
+    if (typeof ms === "number" && ms >= 500) {
+      const id = nextTimer++;
+      timers.set(id, { fn, ms });
+      return id;
+    }
+    return realSet(fn, ms);
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((id?: number) => {
+    if (id !== undefined && timers.delete(id)) return;
+    realClear(id);
+  }) as typeof clearTimeout;
+  try {
+    const config = cfg({ receive_classification: T });
+    let late!: (a: JevAnswer) => void;
+    let calls = 0;
+    const hang: JevPort = {
+      classify: () => {
+        calls++;
+        return new Promise<JevAnswer>((resolve) => {
+          late = resolve;
+        });
+      },
+    };
+    let settled: string | undefined;
+    const p = decideWithJev(
+      { config, port: hang, log: r.log, session: "s", timeoutMs: 500 },
+      req(),
+    ).then((d) => {
+      settled = d.verdict;
+      return d;
+    });
+    await armed();
+    await time.tickAsync(499);
+    assertEquals(settled, undefined, "still waiting before the bound");
+    await time.tickAsync(1);
+    const d = await p;
+    assertEquals([d.verdict, calls], ["pass", 1]);
+    const evs = await r.events();
+    assertEquals(evs.length, 1);
+    assertEquals(evs[0].verdict, "unavailable");
+    assert(evs[0].note?.includes("timed out after 500 ms"), evs[0].note);
+    // the late answer changes nothing and records nothing
+    late({ score: 0.99 });
+    await time.tickAsync(10);
+    assertEquals((await r.events()).length, 1);
+    // the default bound is 2000 ms
+    let defaultSettled = false;
+    const p2 = decideWithJev({ config, port: hang, log: r.log, session: "s" }, req()).then((x) => {
+      defaultSettled = true;
+      return x;
+    });
+    await armed();
+    await time.tickAsync(1999);
+    assertEquals(defaultSettled, false);
+    await time.tickAsync(1);
+    assertEquals((await p2).verdict, "pass");
+  } finally {
+    time.restore();
+    await r.clean();
+  }
+});
+
 Deno.test("facts with a secret or a local path are refused: nothing reaches the port", async () => {
   const r = await rig();
   try {

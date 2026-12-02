@@ -92,7 +92,12 @@ export interface JevDeps {
   port: JevPort;
   log: ActionLog;
   session: string;
+  /** Bound on one port call, in ms (default `DEFAULT_JEV_TIMEOUT_MS`). */
+  timeoutMs?: number;
 }
+
+/** How long the ladder waits for the Jev port before passing on. */
+export const DEFAULT_JEV_TIMEOUT_MS = 2000;
 
 export interface JevRequest {
   /** The decision kind NAME (src/rules/kinds.ts). */
@@ -174,7 +179,23 @@ export async function decideWithJev(deps: JevDeps, req: JevRequest): Promise<Jev
 
   let answer: JevAnswer;
   try {
-    answer = await deps.port.classify({ kind: req.kind, facts: s.facts });
+    // A port that never answers must not block `next` / `tick`: after `timeoutMs` the ladder goes
+    // on as if the port were unavailable; a late answer is ignored.
+    const ms = deps.timeoutMs ?? DEFAULT_JEV_TIMEOUT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const call = deps.port.classify({ kind: req.kind, facts: s.facts });
+    call.catch(() => {}); // a late rejection after the timeout is never an unhandled one
+    const late = new Promise<JevAnswer>((resolve) => {
+      timer = setTimeout(
+        () => resolve({ unavailable: `port timed out after ${ms} ms` }),
+        ms,
+      );
+    });
+    try {
+      answer = await Promise.race([call, late]);
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return await record({ verdict: "pass" }, factsHash, `port error: ${msg.slice(0, 200)}`);

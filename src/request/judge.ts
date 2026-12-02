@@ -6,7 +6,9 @@
 //   2. a retry may only repeat the answer an earlier attempt committed (its `scene judged` exec);
 //   3. a FRESH judgment (no intent yet): the scene is still unrouted, no review is pending, and the
 //      rule store, looked up again (logged), still has no rule for the scene's key - a rule that
-//      appeared meanwhile settles the scene instead (`precedent_hit`: no judgment, no review);
+//      appeared meanwhile settles the scene instead (`precedent_hit`: no judgment, no review); a
+//      rule whose outcome is outside the answers sends the scene to the gate, as routing does:
+//      the done is refused and the judge superseded, nothing recorded as a judgment;
 //   4. the routing model is replayed (`judgeStep`): a step it refuses fails the done, nothing
 //      written;
 //   5. INTENT FIRST: the exec `scene judged <scene> <answer>`, then the routing record
@@ -97,7 +99,16 @@ async function judgeDone(
       const m = e instanceof Error ? e.message : String(e);
       return fail(`the rule store cannot be read (${m}); nothing was recorded, retry later`);
     }
-    if (r.hit && outcomeFits(scene, r.rule!.outcome)) {
+    if (r.hit && !outcomeFits(scene, r.rule!.outcome)) {
+      // The ladder sends this scene to the gate (a rule outside the closed set cannot decide it,
+      // and no LLM judgment overrides a rule): the same here, nothing recorded as a judgment.
+      return fail(
+        `rule ${r.rule!.id} exists for scene ${scene.id} but its outcome is outside the scene's ` +
+          `answers; the scene goes to the gate and no judgment is recorded`,
+        true,
+      );
+    }
+    if (r.hit) {
       await deps.log.sceneRouted({
         scene: scene.id,
         session: a.session,
