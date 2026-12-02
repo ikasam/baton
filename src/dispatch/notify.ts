@@ -69,7 +69,10 @@ export async function notifySession(
   if (!decision.actionable) return { outcome: "skipped", detail: "decision is not actionable" };
   // A stopped, retired or retiring session is never woken, whatever path asks (a recovery retry
   // of a dispatch included): its lifecycle state is an instruction, not a runtime fact.
-  if (isGoneState(rec.state)) {
+  // One exception: a `rollover_requested` worker still takes the day end's / away's lifecycle STOP
+  // notify (E2), or the shutdown could never advance past E2 (the retire is not what it waits for).
+  const lifecycleStop = rec.state === "rollover_requested" && decision.label.startsWith("STOP ");
+  if (isGoneState(rec.state) && !lifecycleStop) {
     return { outcome: "skipped", detail: `session is ${rec.state}` };
   }
   if (!deps.runtime) return await skip("no runtime adapter");

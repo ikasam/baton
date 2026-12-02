@@ -22,7 +22,7 @@ import { tempDir } from "./scratch_db.ts";
 import { ActionLog } from "../src/log/actions.ts";
 import { acquireDirLock } from "../src/log/lock.ts";
 import { recordedRolloverReason } from "../src/session/worker_rollover.ts";
-import { workerDecision } from "../src/dispatch/notify.ts";
+import { notifySession, workerDecision } from "../src/dispatch/notify.ts";
 
 const NOW = new Date("2026-12-02T10:00:00Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
@@ -360,6 +360,40 @@ Deno.test("a rollover_requested worker is not woken (tick) and not dispatched to
     const out = await d.h.cli("dispatch", "t-2", "--to", "w1");
     assertEquals(out.code, 1);
     assert(out.errs.join("\n").includes("rollover_requested"), out.errs.join("\n"));
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("a rollover_requested worker still takes the day end's lifecycle STOP notify (E2), nothing else", async () => {
+  const d = await setupWorld();
+  try {
+    const w = (await d.registry.get("w1"))!;
+    await d.registry.upsert({ ...w, state: "rollover_requested" });
+    d.runtime.states.set("h-w1", "idle");
+    const rec = (await d.registry.get("w1"))!;
+    const deps = {
+      runtime: d.runtime,
+      log: new ActionLog(`${d.stateDir}/actions.jsonl`, d.h.ctx.clock),
+      newId: () => crypto.randomUUID(),
+      clock: d.h.ctx.clock,
+    };
+    const work = await notifySession(deps, rec, {
+      actionable: true,
+      label: "WORK t-1",
+      key: "k-work",
+      input: {},
+    });
+    assertEquals(work.outcome, "skipped");
+    assertEquals(d.runtime.notifies, []);
+    const stop = await notifySession(deps, rec, {
+      actionable: true,
+      label: "STOP day_end",
+      key: "k-stop",
+      input: {},
+    });
+    assertEquals(stop.outcome, "notified");
+    assertEquals(d.runtime.notifies, ["h-w1"]);
   } finally {
     await d.cleanup();
   }
