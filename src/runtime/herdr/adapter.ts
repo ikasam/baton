@@ -76,6 +76,8 @@ export interface HerdrRecord extends SessionRecord {
   launch?: "agent" | "shell";
   /** The tab this adapter created for the session. */
   tab_id?: string;
+  /** The workspace label the session was created in; a resume starts in the same one. */
+  workspace?: string;
   /** True from create until the prompt file was delivered. */
   prompt_pending?: boolean;
 }
@@ -416,7 +418,11 @@ export class HerdrAdapter implements RuntimeAdapter {
       }
       // Close the exited session's own pane first (same rule as create); throws if not absent.
       if (s === "exited") await this.stop(record.handle);
-      const spec = { ...buildResumeSpec(record, this.#getEnv), launch: record.launch ?? "agent" };
+      const spec: SessionSpec = {
+        ...buildResumeSpec(record, this.#getEnv),
+        launch: record.launch ?? "agent",
+        ...(record.workspace ? { workspace: record.workspace } : {}),
+      };
       // L6 keeps the record's own env, not the allowlisted process entries added for the spawn.
       return (await this.#spawn(spec, "resuming", record.env)).record;
     } finally {
@@ -451,6 +457,22 @@ export class HerdrAdapter implements RuntimeAdapter {
     throw new Error(`stop: ${handle} is still present after close`);
   }
 
+  /** The id of the one workspace labeled `label`; throws when there is none or more than one. */
+  async #workspaceId(label: string): Promise<string> {
+    checkArg("workspace", label);
+    const res = await this.#json(["workspace", "list"]);
+    const all = (res.workspaces as { workspace_id?: string; label?: string }[] | undefined) ?? [];
+    const hit = all.filter((w) => w.label === label && typeof w.workspace_id === "string");
+    if (hit.length !== 1) {
+      throw new HerdrError(
+        "workspace list",
+        null,
+        `${hit.length} workspaces are labeled "${label}" (need exactly 1); nothing started`,
+      );
+    }
+    return hit[0].workspace_id as string;
+  }
+
   // --- spawn -------------------------------------------------------------------
 
   async #spawn(
@@ -465,9 +487,15 @@ export class HerdrAdapter implements RuntimeAdapter {
     checkArg("cwd", spec.cwd);
     checkArg("label", label);
     const launch = spec.launch ?? "agent";
+    // A workspace that cannot be resolved to exactly one id stops the create before anything is
+    // spawned: falling back to the caller's workspace is the failure this guards against.
+    const workspaceId = spec.workspace === undefined
+      ? undefined
+      : await this.#workspaceId(spec.workspace);
     const created = await this.#json([
       "tab",
       "create",
+      ...(workspaceId ? ["--workspace", workspaceId] : []),
       "--cwd",
       spec.cwd,
       "--label",
@@ -478,6 +506,19 @@ export class HerdrAdapter implements RuntimeAdapter {
     const pane = (created.root_pane as { pane_id?: string } | undefined)?.pane_id;
     const tab = (created.tab as { tab_id?: string } | undefined)?.tab_id;
     if (!pane || !tab) throw new HerdrError("tab create", null, "no pane id in the reply");
+    const landed = (created.tab as { workspace_id?: string }).workspace_id;
+    if (workspaceId !== undefined && landed !== workspaceId) {
+      // The tab is this call's own and holds no agent yet: close it, spawn nothing in it.
+      try {
+        await this.#herdr(["tab", "close", tab], secrets);
+      } catch { /* the error below is what the caller needs */ }
+      throw new HerdrError(
+        "tab create",
+        null,
+        `the tab was created in workspace ${landed ?? "(unknown)"}, not in "${spec.workspace}" ` +
+          `(${workspaceId}); nothing started`,
+      );
+    }
     const record: HerdrRecord = {
       id: spec.id,
       runtime: "herdr",
@@ -490,6 +531,7 @@ export class HerdrAdapter implements RuntimeAdapter {
       state,
       launch,
       tab_id: tab,
+      ...(spec.workspace !== undefined ? { workspace: spec.workspace } : {}),
       ...(spec.promptFile ? { prompt_pending: true } : {}),
     };
     try {

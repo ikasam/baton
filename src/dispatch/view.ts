@@ -145,6 +145,7 @@ export async function readPolicy(
   }
   if (typeof o.defaultModel === "string" && o.defaultModel) p.defaultModel = o.defaultModel;
   if (typeof o.cwd === "string" && o.cwd) p.cwd = o.cwd;
+  if (typeof o.workspace === "string" && o.workspace) p.workspace = o.workspace;
   if (o.scopeLabel !== undefined) {
     // fail closed: a scope that is set but not a plain label keeps every task out of range
     p.scopeLabel = typeof o.scopeLabel === "string" && SCOPE_LABEL.test(o.scopeLabel)

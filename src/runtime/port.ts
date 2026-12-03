@@ -34,6 +34,12 @@ export interface SessionSpec {
    * for adapter checks that must not start an agent.
    */
   launch?: "agent" | "shell";
+  /**
+   * The label of the runtime workspace the session must start in. Unset: the runtime's own default
+   * (for Herdr, the workspace of the process that creates it, which is the orchestrator's). Set:
+   * the session is created there or not at all.
+   */
+  workspace?: string;
   /** True when this restarts an existing session (see resume.ts). */
   resume?: boolean;
 }
