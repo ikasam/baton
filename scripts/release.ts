@@ -177,12 +177,37 @@ export async function status(root: string): Promise<string[]> {
   ];
 }
 
+export const USAGE = `usage: release.ts <command> [args] --root <absolute dir>
+
+commands:
+  install <tag> [--repo <git dir>]  build <tag> into <root>/releases/<tag>; does not switch
+                                    (--repo defaults to the current directory)
+  switch <tag>                      make a built <tag> the current release
+  rollback                          go back to the release that was current before the last switch
+  status                            show the current, previous and built releases
+
+flags:
+  --root <absolute dir>             where the releases live (required by every command)
+  --repo <git dir>                  the repository to build from (install only)
+  -h, --help                        print this text and exit 0
+`;
+
+const COMMANDS = ["install", "switch", "rollback", "status"];
+
 export async function main(args: string[], deps: ReleaseDeps = realDeps): Promise<number> {
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(USAGE.trimEnd());
+    return 0;
+  }
   const pos: string[] = [];
   const opt: Record<string, string> = {};
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--root" || args[i] === "--repo") opt[args[i].slice(2)] = args[++i] ?? "";
     else pos.push(args[i]);
+  }
+  if (!COMMANDS.includes(pos[0])) {
+    console.error(USAGE.trimEnd());
+    return 2;
   }
   const root = opt.root;
   if (!root || !root.startsWith("/")) {
@@ -206,8 +231,7 @@ export async function main(args: string[], deps: ReleaseDeps = realDeps): Promis
         out = await status(root);
         break;
       default:
-        console.error("usage: release.ts install <tag>|switch <tag>|rollback|status --root <dir>");
-        return 2;
+        throw new Error(`release: unknown command "${pos[0]}"`);
     }
     for (const l of out) console.log(l);
     return 0;
