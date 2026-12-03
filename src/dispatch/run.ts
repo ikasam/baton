@@ -289,6 +289,9 @@ async function runDispatchLocked(
       const bootstrapHash = await textHash(a.bootstrap);
       // Captured before create: the transcript turn written during create must not be earlier.
       const deliveredAt = deps.clock().toISOString();
+      // The workspace the policy names (unset = the runtime's default): a worker belongs in its
+      // project's workspace, not the orchestrator's.
+      const workspace = (await readPolicy(deps.stateDir, deps.read)).workspace;
       const r = await deps.runtime!.create({
         id: a.to,
         cwd: a.cwd!,
@@ -300,6 +303,7 @@ async function runDispatchLocked(
         model: a.model!,
         agent_definition: "",
         role: "worker",
+        ...(workspace ? { workspace } : {}),
         promptFile,
       });
       created = true;

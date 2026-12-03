@@ -355,3 +355,24 @@ Deno.test("dispatch cli: without a runtime, tick refuses and dispatch --create i
     await s.dispose();
   }
 });
+
+Deno.test("dispatch cli: the policy workspace reaches the created session; none leaves it unset", async () => {
+  for (const workspace of ["baton", undefined]) {
+    const s = await setup();
+    try {
+      if (workspace) {
+        await Deno.writeTextFile(
+          `${s.stateDir}/dispatch-policy.json`,
+          `{"workspace":"${workspace}"}`,
+        );
+      }
+      s.store.add({ id: "t-1" });
+      const n = await s.next();
+      const r = await s.h.exec(n.action.commands[0]);
+      assertEquals(r.code, 0, r.errs.join("\n"));
+      assertEquals(s.runtime.created.map((c) => c.workspace), [workspace]);
+    } finally {
+      await s.dispose();
+    }
+  }
+});

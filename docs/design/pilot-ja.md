@@ -46,8 +46,11 @@ R/bin/baton day status --state-dir <使い捨てのディレクトリ>
 1. install: 項目 2 の root で `release.ts install <tag>`、続けて `release.ts switch <tag>`。
    `release.ts status` と `<root>/bin/baton day status --state-dir <state dir>` で確かめる。
 2. 方針ファイル `<state dir>/dispatch-policy.json`:
-   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>"}`。
+   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>","workspace":"baton"}`。
    `maxWorkers: 1` が試験運用の worker 1 本。`scopeLabel` が無いと baton はすべての task を配車してしまう。
+   `workspace` は新しい worker を作る Herdr workspace の label（司令塔は別の workspace で動くため、
+   無いと worker は司令塔の隣に起動する）。その label の workspace がちょうど 1 つでなければ、
+   worker は作られない。
 3. 試験運用の task に label を付ける: 実際の DB で `bd label add <task> baton`（生のコマンドが拒否されたら
    status wrapper の同等の subcommand）。最初は 1 つから。label は task 自身に付ける: 子は epic から継がず、PLAN は
    子を継承する label 無しで作るので、試験運用の EPIC の plan ファイルの子にはすべて `"labels":["baton"]` が要る。

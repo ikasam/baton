@@ -53,8 +53,11 @@ The gate states, for each: what it changes, how to undo it (below), and the reco
 1. Install: `release.ts install <tag>` then `release.ts switch <tag>` with the root of item 2. Check
    `release.ts status` and `<root>/bin/baton day status --state-dir <state dir>`.
 2. Policy file `<state dir>/dispatch-policy.json`:
-   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>"}`.
+   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>","workspace":"baton"}`.
    `maxWorkers: 1` is the pilot's one worker; without `scopeLabel` baton would dispatch every task.
+   `workspace` is the Herdr workspace label a new worker is created in (the orchestrator runs in
+   another one, so without it the worker would start beside the orchestrator). Exactly one workspace
+   must carry that label, or the worker is not created.
 3. Label the pilot tasks: `bd label add <task> baton` in the live DB (or the equivalent subcommand
    of the status wrapper if the raw command is refused). Start with one. The label must be on each
    task itself: a child does not inherit it from its epic, and a PLAN creates its children without

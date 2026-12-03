@@ -90,6 +90,12 @@ export interface DispatchPolicy {
   /** Working directory of a new worker session. */
   cwd?: string;
   /**
+   * The runtime workspace (by label) a new worker session is created in. Unset = the runtime's
+   * default, which is the workspace of the orchestrator that runs the dispatch; set it so workers
+   * start in their project's workspace, not the orchestrator's.
+   */
+  workspace?: string;
+  /**
    * The pilot scope (spec §6 step 3): only tasks carrying this label are dispatched. A task without
    * it is out of range for dispatch, tick and notify. Unset (the default) = no scope.
    */

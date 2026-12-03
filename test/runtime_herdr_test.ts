@@ -817,3 +817,75 @@ Deno.test("resume: a stale record object is replaced by the current L6 record", 
   await assertRejects(() => a.resume(stopped), Error, "still working");
   assertEquals(tabCreates(h), 0);
 });
+
+// --- workspace -----------------------------------------------------------------
+
+const wsList = (rows: { id: string; label: string }[]) =>
+  ok(JSON.stringify({
+    id: "x",
+    result: {
+      type: "workspace_list",
+      workspaces: rows.map((r) => ({ workspace_id: r.id, label: r.label })),
+    },
+  }));
+
+Deno.test("create with a workspace: the label is resolved and the tab is created there", async () => {
+  // the fixture's tab_create reply says workspace w1, so "baton" must resolve to w1
+  const h = fakeHerdr(creating({
+    "workspace list": () => wsList([{ id: "wF", label: "root" }, { id: "w1", label: "baton" }]),
+  }));
+  const store = memStore();
+  const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep });
+  const { record } = await a.create({ ...spec, workspace: "baton" });
+  assertEquals(h.calls[0], ["workspace", "list"]);
+  assertEquals(h.calls[1].slice(0, 4), ["tab", "create", "--workspace", "w1"]);
+  assertEquals((record as HerdrRecord).workspace, "baton");
+});
+
+Deno.test("create without a workspace passes no --workspace and asks for no list", async () => {
+  const h = fakeHerdr(creating());
+  await new HerdrAdapter({ store: memStore(), run: h.run, sleep: noSleep }).create(spec);
+  assert(!h.calls.some((c) => c.includes("--workspace") || c[0] === "workspace"));
+});
+
+Deno.test("create with a workspace nobody (or two) carries the label spawns nothing", async () => {
+  for (
+    const rows of [[{ id: "wF", label: "root" }], [{ id: "wA", label: "baton" }, {
+      id: "wB",
+      label: "baton",
+    }]]
+  ) {
+    const h = fakeHerdr(creating({ "workspace list": () => wsList(rows) }));
+    const store = memStore();
+    const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep });
+    await assertRejects(() => a.create({ ...spec, workspace: "baton" }), Error, "need exactly 1");
+    assertEquals(tabCreates(h), 0);
+    assertEquals(store.rows, []);
+  }
+});
+
+Deno.test("create with a workspace: a tab that landed elsewhere is closed, no agent starts", async () => {
+  // the label resolves to wN, but herdr's reply (the fixture) puts the tab in w1
+  const h = fakeHerdr(creating({
+    "workspace list": () => wsList([{ id: "wN", label: "baton" }]),
+    "tab close": () => ok("{}"),
+  }));
+  const store = memStore();
+  const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep });
+  await assertRejects(() => a.create({ ...spec, workspace: "baton" }), Error, "not in");
+  assertEquals(h.calls.at(-1), ["tab", "close", "w1:tCK"]);
+  assert(!h.calls.some((c) => c[0] === "agent"));
+  assertEquals(store.rows, []);
+});
+
+Deno.test("resume starts in the workspace the record was created in", async () => {
+  const h = fakeHerdr(creating({
+    "pane get": () => fail(fx("pane_not_found.stderr.json")),
+    "workspace list": () => wsList([{ id: "w1", label: "baton" }]),
+  }));
+  const store = memStore([{ ...stopped, workspace: "baton" } as SessionRecord]);
+  const a = new HerdrAdapter({ store, run: h.run, sleep: noSleep, getEnv: () => undefined });
+  await a.resume(stopped.id);
+  const create = h.calls.find((c) => c[0] === "tab" && c[1] === "create")!;
+  assertEquals(create.slice(2, 4), ["--workspace", "w1"]);
+});
