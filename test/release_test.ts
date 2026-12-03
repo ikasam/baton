@@ -9,6 +9,7 @@ import {
   rollback,
   status,
   switchTo,
+  USAGE,
   validTag,
 } from "../scripts/release.ts";
 import { tempDir } from "./scratch_db.ts";
@@ -131,4 +132,41 @@ Deno.test("release: main refuses a relative or missing root and an unknown comma
   } finally {
     console.error = quiet;
   }
+});
+
+Deno.test("release: --help prints the usage on stdout and exits 0", async () => {
+  const { deps, calls } = fake();
+  const out: string[] = [];
+  const log = console.log;
+  console.log = (s: string) => out.push(s);
+  try {
+    for (const argv of [["--help"], ["-h"], ["status", "--help"], ["--help", "bogus"]]) {
+      out.length = 0;
+      assertEquals(await main(argv, deps), 0);
+      assertEquals(out.join("\n"), USAGE.trimEnd());
+    }
+  } finally {
+    console.log = log;
+  }
+  for (const c of ["install", "switch", "rollback", "status", "--root", "--repo"]) {
+    assert(USAGE.includes(c), `usage mentions ${c}`);
+  }
+  assertEquals(calls, []);
+});
+
+Deno.test("release: a missing or unknown command prints the same usage on stderr and exits 2", async () => {
+  const { deps, calls } = fake();
+  const err: string[] = [];
+  const quiet = console.error;
+  console.error = (s: string) => err.push(s);
+  try {
+    for (const argv of [[], ["--root", "/x"], ["frobnicate", "--root", "/x"], ["frobnicate"]]) {
+      err.length = 0;
+      assertEquals(await main(argv, deps), 2);
+      assertEquals(err.join("\n"), USAGE.trimEnd());
+    }
+  } finally {
+    console.error = quiet;
+  }
+  assertEquals(calls, []);
 });
