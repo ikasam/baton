@@ -67,7 +67,12 @@ by the CLI, not tasks):
 - **L5 usage**: harness usage figures at each `next` and `tick`.
 - **L6 session record** `sessions.json`: per session id, runtime, handle, cwd,
   env, model, agent definition, role, state. Replaces the current dispatch
-  registry.
+  registry. `state` is the lifecycle step baton last wrote (`working`, `stopped`,
+  `retiring`, ...), not a reading of the adapter: a worker whose task is closed
+  stays `working` while its session is alive, and the live adapter `state` is
+  the L4 record. An orchestrator is registered by its first `next --as
+  orchestrator` (role `orchestrator`, no handle; an existing record is kept), so
+  it is in the audit's session list from then on.
 - **L7 telemetry**: the OpenTelemetry metrics and events the harness itself
   emits (Claude Code and Codex: tokens, cost, tool decisions per session),
   received by a local collector into files. Written by the harness, not the

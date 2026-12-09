@@ -39,7 +39,7 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 - **L3 タスクストア**。beads のイベントとコメント（assignment、status、ゲート、ラベル）。
 - **L4 ランタイムのスナップショット**。`next` と `tick` のたびに取る adapter の `state`。
 - **L5 使用量**。`next` と `tick` のたびに取るハーネスの使用量。
-- **L6 セッション記録** `sessions.json`。セッション id ごとに、runtime、handle、cwd、env、model、agent 定義、role、state を持つ。現行の dispatch registry を置き換える。
+- **L6 セッション記録** `sessions.json`。セッション id ごとに、runtime、handle、cwd、env、model、agent 定義、role、state を持つ。現行の dispatch registry を置き換える。`state` は baton が最後に書いた lifecycle の段階（`working`、`stopped`、`retiring` など）であり、adapter を読んだ値ではない。task を close した worker も session が生きている間は `working` のままで、実際の adapter の `state` は L4 の記録が持つ。orchestrator は最初の `next --as orchestrator` で登録される（role `orchestrator`、handle なし。既存の記録は変えない）。以後、audit の session 一覧に入る。
 - **L7 テレメトリ**: ハーネス自身が出す OpenTelemetry のメトリクスとイベント（Claude Code と Codex。セッションごとのトークン、コスト、ツールの判断）。ローカルのコレクターがファイルに受け取る。書くのはハーネスであり、エージェントではない。ユーザーの指示 2026-11-27T14:10Z: 目標の評価にはテレメトリが必要である。
 - **E1 評価者が取得するもの**。従量課金の LLM コストについてはプロバイダの請求エクスポート。あわせて定期トリガーの設定。評価者が収集するもので、介入ではない。
 
