@@ -148,14 +148,14 @@ Deno.test("a completed action changes the decision key, so the next decision not
   }
 });
 
-Deno.test("tick never notifies for WAIT, and does not even read the state", async () => {
+Deno.test("tick never notifies for WAIT (the state is read for L4 only)", async () => {
   const r = await rig();
   try {
     // a held task that waits on another (nothing to do, but something held): WAIT
     r.set.tasks = [{ ...task("t-1", "Blocked"), openBlockers: ["t-9"] }];
     const t = await runTick(r.deps);
     assertEquals(t.sessions[0].outcome, "not_actionable");
-    assertEquals(r.calls, []);
+    assertEquals(r.calls, ["state:h-w1"]);
   } finally {
     await r.clean();
   }
@@ -168,7 +168,7 @@ Deno.test("tick never notifies for STOP (a lifecycle stop record)", async () => 
     const t = await runTick(r.deps);
     assertEquals(t.sessions[0].decision, "STOP day_end");
     assertEquals(t.notified, []);
-    assertEquals(r.calls, []);
+    assertEquals(r.calls, ["state:h-w1"]);
   } finally {
     await r.clean();
   }
@@ -288,7 +288,8 @@ Deno.test("stopped, retired and non-worker sessions are skipped", async () => {
   try {
     const t = await runTick(r.deps);
     assertEquals(t.sessions, []);
-    assertEquals(r.calls, []);
+    // only the orchestrator's state is read (L4); a gone session is recorded as not read
+    assertEquals(r.calls, ["state:h-o1"]);
   } finally {
     await r.clean();
   }
@@ -444,7 +445,7 @@ Deno.test("tick: a stale open WORK (task no longer this session's, in progress) 
     assertEquals(t.sessions[0].outcome, "not_actionable");
     assertEquals(t.notified, []);
     assertEquals(t.stallsOpened, []);
-    assertEquals(r.calls, [], "the runtime state is not even read");
+    assertEquals(r.calls, ["state:h-w1"], "the state is read for L4 only: no notify");
     assertEquals((await stalls(r.log)).length, 0);
     // the task is gone altogether: nothing held is a ROLLOVER (not a CAN action: no stall opens)
     r.set.tasks = [];
@@ -764,5 +765,42 @@ Deno.test("started: only a WORK gets an inferred line; a later activity after do
     assertEquals((await q.log.events()).filter((e) => e.type === "started").length, 0);
   } finally {
     await q.clean();
+  }
+});
+
+Deno.test("L4: every tick records the adapter state of each registered session; a missing reading says why", async () => {
+  const r = await rig([
+    session("w1"),
+    session("w2", { state: "retired" }),
+    session("o1", { role: "orchestrator", handle: "" }),
+    session("o2", { role: "orchestrator" }),
+  ]);
+  try {
+    r.set.state = "working";
+    r.set.tasks = [task("t-1", "InProgress")];
+    await runTick(r.deps);
+    r.set.now = T0 + 60_000;
+    r.set.state = "idle";
+    await runTick(r.deps);
+    const rt = (await r.log.events()).filter((e) => e.type === "runtime");
+    assertEquals(rt.length, 8); // 4 sessions x 2 ticks
+    const row = (e: (typeof rt)[number]) =>
+      e.type === "runtime" ? [e.session, e.state, e.reason ?? "", e.at].join("|") : "";
+    const at1 = new Date(T0).toISOString();
+    const at2 = new Date(T0 + 60_000).toISOString();
+    assertEquals(rt.map(row), [
+      `w1|working||${at1}`,
+      `w2|not_read|L6 state retired|${at1}`,
+      `o1|not_read|no adapter handle|${at1}`,
+      `o2|working||${at1}`,
+      `w1|idle||${at2}`,
+      `w2|not_read|L6 state retired|${at2}`,
+      `o1|not_read|no adapter handle|${at2}`,
+      `o2|idle||${at2}`,
+    ]);
+    // each handle is read once per tick (the decision logic reuses the reading)
+    assertEquals(r.calls.filter((c) => c === "state:h-w1").length, 2);
+  } finally {
+    await r.clean();
   }
 });

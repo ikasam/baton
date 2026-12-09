@@ -95,6 +95,19 @@ export interface StallEvent {
 }
 
 /**
+ * L4 (spec §3.1): the adapter `state` of one registered session, one record per session per `tick`.
+ * `not_read` says why no state was read (the session is gone in L6, or has no adapter handle), so
+ * a missing reading is visible and not silent.
+ */
+export interface RuntimeStateEvent {
+  type: "runtime";
+  session: string;
+  state: string;
+  reason?: string;
+  at: string;
+}
+
+/**
  * The classification a RECEIVE `done` carried (spec §3.3). Written for every RECEIVE, so a later
  * correction to another kind is visible (R10b misclassification input). `turn` is the audit key
  * of the human turn; `request` is the request task a `new_request` created.
@@ -229,6 +242,7 @@ export type LogEvent =
   | ExecEvent
   | DeliveryEvent
   | StallEvent
+  | RuntimeStateEvent
   | ReceiveClassEvent
   | ReceiveRefEvent
   | ReceiveOtherEvent
@@ -418,6 +432,10 @@ export class ActionLog {
 
   async stall(s: Omit<StallEvent, "type" | "at">): Promise<void> {
     await this.#append({ type: "stall", ...s, at: this.now() });
+  }
+
+  async runtime(e: Omit<RuntimeStateEvent, "type" | "at">): Promise<void> {
+    await this.#append({ type: "runtime", ...e, at: this.now() });
   }
 
   async receiveClass(e: Omit<ReceiveClassEvent, "type" | "at">): Promise<void> {

@@ -189,11 +189,38 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
   const notifyText = deps.notifier.notifyText ?? NOTIFY_TEXT;
   const hash = await textHash(notifyText);
 
-  for (const rec of await deps.sessions.list()) {
+  const registered = await deps.sessions.list();
+  // L4: one adapter-state record per registered session per tick (read once, reused below)
+  const observed = new Map<string, RuntimeState>();
+  for (const rec of registered) {
+    let state: string;
+    let reason: string | undefined;
+    if (isGoneState(rec.state)) {
+      state = "not_read";
+      reason = `L6 state ${rec.state}`;
+    } else if (!rec.handle) {
+      state = "not_read";
+      reason = "no adapter handle";
+    } else {
+      try {
+        state = await deps.notifier.state(rec.handle);
+      } catch {
+        state = "unknown";
+        reason = "the adapter state read failed";
+      }
+      observed.set(rec.id, state as RuntimeState);
+    }
+    try {
+      await deps.log.runtime({ session: rec.id, state, ...(reason ? { reason } : {}) });
+    } catch { /* a record that cannot be written must not stop the tick */ }
+  }
+
+  for (const rec of registered) {
     // a stopped, retired or retiring session is never woken (src/dispatch/notify.ts `isGone`)
     if (rec.role !== "worker" || isGoneState(rec.state)) continue;
     try {
       const st = await tickSession(deps, rec, {
+        observed,
         at,
         events,
         mine: [...actions.values()].filter((a) => a.session === rec.id),
@@ -226,6 +253,8 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
 }
 
 interface Ctx {
+  /** The adapter state read for each session at the start of this tick (L4). */
+  observed: Map<string, RuntimeState>;
   at: string;
   events: LogEvent[];
   mine: ActionRecord[];
@@ -313,12 +342,8 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     return { session, decision: d.label, outcome: "not_actionable" };
   }
 
-  let state: RuntimeState;
-  try {
-    state = await deps.notifier.state(rec.handle);
-  } catch {
-    state = "unknown";
-  }
+  // the reading of this tick (L4); a worker with no handle was not read and counts as unknown
+  const state: RuntimeState = c.observed.get(session) ?? "unknown";
   if (state === "unknown") {
     const n = (c.unknown[session] ?? 0) + 1;
     c.unknown[session] = n;
