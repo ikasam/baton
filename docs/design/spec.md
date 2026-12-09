@@ -69,7 +69,10 @@ by the CLI, not tasks):
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
   `next` writes no L4 record of its own yet.
-- **L5 usage**: harness usage figures at each `next` and `tick`.
+- **L5 usage**: harness usage figures at each `next` and `tick`. Each call appends one `usage`
+  record to `actions.jsonl`: the figures, or `known: false` with the reason, so a missing source is
+  visible. R7 reads the highest sampled week share (or the evaluator's supplied figure) and shows
+  its basis.
 - **L6 session record** `sessions.json`: per session id, runtime, handle, cwd,
   env, model, agent definition, role, state. Replaces the current dispatch
   registry. `state` is the lifecycle step baton last wrote (`working`, `stopped`,

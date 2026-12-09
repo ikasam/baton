@@ -38,7 +38,9 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 - **L2 セッションの transcript**。ハーネス自身がセッションごとに持つファイル（Claude Code の JSONL、Codex のセッションログ）。ユーザーのターンと、すべてのツール呼び出しを含む。**人の発言**とは、L2 のユーザーのターンのうち、ハーネスの差し込み（task の通知、sub-agent の hand-back、system reminder）でもなく、届け出記録にも対応しないものをいう。対応は文の中身だけでなく出どころで決める。ある届け出記録に対応するのは、そのセッションで delivered_at より後の最初のユーザーのターンのうち、文の hash が同じものである。1 つの届け出記録が対応するターンは 1 つまでである。したがって、人が baton の prompt と同じ文を打っても、それは人の発言として数える。
 - **L3 タスクストア**。beads のイベントとコメント（assignment、status、ゲート、ラベル）。
 - **L4 ランタイムのスナップショット**。`next` と `tick` のたびに取る adapter の `state`。`tick` は登録済みの session ごとに 1 tick 1 件の `runtime` 記録 `{session, state, at}` を書く（読めなければ `not_read` か `unknown` と `reason`。読み取りは並列で、1 件ごとに時間を区切る）。`next` は今のところ自分の L4 記録を書かない。
-- **L5 使用量**。`next` と `tick` のたびに取るハーネスの使用量。
+- **L5 使用量**。`next` と `tick` のたびに取るハーネスの使用量。呼ぶたびに `usage` の記録を
+  `actions.jsonl` に 1 件追記する。数値、または `known: false` と理由。元が無いことが見える。R7 は
+  標本のうち最も高い週の割合（または評価者が渡した数値）を読み、根拠を示す。
 - **L6 セッション記録** `sessions.json`。セッション id ごとに、runtime、handle、cwd、env、model、agent 定義、role、state を持つ。現行の dispatch registry を置き換える。`state` は baton が最後に書いた lifecycle の段階（`working`、`stopped`、`retiring` など）であり、adapter を読んだ値ではない。task を close した worker も session が生きている間は `working` のままで、実際の adapter の `state` は L4 の記録が持つ。orchestrator は最初の `next --as orchestrator` で登録される（role `orchestrator`、handle なし。既存の記録は変えない）。以後、audit の session 一覧に入る。
 - **L7 テレメトリ**: ハーネス自身が出す OpenTelemetry のメトリクスとイベント（Claude Code と Codex。セッションごとのトークン、コスト、ツールの判断）。ローカルのコレクターがファイルに受け取る。書くのはハーネスであり、エージェントではない。ユーザーの指示 2026-11-27T14:10Z: 目標の評価にはテレメトリが必要である。
 - **E1 評価者が取得するもの**。従量課金の LLM コストについてはプロバイダの請求エクスポート。あわせて定期トリガーの設定。評価者が収集するもので、介入ではない。

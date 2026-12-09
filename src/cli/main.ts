@@ -439,6 +439,11 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     throw new Error("tick: this build has no runtime adapter to notify through");
   }
   const log = logFor(ctx, dirs);
+  // L5 (spec §3.1): the usage figures this tick saw, or `unknown` with the reason; one record per
+  // tick, also while the trigger is disabled (a shutdown or start in progress still ticks here).
+  try {
+    await log.usage("tick", await readUsage(dirs.stateDir, ctx.clock(), ctx.readFile));
+  } catch { /* recording must not stop the tick */ }
   // The day end disables the periodic trigger (E7): while it is off, the ordinary worker pass of
   // `tick` is silent (S9 of the day start enables it again). A shutdown or day start that is still
   // in progress is NOT silenced: E7 turns the trigger off before it is done, so a failed E7, E8, S1-S9
@@ -935,6 +940,12 @@ async function cmdNextHeld(
       );
     }
   }
+
+  // L5 (spec §3.1): the usage figures this `next` saw, or `unknown` with the reason; one record per
+  // call, also when the open action is printed again. Best effort: it never fails `next`.
+  try {
+    await log.usage("next", await readUsage(dirs.stateDir, ctx.clock(), ctx.readFile));
+  } catch { /* recording must not break `next` */ }
 
   // A lifecycle stop (spec §3.2 step 0) comes before any action, so it also comes before
   // re-printing an open one; the open action stays open and `done` for it still works.

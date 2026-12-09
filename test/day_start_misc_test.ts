@@ -87,6 +87,47 @@ Deno.test("the orchestrator's own `next` records CLAUDE_CODE_SESSION_ID (what Cl
   }
 });
 
+Deno.test("L5: each `next` appends a usage record (unknown with the reason when there is no usage.json)", async () => {
+  const d = await daySetup();
+  try {
+    await dayEnd(d);
+    const count = async () => {
+      const text = await Deno.readTextFile(`${d.stateDir}/actions.jsonl`);
+      return text.trim().split("\n").map((l) => JSON.parse(l)).filter((e) =>
+        e.type === "usage" && e.source === "next"
+      );
+    };
+    const before = (await count()).length;
+    await nextAs(d, "o2");
+    await nextAs(d, "o2");
+    const after = await count();
+    assertEquals(after.length - before, 2);
+    assertEquals(
+      after.every((e) => e.known === false && e.reason === "no usage.json"),
+      true,
+    );
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("L5: a tick records usage also while the trigger is disabled", async () => {
+  const d = await daySetup();
+  try {
+    await dayEnd(d); // the day end turns the trigger off
+    const count = async () =>
+      (await Deno.readTextFile(`${d.stateDir}/actions.jsonl`)).trim().split("\n")
+        .map((l) => JSON.parse(l)).filter((e) => e.type === "usage" && e.source === "tick").length;
+    const before = await count();
+    const r = await d.h.cli("tick");
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assertEquals(JSON.parse(r.lines[0]).trigger, "disabled");
+    assertEquals((await count()) - before, 1);
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("the day start registers the new orchestrator session in L6 with its CLAUDE_SESSION_ID", async () => {
   const d = await daySetup();
   try {
