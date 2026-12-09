@@ -32,14 +32,24 @@ Deno.test("l3 journal: only the named user's rows become events", () => {
   ]);
   // nobody named: nothing is claimed
   assertEquals(userEventsOf(text, []), []);
+  const throws = (t: string, who: string[]) => {
+    try {
+      userEventsOf(t, who);
+    } catch {
+      return true;
+    }
+    return false;
+  };
   // a damaged line is an error, never silently skipped
-  let threw = false;
-  try {
-    userEventsOf(`${row(1, "close", "bt-1", "user-a")}\nnot json`, ["user-a"]);
-  } catch {
-    threw = true;
-  }
-  assert(threw);
+  assert(throws(`${row(1, "close", "bt-1", "user-a")}\nnot json`, ["user-a"]));
+  // a mistyped actor (none of its rows in the journal) is not "zero events": not observed
+  assert(throws(text, ["usr"]));
+  // a row of the named actor that cannot be read makes the whole set not observed
+  assert(throws(JSON.stringify({ seq: 5, ts: "2026-12-05T00:00:00Z", op: "x", actor: "user-a" }), [
+    "user-a",
+  ]));
+  // a `create` is not an intervention; the actor still counts as seen
+  assertEquals(userEventsOf(row(1, "create", "bt-9", "user-a"), ["user-a"]), []);
 });
 
 function ctxWith(runner: BdRunner, err: string[], out: string[]): CliContext {
@@ -122,6 +132,22 @@ Deno.test("report --user-actor without --beads-dir is a usage error", async () =
       ctxWith(() => Promise.resolve({ code: 0, stdout: "", stderr: "" }), err, []),
     );
     assert(code !== 0);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("report: --l3-events with --user-actor, and an empty actor name, are usage errors", async () => {
+  const dir = await tempDir();
+  try {
+    const ok = () => Promise.resolve({ code: 0, stdout: "[]", stderr: "" });
+    for (
+      const more of [["--l3-events", "/x.json", "--user-actor", "user-a"], ["--user-actor", ""]]
+    ) {
+      const err: string[] = [];
+      const code = await run(args(dir, ...more), ctxWith(ok, err, []));
+      assert(code !== 0, more.join(" "));
+    }
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

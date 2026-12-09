@@ -204,21 +204,23 @@ a JSON array of `{id, at, kind, task, request?}` from the evaluator or a `bd` ex
 claim (`l3UserEventsObserved` in `--supplied`) is rejected. With `--beads-dir` and
 `--user-actor <name>` (repeatable) instead of a file, the report reads them itself from the beads
 events journal (`bd events export`): every journal row whose actor is one of the named user actors
-becomes `{id: journal-<seq>, at, kind: <op>, task}` (no request link). A user actor that is not
-named gives no events, and an unreadable journal prints a warning and leaves them not observed. The
-journal is per replica and bounded by bd's retention (7 days or 100k rows by default), so an older
-user event is gone from it. Invalid `--supplied` values, request tasks that were not read, a store
-that disagrees with the L1 `RECEIVE new_request` events, and partial telemetry all give `unknown`.
-R12 is `n/a` only while `<state-dir>/policy.json` says
-`{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
-file a local OpenTelemetry collector wrote (L7; example configuration in
-`src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`
-and `exec gate open` events: a gate opened while its lookup had a hit, or while an active rule for
-its key already existed, fails; a gate with no logged lookup, or an unreadable rule store, is
-`unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done with
-`rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report takes
-the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4 with a
-gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
+becomes `{id: journal-<seq>, at, kind: <op>, task}` (no request link); a `create` is not an
+intervention and is skipped. The events are not observed (a warning, R2, R3 and R15 stay unknown)
+when the journal cannot be read, when none of the named actors appears in it (a mistyped name, or
+rows trimmed by retention) and when a row of a named actor is unreadable; naming both `--l3-events`
+and `--user-actor`, or an empty name, is a usage error. The journal is per replica and bounded by
+bd's retention (7 days or 100k rows by default), so an older user event is gone from it. Invalid
+`--supplied` values, request tasks that were not read, a store that disagrees with the L1
+`RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is `n/a` only while
+`<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}` (absent file:
+`unknown`). `--telemetry` reads the file a local OpenTelemetry collector wrote (L7; example
+configuration in `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads
+the `precedent` and `exec gate open` events: a gate opened while its lookup had a hit, or while an
+active rule for its key already existed, fails; a gate with no logged lookup, or an unreadable rule
+store, is `unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done
+with `rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report
+takes the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4
+with a gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
 
 ## Day end and away (child 7, PR A)
 

@@ -53,6 +53,7 @@ import { foldScenes, isSceneRef, sceneIdOf } from "../request/scene.ts";
 import { GateStore } from "../gate/store.ts";
 import { RuleStore } from "../rules/store.ts";
 import { pendingReview } from "../core/review.ts";
+import { readUserL3Events } from "../report/l3_journal.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock, type LogEvent } from "../log/actions.ts";
@@ -78,7 +79,6 @@ import { readSwitch, type RunHook, runHookCommand } from "../day/trigger.ts";
 import { readUsage } from "../dispatch/usage.ts";
 import { defaultStateDir, SessionRegistry } from "../log/sessions.ts";
 import { type BdRunner, BeadsStore } from "../store/beads.ts";
-import { readUserL3Events } from "../report/l3_journal.ts";
 import type { TaskStore } from "../store/port.ts";
 import {
   type AuditDeps,
@@ -806,6 +806,12 @@ async function cmdReport(
   }
   // The user-authored L3 events themselves; unreadable or unparseable = not observed (unknown rows).
   let l3Events: unknown;
+  if (opts.l3Events && opts.userActors?.length) {
+    throw new UsageError("report: give --l3-events or --user-actor, not both");
+  }
+  if (opts.userActors?.some((a) => a.trim() === "")) {
+    throw new UsageError("report: --user-actor needs a non-empty actor name");
+  }
   if (opts.l3Events) {
     try {
       l3Events = JSON.parse(await read(opts.l3Events));
