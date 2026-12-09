@@ -439,6 +439,11 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     throw new Error("tick: this build has no runtime adapter to notify through");
   }
   const log = logFor(ctx, dirs);
+  // L5 (spec §3.1): the usage figures this tick saw, or `unknown` with the reason; one record per
+  // tick, also while the trigger is disabled (a shutdown or start in progress still ticks here).
+  try {
+    await log.usage("tick", await readUsage(dirs.stateDir, ctx.clock(), ctx.readFile));
+  } catch { /* recording must not stop the tick */ }
   // The day end disables the periodic trigger (E7): while it is off, the ordinary worker pass of
   // `tick` is silent (S9 of the day start enables it again). A shutdown or day start that is still
   // in progress is NOT silenced: E7 turns the trigger off before it is done, so a failed E7, E8, S1-S9
@@ -479,7 +484,6 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     log,
     notifier,
     tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
-    readUsage: () => readUsage(dirs.stateDir, ctx.clock(), ctx.readFile),
     activityAfter: (session, since) => {
       const p = paths.get(session);
       return p ? firstActivityAfter(p, since) : Promise.resolve(null);

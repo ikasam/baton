@@ -111,6 +111,23 @@ Deno.test("L5: each `next` appends a usage record (unknown with the reason when 
   }
 });
 
+Deno.test("L5: a tick records usage also while the trigger is disabled", async () => {
+  const d = await daySetup();
+  try {
+    await dayEnd(d); // the day end turns the trigger off
+    const count = async () =>
+      (await Deno.readTextFile(`${d.stateDir}/actions.jsonl`)).trim().split("\n")
+        .map((l) => JSON.parse(l)).filter((e) => e.type === "usage" && e.source === "tick").length;
+    const before = await count();
+    const r = await d.h.cli("tick");
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assertEquals(JSON.parse(r.lines[0]).trigger, "disabled");
+    assertEquals((await count()) - before, 1);
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("the day start registers the new orchestrator session in L6 with its CLAUDE_SESSION_ID", async () => {
   const d = await daySetup();
   try {
