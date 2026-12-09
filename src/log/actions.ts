@@ -399,8 +399,9 @@ export class ActionLog {
     return ev;
   }
 
-  async started(id: string): Promise<void> {
-    await this.#append({ type: "started", id, started_at: this.now() });
+  /** `at` is the evidenced start (the first L2 event after the issue, spec §3.1); default: now. */
+  async started(id: string, at?: string): Promise<void> {
+    await this.#append({ type: "started", id, started_at: at ?? this.now() });
   }
 
   async done(id: string, result: string): Promise<void> {

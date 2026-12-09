@@ -85,6 +85,7 @@ export async function closeStalls(
     }
   }
   if (cand && started) {
+    await recordStarted(deps, cand, started);
     await deps.log.stall({
       session,
       phase: "close",
@@ -148,7 +149,53 @@ export async function updateStall(
   can: boolean,
   open: ActionRecord | undefined,
 ): Promise<boolean> {
-  const started = await closeStalls(deps, session, c, can, open);
+  let started = await closeStalls(deps, session, c, can, open);
+  // An action with no command of its own (a WORK) never gets a `started` line from a command
+  // run under it. Its start is the first L2 event of the session after the issue (spec §3.1):
+  // when that exists, the action records it, with or without a stall.
+  if (!started && can && open && open.kind === "WORK" && !open.started_at) {
+    const s = await deps.activityAfter(session, open.issued_at);
+    if (s) {
+      await recordStarted(deps, open, s);
+      started = true;
+      // a stall still open for this session is resolved by this start too
+      const cur = openStall(c.events, session);
+      if (cur) {
+        await deps.log.stall({
+          session,
+          phase: "close",
+          since: cur.since,
+          action: open.id,
+          started_at: s,
+          resolved: "started",
+        });
+        c.closed?.push(session);
+        c.events.push({
+          type: "stall",
+          session,
+          phase: "close",
+          at: c.at,
+          since: cur.since,
+          action: open.id,
+          started_at: s,
+          resolved: "started",
+        });
+      }
+    }
+  }
   await openStallIfNeeded(deps, session, c, can, started, open);
   return started;
+}
+
+/**
+ * Append the `started` line of an action whose start is evidenced by L2, once. Only a WORK gets
+ * an inferred line: it has no command to write one, and for the other kinds `started_at` gates
+ * behaviour (the notify retry reads it as "answered"), so it stays the command's own record. An
+ * evidenced time after the action's `done_at` is not a start of it.
+ */
+async function recordStarted(deps: StallDeps, a: ActionRecord, at: string): Promise<void> {
+  if (a.started_at || a.kind !== "WORK") return;
+  if (a.done_at && ms(at) > ms(a.done_at)) return;
+  await deps.log.started(a.id, at);
+  a.started_at = at;
 }
