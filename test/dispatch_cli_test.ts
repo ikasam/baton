@@ -376,3 +376,49 @@ Deno.test("dispatch cli: the policy workspace reaches the created session; none 
     }
   }
 });
+
+Deno.test("dispatch cli: a first `next --as orchestrator` registers the session in L6 (no handle), a later one keeps it", async () => {
+  const s = await setup();
+  try {
+    assertEquals(await s.registry.get("orch"), null);
+    await s.next();
+    const rec = await s.registry.get("orch");
+    assertEquals([rec?.role, rec?.state, rec?.handle, rec?.runtime], [
+      "orchestrator",
+      "working",
+      "",
+      "self",
+    ]);
+    // a handle written afterwards is never overwritten by a later `next`
+    await s.registry.upsert({ ...rec!, handle: "h-orch" });
+    await s.next();
+    assertEquals((await s.registry.get("orch"))?.handle, "h-orch");
+    // the registered orchestrator is not a worker: it does not take a worker slot
+    assertEquals((await s.registry.list()).filter((r) => r.role === "worker").length, 0);
+  } finally {
+    await s.dispose();
+  }
+});
+
+Deno.test("dispatch cli: `next --as orchestrator` on a name registered as a worker warns and still answers", async () => {
+  const s = await setup();
+  try {
+    await s.registry.upsert({
+      id: "orch",
+      runtime: "fake",
+      handle: "h",
+      cwd: "/w",
+      env: {},
+      model: "sonnet",
+      agent_definition: "worker",
+      role: "worker",
+      state: "working",
+    });
+    const r = await s.h.cli("next", "--as", "orchestrator", "--session", "orch");
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assert(r.errs.some((l) => l.includes("not registered")), r.errs.join("\n"));
+    assertEquals((await s.registry.get("orch"))?.role, "worker");
+  } finally {
+    await s.dispose();
+  }
+});

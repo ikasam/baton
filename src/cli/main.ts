@@ -894,6 +894,28 @@ async function cmdNextHeld(
 ): Promise<number> {
   const log = logFor(ctx, dirs);
 
+  // L6 (spec §3.1): the orchestrator that runs `next` is a session of the system, so it has a
+  // registry record from its first `next` (idempotent: an existing record, and any handle on it,
+  // is kept). Recording must not break `next`: a failure is a WARNING, and the next call retries.
+  if (role === "orchestrator") {
+    try {
+      await ensureOrchestrator(
+        {
+          registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),
+          claudeSessionId: ctx.env("CLAUDE_SESSION_ID"),
+          cwd: ctx.cwd?.(),
+        },
+        session,
+      );
+    } catch (e) {
+      ctx.err(
+        `WARNING: the orchestrator session was not registered (${
+          e instanceof Error ? e.message : String(e)
+        })`,
+      );
+    }
+  }
+
   // A lifecycle stop (spec §3.2 step 0) comes before any action, so it also comes before
   // re-printing an open one; the open action stays open and `done` for it still works.
   const stop = await readLifecycleStop(dirs.stateDir);

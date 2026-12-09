@@ -252,9 +252,12 @@ orchestrator も起こす（machine の状態は入力スナップショット�
 は 1 つだけ。開始時に session を L6 に登録する（role `orchestrator`、state `working`、プロセス env
 に `CLAUDE_SESSION_ID` があれば `env` に入れる。冪等で、既存の記録の handle・runtime・env
 は変えない）。baton はプロセスを起こさない。自己登録した session には adapter の handle
-が無く、通知しない。RECEIVE `return` は、フェーズが `away` のとき復帰を始める（S2-S6、そのあと
-`running`。S1 と S7-S10 は飛ばし、handoff は読まない）。復帰が終われば `away`
-は再び使える。`day.json` の無い新しい state dir は `running` のまま。
+が無く、通知しない。`next --as orchestrator` は、session に記録が無ければ（day machine
+が無い試験運用でも） 毎回同じ記録を作るので、orchestrator は audit の登録済み session になる。L6 の
+`state` は baton が最後に 書いた lifecycle の段階で、`next` と `tick` ごとの adapter の状態は L4
+である。RECEIVE `return` は、フェーズが `away` のとき復帰を始める（S2-S6、そのあと `running`。S1 と
+S7-S10 は飛ばし、handoff は読まない）。復帰が終われば `away` は再び使える。`day.json` の無い新しい
+state dir は `running` のまま。
 
 各ステップは orchestrator の `RUN` として `baton day s<n> --record <id>`（S6 は `--worker <id>`、S8
 は `--item <id>` が行に付く）。E1-E8 と同じ規律で動く（port が可否を決める、intent

@@ -244,9 +244,12 @@ end gets `STOP day_end`) never starts a day, so use a fresh session name each da
 first `next` calls begin one S1. The begin registers the session in L6 (role `orchestrator`, state
 `working`, `env.CLAUDE_SESSION_ID` when the process env has it; idempotent, an existing record keeps
 its handle, runtime and env). baton starts no process: a self-registered session has no adapter
-handle and is never notified. RECEIVE `return` while the phase is `away` begins the return (S2-S6,
-then `running`; S1 and S7-S10 are skipped and the handoff is not read); `away` is allowed again once
-it finished. A fresh state dir with no `day.json` stays `running`.
+handle and is never notified. Every `next --as orchestrator` makes the same record when the session
+has none (also without a day machine, as in the pilot), so the orchestrator is a registered session
+of the audit; the L6 `state` is the lifecycle step baton last wrote, and the adapter state at each
+`next` and `tick` is L4. RECEIVE `return` while the phase is `away` begins the return (S2-S6, then
+`running`; S1 and S7-S10 are skipped and the handoff is not read); `away` is allowed again once it
+finished. A fresh state dir with no `day.json` stays `running`.
 
 Each step is `baton day s<n> --record <id>` (`--worker <id>` for S6, `--item <id>` for S8, in the
 printed line), a `RUN` of the orchestrator, under the same discipline as E1-E8 (the port decides,
