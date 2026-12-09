@@ -55,6 +55,12 @@ return. It notifies a session only when that is actionable (not `WAIT`/`STOP`) a
 stall origins (`stall` events, requirement R6) and then runs the audit from its cursor. It needs a
 runtime adapter for `notify`/`state`; a build without one refuses to run `tick`.
 
+`baton audit` audits every session of the L6 registry, the orchestrator included. A session that
+registers itself (the orchestrator's `next`) records the id Claude Code gives its process
+(`CLAUDE_CODE_SESSION_ID`, or `CLAUDE_SESSION_ID` when baton set one), which is how the audit finds
+its transcript; a registered session whose transcript is not found is listed as `missing`, never
+skipped.
+
 `baton audit` reads each session's Claude Code transcript from a cursor (`audit-cursor.json`) and
 appends to `audit.jsonl` in the state dir: human turns (a user turn that is neither a harness
 insertion nor matched by text hash to a delivery record) and state-changing commands that match no
