@@ -230,12 +230,7 @@ export function withClaudeSessionId(ctx: CliContext): CliContext {
   };
 }
 
-/** Only the orchestrator's own `next` knows that the calling Claude session IS the orchestrator. */
-const isOrchestratorNext = (argv: string[]): boolean =>
-  argv[0] === "next" && argv.some((a, i) => argv[i - 1] === "--as" && a === "orchestrator");
-
-export async function run(argv: string[], baseCtx: CliContext): Promise<number> {
-  const ctx = isOrchestratorNext(argv) ? withClaudeSessionId(baseCtx) : baseCtx;
+export async function run(argv: string[], ctx: CliContext): Promise<number> {
   try {
     return await dispatch(argv, ctx);
   } catch (e) {
@@ -248,7 +243,8 @@ export async function run(argv: string[], baseCtx: CliContext): Promise<number> 
   }
 }
 
-async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
+async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
+  let ctx = baseCtx;
   let parsed;
   try {
     parsed = parseArgs({
@@ -297,6 +293,9 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         throw new UsageError("next: --as worker|orchestrator are the roles in this build");
       }
       if (!values.session) throw new UsageError("next: --session is required");
+      // Only the orchestrator's own `next` knows the calling Claude session IS the orchestrator;
+      // decided on the parsed role, so `--as=orchestrator` and any option order behave alike.
+      if (values.as === "orchestrator") ctx = withClaudeSessionId(ctx);
       return await cmdNext(ctx, dirs, values.as, values.session, values["claude-dir"]);
     }
     case "done": {

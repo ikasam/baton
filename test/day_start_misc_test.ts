@@ -73,6 +73,18 @@ Deno.test("the orchestrator's own `next` records CLAUDE_CODE_SESSION_ID (what Cl
   } finally {
     await d.cleanup();
   }
+  // the same with `--as=orchestrator` and the options in another order (decided on the parse)
+  const e = await daySetup();
+  try {
+    const base = e.h.ctx.env;
+    e.h.ctx.env = (n) => n === "CLAUDE_CODE_SESSION_ID" ? "claude-code-uuid" : base(n);
+    await dayEnd(e);
+    const r = await e.h.cli("next", "--session", "o2", "--as=orchestrator");
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assertEquals((await e.registry.get("o2"))!.env.CLAUDE_SESSION_ID, "claude-code-uuid");
+  } finally {
+    await e.cleanup();
+  }
 });
 
 Deno.test("the day start registers the new orchestrator session in L6 with its CLAUDE_SESSION_ID", async () => {
