@@ -125,7 +125,7 @@ import { type RetroHook, runRetire, runRetroHook } from "../session/retire.ts";
 export interface CliContext {
   out(line: string): void;
   err(line: string): void;
-  /** Environment lookup; only BATON_HOME, BATON_BEADS_DIR, HOME, CLAUDE_CONFIG_DIR and CLAUDE_SESSION_ID are ever asked for. */
+  /** Environment lookup; only BATON_HOME, BATON_BEADS_DIR, HOME, CLAUDE_CONFIG_DIR, CLAUDE_SESSION_ID and CLAUDE_CODE_SESSION_ID are ever asked for. */
   env(name: string): string | undefined;
   clock: Clock;
   newId(): string;
@@ -214,6 +214,22 @@ const USAGE = [
   "  baton done <action-id> --result filled --file <json>   (PLAN: the child-task list)",
 ].join("\n");
 
+/**
+ * Claude Code puts the id of the running session in `CLAUDE_CODE_SESSION_ID`; baton's own spawned
+ * workers carry `CLAUDE_SESSION_ID` in the env it gives them. A session that registers itself (an
+ * orchestrator's `next`) must record that id, or the audit looks for its transcript under the
+ * session's name and finds nothing. `CLAUDE_SESSION_ID`, when set, wins.
+ */
+export function withClaudeSessionId(ctx: CliContext): CliContext {
+  return {
+    ...ctx,
+    env: (name) =>
+      name === "CLAUDE_SESSION_ID"
+        ? (ctx.env(name) || ctx.env("CLAUDE_CODE_SESSION_ID") || undefined)
+        : ctx.env(name),
+  };
+}
+
 export async function run(argv: string[], ctx: CliContext): Promise<number> {
   try {
     return await dispatch(argv, ctx);
@@ -227,7 +243,8 @@ export async function run(argv: string[], ctx: CliContext): Promise<number> {
   }
 }
 
-async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
+async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
+  let ctx = baseCtx;
   let parsed;
   try {
     parsed = parseArgs({
@@ -276,6 +293,9 @@ async function dispatch(argv: string[], ctx: CliContext): Promise<number> {
         throw new UsageError("next: --as worker|orchestrator are the roles in this build");
       }
       if (!values.session) throw new UsageError("next: --session is required");
+      // Only the orchestrator's own `next` knows the calling Claude session IS the orchestrator;
+      // decided on the parsed role, so `--as=orchestrator` and any option order behave alike.
+      if (values.as === "orchestrator") ctx = withClaudeSessionId(ctx);
       return await cmdNext(ctx, dirs, values.as, values.session, values["claude-dir"]);
     }
     case "done": {

@@ -99,7 +99,14 @@ export async function ensureOrchestrator(
   }
   const env = { ...cur.env };
   let changed = false;
-  if (deps.claudeSessionId && env["CLAUDE_SESSION_ID"] === undefined) {
+  // A self-registered orchestrator's Claude session id follows the process (a `/clear` or a restart
+  // gives the same orchestrator name a new id, and the audit must read the transcript of the
+  // current one). A record baton made through an adapter keeps the id it was started with.
+  if (
+    deps.claudeSessionId &&
+    (env["CLAUDE_SESSION_ID"] === undefined ||
+      (cur.runtime === "self" && env["CLAUDE_SESSION_ID"] !== deps.claudeSessionId))
+  ) {
     env["CLAUDE_SESSION_ID"] = deps.claudeSessionId;
     changed = true;
   }
