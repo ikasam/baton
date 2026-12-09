@@ -728,3 +728,41 @@ Deno.test("started: a WORK has no command of its own, so tick appends its `start
     await r.clean();
   }
 });
+
+Deno.test("started: only a WORK gets an inferred line; a later activity after done_at is not its start", async () => {
+  // a RUN with its own command keeps its started_at for the command (notify's `answered` reads it)
+  const r = await rig();
+  try {
+    await r.log.issue({
+      id: "a-run",
+      role: "worker",
+      session: "w1",
+      task: "t-1",
+      kind: "RUN",
+      commands: ["baton task start t-1 --session w1"],
+      accepts: ["ok"],
+      input: {},
+    });
+    r.set.activity = new Date(T0 + 1000).toISOString();
+    r.set.now = T0 + 60_000;
+    await runTick(r.deps);
+    assertEquals((await r.log.events()).filter((e) => e.type === "started").length, 0);
+  } finally {
+    await r.clean();
+  }
+  // a WORK that was done before the activity: no started line after its done_at
+  const q = await rig();
+  try {
+    q.set.tasks = [task("t-1", "InProgress")];
+    q.set.now = T0;
+    await issueWork(q.log);
+    q.set.now = T0 + 10_000;
+    await q.log.done("a-1", "done");
+    q.set.activity = new Date(T0 + 50_000).toISOString();
+    q.set.now = T0 + 60_000;
+    await runTick(q.deps);
+    assertEquals((await q.log.events()).filter((e) => e.type === "started").length, 0);
+  } finally {
+    await q.clean();
+  }
+});

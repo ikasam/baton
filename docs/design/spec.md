@@ -51,8 +51,8 @@ by the CLI, not tasks):
   Script-observed fields: action id, role, session, task, request, kind, command
   lines, input snapshot (L4, L5), issued_at, started_at (first L2 event of that
   session after issue; written as a `started` line by the command run under the
-  action, or, for an action with no command of its own such as WORK, by `tick`/`next`
-  when that L2 event is seen), done_at, and a delivery record for every text baton
+  action, or, for a WORK (no command of its own), by the stall bookkeeping of
+  `tick`/`next`/orchestrator notify when that L2 event is seen, never after its done_at), done_at, and a delivery record for every text baton
   delivered to a session (`send`, `notify`, dispatch prompt): delivery id,
   session, text hash, delivered_at. Agent-supplied field: result.
 - **L2 session transcripts**: the harness's own per-session files (Claude Code
