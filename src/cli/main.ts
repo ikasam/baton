@@ -225,13 +225,17 @@ export function withClaudeSessionId(ctx: CliContext): CliContext {
     ...ctx,
     env: (name) =>
       name === "CLAUDE_SESSION_ID"
-        ? (ctx.env(name) ?? ctx.env("CLAUDE_CODE_SESSION_ID"))
+        ? (ctx.env(name) || ctx.env("CLAUDE_CODE_SESSION_ID") || undefined)
         : ctx.env(name),
   };
 }
 
+/** Only the orchestrator's own `next` knows that the calling Claude session IS the orchestrator. */
+const isOrchestratorNext = (argv: string[]): boolean =>
+  argv[0] === "next" && argv.some((a, i) => argv[i - 1] === "--as" && a === "orchestrator");
+
 export async function run(argv: string[], baseCtx: CliContext): Promise<number> {
-  const ctx = withClaudeSessionId(baseCtx);
+  const ctx = isOrchestratorNext(argv) ? withClaudeSessionId(baseCtx) : baseCtx;
   try {
     return await dispatch(argv, ctx);
   } catch (e) {

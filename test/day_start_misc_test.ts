@@ -26,6 +26,10 @@ Deno.test("L6 registration of the orchestrator: created once, never overwrites a
       ["orchestrator", "working", "", "self", { CLAUDE_SESSION_ID: "c-1" }, "/work"],
     );
     assertEquals(await ensureOrchestrator({ registry, claudeSessionId: "c-1" }, "o2"), "kept");
+    // a self-registered orchestrator follows its process: a new Claude id replaces the old one
+    assertEquals(await ensureOrchestrator({ registry, claudeSessionId: "c-2" }, "o2"), "updated");
+    assertEquals((await registry.get("o2"))!.env, { CLAUDE_SESSION_ID: "c-2" });
+    assertEquals(await ensureOrchestrator({ registry }, "o2"), "kept"); // no id given: untouched
     // a record that exists keeps its adapter handle and env; only a missing Claude id is added
     await registry.upsert({
       id: "o3",
@@ -55,6 +59,19 @@ Deno.test("L6 registration of the orchestrator: created once, never overwrites a
     assert(threw);
   } finally {
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("the orchestrator's own `next` records CLAUDE_CODE_SESSION_ID (what Claude Code sets) as its Claude id", async () => {
+  const d = await daySetup();
+  try {
+    const base = d.h.ctx.env;
+    d.h.ctx.env = (n) => n === "CLAUDE_CODE_SESSION_ID" ? "claude-code-uuid" : base(n);
+    await dayEnd(d);
+    await nextAs(d, "o2");
+    assertEquals((await d.registry.get("o2"))!.env.CLAUDE_SESSION_ID, "claude-code-uuid");
+  } finally {
+    await d.cleanup();
   }
 });
 

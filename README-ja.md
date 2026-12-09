@@ -60,7 +60,9 @@ deno task test    # 単体、適合性、（任意で）beads を使うテスト
 `baton audit` は L6 の登録簿にあるすべての session（orchestrator も）を監査する。自分で登録する
 session（orchestrator の `next`）は、Claude Code が自分のプロセスに付けた
 id（`CLAUDE_CODE_SESSION_ID`。 baton が付けた `CLAUDE_SESSION_ID` があればそちら）を記録し、audit
-はそれで transcript を探す。transcript が見つからない登録済み session は `missing`
+はそれで transcript を探す。この変数を読むのは orchestrator 自身の `next` だけ（呼び出し元が
+orchestrator だと分かるのはそこだけ）。同じ名前の後の `next` が別の id（`/clear` や再起動のあと）で
+来たら、自己登録した記録の id を置き換える。transcript が見つからない登録済み session は `missing`
 に載り、飛ばされることはない。
 
 `baton audit` は各セッションの Claude Code

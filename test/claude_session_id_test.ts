@@ -28,6 +28,11 @@ Deno.test("claude session id: CLAUDE_CODE_SESSION_ID stands in for CLAUDE_SESSIO
   );
   assertEquals(both.env("CLAUDE_SESSION_ID"), "own");
   assertEquals(withClaudeSessionId(ctxWith({})).env("CLAUDE_SESSION_ID"), undefined);
+  // an empty baton variable does not hide the one Claude Code sets
+  const empty = withClaudeSessionId(
+    ctxWith({ CLAUDE_SESSION_ID: "", CLAUDE_CODE_SESSION_ID: "abc" }),
+  );
+  assertEquals(empty.env("CLAUDE_SESSION_ID"), "abc");
   // the id is what the audit builds the transcript path from
   assertEquals(
     claudeTranscriptPath("/c", "/w/p", code.env("CLAUDE_SESSION_ID")!),

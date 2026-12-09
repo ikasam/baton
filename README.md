@@ -58,8 +58,10 @@ runtime adapter for `notify`/`state`; a build without one refuses to run `tick`.
 `baton audit` audits every session of the L6 registry, the orchestrator included. A session that
 registers itself (the orchestrator's `next`) records the id Claude Code gives its process
 (`CLAUDE_CODE_SESSION_ID`, or `CLAUDE_SESSION_ID` when baton set one), which is how the audit finds
-its transcript; a registered session whose transcript is not found is listed as `missing`, never
-skipped.
+its transcript. Only the orchestrator's own `next` reads that variable (only there is the caller
+known to be the orchestrator), and a later `next` of the same name with a different id (after
+`/clear` or a restart) replaces the id of a self-registered record. A registered session whose
+transcript is not found is listed as `missing`, never skipped.
 
 `baton audit` reads each session's Claude Code transcript from a cursor (`audit-cursor.json`) and
 appends to `audit.jsonl` in the state dir: human turns (a user turn that is neither a harness
