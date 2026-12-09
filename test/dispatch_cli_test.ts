@@ -422,3 +422,19 @@ Deno.test("dispatch cli: `next --as orchestrator` on a name registered as a work
     await s.dispose();
   }
 });
+
+Deno.test("dispatch cli: an unreadable sessions.json still lets `next --as orchestrator` answer; a worker `next` registers nothing", async () => {
+  const s = await setup();
+  try {
+    await Deno.writeTextFile(`${s.stateDir}/sessions.json`, "not json");
+    const r = await s.h.cli("next", "--as", "orchestrator", "--session", "orch");
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assert(r.errs.some((l) => l.includes("not registered")), r.errs.join("\n"));
+    await Deno.remove(`${s.stateDir}/sessions.json`);
+    const w = await s.h.cli("next", "--as", "worker", "--session", "w-9");
+    assertEquals(w.code, 0, w.errs.join("\n"));
+    assertEquals(await s.registry.list(), []);
+  } finally {
+    await s.dispose();
+  }
+});
