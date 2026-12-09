@@ -693,3 +693,38 @@ Deno.test("a failing audit is reported in the result and does not stop the tick"
     await r.clean();
   }
 });
+
+Deno.test("started: a WORK has no command of its own, so tick appends its `started` line from the first L2 event, once, with or without a stall", async () => {
+  for (const withStall of [true, false]) {
+    const r = await rig();
+    try {
+      r.set.tasks = [task("t-1", "InProgress")];
+      r.set.now = T0 - 30_000;
+      await issueWork(r.log);
+      r.set.now = T0;
+      if (withStall) await runTick(r.deps); // no activity yet: a stall opens
+      const at = new Date(T0 + 45_000).toISOString();
+      r.set.activity = at;
+      r.set.now = T0 + 60_000;
+      await runTick(r.deps);
+      r.set.now = T0 + 120_000;
+      await runTick(r.deps);
+      const starts = (await r.log.events()).filter((e) => e.type === "started");
+      assertEquals(starts.length, 1, `withStall=${withStall}`);
+      assertEquals(starts[0].type === "started" && starts[0].started_at, at);
+      assertEquals((await r.log.actions()).get("a-1")?.started_at, at);
+    } finally {
+      await r.clean();
+    }
+  }
+  // no start evidenced: no `started` line (an issued-only action stays issued-only)
+  const r = await rig();
+  try {
+    r.set.tasks = [task("t-1", "InProgress")];
+    await issueWork(r.log);
+    await runTick(r.deps);
+    assertEquals((await r.log.events()).filter((e) => e.type === "started").length, 0);
+  } finally {
+    await r.clean();
+  }
+});

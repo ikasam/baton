@@ -85,6 +85,7 @@ export async function closeStalls(
     }
   }
   if (cand && started) {
+    await recordStarted(deps, cand, started);
     await deps.log.stall({
       session,
       phase: "close",
@@ -148,7 +149,24 @@ export async function updateStall(
   can: boolean,
   open: ActionRecord | undefined,
 ): Promise<boolean> {
-  const started = await closeStalls(deps, session, c, can, open);
+  let started = await closeStalls(deps, session, c, can, open);
+  // An action with no command of its own (a WORK) never gets a `started` line from a command
+  // run under it. Its start is the first L2 event of the session after the issue (spec §3.1):
+  // when that exists, the action records it, with or without a stall.
+  if (!started && can && open && !open.started_at) {
+    const s = await deps.activityAfter(session, open.issued_at);
+    if (s) {
+      await recordStarted(deps, open, s);
+      started = true;
+    }
+  }
   await openStallIfNeeded(deps, session, c, can, started, open);
   return started;
+}
+
+/** Append the `started` line of an action whose start is evidenced by L2, once. */
+async function recordStarted(deps: StallDeps, a: ActionRecord, at: string): Promise<void> {
+  if (a.started_at) return;
+  await deps.log.started(a.id, at);
+  a.started_at = at;
 }
