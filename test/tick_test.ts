@@ -798,8 +798,26 @@ Deno.test("L4: every tick records the adapter state of each registered session; 
       `o1|not_read|no adapter handle|${at2}`,
       `o2|idle||${at2}`,
     ]);
-    // each handle is read once per tick (the decision logic reuses the reading)
-    assertEquals(r.calls.filter((c) => c === "state:h-w1").length, 2);
+    // an actionable worker is read again right before the notify decision (never a stale state)
+    assertEquals(r.calls.filter((c) => c === "state:h-w1").length, 4);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("L4: a hung adapter read is bounded and recorded as unknown with a reason; the tick goes on", async () => {
+  const r = await rig([session("w1"), session("w2")]);
+  try {
+    r.deps.stateReadTimeoutMs = 20;
+    const orig = r.deps.notifier.state;
+    r.deps.notifier.state = (h) => h === "h-w1" ? new Promise(() => {}) : orig(h);
+    r.set.tasks = [{ ...task("t-1", "Blocked"), openBlockers: ["t-9"] }]; // WAIT: no second read
+    await runTick(r.deps);
+    const rt = (await r.log.events()).filter((e) => e.type === "runtime");
+    assertEquals(
+      rt.map((e) => e.type === "runtime" ? [e.session, e.state, e.reason] : []),
+      [["w1", "unknown", "the adapter state read timed out"], ["w2", "idle", undefined]],
+    );
   } finally {
     await r.clean();
   }

@@ -66,9 +66,10 @@ orchestrator だと分かるのはそこだけ）。同じ名前の後の `next`
 に載り、飛ばされることはない。
 
 `tick` は毎回 L4 の記録も書く。登録済みの session（worker も orchestrator も）ごとに `runtime`
-イベント `{session, state, at}` を 1 件、その tick の最初に 1 回読んだ adapter の state で書く。
-読まなかった session は `state: "not_read"` と `reason`（L6 が retired / stopped / retiring、または
-adapter の handle が無い）を持ち、読み取りに失敗したら理由付きの `unknown`
+イベント `{session, state, at}` を 1 件、その tick の最初に（並列に、1
+件ごとに時間を区切って）読んだ adapter の state で書く。通知の判断は、直前に読み直した state
+で行う。 読まなかった session は `state: "not_read"` と `reason`（L6 が retired / stopped /
+retiring、または adapter の handle が無い）を持ち、読み取りに失敗したら理由付きの `unknown`
 になる。読めなかったことが黙って消えることはない。handle のある session の state は、判断が `WAIT`
 のときも読む（以前はその読み取りを飛ばしていた）。
 

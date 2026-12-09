@@ -434,8 +434,9 @@ export class ActionLog {
     await this.#append({ type: "stall", ...s, at: this.now() });
   }
 
-  async runtime(e: Omit<RuntimeStateEvent, "type" | "at">): Promise<void> {
-    await this.#append({ type: "runtime", ...e, at: this.now() });
+  /** `at` is the instant of the reading; default: now. */
+  async runtime(e: Omit<RuntimeStateEvent, "type" | "at"> & { at?: string }): Promise<void> {
+    await this.#append({ type: "runtime", ...e, at: e.at ?? this.now() });
   }
 
   async receiveClass(e: Omit<ReceiveClassEvent, "type" | "at">): Promise<void> {

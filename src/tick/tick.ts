@@ -16,6 +16,9 @@ import { actionTask, isRedecidedKind, openActionHolds, stillDecided } from "./pr
 import { CAN_NOT, isTurnEndKind, openStall, updateStall } from "./stall.ts";
 import type { TickStateStore } from "./state.ts";
 
+/** Bound of one adapter state read for the L4 record. */
+export const STATE_READ_TIMEOUT_MS = 15_000;
+
 /** Default wait before a notify is repeated (see `TickDeps.notifyRetryMs`). */
 export const NOTIFY_RETRY_MS = 10 * 60_000;
 /** Default cap on repeated notifies of one pending decision. */
@@ -75,6 +78,8 @@ export interface TickDeps {
    * `maxNotifyRetries` (default 3) per decision, so a session that never answers is not spammed.
    */
   notifyRetryMs?: number;
+  /** Bound of one L4 state read (default STATE_READ_TIMEOUT_MS). */
+  stateReadTimeoutMs?: number;
   maxNotifyRetries?: number;
   /** Jev, for labeling an `unknown` screen in the record only; omitted = no labeling. */
   jev?: { config: JevConfig; port: JevPort };
@@ -190,28 +195,48 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
   const hash = await textHash(notifyText);
 
   const registered = await deps.sessions.list();
-  // L4: one adapter-state record per registered session per tick (read once, reused below)
-  const observed = new Map<string, RuntimeState>();
-  for (const rec of registered) {
-    let state: string;
-    let reason: string | undefined;
+  // L4: one adapter-state record per registered session per tick. The reads run concurrently, each
+  // bounded, so one hung pane cannot hold the tick. This reading is the record only: the decision
+  // to notify reads the state again right before it (below), so it is never decided on a stale one.
+  const readings = await Promise.all(registered.map(async (rec) => {
     if (isGoneState(rec.state)) {
-      state = "not_read";
-      reason = `L6 state ${rec.state}`;
-    } else if (!rec.handle) {
-      state = "not_read";
-      reason = "no adapter handle";
-    } else {
-      try {
-        state = await deps.notifier.state(rec.handle);
-      } catch {
-        state = "unknown";
-        reason = "the adapter state read failed";
-      }
-      observed.set(rec.id, state as RuntimeState);
+      return { state: "not_read", reason: `L6 state ${rec.state}`, at: deps.clock().toISOString() };
     }
+    if (!rec.handle) {
+      return { state: "not_read", reason: "no adapter handle", at: deps.clock().toISOString() };
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await deps.log.runtime({ session: rec.id, state, ...(reason ? { reason } : {}) });
+      const state = await Promise.race([
+        deps.notifier.state(rec.handle),
+        new Promise<never>((_, rej) => {
+          timer = setTimeout(
+            () => rej(new Error("timeout")),
+            deps.stateReadTimeoutMs ?? STATE_READ_TIMEOUT_MS,
+          );
+        }),
+      ]);
+      return { state: state as string, reason: undefined, at: deps.clock().toISOString() };
+    } catch (e) {
+      const why = e instanceof Error && e.message === "timeout" ? "timed out" : "failed";
+      return {
+        state: "unknown",
+        reason: `the adapter state read ${why}`,
+        at: deps.clock().toISOString(),
+      };
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }));
+  for (let i = 0; i < registered.length; i++) {
+    const { state, reason, at: readAt } = readings[i];
+    try {
+      await deps.log.runtime({
+        session: registered[i].id,
+        state,
+        at: readAt,
+        ...(reason ? { reason } : {}),
+      });
     } catch { /* a record that cannot be written must not stop the tick */ }
   }
 
@@ -220,7 +245,6 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
     if (rec.role !== "worker" || isGoneState(rec.state)) continue;
     try {
       const st = await tickSession(deps, rec, {
-        observed,
         at,
         events,
         mine: [...actions.values()].filter((a) => a.session === rec.id),
@@ -253,8 +277,6 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
 }
 
 interface Ctx {
-  /** The adapter state read for each session at the start of this tick (L4). */
-  observed: Map<string, RuntimeState>;
   at: string;
   events: LogEvent[];
   mine: ActionRecord[];
@@ -342,8 +364,12 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     return { session, decision: d.label, outcome: "not_actionable" };
   }
 
-  // the reading of this tick (L4); a worker with no handle was not read and counts as unknown
-  const state: RuntimeState = c.observed.get(session) ?? "unknown";
+  let state: RuntimeState;
+  try {
+    state = await deps.notifier.state(rec.handle);
+  } catch {
+    state = "unknown";
+  }
   if (state === "unknown") {
     const n = (c.unknown[session] ?? 0) + 1;
     c.unknown[session] = n;

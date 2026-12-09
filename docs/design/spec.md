@@ -67,8 +67,8 @@ by the CLI, not tasks):
   labels).
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
-  `unknown` with a `reason` when no reading exists); `next` carries the state in the input
-  snapshot of the action it issues.
+  `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
+  `next` writes no L4 record of its own yet.
 - **L5 usage**: harness usage figures at each `next` and `tick`.
 - **L6 session record** `sessions.json`: per session id, runtime, handle, cwd,
   env, model, agent definition, role, state. Replaces the current dispatch
