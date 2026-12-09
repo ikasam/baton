@@ -73,10 +73,17 @@ Deno.test("L5: a sample over 90% fails R7; the evaluator's supplied figure wins 
   assertEquals(ev(base([sample(1, 0.95)], { weeklyShare: 0.2 })).weeklyShare, 0.2);
 });
 
+Deno.test("L5: only the last 7 days count; an old peak does not hold R7 at fail", () => {
+  const i = base([sample(1, 0.95), sample(8 * 24 * 60 - 5, 0.2)]);
+  i.now = at(8 * 24 * 60);
+  assertEquals(ev(i).weeklyShare, 0.2);
+  assertEquals(ev(i).l5.samples, 1);
+});
+
 Deno.test("L5: only unknown samples (or none) keep the weekly share unknown and say why", () => {
   const only = ev(base([sample(1, null, "usage reading is stale (20 min old)")]));
   assertEquals(String(only.weeklyShare).startsWith("unknown (every L5 sample"), true);
-  assertEquals(only.l5.unknownReasons, { "usage reading is stale (20 min old)": 1 });
+  assertEquals(only.l5.unknownReasons, { stale: 1 });
   assertEquals(only.basis.weeklyShare, false);
   const none = ev(base([]));
   assertEquals(none.weeklyShare, "unknown (no L5 usage sample was recorded)");
