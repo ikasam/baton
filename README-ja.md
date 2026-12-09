@@ -200,18 +200,27 @@ JUDGE > ASK > DISPATCH > WAIT**。
 
 ## report
 
-`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json>]`
+`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json> | --user-actor <name> ...]`
 は R1-R16 を `{id, requirement, value, evidence}` で出す（JSON
 のあと短い表）。判定はしない。値と根拠を出し、評価者が決める。観測していない・渡されていないものは
 `unknown`（合格とは数えない）。R2・R3・R15 は利用者が書いた L3
 イベントそのもの（`--l3-events`。評価者か `bd` export が渡す `{id, at, kind, task, request?}` の
-JSON 配列）を必要とする。真偽値での申告（`--supplied` の `l3UserEventsObserved`）は拒否する。不正な
-`--supplied` の値、読んでいない request タスク、ストアと L1 の `RECEIVE new_request`
-の不一致、部分的な telemetry は `unknown` になる。R12 は `<state-dir>/policy.json` が
-`{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a` （ファイルがなければ
-`unknown`）。`--telemetry` はローカルの OpenTelemetry collector が書いたファイルを読む（L7。設定例は
-`src/telemetry/otelcol.example.yaml`。baton は collector を起動しない）。R4 は `precedent` と
-`exec gate open` を読む。検索が当たりだったのに開いた
+JSON 配列）を必要とする。真偽値での申告（`--supplied` の `l3UserEventsObserved`）は拒否する。
+ファイルの代わりに `--beads-dir` と `--user-actor <名前>`（複数可）を渡すと、report が beads の
+events journal（`bd events export`）から自分で読む。actor が指定した user の行は
+`{id: journal-<seq>, at, kind: <op>, task}`（request への紐付けは無し）になる。user の actor
+を指定しなければ event は 0 件になる。`create` は介入ではないので飛ばす。journal
+が読めない、指定した actor の行が journal に 1
+件も無い（名前の打ち間違い、または保持期間で消えた）、指定した actor
+の行が読めない、のいずれかなら警告を出して「観測していない」のままにする（R2・R3・R15 は
+`unknown`）。`--l3-events` と `--user-actor` の併用、空の名前は使い方の誤りになる。 journal は
+replica ごとで、bd の保持期間（既定は 7 日または 10 万行）に縛られるので、それより古い user の event
+はそこに無い。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
+`RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12 は
+`<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
+（ファイルがなければ `unknown`）。`--telemetry` はローカルの OpenTelemetry collector
+が書いたファイルを読む（L7。設定例は `src/telemetry/otelcol.example.yaml`。baton は collector
+を起動しない）。R4 は `precedent` と `exec gate open` を読む。検索が当たりだったのに開いた
 gate、またはそのキーの有効なルールが既にあったのに開いた gate は `fail`。検索の記録が無い gate
 や、読めないルールストアは `unknown`。R5 は `gate_closed` と回答の参照を読み、それぞれに `rule` か
 `no_rule` で done になった RULE_REVIEW を求める（まだ done でなければ `unknown`、飛ばされていれば

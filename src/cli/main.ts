@@ -53,6 +53,7 @@ import { foldScenes, isSceneRef, sceneIdOf } from "../request/scene.ts";
 import { GateStore } from "../gate/store.ts";
 import { RuleStore } from "../rules/store.ts";
 import { pendingReview } from "../core/review.ts";
+import { readUserL3Events } from "../report/l3_journal.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock, type LogEvent } from "../log/actions.ts";
@@ -77,7 +78,7 @@ import {
 import { readSwitch, type RunHook, runHookCommand } from "../day/trigger.ts";
 import { readUsage } from "../dispatch/usage.ts";
 import { defaultStateDir, SessionRegistry } from "../log/sessions.ts";
-import { BeadsStore } from "../store/beads.ts";
+import { type BdRunner, BeadsStore } from "../store/beads.ts";
 import type { TaskStore } from "../store/port.ts";
 import {
   type AuditDeps,
@@ -169,6 +170,8 @@ export interface CliContext {
    * `src/day/timed.ts` on the beads dir; tests inject a fake.
    */
   makeTimedReader?(opts: { beadsDir: string }): (now: Date) => Promise<TimedListing>;
+  /** Runs `bd` for the report's journal read (`--user-actor`); default `Deno.Command`. */
+  bdRunner?: BdRunner;
 }
 
 export function realContext(): CliContext {
@@ -196,7 +199,7 @@ const USAGE = [
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
-  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file>]",
+  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
@@ -264,6 +267,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         telemetry: { type: "string" },
         supplied: { type: "string" },
         "l3-events": { type: "string" },
+        "user-actor": { type: "string", multiple: true },
         to: { type: "string" },
         create: { type: "boolean" },
         model: { type: "string" },
@@ -318,6 +322,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         telemetry: values.telemetry,
         supplied: values.supplied,
         l3Events: values["l3-events"],
+        userActors: values["user-actor"],
       });
     case "task": {
       const [op, id] = rest;
@@ -765,7 +770,7 @@ function attachEpicsFor(ctx: CliContext, dirs: Dirs) {
 async function cmdReport(
   ctx: CliContext,
   dirs: Dirs,
-  opts: { telemetry?: string; supplied?: string; l3Events?: string },
+  opts: { telemetry?: string; supplied?: string; l3Events?: string; userActors?: string[] },
 ): Promise<number> {
   const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
   const log = logFor(ctx, dirs);
@@ -776,6 +781,7 @@ async function cmdReport(
       beadsDir: dirs.beadsDir,
       session: "report",
       clock: ctx.clock,
+      runner: ctx.bdRunner,
     }).list()
     : undefined;
   const telemetry = opts.telemetry ? await readTelemetry(opts.telemetry) : undefined;
@@ -800,10 +806,32 @@ async function cmdReport(
   }
   // The user-authored L3 events themselves; unreadable or unparseable = not observed (unknown rows).
   let l3Events: unknown;
+  if (opts.l3Events && opts.userActors?.length) {
+    throw new UsageError("report: give --l3-events or --user-actor, not both");
+  }
+  if (opts.userActors?.some((a) => a.trim() === "")) {
+    throw new UsageError("report: --user-actor needs a non-empty actor name");
+  }
   if (opts.l3Events) {
     try {
       l3Events = JSON.parse(await read(opts.l3Events));
     } catch {
+      l3Events = null;
+    }
+  } else if (opts.userActors?.length) {
+    // no file: read the user's events from the beads events journal of the live DB
+    if (!dirs.beadsDir) {
+      throw new UsageError("report --user-actor needs --beads-dir (the journal to read)");
+    }
+    try {
+      l3Events = await readUserL3Events(dirs.beadsDir, opts.userActors, ctx.bdRunner);
+    } catch (e) {
+      // unreadable journal = not observed (R2, R3, R15 stay unknown), said once
+      ctx.err(
+        `WARNING: the beads events journal was not read (${
+          e instanceof Error ? e.message : String(e)
+        }); user-authored L3 events not observed`,
+      );
       l3Events = null;
     }
   }
