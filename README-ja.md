@@ -65,6 +65,14 @@ orchestrator だと分かるのはそこだけ）。同じ名前の後の `next`
 来たら、自己登録した記録の id を置き換える。transcript が見つからない登録済み session は `missing`
 に載り、飛ばされることはない。
 
+`tick` は毎回 L4 の記録も書く。登録済みの session（worker も orchestrator も）ごとに `runtime`
+イベント `{session, state, at}` を 1 件、その tick の最初に（並列に、1
+件ごとに時間を区切って）読んだ adapter の state で書く。通知の判断は、直前に読み直した state
+で行う。 読まなかった session は `state: "not_read"` と `reason`（L6 が retired / stopped /
+retiring、または adapter の handle が無い）を持ち、読み取りに失敗したら理由付きの `unknown`
+になる。読めなかったことが黙って消えることはない。handle のある session の state は、判断が `WAIT`
+のときも読む（以前はその読み取りを飛ばしていた）。
+
 `baton audit` は各セッションの Claude Code
 のトランスクリプトをカーソル（`audit-cursor.json`）から読み、状態ディレクトリの `audit.jsonl`
 に追記する。記録するのは、人のターン（ハーネスの挿入でも、配信記録とテキストのハッシュで一致するものでもない

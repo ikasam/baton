@@ -63,6 +63,13 @@ known to be the orchestrator), and a later `next` of the same name with a differ
 `/clear` or a restart) replaces the id of a self-registered record. A registered session whose
 transcript is not found is listed as `missing`, never skipped.
 
+Every `tick` also writes the L4 record: one `runtime` event per registered session (worker or
+orchestrator), `{session, state, at}`, where `state` is the adapter state read (concurrently, each
+read bounded) at the start of that tick. A session with no reading gets `state: "not_read"` and a
+`reason` (its L6 state is retired/stopped/retiring, or it has no adapter handle), and a failed read
+is `unknown` with a reason, so a missing reading is visible and never silent. The tick reads the
+state of every session with a handle, also for a `WAIT` decision (it used to skip that read).
+
 `baton audit` reads each session's Claude Code transcript from a cursor (`audit-cursor.json`) and
 appends to `audit.jsonl` in the state dir: human turns (a user turn that is neither a harness
 insertion nor matched by text hash to a delivery record) and state-changing commands that match no
