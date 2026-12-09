@@ -479,6 +479,7 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
     log,
     notifier,
     tickState: new FileTickState(`${dirs.stateDir}/tick-state.json`),
+    readUsage: () => readUsage(dirs.stateDir, ctx.clock(), ctx.readFile),
     activityAfter: (session, since) => {
       const p = paths.get(session);
       return p ? firstActivityAfter(p, since) : Promise.resolve(null);
@@ -935,6 +936,12 @@ async function cmdNextHeld(
       );
     }
   }
+
+  // L5 (spec §3.1): the usage figures this `next` saw, or `unknown` with the reason; one record per
+  // call, also when the open action is printed again. Best effort: it never fails `next`.
+  try {
+    await log.usage("next", await readUsage(dirs.stateDir, ctx.clock(), ctx.readFile));
+  } catch { /* recording must not break `next` */ }
 
   // A lifecycle stop (spec §3.2 step 0) comes before any action, so it also comes before
   // re-printing an open one; the open action stays open and `done` for it still works.

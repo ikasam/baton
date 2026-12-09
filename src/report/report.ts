@@ -547,9 +547,34 @@ export function computeReport(input: ReportInput): ReportRow[] {
   // R7
   const quotaStops = issuedOf(events).filter((e) => e.kind === "STOP" && e.detail === "quota")
     .length;
+  // L5: the usage records of `next` and `tick`. The weekly share is the evaluator's figure when
+  // supplied, else the highest week share any sample saw (the worst case of the period); a period
+  // whose samples are all `unknown` stays unknown, and the evidence says how many and why.
+  const usageSamples = events.filter((e): e is Extract<LogEvent, { type: "usage" }> =>
+    e.type === "usage"
+  );
+  const knownSamples = usageSamples.filter((e) => e.known && typeof e.week_share === "number");
+  const sampledWeek = knownSamples.length
+    ? Math.max(...knownSamples.map((e) => e.week_share as number))
+    : undefined;
+  const weeklyShare = supplied.weeklyShare ?? sampledWeek;
+  const unknownReasons: Record<string, number> = {};
+  for (const e of usageSamples) {
+    if (!e.known) {
+      unknownReasons[e.reason ?? "unknown"] = (unknownReasons[e.reason ?? "unknown"] ?? 0) + 1;
+    }
+  }
+  const l5Basis = {
+    samples: usageSamples.length,
+    known: knownSamples.length,
+    unknown: usageSamples.length - knownSamples.length,
+    unknownReasons,
+    maxWeekShare: sampledWeek ?? "none",
+    latest: usageSamples.at(-1) ?? "none",
+  };
   const r7: Verdict[] = [
     quotaStops > 0 ? "fail" : issuedOf(events).length === 0 ? "unknown" : "pass",
-    supplied.weeklyShare === undefined ? "unknown" : supplied.weeklyShare <= 0.9 ? "pass" : "fail",
+    weeklyShare === undefined ? "unknown" : weeklyShare <= 0.9 ? "pass" : "fail",
     supplied.meteredUsdMonth === undefined
       ? "unknown"
       : supplied.meteredUsdMonth <= 3000
@@ -562,7 +587,11 @@ export function computeReport(input: ReportInput): ReportRow[] {
     worst(...r7),
     {
       quotaStops,
-      weeklyShare: supplied.weeklyShare ?? "unknown (L5 usage samples not collected yet)",
+      weeklyShare: weeklyShare ??
+        (usageSamples.length
+          ? "unknown (every L5 sample was unknown, see l5.unknownReasons)"
+          : "unknown (no L5 usage sample was recorded)"),
+      l5: l5Basis,
       meteredUsdMonth: supplied.meteredUsdMonth ?? "unknown (billing export not supplied)",
       telemetryCostUsd: totalCost ?? "unknown",
       telemetryTokens: totalTokens ?? "unknown",
@@ -570,7 +599,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       limits: { weeklyShare: 0.9, quotaStops: 0, meteredUsdMonth: 3000 },
       basis: {
         quotaStops: quotaStops > 0 || issuedOf(events).length > 0,
-        weeklyShare: supplied.weeklyShare !== undefined,
+        weeklyShare: weeklyShare !== undefined,
         meteredUsdMonth: supplied.meteredUsdMonth !== undefined,
         telemetryCostUsd: totalCost !== undefined,
         telemetryTokens: totalTokens !== undefined,

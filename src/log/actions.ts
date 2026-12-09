@@ -7,6 +7,7 @@
 import type { ActionKind } from "../core/actions.ts";
 import { type GateClosedEvent, JUDGE_NO_ANSWER } from "../core/review.ts";
 import { forbiddenReason } from "../core/sanitize.ts";
+import type { UsageReading } from "../dispatch/types.ts";
 import { writeAll } from "./write_all.ts";
 
 export type Clock = () => Date;
@@ -103,6 +104,21 @@ export interface RuntimeStateEvent {
   type: "runtime";
   session: string;
   state: string;
+  reason?: string;
+  at: string;
+}
+
+/**
+ * L5 (spec §3.1): the harness usage figures seen by one `next` or `tick`. Either the figures, or
+ * `unknown` with the reason, so a missing source is a visible record and not a silence.
+ */
+export interface UsageEvent {
+  type: "usage";
+  source: "next" | "tick";
+  known: boolean;
+  week_share?: number;
+  five_hour_share?: number;
+  observed_at?: string;
   reason?: string;
   at: string;
 }
@@ -243,6 +259,7 @@ export type LogEvent =
   | DeliveryEvent
   | StallEvent
   | RuntimeStateEvent
+  | UsageEvent
   | ReceiveClassEvent
   | ReceiveRefEvent
   | ReceiveOtherEvent
@@ -437,6 +454,23 @@ export class ActionLog {
   /** `at` is the instant of the reading; default: now. */
   async runtime(e: Omit<RuntimeStateEvent, "type" | "at"> & { at?: string }): Promise<void> {
     await this.#append({ type: "runtime", ...e, at: e.at ?? this.now() });
+  }
+
+  /** One L5 record: the figures, or `unknown` with the reason. */
+  async usage(source: "next" | "tick", u: UsageReading): Promise<void> {
+    await this.#append(
+      u.known
+        ? {
+          type: "usage",
+          source,
+          known: true,
+          week_share: u.weekShare,
+          five_hour_share: u.fiveHourShare,
+          observed_at: u.observedAt,
+          at: this.now(),
+        }
+        : { type: "usage", source, known: false, reason: u.reason, at: this.now() },
+    );
   }
 
   async receiveClass(e: Omit<ReceiveClassEvent, "type" | "at">): Promise<void> {

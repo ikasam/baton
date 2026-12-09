@@ -5,6 +5,7 @@
 
 import type { StopReason } from "../core/actions.ts";
 import { decide, isParked, type TaskView, type WorkerView } from "../core/decide.ts";
+import type { UsageReading } from "../dispatch/types.ts";
 import { epicActionOf } from "../epic/model.ts";
 import { textHash } from "../audit/hash.ts";
 import type { AuditSummary } from "../audit/audit.ts";
@@ -80,6 +81,8 @@ export interface TickDeps {
   notifyRetryMs?: number;
   /** Bound of one L4 state read (default STATE_READ_TIMEOUT_MS). */
   stateReadTimeoutMs?: number;
+  /** The L5 usage reading (`usage.json`); absent = no L5 record is written. */
+  readUsage?(): Promise<UsageReading>;
   maxNotifyRetries?: number;
   /** Jev, for labeling an `unknown` screen in the record only; omitted = no labeling. */
   jev?: { config: JevConfig; port: JevPort };
@@ -186,6 +189,12 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
     needsReport: [],
     audit: null,
   };
+  // L5: the usage figures this tick saw, or `unknown` with the reason; one record per tick
+  if (deps.readUsage) {
+    try {
+      await deps.log.usage("tick", await deps.readUsage());
+    } catch { /* a record that cannot be written must not stop the tick */ }
+  }
   const unknown = await deps.tickState.load();
   const events = await deps.log.events();
   const actions = await deps.log.actions();

@@ -393,6 +393,14 @@ from a direct user request (label `request` on the task or an ancestor) is withh
 `WAIT usage_throttled`. A user request is never throttled. A missing, invalid or stale (over 15
 minutes) reading is `unknown`: it never throttles, and `next` prints `usage: unknown (...)`.
 
+Every `next` and every `tick` also appends one L5 record (`type: "usage"`) to `actions.jsonl`: the
+figures it read, or `known: false` with the reason (no `usage.json`, stale, invalid). A missing
+source is therefore a visible record, not a silence. `baton report` R7 takes the weekly share from
+the evaluator's supplied figure when there is one, else from the highest week share any sample saw;
+its evidence (`l5`) shows the sample count, how many were known or unknown and why, and the latest
+sample. Samples exist only while `usage.json` is written by something (the evaluator or a later
+collector); without one every sample is `unknown` and R7's weekly part stays `unknown`.
+
 ## Runtime port
 
 `src/runtime/port.ts` is the only thing the core knows about a runtime: `create`, `send`, `state`,
