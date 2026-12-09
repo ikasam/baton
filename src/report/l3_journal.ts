@@ -72,7 +72,7 @@ export async function readPolicyUserActors(
 
 /**
  * The ids of the user's events on `task` that an action issued now for that task must reference
- * (R15): events at or before `now` that no earlier action already lists in its `refs`. `report`
+ * (R15): events strictly before `now` (`report` selects only actions issued strictly after an event, so an event at the very same instant waits for the next action) that no earlier action already lists in its `refs`. `report`
  * charges an event to the first action issued for its task after it, so the first such `next`
  * carries it and later ones do not repeat it.
  */
@@ -84,7 +84,7 @@ export function userEventRefsFor(
 ): string[] {
   const t = Date.parse(now);
   return events
-    .filter((e) => e.task === task && Date.parse(e.at) <= t && !alreadyReferenced.has(e.id))
+    .filter((e) => e.task === task && Date.parse(e.at) < t && !alreadyReferenced.has(e.id))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .map((e) => e.id);
 }

@@ -246,10 +246,16 @@ Deno.test("userEventRefsFor: only the task's events up to now, oldest first, min
     ev("j-2", "2029-01-02T00:00:00Z", "t-2"),
     ev("j-4", "2031-01-01T00:00:00Z", "t-1"),
     ev("j-5", "2029-01-05T00:00:00Z", "t-1"),
+    ev("j-6", "2030-01-01T00:00:00Z", "t-1"), // the very instant of the action: it waits
   ];
   assertEquals(
     userEventRefsFor(events, "t-1", "2030-01-01T00:00:00Z", new Set(["j-5"])),
     ["j-1", "j-3"],
+  );
+  // ... and is taken by the next action, the first strictly after it (what report selects)
+  assertEquals(
+    userEventRefsFor(events, "t-1", "2030-01-01T00:00:01Z", new Set(["j-5", "j-1", "j-3"])),
+    ["j-6"],
   );
 });
 
