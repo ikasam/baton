@@ -805,6 +805,22 @@ Deno.test("L4: every tick records the adapter state of each registered session; 
   }
 });
 
+Deno.test("L4: an adapter that answers unknown (the production adapter does, on a failed read) is recorded with a reason", async () => {
+  const r = await rig([session("w1")]);
+  try {
+    r.set.state = "unknown";
+    r.set.tasks = [{ ...task("t-1", "Blocked"), openBlockers: ["t-9"] }];
+    await runTick(r.deps);
+    const rt = (await r.log.events()).filter((e) => e.type === "runtime");
+    assertEquals(
+      rt.map((e) => e.type === "runtime" ? [e.session, e.state, e.reason] : []),
+      [["w1", "unknown", "the adapter could not read the pane state"]],
+    );
+  } finally {
+    await r.clean();
+  }
+});
+
 Deno.test("L4: a hung adapter read is bounded and recorded as unknown with a reason; the tick goes on", async () => {
   const r = await rig([session("w1"), session("w2")]);
   try {

@@ -216,7 +216,13 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
           );
         }),
       ]);
-      return { state: state as string, reason: undefined, at: deps.clock().toISOString() };
+      // The production adapter answers a failed read with "unknown" instead of throwing: that is
+      // recorded with a reason too, so an unknown state is never without evidence.
+      return {
+        state: state as string,
+        reason: state === "unknown" ? "the adapter could not read the pane state" : undefined,
+        at: deps.clock().toISOString(),
+      };
     } catch (e) {
       const why = e instanceof Error && e.message === "timeout" ? "timed out" : "failed";
       return {
