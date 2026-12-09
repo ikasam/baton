@@ -15,6 +15,9 @@
 import { type BdRunner, defaultRunner } from "../store/beads.ts";
 import type { L3Event } from "./report.ts";
 
+/** None of the named actors has a row in the journal (a mistyped name, trimmed rows, or no action yet). */
+export class NoUserRowsError extends Error {}
+
 /** Parses the JSON lines of `bd events export` into the events of `userActors`; throws when unsafe. */
 export function userEventsOf(text: string, userActors: readonly string[]): L3Event[] {
   const users = new Set(userActors);
@@ -37,7 +40,7 @@ export function userEventsOf(text: string, userActors: readonly string[]): L3Eve
     out.push({ id: `journal-${r.seq}`, at: r.ts, kind: r.op, task: r.issue_id });
   }
   if (userActors.length > 0 && seen === 0) {
-    throw new Error(
+    throw new NoUserRowsError(
       "no row of the named user actor(s) is in the journal (a mistyped name, or rows trimmed by " +
         "retention)",
     );
@@ -59,7 +62,9 @@ export async function readPolicyUserActors(
     const v = typeof o === "object" && o !== null
       ? (o as Record<string, unknown>).userActors
       : null;
-    return Array.isArray(v) ? v.filter((a): a is string => typeof a === "string" && a !== "") : [];
+    return Array.isArray(v)
+      ? v.filter((a): a is string => typeof a === "string" && a !== "" && a.trim() === a)
+      : [];
   } catch {
     return [];
   }

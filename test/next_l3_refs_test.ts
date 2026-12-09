@@ -153,6 +153,69 @@ Deno.test("next: an empty --user-actor is a usage error", async () => {
   try {
     const { ctx } = setup(journalRunner);
     assertEquals(await next(ctx, dir, "w1", "--user-actor", ""), 2);
+    assertEquals(await next(ctx, dir, "w1", "--user-actor", " user-a"), 2);
+    // without a journal to read, naming an actor is an error, not a silent no-op
+    const code = await run(
+      ["next", "--as", "worker", "--session", "w1", "--state-dir", dir, "--user-actor", "user-a"],
+      ctx,
+    );
+    assertEquals(code, 2);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("next: an actor with no row in the journal yet is no events, and no warning", async () => {
+  const dir = await tempDir();
+  try {
+    const { ctx, errs } = setup(journalRunner);
+    assertEquals(await next(ctx, dir, "w1", "--user-actor", "nobody"), 0, errs.join("\n"));
+    assertEquals(errs, []);
+    assertEquals((await issuedOf(dir, "w1"))[0].refs, undefined);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("R15: an event is checked on the first action for ITS task, not on the owner's next action of another task", () => {
+  const at = "2029-12-31T00:00:00Z";
+  const other = { session: "w1", issued_at: "2029-12-31T00:01:00Z", refs: [], task: "t-2" };
+  const mine = { session: "w1", issued_at: "2029-12-31T00:05:00Z", refs: ["j-1"], task: "t-1" };
+  const r = r15UserInputSeen(
+    [{ id: "j-1", owner: "w1", at, task: "t-1" }],
+    [other, mine],
+    { coverageComplete: true },
+  );
+  assertEquals([r.status, r.referenced], ["pass", ["j-1"]]);
+  // a human turn (no task) is still checked against the owner's very next action
+  const t = r15UserInputSeen([{ id: "h-1", owner: "w1", at }], [other, mine], {
+    coverageComplete: true,
+  });
+  assertEquals(t.status, "fail");
+});
+
+Deno.test("report: with no --user-actor the policy's userActors name the user (the ones next references)", async () => {
+  const dir = await tempDir();
+  try {
+    await Deno.writeTextFile(`${dir}/dispatch-policy.json`, '{"userActors":["user-a"]}');
+    const out: string[] = [];
+    const { ctx, errs } = setup((a) =>
+      Promise.resolve(
+        a[0] === "events"
+          ? { code: 0, stdout: JOURNAL, stderr: "" }
+          : { code: 0, stdout: "[]", stderr: "" },
+      )
+    );
+    ctx.out = (l) => out.push(l);
+    ctx.makeStore = () => {
+      throw new Error("no store"); // the report reads no tasks here
+    };
+    const code = await run(["report", "--state-dir", dir, "--beads-dir", "/x/.beads"], ctx);
+    assertEquals(code, 0, errs.join("\n"));
+    const r3 = (JSON.parse(out[0]).rows as { id: string; evidence?: unknown }[]).find((r) =>
+      r.id === "R3"
+    )!;
+    assert((r3.evidence as { l3Events?: number }).l3Events! > 0);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

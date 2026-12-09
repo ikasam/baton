@@ -70,7 +70,9 @@ by the CLI, not tasks):
   are named (`next --user-actor`, or `userActors` of `dispatch-policy.json`), `next` writes into
   the `refs` of each action it issues for a task the ids of the user's events on that task (up to
   now) that no earlier action lists, so the first action issued for the task after an event
-  references it. A journal that cannot be read leaves them unreferenced (a warning, never a failed
+  references it, and R15 checks the event on that action (not on the owner's next action of
+  another task). `report` takes the same `userActors` when no actor or events file is given. A
+  journal that cannot be read leaves them unreferenced (a warning, never a failed
   `next`).
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or

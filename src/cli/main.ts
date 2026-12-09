@@ -53,7 +53,12 @@ import { foldScenes, isSceneRef, sceneIdOf } from "../request/scene.ts";
 import { GateStore } from "../gate/store.ts";
 import { RuleStore } from "../rules/store.ts";
 import { pendingReview } from "../core/review.ts";
-import { readPolicyUserActors, readUserL3Events, userEventRefsFor } from "../report/l3_journal.ts";
+import {
+  NoUserRowsError,
+  readPolicyUserActors,
+  readUserL3Events,
+  userEventRefsFor,
+} from "../report/l3_journal.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock, type LogEvent } from "../log/actions.ts";
@@ -300,8 +305,13 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
       // Only the orchestrator's own `next` knows the calling Claude session IS the orchestrator;
       // decided on the parsed role, so `--as=orchestrator` and any option order behave alike.
       if (values.as === "orchestrator") ctx = withClaudeSessionId(ctx);
-      if (values["user-actor"]?.some((a) => a.trim() === "")) {
-        throw new UsageError("next: --user-actor needs a non-empty actor name");
+      if (values["user-actor"]?.some((a) => a.trim() === "" || a.trim() !== a)) {
+        throw new UsageError(
+          "next: --user-actor needs a non-empty actor name without surrounding spaces",
+        );
+      }
+      if (values["user-actor"]?.length && !dirs.beadsDir) {
+        throw new UsageError("next --user-actor needs --beads-dir (the journal to read)");
       }
       return await cmdNext(
         ctx,
@@ -816,6 +826,7 @@ async function cmdReport(
   }
   // The user-authored L3 events themselves; unreadable or unparseable = not observed (unknown rows).
   let l3Events: unknown;
+  let policyActors: string[] = [];
   if (opts.l3Events && opts.userActors?.length) {
     throw new UsageError("report: give --l3-events or --user-actor, not both");
   }
@@ -828,13 +839,22 @@ async function cmdReport(
     } catch {
       l3Events = null;
     }
-  } else if (opts.userActors?.length) {
-    // no file: read the user's events from the beads events journal of the live DB
+  } else if (
+    opts.userActors?.length ||
+    (dirs.beadsDir &&
+      (policyActors = await readPolicyUserActors(dirs.stateDir, ctx.readFile)).length)
+  ) {
+    // no file: read the user's events from the beads events journal of the live DB; the actors are
+    // the ones named, else the `userActors` of dispatch-policy.json (the ones `next` references)
     if (!dirs.beadsDir) {
       throw new UsageError("report --user-actor needs --beads-dir (the journal to read)");
     }
     try {
-      l3Events = await readUserL3Events(dirs.beadsDir, opts.userActors, ctx.bdRunner);
+      l3Events = await readUserL3Events(
+        dirs.beadsDir,
+        opts.userActors?.length ? opts.userActors : policyActors,
+        ctx.bdRunner,
+      );
     } catch (e) {
       // unreadable journal = not observed (R2, R3, R15 stay unknown), said once
       ctx.err(
@@ -1185,19 +1205,26 @@ async function cmdNextHeld(
       : await readPolicyUserActors(dirs.stateDir, ctx.readFile);
     if (actors.length > 0) {
       try {
-        const events = await readUserL3Events(dirs.beadsDir, actors, ctx.bdRunner);
-        const listed = new Set<string>();
-        for (const a of (await log.events())) {
-          if (a.type === "issued") { for (const r of a.refs ?? []) listed.add(r); }
+        // the log is replayed only when the user has an event on this task
+        const events = (await readUserL3Events(dirs.beadsDir, actors, ctx.bdRunner))
+          .filter((e) => e.task === issuedTask);
+        if (events.length > 0) {
+          const listed = new Set<string>();
+          for (const a of await log.events()) {
+            if (a.type === "issued") { for (const r of a.refs ?? []) listed.add(r); }
+          }
+          const add = userEventRefsFor(events, issuedTask, ctx.clock().toISOString(), listed);
+          if (add.length > 0) refs = [...(refs ?? []), ...add];
         }
-        const add = userEventRefsFor(events, issuedTask, ctx.clock().toISOString(), listed);
-        if (add.length > 0) refs = [...(refs ?? []), ...add];
       } catch (e) {
-        ctx.err(
-          `WARNING: the user's L3 events were not read (${
-            e instanceof Error ? e.message : String(e)
-          }); this action references none of them`,
-        );
+        // an actor with no row in the journal yet has no events to list: not a read failure
+        if (!(e instanceof NoUserRowsError)) {
+          ctx.err(
+            `WARNING: the user's L3 events were not read (${
+              e instanceof Error ? e.message : String(e)
+            }); this action references none of them`,
+          );
+        }
       }
     }
   }

@@ -785,10 +785,22 @@ export function computeReport(input: ReportInput): ReportRow[] {
             (a.task === e.task || (e.request !== undefined && a.request === e.request))
           )
           .sort((a, b) => ms(a.issued_at) - ms(b.issued_at))[0];
-        return { id: e.id, owner: next?.session ?? "", at: e.at };
+        // `next` lists an event on the first action issued for its task, so that action is the one
+        // checked (a request match with another task id has no such rule: the owner's next one).
+        return {
+          id: e.id,
+          owner: next?.session ?? "",
+          at: e.at,
+          ...(next && next.task === e.task ? { task: e.task } : {}),
+        };
       }),
     ],
-    issued.map((e) => ({ session: e.session, issued_at: e.issued_at, refs: e.refs ?? [] })),
+    issued.map((e) => ({
+      session: e.session,
+      issued_at: e.issued_at,
+      refs: e.refs ?? [],
+      task: e.task,
+    })),
     { coverageComplete },
   );
   // An `other` turn nobody answered is seen but not acted on: never a pass.

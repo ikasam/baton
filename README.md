@@ -216,18 +216,23 @@ repeatable, or `userActors` in `<state-dir>/dispatch-policy.json`) and `--beads-
 action issued for a task lists the user's journal events on that task (up to now) that no earlier
 action lists. This costs one `bd events export` per issued action with a task; with no actor named
 nothing is read and no id is written, and a journal that cannot be read is a warning (the action is
-still issued, with no such refs, and R15 then says the events are unreferenced). Invalid
-`--supplied` values, request tasks that were not read, a store that disagrees with the L1
-`RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is `n/a` only while
-`<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}` (absent file:
-`unknown`). `--telemetry` reads the file a local OpenTelemetry collector wrote (L7; example
-configuration in `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads
-the `precedent` and `exec gate open` events: a gate opened while its lookup had a hit, or while an
-active rule for its key already existed, fails; a gate with no logged lookup, or an unreadable rule
-store, is `unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done
-with `rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report
-takes the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4
-with a gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
+still issued, with no such refs, and R15 then says the events are unreferenced). `--user-actor` on
+`next` without `--beads-dir`, an empty name or one with surrounding spaces is a usage error. R15
+checks such an event on the first action issued for its task after it (what `next` lists it on), not
+on the owner's next action of any task. `report` uses the same `userActors` of the policy file when
+neither `--l3-events` nor `--user-actor` is given and `--beads-dir` is set. The journal has no
+request link, so only the task match is written. Invalid `--supplied` values, request tasks that
+were not read, a store that disagrees with the L1 `RECEIVE new_request` events, and partial
+telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json` says
+`{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
+file a local OpenTelemetry collector wrote (L7; example configuration in
+`src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`
+and `exec gate open` events: a gate opened while its lookup had a hit, or while an active rule for
+its key already existed, fails; a gate with no logged lookup, or an unreadable rule store, is
+`unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done with
+`rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report takes
+the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4 with a
+gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
 
 ## Day end and away (child 7, PR A)
 

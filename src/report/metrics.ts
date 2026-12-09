@@ -716,12 +716,19 @@ export interface UserInput {
   id: string;
   owner: string;
   at: string;
+  /**
+   * An L3 event is charged to the first action issued for its task after it, so only the owner's
+   * actions for that task are candidates (what `next` references it on); a human turn has none and
+   * is checked against the owner's very next action.
+   */
+  task?: string;
 }
 
 export interface ActionRefs {
   session: string;
   issued_at: string;
   refs: string[];
+  task?: string;
 }
 
 export interface R15Result {
@@ -742,7 +749,10 @@ export function r15UserInputSeen(
   const pending: string[] = [];
   for (const i of inputs) {
     const next = actions
-      .filter((a) => a.session === i.owner && ms(a.issued_at) > ms(i.at))
+      .filter((a) =>
+        a.session === i.owner && ms(a.issued_at) > ms(i.at) &&
+        (i.task === undefined || a.task === i.task)
+      )
       .sort((a, b) => ms(a.issued_at) - ms(b.issued_at))[0];
     if (!next) pending.push(i.id);
     else if (next.refs.includes(i.id)) referenced.push(i.id);
