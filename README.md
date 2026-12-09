@@ -209,7 +209,14 @@ intervention and is skipped. The events are not observed (a warning, R2, R3 and 
 when the journal cannot be read, when none of the named actors appears in it (a mistyped name, or
 rows trimmed by retention) and when a row of a named actor is unreadable; naming both `--l3-events`
 and `--user-actor`, or an empty name, is a usage error. The journal is per replica and bounded by
-bd's retention (7 days or 100k rows by default), so an older user event is gone from it. Invalid
+bd's retention (7 days or 100k rows by default), so an older user event is gone from it. R15 counts
+an event as seen only when the action issued next for its task lists its id in `refs`, so
+`baton next` writes those ids itself: when the user's actors are named (`--user-actor <name>`,
+repeatable, or `userActors` in `<state-dir>/dispatch-policy.json`) and `--beads-dir` is set, each
+action issued for a task lists the user's journal events on that task (up to now) that no earlier
+action lists. This costs one `bd events export` per issued action with a task; with no actor named
+nothing is read and no id is written, and a journal that cannot be read is a warning (the action is
+still issued, with no such refs, and R15 then says the events are unreferenced). Invalid
 `--supplied` values, request tasks that were not read, a store that disagrees with the L1
 `RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is `n/a` only while
 `<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}` (absent file:

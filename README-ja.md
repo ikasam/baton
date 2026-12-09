@@ -215,9 +215,16 @@ events journal（`bd events export`）から自分で読む。actor が指定し
 の行が読めない、のいずれかなら警告を出して「観測していない」のままにする（R2・R3・R15 は
 `unknown`）。`--l3-events` と `--user-actor` の併用、空の名前は使い方の誤りになる。 journal は
 replica ごとで、bd の保持期間（既定は 7 日または 10 万行）に縛られるので、それより古い user の event
-はそこに無い。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
-`RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12 は
-`<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
+はそこに無い。R15 は、その task について次に発行された action が `refs` に event の id
+を載せているときだけ「見た」と数える。そのため `baton next` が自分でその id を書く。user の actor
+を指定し（`--user-actor <名前>`、複数可。または `<state-dir>/dispatch-policy.json` の
+`userActors`）、 `--beads-dir` があるとき、task を持つ action を発行するたびに、その task の user の
+journal event（現在まで）のうち、前の action がまだ載せていないものの id を `refs` に載せる。task
+を持つ action 1 件につき `bd events export` を 1 回呼ぶ。actor
+を指定しなければ何も読まず何も書かない。journal が読めなければ警告を出し、action はその id
+なしで発行する（R15 はそれらを unreferenced と言う）。不正な `--supplied` の値、読んでいない request
+タスク、ストアと L1 の `RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12
+は `<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
 （ファイルがなければ `unknown`）。`--telemetry` はローカルの OpenTelemetry collector
 が書いたファイルを読む（L7。設定例は `src/telemetry/otelcol.example.yaml`。baton は collector
 を起動しない）。R4 は `precedent` と `exec gate open` を読む。検索が当たりだったのに開いた

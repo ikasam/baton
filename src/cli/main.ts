@@ -53,7 +53,7 @@ import { foldScenes, isSceneRef, sceneIdOf } from "../request/scene.ts";
 import { GateStore } from "../gate/store.ts";
 import { RuleStore } from "../rules/store.ts";
 import { pendingReview } from "../core/review.ts";
-import { readUserL3Events } from "../report/l3_journal.ts";
+import { readPolicyUserActors, readUserL3Events, userEventRefsFor } from "../report/l3_journal.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock, type LogEvent } from "../log/actions.ts";
@@ -194,7 +194,7 @@ class UsageError extends Error {}
 
 const USAGE = [
   "usage:",
-  "  baton next --as worker --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
+  "  baton next --as worker --session <name> [--beads-dir <dir>] [--state-dir <dir>] [--user-actor <name> ...]",
   "  baton done <action-id> --result <value> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
@@ -300,7 +300,17 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
       // Only the orchestrator's own `next` knows the calling Claude session IS the orchestrator;
       // decided on the parsed role, so `--as=orchestrator` and any option order behave alike.
       if (values.as === "orchestrator") ctx = withClaudeSessionId(ctx);
-      return await cmdNext(ctx, dirs, values.as, values.session, values["claude-dir"]);
+      if (values["user-actor"]?.some((a) => a.trim() === "")) {
+        throw new UsageError("next: --user-actor needs a non-empty actor name");
+      }
+      return await cmdNext(
+        ctx,
+        dirs,
+        values.as,
+        values.session,
+        values["claude-dir"],
+        values["user-actor"],
+      );
     }
     case "done": {
       if (rest.length !== 1) throw new UsageError("done: exactly one action id");
@@ -928,10 +938,11 @@ async function cmdNext(
   role: "worker" | "orchestrator",
   session: string,
   claude: string | undefined,
+  userActors?: string[],
 ): Promise<number> {
   const hold: NextHold = {};
   try {
-    return await cmdNextHeld(ctx, dirs, role, session, claude, hold);
+    return await cmdNextHeld(ctx, dirs, role, session, claude, hold, userActors);
   } finally {
     await hold.release?.().catch(() => {});
   }
@@ -944,6 +955,7 @@ async function cmdNextHeld(
   session: string,
   claude: string | undefined,
   hold: NextHold,
+  userActors?: string[],
 ): Promise<number> {
   const log = logFor(ctx, dirs);
 
@@ -1157,16 +1169,43 @@ async function cmdNextHeld(
     }
   }
   const id = (action.kind === "ASK" || isJudgeDecision(action)) && issueId ? issueId : ctx.newId();
+  const issuedTask = "task" in action
+    ? action.task
+    : action.kind === "DISPATCH" || action.kind === "PLAN" || action.kind === "CLOSE_EPIC" ||
+        (action.kind === "RULE_REVIEW" && !action.judge)
+    ? action.target
+    : undefined;
+  // R15 (spec §3.1 L3): the user's events on this action's task that no earlier action lists are
+  // referenced by this one, the first issued for the task after them. Best effort: a journal that
+  // cannot be read is a WARNING (the events then stay unreferenced and R15 says so), never a
+  // failed `next`.
+  if (issuedTask !== undefined && dirs.beadsDir) {
+    const actors = userActors?.length
+      ? userActors
+      : await readPolicyUserActors(dirs.stateDir, ctx.readFile);
+    if (actors.length > 0) {
+      try {
+        const events = await readUserL3Events(dirs.beadsDir, actors, ctx.bdRunner);
+        const listed = new Set<string>();
+        for (const a of (await log.events())) {
+          if (a.type === "issued") { for (const r of a.refs ?? []) listed.add(r); }
+        }
+        const add = userEventRefsFor(events, issuedTask, ctx.clock().toISOString(), listed);
+        if (add.length > 0) refs = [...(refs ?? []), ...add];
+      } catch (e) {
+        ctx.err(
+          `WARNING: the user's L3 events were not read (${
+            e instanceof Error ? e.message : String(e)
+          }); this action references none of them`,
+        );
+      }
+    }
+  }
   const rec = await log.issue({
     id,
     role,
     session,
-    task: "task" in action
-      ? action.task
-      : action.kind === "DISPATCH" || action.kind === "PLAN" || action.kind === "CLOSE_EPIC" ||
-          (action.kind === "RULE_REVIEW" && !action.judge)
-      ? action.target
-      : undefined,
+    task: issuedTask,
     kind: action.kind,
     detail: detailOf(action),
     commands: action.commands,

@@ -45,6 +45,45 @@ export function userEventsOf(text: string, userActors: readonly string[]): L3Eve
   return out;
 }
 
+/**
+ * The user actors named in `dispatch-policy.json` (`userActors`, a list of non-empty strings) of the
+ * state dir; none when the file is absent, unreadable or has no such list. `next` uses them when
+ * `--user-actor` is not given.
+ */
+export async function readPolicyUserActors(
+  stateDir: string,
+  read: (path: string) => Promise<string> = (p) => Deno.readTextFile(p),
+): Promise<string[]> {
+  try {
+    const o: unknown = JSON.parse(await read(`${stateDir}/dispatch-policy.json`));
+    const v = typeof o === "object" && o !== null
+      ? (o as Record<string, unknown>).userActors
+      : null;
+    return Array.isArray(v) ? v.filter((a): a is string => typeof a === "string" && a !== "") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The ids of the user's events on `task` that an action issued now for that task must reference
+ * (R15): events at or before `now` that no earlier action already lists in its `refs`. `report`
+ * charges an event to the first action issued for its task after it, so the first such `next`
+ * carries it and later ones do not repeat it.
+ */
+export function userEventRefsFor(
+  events: readonly L3Event[],
+  task: string,
+  now: string,
+  alreadyReferenced: ReadonlySet<string>,
+): string[] {
+  const t = Date.parse(now);
+  return events
+    .filter((e) => e.task === task && Date.parse(e.at) <= t && !alreadyReferenced.has(e.id))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((e) => e.id);
+}
+
 /** Reads the journal of `beadsDir` and returns the user's events; throws when it cannot be read. */
 export async function readUserL3Events(
   beadsDir: string,
