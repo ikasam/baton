@@ -66,7 +66,14 @@ by the CLI, not tasks):
 - **L3 task store**: beads events and comments (assignments, status, gates,
   labels). The user-authored ones are read by `baton report` from the beads events
   journal (`bd events export`) for the actors named with `--user-actor`; the journal
-  is per replica and bounded by bd's retention.
+  is per replica and bounded by bd's retention. R15 is defined by `refs`: when the user's actors
+  are named (`next --user-actor`, or `userActors` of `dispatch-policy.json`), `next` writes into
+  the `refs` of each action it issues for a task the ids of the user's events on that task (up to
+  now) that no earlier action lists, so the first action issued for the task after an event
+  references it, and R15 checks the event on that action (not on the owner's next action of
+  another task). `report` takes the same `userActors` when no actor or events file is given. A
+  journal that cannot be read leaves them unreferenced (a warning, never a failed
+  `next`).
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A

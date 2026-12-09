@@ -15,6 +15,9 @@
 import { type BdRunner, defaultRunner } from "../store/beads.ts";
 import type { L3Event } from "./report.ts";
 
+/** None of the named actors has a row in the journal (a mistyped name, trimmed rows, or no action yet). */
+export class NoUserRowsError extends Error {}
+
 /** Parses the JSON lines of `bd events export` into the events of `userActors`; throws when unsafe. */
 export function userEventsOf(text: string, userActors: readonly string[]): L3Event[] {
   const users = new Set(userActors);
@@ -37,12 +40,53 @@ export function userEventsOf(text: string, userActors: readonly string[]): L3Eve
     out.push({ id: `journal-${r.seq}`, at: r.ts, kind: r.op, task: r.issue_id });
   }
   if (userActors.length > 0 && seen === 0) {
-    throw new Error(
+    throw new NoUserRowsError(
       "no row of the named user actor(s) is in the journal (a mistyped name, or rows trimmed by " +
         "retention)",
     );
   }
   return out;
+}
+
+/**
+ * The user actors named in `dispatch-policy.json` (`userActors`, a list of non-empty strings) of the
+ * state dir; none when the file is absent, unreadable or has no such list. `next` uses them when
+ * `--user-actor` is not given.
+ */
+export async function readPolicyUserActors(
+  stateDir: string,
+  read: (path: string) => Promise<string> = (p) => Deno.readTextFile(p),
+): Promise<string[]> {
+  try {
+    const o: unknown = JSON.parse(await read(`${stateDir}/dispatch-policy.json`));
+    const v = typeof o === "object" && o !== null
+      ? (o as Record<string, unknown>).userActors
+      : null;
+    return Array.isArray(v)
+      ? v.filter((a): a is string => typeof a === "string" && a !== "" && a.trim() === a)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The ids of the user's events on `task` that an action issued now for that task must reference
+ * (R15): events strictly before `now` (`report` selects only actions issued strictly after an event, so an event at the very same instant waits for the next action) that no earlier action already lists in its `refs`. `report`
+ * charges an event to the first action issued for its task after it, so the first such `next`
+ * carries it and later ones do not repeat it.
+ */
+export function userEventRefsFor(
+  events: readonly L3Event[],
+  task: string,
+  now: string,
+  alreadyReferenced: ReadonlySet<string>,
+): string[] {
+  const t = Date.parse(now);
+  return events
+    .filter((e) => e.task === task && Date.parse(e.at) < t && !alreadyReferenced.has(e.id))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((e) => e.id);
 }
 
 /** Reads the journal of `beadsDir` and returns the user's events; throws when it cannot be read. */
