@@ -73,6 +73,13 @@ Deno.test("L5: a sample over 90% fails R7; the evaluator's supplied figure wins 
   assertEquals(ev(base([sample(1, 0.95)], { weeklyShare: 0.2 })).weeklyShare, 0.2);
 });
 
+Deno.test("L5: a very long run of samples does not break the report (no argument spread)", () => {
+  const many: LogEvent[] = [];
+  for (let i = 0; i < 300_000; i++) many.push(sample(1 + (i % 1000), 0.3));
+  many.push(sample(5, 0.6));
+  assertEquals(ev(base(many)).weeklyShare, 0.6);
+});
+
 Deno.test("L5: only the last 7 days count; an old peak does not hold R7 at fail", () => {
   const i = base([sample(1, 0.95), sample(8 * 24 * 60 - 5, 0.2)]);
   i.now = at(8 * 24 * 60);

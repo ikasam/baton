@@ -570,8 +570,10 @@ export function computeReport(input: ReportInput): ReportRow[] {
       ? "invalid"
       : "other";
   const knownSamples = usageSamples.filter((e) => e.known && typeof e.week_share === "number");
+  // A reduction, not `Math.max(...samples)`: every `next` adds a sample, and spreading a long list
+  // into the call overflows the engine's argument limit and would abort the whole report.
   const sampledWeek = knownSamples.length
-    ? Math.max(...knownSamples.map((e) => e.week_share as number))
+    ? knownSamples.reduce((m, e) => Math.max(m, e.week_share as number), 0)
     : undefined;
   const weeklyShare = supplied.weeklyShare ?? sampledWeek;
   const unknownReasons: Record<string, number> = {};
