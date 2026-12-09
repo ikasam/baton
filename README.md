@@ -196,14 +196,20 @@ for. No producer other than the tick's screen labeling exists in this build.
 ## Report
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]
-[--l3-events <json>]`
+[--l3-events <json> | --user-actor <name> ...]`
 prints R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge:
 it prints values and evidence, the evaluator decides. Anything unobserved or not supplied is
 `unknown` (never a pass). R2, R3 and R15 need the user-authored L3 events themselves (`--l3-events`:
 a JSON array of `{id, at, kind, task, request?}` from the evaluator or a `bd` export); a boolean
-claim (`l3UserEventsObserved` in `--supplied`) is rejected. Invalid `--supplied` values, request
-tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request` events, and
-partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json` says
+claim (`l3UserEventsObserved` in `--supplied`) is rejected. With `--beads-dir` and
+`--user-actor <name>` (repeatable) instead of a file, the report reads them itself from the beads
+events journal (`bd events export`): every journal row whose actor is one of the named user actors
+becomes `{id: journal-<seq>, at, kind: <op>, task}` (no request link). A user actor that is not
+named gives no events, and an unreadable journal prints a warning and leaves them not observed. The
+journal is per replica and bounded by bd's retention (7 days or 100k rows by default), so an older
+user event is gone from it. Invalid `--supplied` values, request tasks that were not read, a store
+that disagrees with the L1 `RECEIVE new_request` events, and partial telemetry all give `unknown`.
+R12 is `n/a` only while `<state-dir>/policy.json` says
 `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
 file a local OpenTelemetry collector wrote (L7; example configuration in
 `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`

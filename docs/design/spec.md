@@ -64,7 +64,9 @@ by the CLI, not tasks):
   same text hash, and each delivery record matches at most one turn. A human
   who types the same text as a baton prompt is therefore still a human turn.
 - **L3 task store**: beads events and comments (assignments, status, gates,
-  labels).
+  labels). The user-authored ones are read by `baton report` from the beads events
+  journal (`bd events export`) for the actors named with `--user-actor`; the journal
+  is per replica and bounded by bd's retention.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
