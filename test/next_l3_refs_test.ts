@@ -118,7 +118,8 @@ Deno.test("next: with no --user-actor the policy's userActors are used; with non
     const { ctx, errs } = setup(journalRunner, calls);
     assertEquals(await next(ctx, dir, "w1"), 0, errs.join("\n"));
     assertEquals((await issuedOf(dir, "w1"))[0].refs, ["journal-2"]);
-    assertEquals(calls, ["events export"]);
+    // (the request link of the task is read too: `show`, bt-rcq.31; the journal once)
+    assertEquals(calls.filter((c) => c.startsWith("events")), ["events export"]);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
@@ -128,7 +129,7 @@ Deno.test("next: with no --user-actor the policy's userActors are used; with non
     const { ctx, errs } = setup(journalRunner, calls);
     assertEquals(await next(ctx, dir2, "w1"), 0, errs.join("\n"));
     assertEquals((await issuedOf(dir2, "w1"))[0].refs, undefined);
-    assertEquals(calls, []);
+    assertEquals(calls.filter((c) => c.startsWith("events")), []);
   } finally {
     await Deno.remove(dir2, { recursive: true });
   }

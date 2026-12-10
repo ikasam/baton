@@ -94,6 +94,18 @@ user
 のベクタ（`spec/results/request-conformance-d12.json.gz`）で照合する。再生成は
 `deno task conformance:gen spec/request.fsl 12`。
 
+RECEIVE のあと、`baton request plan <request> <task>... --session <name> --beads-dir <dir>`
+は、リクエストを担うタスクに紐付けを書き（各タスクの `request_ref`。紐付いたタスクの下の子も担う）、
+`received -> planned`
+に進める。別のリクエストに属する（自分の紐付けも、祖先から引き継いだものも）タスク、リクエストやゲート、閉じたタスクは、何も書く前に拒否する（実行するセッションは
+baton は確かめない。オーケストレーターが行う）。 その後は `next` と `tick`
+が、紐付いたタスクの子も含め、タスクの状態だけでリクエストを進める。紐付いたタスクの 1 つが `open`
+を過ぎて閉じていなければ `planned -> working`、すべて閉じたら `working -> awaiting_acceptance`
+である。どの遷移も L1 の `exec`
+記録（`request_planned`、`request_step`）になり、リクエストを持つタスクについて `next`
+が出すアクションは `request` にリクエスト id を持つ。受け入れと却下はまだ作っていない（bt-rcq.31
+の続き）。
+
 `baton next --as orchestrator --session <name>`
 は、どのアクションも参照していない最初の人のターン（`audit.jsonl` から）に対して `RECEIVE` を 1
 回だけ発行する。agent はターンを分類して `baton done <id> --result <token>`

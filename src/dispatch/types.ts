@@ -20,6 +20,8 @@ export interface AncestorInfo {
    * still belongs to that holder, so its children are not dispatched around it. Absent = `none`.
    */
   wakeHolder?: Holder;
+  /** True when the task is linked to a request (`request_ref`): it carries a user request out. */
+  requestLinked?: boolean;
 }
 
 /** A task as the dispatch decision and `baton dispatch` read it. */
@@ -41,6 +43,8 @@ export interface DispatchTask {
    * so it is dispatched even though a worker holds its EPIC. Absent = false.
    */
   planned?: boolean;
+  /** True when the task is linked to a request (`request_ref`), see AncestorInfo. */
+  requestLinked?: boolean;
 }
 
 /** A worker session of L6 with what the decision needs of it. */

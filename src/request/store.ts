@@ -18,7 +18,7 @@
 // the same request could both pass the check. Request writes come from the one RECEIVE/orchestrator
 // path of a baton instance.
 
-import { isRfc3339, safeTitle } from "./fields.ts";
+import { isRfc3339, META_REQUEST_REF, safeTitle } from "./fields.ts";
 import { type BdRunner, defaultRunner } from "../store/beads.ts";
 import { type BeadsIssue, parseListIds, parseShow } from "../store/beads_parse.ts";
 import { InvariantError } from "../store/port.ts";
@@ -46,6 +46,10 @@ export const META_STATE = "request_state";
 export const META_REJECTIONS = "request_rejections";
 export const META_WH = "request_wh";
 export const META_ACCEPTED_AT = "request_accepted_at";
+/** The L1 exec commands of the lifecycle: `baton request plan` and a derived transition. */
+export const REQUEST_PLANNED = "request_planned";
+export const REQUEST_STEP = "request_step";
+export { META_REQUEST_REF };
 
 /** Written only by RECEIVE and never changed afterwards. */
 export const FIXED_KEYS: readonly string[] = [
@@ -256,6 +260,162 @@ export class RequestStore {
       );
     }
     return { ok: true, view: after };
+  }
+
+  /**
+   * The request a task belongs to (bt-rcq.31): the `request_ref` of the task, else of its parent
+   * (the children a PLAN makes under a linked EPIC), or null. Read only.
+   */
+  async requestOfTask(taskId: string): Promise<string | null> {
+    let cur = await this.#issue(taskId);
+    for (let depth = 0; cur && depth < 8; depth++) {
+      const ref = cur.metadata[META_REQUEST_REF];
+      if (typeof ref === "string" && ref !== "") return ref;
+      cur = cur.parent ? await this.#issue(cur.parent) : null;
+    }
+    return null;
+  }
+
+  /** Every descendant of a task (children, their children, ...), closed ones included. */
+  async #descendants(rootId: string): Promise<BeadsIssue[]> {
+    const out: BeadsIssue[] = [];
+    const seen = new Set([rootId]);
+    let level = [rootId];
+    for (let depth = 0; level.length > 0 && depth < 8; depth++) {
+      const next: string[] = [];
+      for (const p of level) {
+        const kids = parseListIds(
+          await this.#bdOk(["list", "--parent", p, "--all", "--limit", "0"]),
+        ).filter((k) => !seen.has(k));
+        if (kids.length === 0) continue;
+        for (const k of kids) seen.add(k);
+        const shown = parseShow(await this.#bdOk(["show", ...kids]));
+        out.push(...shown);
+        next.push(...shown.map((i) => i.id));
+      }
+      level = next;
+    }
+    return out;
+  }
+
+  /**
+   * The tasks that carry a request out: those linked to it (`request_ref` on the task) and every
+   * descendant of them (the children a PLAN makes under a linked EPIC), closed ones included.
+   */
+  async linkedTasks(id: string): Promise<Array<{ id: string; status: string }>> {
+    const ids = parseListIds(
+      await this.#bdOk([
+        "list",
+        "--metadata-field",
+        `${META_REQUEST_REF}=${id}`,
+        "--all",
+        "--limit",
+        "0",
+      ]),
+    );
+    if (ids.length === 0) return [];
+    const found = new Map<string, string>();
+    for (
+      const i of parseShow(await this.#bdOk(["show", ...ids]))
+        .filter((i) => i.metadata[META_REQUEST_REF] === id)
+    ) {
+      found.set(i.id, i.status);
+      for (const d of await this.#descendants(i.id)) found.set(d.id, d.status);
+    }
+    return [...found].map(([taskId, status]) => ({ id: taskId, status }));
+  }
+
+  /**
+   * Plan a received request: link the tasks that carry it out (`request_ref` on each) and move the
+   * request Received -> Planned. A task of another request (its own or inherited), a request, a
+   * gate or a closed task is refused by the checks, before anything is written. The links are then
+   * written one by one: a failure part way leaves the earlier ones, and running the same plan again
+   * finishes it (idempotent).
+   */
+  async plan(id: string, taskIds: string[]): Promise<RequestOutcome> {
+    const cur = await this.get(id);
+    if (!cur) return { ok: false, reason: `request ${id} not found` };
+    if (!cur.valid) {
+      return { ok: false, reason: `${id} is not a valid request (${cur.problems.join("; ")})` };
+    }
+    if (taskIds.length === 0) return { ok: false, reason: "a plan names at least one task" };
+    if (new Set(taskIds).size !== taskIds.length) {
+      return { ok: false, reason: "a task is named twice" };
+    }
+    if (cur.state.st !== "Received" && cur.state.st !== "Planned") {
+      return { ok: false, reason: `plan: request is ${cur.state.st}, needs Received` };
+    }
+    const issues: BeadsIssue[] = [];
+    for (const t of taskIds) {
+      const i = await this.#issue(t);
+      if (!i) return { ok: false, reason: `task ${t} not found` };
+      if (i.labels.includes(LABEL_REQUEST) || i.type === "gate" || i.labels.includes("gate")) {
+        return { ok: false, reason: `${t} is a request or a gate, not work` };
+      }
+      if (i.status === "closed") return { ok: false, reason: `task ${t} is closed` };
+      // its own ref, else the one it inherits from an ancestor
+      const ref = await this.requestOfTask(t);
+      if (ref !== null && ref !== id) {
+        return { ok: false, reason: `task ${t} already belongs to request ${ref}` };
+      }
+      // ... and none of its descendants may be linked to another request (they would drive both)
+      for (const d of await this.#descendants(t)) {
+        const dref = d.metadata[META_REQUEST_REF];
+        if (typeof dref === "string" && dref !== "" && dref !== id) {
+          return { ok: false, reason: `${d.id} under ${t} already belongs to request ${dref}` };
+        }
+      }
+      issues.push(i);
+    }
+    for (const i of issues) {
+      if (i.metadata[META_REQUEST_REF] === id) continue;
+      const w = await this.#run(
+        ["update", i.id, "--if-status", i.status, "--set-metadata", `${META_REQUEST_REF}=${id}`],
+        this.#dir,
+        this.#session,
+      );
+      if (w.code === 13) return { ok: false, reason: `task ${i.id} changed concurrently` };
+      if (w.code !== 0) throw new Error(`bd update failed (exit ${w.code}): ${w.stderr.trim()}`);
+    }
+    if (cur.state.st === "Planned") return { ok: true, view: cur };
+    return await this.apply(id, "plan");
+  }
+
+  /**
+   * The transitions that follow from the tasks alone (no judgment): a Planned request whose linked
+   * task has left `open` starts work; a Working request whose linked tasks are all closed is
+   * submitted for acceptance. Idempotent; returns the request's state after, or null when it is
+   * not a valid request or has no linked task. Two callers (a `tick` and a `next`) may race: each
+   * `apply` re-reads the state and the model refuses a transition from a state that has moved, so
+   * a stale caller writes nothing; only the narrow window noted at the top of this file remains.
+   */
+  async advance(
+    id: string,
+    onStep?: (name: "start_work" | "submit") => Promise<void> | void,
+  ): Promise<RequestView | null> {
+    let view = await this.get(id);
+    if (!view || !view.valid) return null;
+    if (view.state.st !== "Planned" && view.state.st !== "Working") return view;
+    const linked = await this.linkedTasks(id);
+    if (linked.length === 0) return view;
+    // work has begun when a task is past `open` but not closed (a task closed from an earlier plan
+    // does not start the new one); all of them closed is work done, however fast
+    const begun = linked.some((t) => t.status !== "open" && t.status !== "closed") ||
+      linked.every((t) => t.status === "closed");
+    if (view.state.st === "Planned" && begun) {
+      const o = await this.apply(id, "start_work");
+      if (!o.ok) return view;
+      view = o.view;
+      await onStep?.("start_work");
+    }
+    if (view.state.st === "Working" && linked.every((t) => t.status === "closed")) {
+      const o = await this.apply(id, "submit");
+      if (o.ok) {
+        view = o.view;
+        await onStep?.("submit");
+      }
+    }
+    return view;
   }
 
   /**

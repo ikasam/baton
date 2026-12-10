@@ -27,7 +27,7 @@ import {
 } from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
 import { newRequestCommand } from "../request/receive.ts";
-import { RequestStore } from "../request/store.ts";
+import { REQUEST_PLANNED, REQUEST_STEP, RequestStore } from "../request/store.ts";
 import { isRfc3339 } from "../request/fields.ts";
 import {
   OTHER_HANDLED,
@@ -212,6 +212,7 @@ const USAGE = [
   "  baton done <action-id> --result filled --file <json>   (ASK: the gate template parts)",
   "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
   "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
+  "  baton request plan <request-id> <task-id>... --session <name> --beads-dir <dir>   (link the tasks that carry a received request out; received -> planned)",
   "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
   "  baton day s1|s2|s3|s4|s5|s6|s7|s8|s9|s10 [--record <id>] [--worker <id>] [--item <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>] [--claude-dir <dir>]   (the day start / return steps; --worker for S6, --item for S8)",
   "  baton day rollover [--record <id>]   (the allowed mid-day orchestrator rollover: the line a ROLLOVER action prints)",
@@ -347,6 +348,14 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         userActors: values["user-actor"],
         since: values.since,
       });
+    case "request": {
+      if (rest[0] !== "plan" || rest.length < 3) {
+        throw new UsageError("request: plan <request-id> <task-id>... --session <name>");
+      }
+      if (!values.session) throw new UsageError("request plan: --session is required");
+      if (!dirs.beadsDir) throw new UsageError("request plan needs --beads-dir");
+      return await cmdRequestPlan(ctx, dirs, rest[1], rest.slice(2), values.session);
+    }
     case "task": {
       const [op, id] = rest;
       if ((op !== "start" && op !== "unblock") || !id || rest.length !== 2) {
@@ -472,6 +481,8 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
   try {
     await log.usage("tick", await readUsage(dirs.stateDir, ctx.clock(), ctx.readFile));
   } catch { /* recording must not stop the tick */ }
+  // bt-rcq.31: request states that follow from the tasks (start_work, submit)
+  await advanceRequests(ctx, dirs, "baton", log);
   // The day end disables the periodic trigger (E7): while it is off, the ordinary worker pass of
   // `tick` is silent (S9 of the day start enables it again). A shutdown or day start that is still
   // in progress is NOT silenced: E7 turns the trigger off before it is done, so a failed E7, E8, S1-S9
@@ -1241,11 +1252,24 @@ async function cmdNextHeld(
       }
     }
   }
+  // bt-rcq.31: the request the task carries out (its own `request_ref`, else its parent's)
+  let issuedRequest: string | undefined;
+  if (issuedTask !== undefined && dirs.beadsDir) {
+    try {
+      issuedRequest = (await new RequestStore({
+        beadsDir: dirs.beadsDir,
+        session,
+        clock: ctx.clock,
+        runner: ctx.bdRunner,
+      }).requestOfTask(issuedTask)) ?? undefined;
+    } catch { /* an action is never held back by the link read */ }
+  }
   const rec = await log.issue({
     id,
     role,
     session,
     task: issuedTask,
+    ...(issuedRequest !== undefined ? { request: issuedRequest } : {}),
     kind: action.kind,
     detail: detailOf(action),
     commands: action.commands,
@@ -1255,6 +1279,7 @@ async function cmdNextHeld(
     input,
     refs,
   });
+  if (issuedRequest !== undefined) await advanceRequests(ctx, dirs, session, log, issuedRequest);
   // A turn-ending action needs no `done`: it is closed at once so it never blocks the next call.
   if (isTurnEnd(action)) await log.done(id, "none");
   await nextStalls(ctx, dirs, claude, log, session, "after", {
@@ -1263,6 +1288,9 @@ async function cmdNextHeld(
   });
   const { type: _t, ...record } = rec;
   await print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines));
+  // bt-rcq.31: after the action is printed, never before: a slow task store must not hold back a
+  // RECEIVE or a stop (the orchestrator's high-priority actions are chosen without the task store)
+  if (role === "orchestrator") await advanceRequests(ctx, dirs, session, log);
   return 0;
 }
 
@@ -1980,6 +2008,84 @@ async function cmdOtherHandled(
   await log.exec({ id: null, session, command: `${OTHER_HANDLED} ${turn}`, ok: true });
   ctx.out(`recorded: ${turn} handled`);
   return 0;
+}
+
+/**
+ * `baton request plan <request> <task>...` (bt-rcq.31): link the tasks that carry a received
+ * request out and move it Received -> Planned. Recorded in L1 as an exec event.
+ */
+async function cmdRequestPlan(
+  ctx: CliContext,
+  dirs: Dirs,
+  request: string,
+  tasks: string[],
+  session: string,
+): Promise<number> {
+  const log = logFor(ctx, dirs);
+  const store = new RequestStore({
+    beadsDir: requireBeadsDir(dirs),
+    session,
+    clock: ctx.clock,
+    runner: ctx.bdRunner,
+  });
+  const out = await store.plan(request, tasks);
+  await log.exec({
+    id: null,
+    session,
+    command: `${REQUEST_PLANNED} ${request} ${tasks.join(" ")}`,
+    ok: out.ok,
+    ...(out.ok ? {} : { detail: out.reason }),
+  });
+  if (!out.ok) {
+    ctx.err(`baton: ${out.reason}`);
+    return 1;
+  }
+  ctx.out(`request ${request}: ${out.view.state.st}; tasks ${tasks.join(", ")}`);
+  return 0;
+}
+
+/**
+ * The request transitions that follow from the tasks alone (start_work, submit), for one request
+ * or for every Planned/Working one. Best effort: a request that cannot be read or written is a
+ * WARNING, never a failed `next` or `tick`. Each step is recorded in L1 as an exec event.
+ */
+async function advanceRequests(
+  ctx: CliContext,
+  dirs: Dirs,
+  session: string,
+  log: ActionLog,
+  only?: string,
+): Promise<void> {
+  if (!dirs.beadsDir) return;
+  try {
+    const store = new RequestStore({
+      beadsDir: dirs.beadsDir,
+      session,
+      clock: ctx.clock,
+      runner: ctx.bdRunner,
+    });
+    const ids = only !== undefined
+      ? [only]
+      : (await store.list()).filter((r) =>
+        r.valid && (r.state.st === "Planned" || r.state.st === "Working")
+      ).map((r) => r.id);
+    for (const id of ids) {
+      // one request that cannot be read or written never stops the others
+      try {
+        await store.advance(id, async (step) => {
+          await log.exec({ id: null, session, command: `${REQUEST_STEP} ${id} ${step}`, ok: true });
+        });
+      } catch (e) {
+        ctx.err(
+          `WARNING: request ${id} was not advanced (${e instanceof Error ? e.message : String(e)})`,
+        );
+      }
+    }
+  } catch (e) {
+    ctx.err(
+      `WARNING: request states were not read (${e instanceof Error ? e.message : String(e)})`,
+    );
+  }
 }
 
 const joinNotes = (note: string | undefined, lines: string[]): string | undefined => {
