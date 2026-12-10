@@ -226,8 +226,11 @@ the observation, named by the evaluator (no default; without it every input coun
 user L3 events strictly before it that match no request are not charged to R3 and not pending for
 R15, nor is an unresolved `other` turn among them (an input at the very instant counts; one that
 matches a request, or starts one, stays charged), and R2, R3 and R15 list them under
-`outsideObservation` so nothing is hidden. Waiting_human entries are request state with no time and
-are never windowed. Coverage and every other row still read the whole record. Invalid `--supplied`
+`outsideObservation` so nothing is hidden (the user's closes of the pilot's own approval gates, made
+before the observation starts, are such events). A user event at or after `since` on a task that
+belongs to no request stays unmatched and goes to the evaluator: the journal has no request link,
+and no matching rule is added for it. Waiting_human entries are request state with no time and are
+never windowed. Coverage and every other row still read the whole record. Invalid `--supplied`
 values, request tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request`
 events, and partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json`
 says `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads
