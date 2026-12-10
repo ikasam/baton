@@ -721,6 +721,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
         auditRuns: cov.auditRuns,
         unauditedRegistered: cov.unauditedRegistered,
         registryKnown: cov.registryKnown,
+        // sessions an L1 action names that L6 does not hold (one that predates registration at
+        // `next`, bt-rcq.29): visible here, never a silent gap
+        sessionsInL1NotInL6: l1Unregistered,
       },
       offTable: r10.offTable,
       auditRan: r10.auditRan,

@@ -41,7 +41,7 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 - **L5 使用量**。`next` と `tick` のたびに取るハーネスの使用量。呼ぶたびに `usage` の記録を
   `actions.jsonl` に 1 件追記する。数値、または `known: false` と理由。元が無いことが見える。R7 は
   標本のうち最も高い週の割合（または評価者が渡した数値）を読み、根拠を示す。
-- **L6 セッション記録** `sessions.json`。セッション id ごとに、runtime、handle、cwd、env、model、agent 定義、role、state を持つ。現行の dispatch registry を置き換える。`state` は baton が最後に書いた lifecycle の段階（`working`、`stopped`、`retiring` など）であり、adapter を読んだ値ではない。task を close した worker も session が生きている間は `working` のままで、実際の adapter の `state` は L4 の記録が持つ。orchestrator は最初の `next --as orchestrator` で登録される（role `orchestrator`、handle なし。既存の記録は変えない）。以後、audit の session 一覧に入る。
+- **L6 セッション記録** `sessions.json`。セッション id ごとに、runtime、handle、cwd、env、model、agent 定義、role、state を持つ。現行の dispatch registry を置き換える。`state` は baton が最後に書いた lifecycle の段階（`working`、`stopped`、`retiring` など）であり、adapter を読んだ値ではない。task を close した worker も session が生きている間は `working` のままで、実際の adapter の `state` は L4 の記録が持つ。orchestrator は最初の `next --as orchestrator` で登録される（role `orchestrator`、handle なし。既存の記録は変えない）。以後、audit の session 一覧に入る。記録を消すものは無く、去った session は終了時の state（`stopped`、`retired`）のまま残る。この登録ができる前に動いた session（試験運用の最初の orchestrator、2026-12-02）は L6 に入ったことが無く、あとから足さない（遡って数えない）。その痕跡は L1 の `issued` 記録の `session` で、R10 はこのような session を `coverage.sessionsInL1NotInL6` に一覧する。
 - **L7 テレメトリ**: ハーネス自身が出す OpenTelemetry のメトリクスとイベント（Claude Code と Codex。セッションごとのトークン、コスト、ツールの判断）。ローカルのコレクターがファイルに受け取る。書くのはハーネスであり、エージェントではない。ユーザーの指示 2026-11-27T14:10Z: 目標の評価にはテレメトリが必要である。
 - **E1 評価者が取得するもの**。従量課金の LLM コストについてはプロバイダの請求エクスポート。あわせて定期トリガーの設定。評価者が収集するもので、介入ではない。
 
