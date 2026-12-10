@@ -1111,8 +1111,6 @@ async function cmdNextHeld(
   const ruleLines: string[] = [];
   let issueId: string | undefined;
   if (role === "orchestrator") {
-    // bt-rcq.31: the request states that follow from the tasks are brought up to date first
-    await advanceRequests(ctx, dirs, session, log);
     const d = await orchestratorDecisionFor(ctx, dirs, session, claude, stop, true, {
       hold,
       seenOpen: reopen?.id,
@@ -1290,6 +1288,9 @@ async function cmdNextHeld(
   });
   const { type: _t, ...record } = rec;
   await print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines));
+  // bt-rcq.31: after the action is printed, never before: a slow task store must not hold back a
+  // RECEIVE or a stop (the orchestrator's high-priority actions are chosen without the task store)
+  if (role === "orchestrator") await advanceRequests(ctx, dirs, session, log);
   return 0;
 }
 
