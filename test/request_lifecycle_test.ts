@@ -106,12 +106,19 @@ Deno.test({
       // a child that inherits request `req` cannot be planned for another request
       const inherited = await store.plan(other.view.id, [child]);
       assert(!inherited.ok && /already belongs/.test(inherited.reason));
+      // the reverse order: a parent whose child already belongs to another request is refused
+      const epic2 = await createIssue(db, "another epic", "-t", "epic");
+      const child2 = await createIssue(db, "its child", "--parent", epic2);
+      assert((await store.plan(other.view.id, [child2])).ok);
+      const parent = await store.plan(req, [epic2]);
+      assert(!parent.ok && /already belongs/.test(parent.reason));
+      assertEquals(await store.requestOfTask(epic2), null);
       // a closed task is refused
       const done = await createIssue(db, "done already");
       await bd(db, "close", done);
       const closed = await store.plan(other.view.id, [done]);
       assert(!closed.ok && /closed/.test(closed.reason));
-      assertEquals((await store.get(other.view.id))?.state.st, "Received");
+      assertEquals((await store.get(other.view.id))?.state.st, "Planned"); // (child2 above)
 
       // planning the same tasks again is idempotent
       const same = await store.plan(req, [epic]);

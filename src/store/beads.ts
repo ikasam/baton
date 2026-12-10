@@ -20,6 +20,7 @@ const WRITABLE: ReadonlySet<string> = new Set([
   "takeback",
 ]);
 import type { AncestorInfo, DispatchTask, Holder } from "../dispatch/types.ts";
+import { META_REQUEST_REF } from "../request/fields.ts";
 import {
   type ApplyOptions,
   type ApplyOutcome,
@@ -45,6 +46,12 @@ import {
   planUpdate,
   toTaskState,
 } from "./beads_parse.ts";
+
+/** True when the issue is linked to a request (`request_ref` metadata). */
+const isRequestLinked = (i: BeadsIssue): boolean => {
+  const ref = i.metadata[META_REQUEST_REF];
+  return typeof ref === "string" && ref !== "";
+};
 
 export interface BdResult {
   code: number;
@@ -229,6 +236,7 @@ export class BeadsStore implements TaskStore {
         holder: this.#holder(p.assignee),
         assignee: p.assignee,
         labels: p.labels,
+        ...(isRequestLinked(p) ? { requestLinked: true } : {}),
       });
       parent = p.parent;
     }
@@ -248,6 +256,8 @@ export class BeadsStore implements TaskStore {
       chain: await this.#chain(issue, known),
       // a child a PLAN action made: dispatched even under an EPIC a worker holds (its owner's plan)
       ...(typeof issue.metadata[META_PLAN] === "string" ? { planned: true } : {}),
+      // linked to a request by `baton request plan`: work for a user request (never throttled)
+      ...(isRequestLinked(issue) ? { requestLinked: true } : {}),
     };
   }
 

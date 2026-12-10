@@ -177,6 +177,11 @@ Deno.test("usage: throttle at week >= 0.90 or five-hour >= 0.95, user requests n
   for (const u of [week, five]) {
     assertEquals(throttle(u, userChild).throttled, false, "request ancestry is never throttled");
     assertEquals(throttle(u, own).throttled, false);
+    // linked to a request by `baton request plan` (bt-rcq.31): its own link, or an ancestor's
+    const linked = task("t-4", { requestLinked: true });
+    const linkedChild = task("t-5", { chain: [epic("t-e", { requestLinked: true })] });
+    assertEquals(throttle(u, linked).throttled, false, "a task linked to a request");
+    assertEquals(throttle(u, linkedChild).throttled, false, "a child of a linked task");
   }
   const unknown: UsageReading = { known: false, reason: "none" };
   assertEquals(throttle(unknown, plain).throttled, false);

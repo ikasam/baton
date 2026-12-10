@@ -252,7 +252,10 @@ and `tick` move the request by the tasks alone, with no judgment, counting the d
 linked task too: `planned → working` once a linked task is past `open` and not closed, and
 `working → awaiting_acceptance` once every linked task is closed. Each move goes through
 `applyRequest` and is an L1 `exec` record (`request_planned`, `request_step`). Every action `next`
-issues for a task of a request carries the request id in `request` of its `issued` record.
+issues for a task of a request carries the request id in `request` of its `issued` record. A task
+linked to a request (or under one) is work for a direct user request and is never throttled by the
+usage limits, like a task under a `request`-labeled one. `plan` also refuses a task whose
+descendant belongs to another request.
 
 **Task** (beads statuses kept): `open → hooked → in_progress ⇄ blocked → closed`;
 `deferred` only for a dated wait (e.g. a usage wait or a dated park) or a

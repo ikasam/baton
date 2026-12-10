@@ -18,7 +18,7 @@
 // the same request could both pass the check. Request writes come from the one RECEIVE/orchestrator
 // path of a baton instance.
 
-import { isRfc3339, safeTitle } from "./fields.ts";
+import { isRfc3339, META_REQUEST_REF, safeTitle } from "./fields.ts";
 import { type BdRunner, defaultRunner } from "../store/beads.ts";
 import { type BeadsIssue, parseListIds, parseShow } from "../store/beads_parse.ts";
 import { InvariantError } from "../store/port.ts";
@@ -49,8 +49,7 @@ export const META_ACCEPTED_AT = "request_accepted_at";
 /** The L1 exec commands of the lifecycle: `baton request plan` and a derived transition. */
 export const REQUEST_PLANNED = "request_planned";
 export const REQUEST_STEP = "request_step";
-/** On a task (not on the request): the request it carries out, written by `plan`. */
-export const META_REQUEST_REF = "request_ref";
+export { META_REQUEST_REF };
 
 /** Written only by RECEIVE and never changed afterwards. */
 export const FIXED_KEYS: readonly string[] = [
@@ -277,6 +276,28 @@ export class RequestStore {
     return null;
   }
 
+  /** Every descendant of a task (children, their children, ...), closed ones included. */
+  async #descendants(rootId: string): Promise<BeadsIssue[]> {
+    const out: BeadsIssue[] = [];
+    const seen = new Set([rootId]);
+    let level = [rootId];
+    for (let depth = 0; level.length > 0 && depth < 8; depth++) {
+      const next: string[] = [];
+      for (const p of level) {
+        const kids = parseListIds(
+          await this.#bdOk(["list", "--parent", p, "--all", "--limit", "0"]),
+        ).filter((k) => !seen.has(k));
+        if (kids.length === 0) continue;
+        for (const k of kids) seen.add(k);
+        const shown = parseShow(await this.#bdOk(["show", ...kids]));
+        out.push(...shown);
+        next.push(...shown.map((i) => i.id));
+      }
+      level = next;
+    }
+    return out;
+  }
+
   /**
    * The tasks that carry a request out: those linked to it (`request_ref` on the task) and every
    * descendant of them (the children a PLAN makes under a linked EPIC), closed ones included.
@@ -294,19 +315,12 @@ export class RequestStore {
     );
     if (ids.length === 0) return [];
     const found = new Map<string, string>();
-    let level = parseShow(await this.#bdOk(["show", ...ids]))
-      .filter((i) => i.metadata[META_REQUEST_REF] === id);
-    for (let depth = 0; level.length > 0 && depth < 8; depth++) {
-      const fresh = level.filter((i) => !found.has(i.id));
-      for (const i of fresh) found.set(i.id, i.status);
-      const next: BeadsIssue[] = [];
-      for (const i of fresh) {
-        const kids = parseListIds(
-          await this.#bdOk(["list", "--parent", i.id, "--all", "--limit", "0"]),
-        );
-        if (kids.length > 0) next.push(...parseShow(await this.#bdOk(["show", ...kids])));
-      }
-      level = next;
+    for (
+      const i of parseShow(await this.#bdOk(["show", ...ids]))
+        .filter((i) => i.metadata[META_REQUEST_REF] === id)
+    ) {
+      found.set(i.id, i.status);
+      for (const d of await this.#descendants(i.id)) found.set(d.id, d.status);
     }
     return [...found].map(([taskId, status]) => ({ id: taskId, status }));
   }
@@ -343,6 +357,13 @@ export class RequestStore {
       const ref = await this.requestOfTask(t);
       if (ref !== null && ref !== id) {
         return { ok: false, reason: `task ${t} already belongs to request ${ref}` };
+      }
+      // ... and none of its descendants may be linked to another request (they would drive both)
+      for (const d of await this.#descendants(t)) {
+        const dref = d.metadata[META_REQUEST_REF];
+        if (typeof dref === "string" && dref !== "" && dref !== id) {
+          return { ok: false, reason: `${d.id} under ${t} already belongs to request ${dref}` };
+        }
       }
       issues.push(i);
     }

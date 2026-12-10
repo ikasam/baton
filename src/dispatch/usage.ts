@@ -62,10 +62,15 @@ export async function readUsage(
   return parseUsage(text, now);
 }
 
-/** True when the task or one of its ancestors is a direct user request (label `request`). */
-export function fromUserRequest(task: Pick<DispatchTask, "labels" | "chain">): boolean {
-  return task.labels.includes(LABEL_REQUEST) ||
-    task.chain.some((a) => a.labels.includes(LABEL_REQUEST));
+/**
+ * True when the task or one of its ancestors is a direct user request (label `request`), or is
+ * linked to one (`request_ref`, written by `baton request plan`).
+ */
+export function fromUserRequest(
+  task: Pick<DispatchTask, "labels" | "chain" | "requestLinked">,
+): boolean {
+  return task.labels.includes(LABEL_REQUEST) || task.requestLinked === true ||
+    task.chain.some((a) => a.labels.includes(LABEL_REQUEST) || a.requestLinked === true);
 }
 
 export interface Throttle {

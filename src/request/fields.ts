@@ -4,6 +4,9 @@
  * Strict RFC 3339 date-time with an explicit zone (`Z` or `+hh:mm`): zone-less and date-only
  * values are refused, since they read as the local time of whichever machine evaluates them.
  */
+/** On a task (not on the request): the request it carries out, written by `baton request plan`. */
+export const META_REQUEST_REF = "request_ref";
+
 export function isRfc3339(s: string): boolean {
   const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-](\d\d):(\d\d))$/.exec(s);
   if (!m) return false;
