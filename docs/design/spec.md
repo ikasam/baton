@@ -76,7 +76,10 @@ by the CLI, not tasks):
   `next`). Observation starts at acceptance with no backfill: `report --since <RFC 3339>`
   (named by the evaluator, no default) leaves out of R3 and R15 the human turns and user events
   strictly before it that match no request (an input that matches a request stays charged) and
-  lists them as `outsideObservation` in R2, R3 and R15; waiting_human entries are never windowed.
+  lists them as `outsideObservation` in R2, R3 and R15 (the user's closes of the pilot's own
+  approval gates, made before the observation starts, are such events); a user event at or after
+  `since` on a task of no request stays unmatched and goes to the evaluator, since the journal has
+  no request link and no matching rule is added; waiting_human entries are never windowed.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A

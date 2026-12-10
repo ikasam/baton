@@ -232,7 +232,10 @@ journal event（現在まで）のうち、前の action がまだ載せてい�
 にも紐付かないものは R3 に数えず、R15 でも未処理とせず、未解決の `other` の turn
 も未処理としない（ちょうどその時刻の入力は数える。request に紐付くもの、request
 を始めるものは数えたまま）。R2・R3・R15 の `outsideObservation`
-に一覧で残すので、隠れない。waiting_human の entry は時刻を持たない request
+に一覧で残すので、隠れない（観測の開始前にユーザーが閉じた、試験運用自身の承認ゲートはこれにあたる）。
+`since` の時刻以降の user の event のうち、どの request にも属さない task
+のものは、紐付かないまま評価者に渡す。 journal に request
+への紐付けは無く、そのための照合規則も足さない。waiting_human の entry は時刻を持たない request
 の状態なので、窓では外さない。coverage と他の行は記録の全体を読む。不正な `--supplied`
 の値、読んでいない request タスク、ストアと L1 の `RECEIVE new_request` の不一致、部分的な telemetry
 は `unknown` になる。R12 は `<state-dir>/policy.json` が
