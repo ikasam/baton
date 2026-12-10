@@ -92,12 +92,13 @@ only by `applyRequest` (`src/request/request.ts`, a 1:1 port of `spec/request.fs
 After RECEIVE, `baton request plan <request> <task>... --session <name> --beads-dir <dir>` links the
 tasks that carry the request out (`request_ref` on each task; a child under a linked task carries it
 too) and moves it `received -> planned`; a task of another request, a request or gate, or a closed
-task is refused and nothing is written. `next` and `tick` then move the request by the tasks alone:
-`planned -> working` once a linked task has left `open`, and `working ->
-awaiting_acceptance` once
-every linked task is closed. Each move is an L1 `exec` record (`request_planned`, `request_step`),
-and an action `next` issues for a task of a request carries the request id in `request`. Acceptance
-and rejection are not built yet (bt-rcq.31 follow-up).
+task is refused before anything is written (baton does not check which session runs it; the
+orchestrator does). `next` and `tick` then move the request by the tasks alone, counting the
+children of a linked task too: `planned -> working` once a linked task is past `open` and not
+closed, and `working -> awaiting_acceptance` once every linked task is closed. Each move is an L1
+`exec` record (`request_planned`, `request_step`), and an action `next` issues for a task of a
+request carries the request id in `request`. Acceptance and rejection are not built yet (bt-rcq.31
+follow-up).
 
 `baton next --as orchestrator --session <name>` issues `RECEIVE` for the first human turn (from
 `audit.jsonl`) that no action references, once per turn, also while an `away` / `day_end` stop is

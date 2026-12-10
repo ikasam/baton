@@ -277,7 +277,10 @@ export class RequestStore {
     return null;
   }
 
-  /** The tasks linked to a request itself (`request_ref` on the task), closed ones included. */
+  /**
+   * The tasks that carry a request out: those linked to it (`request_ref` on the task) and every
+   * descendant of them (the children a PLAN makes under a linked EPIC), closed ones included.
+   */
   async linkedTasks(id: string): Promise<Array<{ id: string; status: string }>> {
     const ids = parseListIds(
       await this.#bdOk([
@@ -290,15 +293,30 @@ export class RequestStore {
       ]),
     );
     if (ids.length === 0) return [];
-    return parseShow(await this.#bdOk(["show", ...ids]))
-      .filter((i) => i.metadata[META_REQUEST_REF] === id)
-      .map((i) => ({ id: i.id, status: i.status }));
+    const found = new Map<string, string>();
+    let level = parseShow(await this.#bdOk(["show", ...ids]))
+      .filter((i) => i.metadata[META_REQUEST_REF] === id);
+    for (let depth = 0; level.length > 0 && depth < 8; depth++) {
+      const fresh = level.filter((i) => !found.has(i.id));
+      for (const i of fresh) found.set(i.id, i.status);
+      const next: BeadsIssue[] = [];
+      for (const i of fresh) {
+        const kids = parseListIds(
+          await this.#bdOk(["list", "--parent", i.id, "--all", "--limit", "0"]),
+        );
+        if (kids.length > 0) next.push(...parseShow(await this.#bdOk(["show", ...kids])));
+      }
+      level = next;
+    }
+    return [...found].map(([taskId, status]) => ({ id: taskId, status }));
   }
 
   /**
    * Plan a received request: link the tasks that carry it out (`request_ref` on each) and move the
-   * request Received -> Planned. Idempotent for the same tasks; a task of another request, a
-   * request, a gate or a closed task is refused and nothing is written.
+   * request Received -> Planned. A task of another request (its own or inherited), a request, a
+   * gate or a closed task is refused by the checks, before anything is written. The links are then
+   * written one by one: a failure part way leaves the earlier ones, and running the same plan again
+   * finishes it (idempotent).
    */
   async plan(id: string, taskIds: string[]): Promise<RequestOutcome> {
     const cur = await this.get(id);
@@ -321,8 +339,9 @@ export class RequestStore {
         return { ok: false, reason: `${t} is a request or a gate, not work` };
       }
       if (i.status === "closed") return { ok: false, reason: `task ${t} is closed` };
-      const ref = i.metadata[META_REQUEST_REF];
-      if (typeof ref === "string" && ref !== "" && ref !== id) {
+      // its own ref, else the one it inherits from an ancestor
+      const ref = await this.requestOfTask(t);
+      if (ref !== null && ref !== id) {
         return { ok: false, reason: `task ${t} already belongs to request ${ref}` };
       }
       issues.push(i);
@@ -345,7 +364,9 @@ export class RequestStore {
    * The transitions that follow from the tasks alone (no judgment): a Planned request whose linked
    * task has left `open` starts work; a Working request whose linked tasks are all closed is
    * submitted for acceptance. Idempotent; returns the request's state after, or null when it is
-   * not a valid request or has no linked task.
+   * not a valid request or has no linked task. Two callers (a `tick` and a `next`) may race: each
+   * `apply` re-reads the state and the model refuses a transition from a state that has moved, so
+   * a stale caller writes nothing; only the narrow window noted at the top of this file remains.
    */
   async advance(
     id: string,
@@ -356,7 +377,11 @@ export class RequestStore {
     if (view.state.st !== "Planned" && view.state.st !== "Working") return view;
     const linked = await this.linkedTasks(id);
     if (linked.length === 0) return view;
-    if (view.state.st === "Planned" && linked.some((t) => t.status !== "open")) {
+    // work has begun when a task is past `open` but not closed (a task closed from an earlier plan
+    // does not start the new one); all of them closed is work done, however fast
+    const begun = linked.some((t) => t.status !== "open" && t.status !== "closed") ||
+      linked.every((t) => t.status === "closed");
+    if (view.state.st === "Planned" && begun) {
       const o = await this.apply(id, "start_work");
       if (!o.ok) return view;
       view = o.view;

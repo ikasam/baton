@@ -103,10 +103,30 @@ Deno.test({
       assertEquals((await store.get(other.view.id))?.state.st, "Received");
       assertEquals(await store.requestOfTask(child), req);
 
+      // a child that inherits request `req` cannot be planned for another request
+      const inherited = await store.plan(other.view.id, [child]);
+      assert(!inherited.ok && /already belongs/.test(inherited.reason));
+      // a closed task is refused
+      const done = await createIssue(db, "done already");
+      await bd(db, "close", done);
+      const closed = await store.plan(other.view.id, [done]);
+      assert(!closed.ok && /closed/.test(closed.reason));
+      assertEquals((await store.get(other.view.id))?.state.st, "Received");
+
       // planning the same tasks again is idempotent
       const same = await store.plan(req, [epic]);
       assert(same.ok);
       assertEquals(same.view.state.st, "Planned");
+
+      // the children of a linked EPIC are the work: the request follows them, not the EPIC alone
+      assertEquals((await store.linkedTasks(req)).map((t) => t.id).sort(), [epic, child].sort());
+      assertEquals((await store.advance(req))?.state.st, "Planned");
+      await bd(db, "update", child, "-s", "in_progress");
+      assertEquals((await store.advance(req))?.state.st, "Working");
+      await bd(db, "close", child, "--force");
+      assertEquals((await store.advance(req))?.state.st, "Working"); // the EPIC is still open
+      await bd(db, "close", epic, "--force");
+      assertEquals((await store.advance(req))?.state.st, "AwaitingAcceptance");
     }),
 });
 
@@ -142,7 +162,7 @@ Deno.test({
 
         assertEquals(await cli("request", "plan", req, task, "--session", "o1"), 0, err.join());
         assertEquals((await store.get(req))?.state.st, "Planned");
-        // a task of another request is refused, with an L1 record saying so
+        // a task that does not exist is refused, with a failed L1 record saying so
         assertEquals(await cli("request", "plan", req, "t-nope", "--session", "o1"), 1);
 
         assertEquals(await cli("next", "--as", "worker", "--session", "w1"), 0, err.join());

@@ -246,8 +246,10 @@ keeps the original criteria and due date.
 `request_ref=<request id>`; a child under such a task carries it too. `baton request plan
 <request> <task>...` (run by the orchestrator once the request is received) writes the link on
 each task and moves `received → planned`; it refuses a task that belongs to another request, a
-request or gate, or a closed task, and writes nothing then. `next` and `tick` move the request by
-the tasks alone, with no judgment: `planned → working` once a linked task has left `open`, and
+request or gate, or a closed task, before anything is written (a task of another request includes
+one that inherits it from an ancestor; baton does not check which session runs the command). `next`
+and `tick` move the request by the tasks alone, with no judgment, counting the descendants of a
+linked task too: `planned → working` once a linked task is past `open` and not closed, and
 `working → awaiting_acceptance` once every linked task is closed. Each move goes through
 `applyRequest` and is an L1 `exec` record (`request_planned`, `request_step`). Every action `next`
 issues for a task of a request carries the request id in `request` of its `issued` record.

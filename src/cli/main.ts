@@ -2069,13 +2069,20 @@ async function advanceRequests(
         r.valid && (r.state.st === "Planned" || r.state.st === "Working")
       ).map((r) => r.id);
     for (const id of ids) {
-      await store.advance(id, async (step) => {
-        await log.exec({ id: null, session, command: `${REQUEST_STEP} ${id} ${step}`, ok: true });
-      });
+      // one request that cannot be read or written never stops the others
+      try {
+        await store.advance(id, async (step) => {
+          await log.exec({ id: null, session, command: `${REQUEST_STEP} ${id} ${step}`, ok: true });
+        });
+      } catch (e) {
+        ctx.err(
+          `WARNING: request ${id} was not advanced (${e instanceof Error ? e.message : String(e)})`,
+        );
+      }
     }
   } catch (e) {
     ctx.err(
-      `WARNING: request states were not advanced (${e instanceof Error ? e.message : String(e)})`,
+      `WARNING: request states were not read (${e instanceof Error ? e.message : String(e)})`,
     );
   }
 }
