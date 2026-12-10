@@ -73,7 +73,9 @@ by the CLI, not tasks):
   references it, and R15 checks the event on that action (not on the owner's next action of
   another task). `report` takes the same `userActors` when no actor or events file is given. A
   journal that cannot be read leaves them unreferenced (a warning, never a failed
-  `next`).
+  `next`). Observation starts at acceptance with no backfill: `report --since <RFC 3339>`
+  (named by the evaluator, no default) leaves out of R3 and R15 the human turns and user events
+  strictly before it and lists them as `outsideObservation` in both rows.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A

@@ -200,7 +200,7 @@ JUDGE > ASK > DISPATCH > WAIT**。
 
 ## report
 
-`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json> | --user-actor <name> ...]`
+`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>]`
 は R1-R16 を `{id, requirement, value, evidence}` で出す（JSON
 のあと短い表）。判定はしない。値と根拠を出し、評価者が決める。観測していない・渡されていないものは
 `unknown`（合格とは数えない）。R2・R3・R15 は利用者が書いた L3
@@ -227,12 +227,16 @@ journal event（現在まで）のうち、前の action がまだ載せてい�
 のあと最初に発行された action（`next` が載せる先）で確かめ、所有者が別の task で次に出した action
 では確かめない。`--l3-events` も `--user-actor` も無く `--beads-dir` があるとき、`report` も policy
 ファイルの同じ `userActors` を使う。journal に request への紐付けは無いので、書くのは task
-の一致だけ。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
-`RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12 は
-`<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
-（ファイルがなければ `unknown`）。`--telemetry` はローカルの OpenTelemetry collector
-が書いたファイルを読む（L7。設定例は `src/telemetry/otelcol.example.yaml`。baton は collector
-を起動しない）。R4 は `precedent` と `exec gate open` を読む。検索が当たりだったのに開いた
+の一致だけ。`--since <ゾーン付きの RFC 3339>` は観測の開始で、評価者が決める（既定値は無く、指定しな
+ければ全ての入力を数える）。これより前の human turn と user の L3 event は R3 に数えず、R15
+でも未処理とせず（ちょうどその時刻の入力は数える）、R3 と R15 の `outsideObservation`
+に一覧で残すので、隠れない。coverage と他の行は記録の全体を読む。不正な `--supplied`
+の値、読んでいない request タスク、ストアと L1 の `RECEIVE new_request` の不一致、部分的な telemetry
+は `unknown` になる。R12 は `<state-dir>/policy.json` が
+`{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a` （ファイルがなければ
+`unknown`）。`--telemetry` はローカルの OpenTelemetry collector が書いたファイルを読む（L7。設定例は
+`src/telemetry/otelcol.example.yaml`。baton は collector を起動しない）。R4 は `precedent` と
+`exec gate open` を読む。検索が当たりだったのに開いた
 gate、またはそのキーの有効なルールが既にあったのに開いた gate は `fail`。検索の記録が無い gate
 や、読めないルールストアは `unknown`。R5 は `gate_closed` と回答の参照を読み、それぞれに `rule` か
 `no_rule` で done になった RULE_REVIEW を求める（まだ done でなければ `unknown`、飛ばされていれば

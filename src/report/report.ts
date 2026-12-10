@@ -169,6 +169,12 @@ export interface ReportInput {
   supplied: Supplied | unknown;
   /** User-authored L3 events (raw JSON, validated by validateL3Events); undefined = not supplied. */
   l3Events?: unknown;
+  /**
+   * The start of the observation (RFC 3339 with a zone), named by the evaluator. Human turns and
+   * user L3 events strictly before it are outside the observation: not charged to R3, not pending
+   * for R15, and listed in the evidence. Undefined = no window (every input counts).
+   */
+  since?: string;
 }
 
 /** The class rule: a figure whose inputs were not all observed is `unknown`, never computed. */
@@ -234,6 +240,17 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const { supplied, invalid: suppliedInvalid } = validateSupplied(input.supplied);
   const rows: ReportRow[] = [];
   const l3 = validateL3Events(input.l3Events);
+  // The observation window: inputs before `since` are outside it (no backfill). Coverage still
+  // reads the whole audit; only the inputs charged to R3 and R15 are windowed.
+  const sinceMs = input.since === undefined ? undefined : ms(input.since);
+  const inWindow = (at: string) => sinceMs === undefined || !(ms(at) < sinceMs);
+  const auditInWindow = audit.filter((a) => a.type !== "human_turn" || inWindow(a.at));
+  const l3InWindow = l3.events?.filter((e) => inWindow(e.at));
+  const excluded = sinceMs === undefined ? undefined : {
+    since: input.since,
+    humanTurns: audit.flatMap((a) => a.type === "human_turn" && !inWindow(a.at) ? [a.key] : []),
+    l3Events: (l3.events ?? []).filter((e) => !inWindow(e.at)).map((e) => e.id),
+  };
   const relevantInputs: Record<string, string[]> = {
     R3: ["l3UserEventsObserved"],
     R7: ["weeklyShare", "meteredUsdMonth"],
@@ -299,7 +316,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
   // R3 first: R2 uses it.
   const { malformedLines, coverageComplete } = cov;
   const auditCovered = cov.auditComplete;
-  const r3 = r3Interventions(interventionItems(audit, events, requests, l3.events), {
+  const r3 = r3Interventions(interventionItems(auditInWindow, events, requests, l3InWindow), {
     coverageComplete,
   });
   // waiting_human entries count as interventions too (spec 3.2, R3: every entry into waiting_human).
@@ -422,6 +439,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       unmatched: r3.unmatched.length,
       unmatchedIds: r3.unmatched.map((u) => u.id),
       l3Events: l3.events?.length,
+      ...(excluded ? { outsideObservation: excluded } : {}),
       waitingHumanOver1: whOver,
       invalidRequests,
       malformedLines,
@@ -773,12 +791,12 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const issued = issuedOf(events);
   const r15 = r15UserInputSeen(
     [
-      ...audit.flatMap((a) =>
+      ...auditInWindow.flatMap((a) =>
         a.type === "human_turn" ? [{ id: a.key, owner: a.session, at: a.at }] : []
       ),
       // An L3 event's owner is the session of the first action issued for its task (or request)
       // after it; with none yet, the event is pending.
-      ...(l3.events ?? []).map((e) => {
+      ...(l3InWindow ?? []).map((e) => {
         const next = issued
           .filter((a) =>
             ms(a.issued_at) > ms(e.at) &&
@@ -816,6 +834,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       pending: r15.pending.length,
       receiveOtherUnresolved: otherOpen.length,
       receiveOtherTurns: otherOpen.map((p) => p.turn),
+      ...(excluded ? { outsideObservation: excluded } : {}),
       malformedLines,
       reasons: r15.reasons,
     },

@@ -196,7 +196,7 @@ for. No producer other than the tick's screen labeling exists in this build.
 ## Report
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]
-[--l3-events <json> | --user-actor <name> ...]`
+[--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>]`
 prints R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge:
 it prints values and evidence, the evaluator decides. Anything unobserved or not supplied is
 `unknown` (never a pass). R2, R3 and R15 need the user-authored L3 events themselves (`--l3-events`:
@@ -221,8 +221,12 @@ still issued, with no such refs, and R15 then says the events are unreferenced).
 checks such an event on the first action issued for its task after it (what `next` lists it on), not
 on the owner's next action of any task. `report` uses the same `userActors` of the policy file when
 neither `--l3-events` nor `--user-actor` is given and `--beads-dir` is set. The journal has no
-request link, so only the task match is written. Invalid `--supplied` values, request tasks that
-were not read, a store that disagrees with the L1 `RECEIVE new_request` events, and partial
+request link, so only the task match is written. `--since <RFC 3339 with a zone>` is the start of
+the observation, named by the evaluator (no default; without it every input counts): human turns and
+user L3 events strictly before it are not charged to R3 and not pending for R15 (an input at the
+very instant counts), and R3 and R15 list them under `outsideObservation` so nothing is hidden.
+Coverage and every other row still read the whole record. Invalid `--supplied` values, request tasks
+that were not read, a store that disagrees with the L1 `RECEIVE new_request` events, and partial
 telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json` says
 `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
 file a local OpenTelemetry collector wrote (L7; example configuration in

@@ -28,6 +28,7 @@ import {
 import { handleReceiveDone } from "../request/done.ts";
 import { newRequestCommand } from "../request/receive.ts";
 import { RequestStore } from "../request/store.ts";
+import { isRfc3339 } from "../request/fields.ts";
 import {
   OTHER_HANDLED,
   pendingOther,
@@ -204,7 +205,7 @@ const USAGE = [
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
-  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...]",
+  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
@@ -272,6 +273,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         telemetry: { type: "string" },
         supplied: { type: "string" },
         "l3-events": { type: "string" },
+        since: { type: "string" },
         "user-actor": { type: "string", multiple: true },
         to: { type: "string" },
         create: { type: "boolean" },
@@ -343,6 +345,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         supplied: values.supplied,
         l3Events: values["l3-events"],
         userActors: values["user-actor"],
+        since: values.since,
       });
     case "task": {
       const [op, id] = rest;
@@ -790,8 +793,17 @@ function attachEpicsFor(ctx: CliContext, dirs: Dirs) {
 async function cmdReport(
   ctx: CliContext,
   dirs: Dirs,
-  opts: { telemetry?: string; supplied?: string; l3Events?: string; userActors?: string[] },
+  opts: {
+    telemetry?: string;
+    supplied?: string;
+    l3Events?: string;
+    userActors?: string[];
+    since?: string;
+  },
 ): Promise<number> {
+  if (opts.since !== undefined && !isRfc3339(opts.since)) {
+    throw new UsageError("report: --since needs an RFC 3339 date-time with an explicit zone");
+  }
   const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
   const log = logFor(ctx, dirs);
   const events = await log.events();
@@ -892,6 +904,7 @@ async function cmdReport(
     supplied,
     l3Events,
     policy,
+    since: opts.since,
   });
   ctx.out(JSON.stringify({ generated_at: ctx.clock().toISOString(), rows }));
   ctx.out("");
