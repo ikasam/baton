@@ -240,16 +240,29 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const { supplied, invalid: suppliedInvalid } = validateSupplied(input.supplied);
   const rows: ReportRow[] = [];
   const l3 = validateL3Events(input.l3Events);
-  // The observation window: inputs before `since` are outside it (no backfill). Coverage still
-  // reads the whole audit; only the inputs charged to R3 and R15 are windowed.
+  // The observation window: an input before `since` that belongs to no request is outside it (no
+  // backfill). One that matches a request stays charged to it (the window must not lower a
+  // request's count), and a `new_request` turn stays (RECEIVE references it). Coverage still reads
+  // the whole audit; only the inputs charged to R3 and R15 are windowed. Waiting_human entries
+  // (request state) carry no time and are never windowed.
   const sinceMs = input.since === undefined ? undefined : ms(input.since);
-  const inWindow = (at: string) => sinceMs === undefined || !(ms(at) < sinceMs);
-  const auditInWindow = audit.filter((a) => a.type !== "human_turn" || inWindow(a.at));
-  const l3InWindow = l3.events?.filter((e) => inWindow(e.at));
+  if (sinceMs !== undefined && Number.isNaN(sinceMs)) {
+    throw new Error("computeReport: since must be an RFC 3339 date-time");
+  }
+  const allItems = interventionItems(audit, events, requests, l3.events);
+  const outside = new Set(
+    sinceMs === undefined
+      ? []
+      : allItems.filter((i) => ms(i.at) < sinceMs && i.request === null && !i.newRequest).map((i) =>
+        i.id
+      ),
+  );
+  const auditInWindow = audit.filter((a) => a.type !== "human_turn" || !outside.has(a.key));
+  const l3InWindow = l3.events?.filter((e) => !outside.has(e.id));
   const excluded = sinceMs === undefined ? undefined : {
     since: input.since,
-    humanTurns: audit.flatMap((a) => a.type === "human_turn" && !inWindow(a.at) ? [a.key] : []),
-    l3Events: (l3.events ?? []).filter((e) => !inWindow(e.at)).map((e) => e.id),
+    humanTurns: audit.flatMap((a) => a.type === "human_turn" && outside.has(a.key) ? [a.key] : []),
+    l3Events: (l3.events ?? []).filter((e) => outside.has(e.id)).map((e) => e.id),
   };
   const relevantInputs: Record<string, string[]> = {
     R3: ["l3UserEventsObserved"],
@@ -413,6 +426,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
         malformedLines,
         unusableRequests: rf.unusable.length ? rf.unusable : undefined,
         unmatchedInterventions: r3.unmatched.length,
+        ...(excluded ? { outsideObservation: excluded } : {}),
         l3UserEventsObserved: l3.events !== undefined,
         l3Events: l3.events?.length,
         requestsWithUnknownCount: unknownCount,
@@ -822,7 +836,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
     { coverageComplete },
   );
   // An `other` turn nobody answered is seen but not acted on: never a pass.
-  const otherOpen = pendingOther(events);
+  const otherOpen = pendingOther(events).filter((p) => !outside.has(p.turn));
   const r15Value = worst(r15.status, otherOpen.length ? "unknown" : "pass");
   add(
     "R15",

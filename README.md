@@ -223,13 +223,15 @@ on the owner's next action of any task. `report` uses the same `userActors` of t
 neither `--l3-events` nor `--user-actor` is given and `--beads-dir` is set. The journal has no
 request link, so only the task match is written. `--since <RFC 3339 with a zone>` is the start of
 the observation, named by the evaluator (no default; without it every input counts): human turns and
-user L3 events strictly before it are not charged to R3 and not pending for R15 (an input at the
-very instant counts), and R3 and R15 list them under `outsideObservation` so nothing is hidden.
-Coverage and every other row still read the whole record. Invalid `--supplied` values, request tasks
-that were not read, a store that disagrees with the L1 `RECEIVE new_request` events, and partial
-telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json` says
-`{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
-file a local OpenTelemetry collector wrote (L7; example configuration in
+user L3 events strictly before it that match no request are not charged to R3 and not pending for
+R15, nor is an unresolved `other` turn among them (an input at the very instant counts; one that
+matches a request, or starts one, stays charged), and R2, R3 and R15 list them under
+`outsideObservation` so nothing is hidden. Waiting_human entries are request state with no time and
+are never windowed. Coverage and every other row still read the whole record. Invalid `--supplied`
+values, request tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request`
+events, and partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json`
+says `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads
+the file a local OpenTelemetry collector wrote (L7; example configuration in
 `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`
 and `exec gate open` events: a gate opened while its lookup had a hit, or while an active rule for
 its key already existed, fails; a gate with no logged lookup, or an unreadable rule store, is

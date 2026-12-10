@@ -3,6 +3,8 @@
 
 import { assert, assertEquals } from "./deps.ts";
 import type { AuditRecord } from "../src/audit/audit.ts";
+import type { LogEvent } from "../src/log/actions.ts";
+import type { RequestView } from "../src/request/store.ts";
 import { type CliContext, run } from "../src/cli/main.ts";
 import { computeReport, type ReportInput } from "../src/report/report.ts";
 import { tempDir } from "./scratch_db.ts";
@@ -73,6 +75,77 @@ Deno.test("report window: a window after every input leaves nothing to charge", 
   };
   assertEquals(ev.total, 0);
   assertEquals(ev.outsideObservation.humanTurns.length + ev.outsideObservation.l3Events.length, 5);
+});
+
+const req = (id: string) =>
+  ({
+    id,
+    title: id,
+    valid: true,
+    problems: [],
+    createdBy: `RECEIVE:${id}`,
+    beadsStatus: "open",
+    state: { st: "Working", crit: "c", due: at(600), rejections: 0, wh: 0, received: true },
+  }) as unknown as RequestView;
+
+Deno.test("report window: an input before `since` that matches a request stays charged to it", () => {
+  const events: LogEvent[] = [
+    {
+      type: "receive_class",
+      action: "a-r1",
+      session: "o1",
+      turn: "t-start",
+      token: "new_request",
+      request: "r1",
+      at: at(1),
+    },
+  ];
+  const i = input({
+    events,
+    requests: [req("r1")],
+    audit: [turn("t-start", 0), turn("t-before", 10), turn("t-late", 30)],
+    l3Events: [],
+    since: at(20),
+  });
+  const ev = row(i, "R3").evidence as {
+    perRequest: Record<string, number>;
+    outsideObservation: { humanTurns: string[] };
+  };
+  // the turn at 10 belongs to the open request r1: it is not dropped by the window
+  assertEquals(ev.perRequest.r1, 2);
+  assertEquals(ev.outsideObservation.humanTurns, []);
+  // R2 names the window too
+  assert("outsideObservation" in row(i, "R2").evidence);
+});
+
+Deno.test("report window: an unresolved `other` turn before `since` is not pending for R15", () => {
+  const events: LogEvent[] = [
+    { type: "receive_other", action: "a-o", session: "o1", turn: "t-before", at: at(11) },
+  ];
+  const withWindow = row(input({ events, since: at(20) }), "R15").evidence as {
+    receiveOtherUnresolved: number;
+  };
+  assertEquals(withWindow.receiveOtherUnresolved, 0);
+  const without = row(input({ events }), "R15").evidence as { receiveOtherUnresolved: number };
+  assertEquals(without.receiveOtherUnresolved, 1);
+});
+
+Deno.test("report window: an invalid `since` is refused, not silently ignored", () => {
+  let thrown = false;
+  try {
+    computeReport(input({ since: "2030-01-01" }));
+  } catch {
+    thrown = true;
+  }
+  // Date.parse accepts a date-only string, so only a truly unparsable value throws
+  assertEquals(thrown, false);
+  let bad = false;
+  try {
+    computeReport(input({ since: "not a time" }));
+  } catch {
+    bad = true;
+  }
+  assertEquals(bad, true);
 });
 
 Deno.test("report --since: a date-time without a zone is a usage error", async () => {

@@ -228,9 +228,12 @@ journal event（現在まで）のうち、前の action がまだ載せてい�
 では確かめない。`--l3-events` も `--user-actor` も無く `--beads-dir` があるとき、`report` も policy
 ファイルの同じ `userActors` を使う。journal に request への紐付けは無いので、書くのは task
 の一致だけ。`--since <ゾーン付きの RFC 3339>` は観測の開始で、評価者が決める（既定値は無く、指定しな
-ければ全ての入力を数える）。これより前の human turn と user の L3 event は R3 に数えず、R15
-でも未処理とせず（ちょうどその時刻の入力は数える）、R3 と R15 の `outsideObservation`
-に一覧で残すので、隠れない。coverage と他の行は記録の全体を読む。不正な `--supplied`
+ければ全ての入力を数える）。これより前の human turn と user の L3 event のうち、どの request
+にも紐付かないものは R3 に数えず、R15 でも未処理とせず、未解決の `other` の turn
+も未処理としない（ちょうどその時刻の入力は数える。request に紐付くもの、request
+を始めるものは数えたまま）。R2・R3・R15 の `outsideObservation`
+に一覧で残すので、隠れない。waiting_human の entry は時刻を持たない request
+の状態なので、窓では外さない。coverage と他の行は記録の全体を読む。不正な `--supplied`
 の値、読んでいない request タスク、ストアと L1 の `RECEIVE new_request` の不一致、部分的な telemetry
 は `unknown` になる。R12 は `<state-dir>/policy.json` が
 `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a` （ファイルがなければ
