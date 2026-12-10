@@ -95,7 +95,12 @@ by the CLI, not tasks):
   stays `working` while its session is alive, and the live adapter `state` is
   the L4 record. An orchestrator is registered by its first `next --as
   orchestrator` (role `orchestrator`, no handle; an existing record is kept), so
-  it is in the audit's session list from then on.
+  it is in the audit's session list from then on. Nothing removes a record: a
+  session that leaves stays with its end state (`stopped`, `retired`). A session
+  that acted before that registration existed (the pilot's first orchestrator,
+  2026-12-02) was never in L6 and is not added afterwards (no backfill); its
+  trace is the `session` of its L1 `issued` records, and R10 lists every such
+  session as `coverage.sessionsInL1NotInL6`.
 - **L7 telemetry**: the OpenTelemetry metrics and events the harness itself
   emits (Claude Code and Codex: tokens, cost, tool decisions per session),
   received by a local collector into files. Written by the harness, not the
