@@ -143,6 +143,8 @@ periodic trigger ──▶ baton tick (script only) ──notify only when actio
 
 **リクエスト**: `received → planned → working ⇄ waiting_human → awaiting_acceptance → accepted | rejected`。作成できるのは `RECEIVE` だけである。`waiting_human` に入るたびに、介入として数える（R3）。`rejected` は `planned` に戻り、元の基準と期日を保つ。
 
+*RECEIVE のあと（bt-rcq.31）*。タスクの metadata に `request_ref=<リクエスト id>` があれば、そのタスクはそのリクエストを担う。その下の子タスクも担う。`baton request plan <request> <task>...`（リクエストを受けたあと、オーケストレーターが実行する）は、各タスクに紐付けを書き、`received → planned` に進める。別のリクエストに属するタスク、リクエストやゲート、閉じたタスクは拒否し、そのときは何も書かない。`next` と `tick` は、判断なしにタスクの状態だけでリクエストを進める。紐付いたタスクの 1 つが `open` を離れたら `planned → working`、紐付いたタスクがすべて閉じたら `working → awaiting_acceptance` である。どの遷移も `applyRequest` を通り、L1 の `exec` 記録（`request_planned`、`request_step`）になる。リクエストを持つタスクについて `next` が出すアクションは、`issued` 記録の `request` にそのリクエスト id を持つ。
+
 **タスク**（beads の status を維持する）: `open → hooked → in_progress ⇄ blocked → closed`。`deferred` は、日付つきの待機（例: usage 待ち、日付つきの保留）または人間が保留する待機にだけ使う。別のタスクを待つ場合には使わない（それは `blocked` である）。現行の `status_rules.fsl` の不変条件 I1–I10（I5 は未使用）が成り立つ（例: I1 は hooked/in_progress ならエージェントが assignee であること。I4 は未解決の blocker があれば blocked であること）。現行の skill に対して、2 つのルールを厳しくする。worker が defer / undefer できるのは、自分が保持するタスクだけである。エージェントが user-feedback ラベルのタスクを close または drop するには、記録された再確認が必要である（R15）。ユーザー本人は直接 close してよい（それが再確認にあたる）。
 
 **worker セッション**: `planned → starting → working ⇄ waiting → rollover_requested → retiring → retired`。これに加えて `stopped → resuming → working`（日次終了、ランタイム再起動）がある。`waiting` は、必ず起こす元（タスク、ゲート、PR）を名指しする。

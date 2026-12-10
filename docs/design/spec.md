@@ -242,6 +242,16 @@ periodic trigger ──▶ baton tick (script only) ──notify only when actio
 `waiting_human` is an intervention (R3). `rejected` returns to `planned` and
 keeps the original criteria and due date.
 
+*After RECEIVE (bt-rcq.31).* A task carries a request when its metadata has
+`request_ref=<request id>`; a child under such a task carries it too. `baton request plan
+<request> <task>...` (run by the orchestrator once the request is received) writes the link on
+each task and moves `received → planned`; it refuses a task that belongs to another request, a
+request or gate, or a closed task, and writes nothing then. `next` and `tick` move the request by
+the tasks alone, with no judgment: `planned → working` once a linked task has left `open`, and
+`working → awaiting_acceptance` once every linked task is closed. Each move goes through
+`applyRequest` and is an L1 `exec` record (`request_planned`, `request_step`). Every action `next`
+issues for a task of a request carries the request id in `request` of its `issued` record.
+
 **Task** (beads statuses kept): `open → hooked → in_progress ⇄ blocked → closed`;
 `deferred` only for a dated wait (e.g. a usage wait or a dated park) or a
 human-held wait, never for a wait on another task (that is `blocked`).

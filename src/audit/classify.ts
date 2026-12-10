@@ -273,6 +273,7 @@ const BATON_SELF = new Set([
   "worker",
   "session",
   "epic",
+  "request",
 ]);
 
 function firstNonOption(words: string[], start: number, valueOpts: Set<string>): number {
