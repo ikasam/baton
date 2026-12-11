@@ -393,6 +393,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
         invalid,
         unusable: rf.unusable.length ? rf.unusable : undefined,
         discrepancies: consistent ? undefined : cross,
+        testRequestsExcluded: rf.testRequests.length ? rf.testRequests : undefined,
         threshold: 0.99,
         note: settled
           ? undefined

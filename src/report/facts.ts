@@ -11,7 +11,7 @@
 import type { AuditRecord } from "../audit/audit.ts";
 import type { IssuedEvent, LogEvent } from "../log/actions.ts";
 import type { RequestView } from "../request/store.ts";
-import { isRfc3339 } from "../request/fields.ts";
+import { isRfc3339, isTestRequest } from "../request/fields.ts";
 import type { Rule } from "../rules/store.ts";
 
 // ---- the rule store as a report input ---------------------------------------------------------
@@ -181,6 +181,8 @@ export interface RequestFacts {
   /** False when the task store (L3) was not read. */
   read: boolean;
   all: RequestFact[];
+  /** Ids of test-marked requests: left out of `all` (so of R1/R2/R8) but still cross-checked. */
+  testRequests: string[];
   usable: RequestFact[];
   unusable: { id: string; problems: string[] }[];
   accepted: RequestFact[];
@@ -202,7 +204,12 @@ export function requestFacts(
   const cross = crossCheck(events, requests);
   const consistent = cross.requestWithoutReceive.length === 0 &&
     cross.receiveWithoutRequest.length === 0;
-  const all: RequestFact[] = (requests ?? []).map((view) => {
+  // A test request is decided by the orchestrator, not the user (gate bt-4th): it is outside
+  // R1/R2/R8 but stays in the RECEIVE cross-check above.
+  const testRequests = (requests ?? []).filter((v) => isTestRequest(v.state.crit)).map((v) => v.id);
+  const all: RequestFact[] = (requests ?? []).filter((v) => !isTestRequest(v.state.crit)).map((
+    view,
+  ) => {
     const problems = [...view.problems];
     if (!view.valid && problems.length === 0) problems.push("invalid request task");
     const accepted = view.state.st === "Accepted";
@@ -232,6 +239,7 @@ export function requestFacts(
   return {
     read: requests !== undefined,
     all,
+    testRequests,
     usable,
     unusable: all.filter((f) => !f.usable).map((f) => ({ id: f.id, problems: f.problems })),
     accepted,

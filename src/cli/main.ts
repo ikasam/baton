@@ -27,7 +27,8 @@ import {
 } from "../core/decide.ts";
 import { handleReceiveDone } from "../request/done.ts";
 import { newRequestCommand } from "../request/receive.ts";
-import { REQUEST_PLANNED, REQUEST_STEP, RequestStore } from "../request/store.ts";
+import { REQUEST_DECIDED, REQUEST_PLANNED, REQUEST_STEP, RequestStore } from "../request/store.ts";
+import { mayDecide } from "../request/acceptance.ts";
 import { isRfc3339 } from "../request/fields.ts";
 import {
   OTHER_HANDLED,
@@ -213,6 +214,7 @@ const USAGE = [
   "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
   "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
   "  baton request plan <request-id> <task-id>... --session <name> --beads-dir <dir>   (link the tasks that carry a received request out; received -> planned)",
+  "  baton request accept|reject <request-id> --by <actor> [--test] --session <name> --beads-dir <dir>   (awaiting_acceptance -> accepted|rejected; only a user actor, or the orchestrator with --test on a test request)",
   "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
   "  baton day s1|s2|s3|s4|s5|s6|s7|s8|s9|s10 [--record <id>] [--worker <id>] [--item <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>] [--claude-dir <dir>]   (the day start / return steps; --worker for S6, --item for S8)",
   "  baton day rollover [--record <id>]   (the allowed mid-day orchestrator rollover: the line a ROLLOVER action prints)",
@@ -284,6 +286,8 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         worker: { type: "string" },
         item: { type: "string" },
         reason: { type: "string" },
+        by: { type: "string" },
+        test: { type: "boolean" },
       },
     });
   } catch (e) {
@@ -349,8 +353,26 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         since: values.since,
       });
     case "request": {
-      if (rest[0] !== "plan" || rest.length < 3) {
-        throw new UsageError("request: plan <request-id> <task-id>... --session <name>");
+      const op = rest[0];
+      if (op === "accept" || op === "reject") {
+        if (rest.length !== 2 || !values.by) {
+          throw new UsageError(
+            "request: accept|reject <request-id> --by <actor> [--test] --session <name>",
+          );
+        }
+        if (!values.session) throw new UsageError(`request ${op}: --session is required`);
+        if (!dirs.beadsDir) throw new UsageError(`request ${op} needs --beads-dir`);
+        return await cmdRequestDecide(ctx, dirs, op, rest[1], {
+          by: values.by,
+          test: values.test === true,
+          session: values.session,
+          userActors: values["user-actor"],
+        });
+      }
+      if (op !== "plan" || rest.length < 3) {
+        throw new UsageError(
+          "request: plan <request-id> <task-id>... --session <name> | accept|reject <request-id> --by <actor>",
+        );
       }
       if (!values.session) throw new UsageError("request plan: --session is required");
       if (!dirs.beadsDir) throw new UsageError("request plan needs --beads-dir");
@@ -2041,6 +2063,63 @@ async function cmdRequestPlan(
     return 1;
   }
   ctx.out(`request ${request}: ${out.view.state.st}; tasks ${tasks.join(", ")}`);
+  return 0;
+}
+
+/**
+ * `baton request accept|reject <request> --by <actor> [--test]` (bt-rcq.31, gate bt-4th = A): the
+ * decision on a request that awaits acceptance. A real request is decided only by a user actor
+ * (`--user-actor`, else `userActors` of dispatch-policy.json); the orchestrator may decide a
+ * test-marked request with `--test`, and that is recorded as not the user's decision. A refusal is
+ * recorded in L1 too and writes nothing to the request.
+ */
+async function cmdRequestDecide(
+  ctx: CliContext,
+  dirs: Dirs,
+  op: "accept" | "reject",
+  request: string,
+  a: { by: string; test: boolean; session: string; userActors?: string[] },
+): Promise<number> {
+  const log = logFor(ctx, dirs);
+  const store = new RequestStore({
+    beadsDir: requireBeadsDir(dirs),
+    session: a.session,
+    clock: ctx.clock,
+    runner: ctx.bdRunner,
+  });
+  const command = `${REQUEST_DECIDED} ${request} ${op} by=${a.by}${a.test ? " test" : ""}`;
+  const record = async (ok: boolean, detail?: string) =>
+    await log.exec({ id: null, session: a.session, command, ok, ...(detail ? { detail } : {}) });
+  const view = await store.get(request);
+  if (!view || !view.valid) {
+    await record(false, `${request} is not a valid request`);
+    ctx.err(`baton: ${request} is not a valid request`);
+    return 1;
+  }
+  const actors = a.userActors?.length
+    ? a.userActors
+    : await readPolicyUserActors(dirs.stateDir, ctx.readFile);
+  const may = mayDecide({
+    criteria: view.state.crit,
+    by: a.by,
+    userActors: actors,
+    test: a.test,
+  });
+  if (!may.ok) {
+    await record(false, may.reason);
+    ctx.err(`baton: ${may.reason}`);
+    return 1;
+  }
+  const out = await store.apply(request, op);
+  await record(
+    out.ok,
+    out.ok ? (may.test ? "test request: not the user's decision" : undefined) : out.reason,
+  );
+  if (!out.ok) {
+    ctx.err(`baton: ${out.reason}`);
+    return 1;
+  }
+  ctx.out(`request ${request}: ${out.view.state.st} (by ${a.by}${may.test ? ", test" : ""})`);
   return 0;
 }
 

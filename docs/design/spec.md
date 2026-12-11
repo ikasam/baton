@@ -262,6 +262,17 @@ linked to a request (or under one) is work for a direct user request and is neve
 usage limits, like a task under a `request`-labeled one. `plan` also refuses a task whose
 descendant belongs to another request.
 
+*Who decides (gate bt-4th, answer A).* `baton request accept|reject <request> --by <actor>
+--session <name>` moves `awaiting_acceptance → accepted | rejected` through `applyRequest`. A real
+request is decided only by a user actor: `--by` must be one of `--user-actor` or the `userActors`
+of `dispatch-policy.json`. A request whose acceptance criteria start with `TEST REQUEST, not from
+the user:` (a fixed field, so the marker cannot be added or removed after RECEIVE) may also be
+decided by `--by orchestrator --test`; the L1 record then says it is not the user's decision, and
+the report leaves a test request out of R1, R2 and R8 (it stays in the RECEIVE cross-check and is
+listed as `testRequestsExcluded` in R1). Every attempt, a refusal included, is an L1 `exec` record
+`request_decided <request> <accept|reject> by=<actor>`; a refusal writes nothing to the request.
+No other actor (a worker, the evaluator) may decide a request.
+
 **Task** (beads statuses kept): `open → hooked → in_progress ⇄ blocked → closed`;
 `deferred` only for a dated wait (e.g. a usage wait or a dated park) or a
 human-held wait, never for a wait on another task (that is `blocked`).

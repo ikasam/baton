@@ -97,8 +97,15 @@ orchestrator does). `next` and `tick` then move the request by the tasks alone, 
 children of a linked task too: `planned -> working` once a linked task is past `open` and not
 closed, and `working -> awaiting_acceptance` once every linked task is closed. Each move is an L1
 `exec` record (`request_planned`, `request_step`), and an action `next` issues for a task of a
-request carries the request id in `request`. Acceptance and rejection are not built yet (bt-rcq.31
-follow-up).
+request carries the request id in `request`.
+
+`baton request accept|reject <request> --by <actor> --session <name> --beads-dir <dir>` decides a
+request that awaits acceptance. A real request is decided only by a user actor (`--user-actor`, or
+`userActors` of `dispatch-policy.json`); a request whose criteria start with
+`TEST REQUEST, not
+from the user:` may also be decided by `--by orchestrator --test`, recorded as
+not the user's decision and left out of R1, R2 and R8. Every attempt, a refusal included, is an L1
+`exec` record (`request_decided`).
 
 `baton next --as orchestrator --session <name>` issues `RECEIVE` for the first human turn (from
 `audit.jsonl`) that no action references, once per turn, also while an `away` / `day_end` stop is

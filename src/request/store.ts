@@ -49,6 +49,8 @@ export const META_ACCEPTED_AT = "request_accepted_at";
 /** The L1 exec commands of the lifecycle: `baton request plan` and a derived transition. */
 export const REQUEST_PLANNED = "request_planned";
 export const REQUEST_STEP = "request_step";
+/** L1 exec command of an accept or reject: `request_decided <request> <accept|reject> by=<actor>`. */
+export const REQUEST_DECIDED = "request_decided";
 export { META_REQUEST_REF };
 
 /** Written only by RECEIVE and never changed afterwards. */
