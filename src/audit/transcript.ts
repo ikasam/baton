@@ -98,6 +98,8 @@ export function harnessReason(o: Obj, text: string, onlyToolResults: boolean): s
   if (onlyToolResults) return "tool_result";
   if (o.isSidechain === true) return "sidechain";
   if (o.isMeta === true) return "meta";
+  // the summary Claude Code writes in place of the conversation at a compaction: not the user's text
+  if (o.isCompactSummary === true) return "compact_summary";
   const origin = isObj(o.origin) ? o.origin : undefined;
   const kind = origin && typeof origin.kind === "string" ? origin.kind : undefined;
   if (kind !== undefined && kind !== "human") return `origin:${kind}`;

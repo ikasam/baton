@@ -505,6 +505,7 @@ Deno.test("transcript: harness insertions are not human turns", () => {
     user(9, "please do the thing", { origin: { kind: "human" } }),
     user(10, "and another one"),
     user(11, [{ type: "text", text: "typed with an attachment" }, { type: "image", source: {} }]),
+    user(12, "the summary of a compaction", { isCompactSummary: true }),
   ]);
   assertEquals(
     p.turns.map((t) => t.harness),
@@ -520,6 +521,7 @@ Deno.test("transcript: harness insertions are not human turns", () => {
       null,
       null,
       null,
+      "compact_summary",
     ],
   );
   assertEquals(p.turns[10].text, "typed with an attachment");
