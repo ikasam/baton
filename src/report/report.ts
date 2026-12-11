@@ -374,7 +374,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       ["requests", "audit", "l3"],
     );
   } else {
-    const valid = rf.usable;
+    const valid = rf.inScope;
     const invalid = rf.unusable.length;
     const accepted = rf.accepted;
     const first = rf.first;
@@ -393,6 +393,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
         invalid,
         unusable: rf.unusable.length ? rf.unusable : undefined,
         discrepancies: consistent ? undefined : cross,
+        testRequestsExcluded: rf.testRequests.length ? rf.testRequests : undefined,
         threshold: 0.99,
         note: settled
           ? undefined
@@ -411,7 +412,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
     // the period, no unmatched intervention, and a readable task for every request. Only then is
     // a request without a recorded intervention a request with zero.
     const countsComplete = coverageComplete && r3.unmatched.length === 0;
-    const unknownCount = rf.all.filter((f) => !f.usable || !countsComplete).map((f) => f.id);
+    const unknownCount = rf.all.filter((f) => !f.test && (!f.usable || !countsComplete)).map((f) =>
+      f.id
+    );
     const r2Known = settled && unknownCount.length === 0;
     add(
       "R2",

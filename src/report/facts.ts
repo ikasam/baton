@@ -11,7 +11,7 @@
 import type { AuditRecord } from "../audit/audit.ts";
 import type { IssuedEvent, LogEvent } from "../log/actions.ts";
 import type { RequestView } from "../request/store.ts";
-import { isRfc3339 } from "../request/fields.ts";
+import { isRfc3339, isTestRequest } from "../request/fields.ts";
 import type { Rule } from "../rules/store.ts";
 
 // ---- the rule store as a report input ---------------------------------------------------------
@@ -175,12 +175,18 @@ export interface RequestFact {
   acceptedAtMs: number;
   /** The L1 RECEIVE new_request event for this request exists and agrees. */
   receiveOk: boolean;
+  /** Usable and marked as a test request (see `isTestRequest`). */
+  test: boolean;
 }
 
 export interface RequestFacts {
   /** False when the task store (L3) was not read. */
   read: boolean;
   all: RequestFact[];
+  /** Ids of valid test-marked requests: in `all`/`usable`, but not in `inScope` (R1/R2/R8). */
+  testRequests: string[];
+  /** `usable` without the test requests: the denominator of R1/R2/R8. */
+  inScope: RequestFact[];
   usable: RequestFact[];
   unusable: { id: string; problems: string[] }[];
   accepted: RequestFact[];
@@ -202,6 +208,10 @@ export function requestFacts(
   const cross = crossCheck(events, requests);
   const consistent = cross.requestWithoutReceive.length === 0 &&
     cross.receiveWithoutRequest.length === 0;
+  // `all`, `usable` and `unusable` hold every request (R3's intervention limit and the validity of
+  // the store apply to a test request as well). A test request (gate bt-4th: the orchestrator
+  // decides it, not the user) is left out only of `inScope`, and so of R1/R2/R8, and only once its
+  // fixed fields validated: an invalid request carrying the marker stays unusable evidence.
   const all: RequestFact[] = (requests ?? []).map((view) => {
     const problems = [...view.problems];
     if (!view.valid && problems.length === 0) problems.push("invalid request task");
@@ -215,6 +225,7 @@ export function requestFacts(
       id: view.id,
       view,
       usable: view.valid && problems.length === 0,
+      test: view.valid && problems.length === 0 && isTestRequest(view.state.crit),
       problems,
       state: view.state.st,
       criteria: view.state.crit,
@@ -226,12 +237,16 @@ export function requestFacts(
     };
   });
   const usable = all.filter((f) => f.usable);
-  const accepted = usable.filter((f) => f.state === "Accepted");
+  const testRequests = all.filter((f) => f.test).map((f) => f.id);
+  const inScope = usable.filter((f) => !f.test);
+  const accepted = inScope.filter((f) => f.state === "Accepted");
   const first = accepted.filter((f) => f.view.state.rejections === 0);
-  const pending = usable.length - accepted.length;
+  const pending = inScope.length - accepted.length;
   return {
     read: requests !== undefined,
     all,
+    testRequests,
+    inScope,
     usable,
     unusable: all.filter((f) => !f.usable).map((f) => ({ id: f.id, problems: f.problems })),
     accepted,
@@ -241,6 +256,6 @@ export function requestFacts(
     consistent,
     observed: requests !== undefined && usable.length === all.length && consistent,
     settled: requests !== undefined && usable.length === all.length && pending === 0 &&
-      all.length > 0 && consistent,
+      inScope.length > 0 && consistent,
   };
 }

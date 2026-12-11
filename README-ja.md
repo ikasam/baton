@@ -103,8 +103,17 @@ baton は確かめない。オーケストレーターが行う）。 その後�
 を過ぎて閉じていなければ `planned -> working`、すべて閉じたら `working -> awaiting_acceptance`
 である。どの遷移も L1 の `exec`
 記録（`request_planned`、`request_step`）になり、リクエストを持つタスクについて `next`
-が出すアクションは `request` にリクエスト id を持つ。受け入れと却下はまだ作っていない（bt-rcq.31
-の続き）。
+が出すアクションは `request` にリクエスト id を持つ。
+
+`baton request accept|reject <request> --by <actor> --session <name> --beads-dir <dir>`
+は、受け入れ待ちのリクエストを決める。本物のリクエストを決められるのはユーザーの actor
+だけである（`--user-actor`、または `dispatch-policy.json` の `userActors`）。基準が
+`TEST REQUEST, not
+from the user:` で始まるリクエストは、`--by orchestrator --test`
+でも決められる。この場合はユーザーの判断ではないと記録し、R1・R2・R8
+から外す。拒否も含め、試みはすべて L1 の `exec`
+記録（`request_decided`）になる。却下されたリクエストは、新しい作業を指して `baton request plan`
+を実行すると `rejected -> planned` に戻る。
 
 `baton next --as orchestrator --session <name>`
 は、どのアクションも参照していない最初の人のターン（`audit.jsonl` から）に対して `RECEIVE` を 1

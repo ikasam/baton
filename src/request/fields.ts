@@ -7,6 +7,16 @@
 /** On a task (not on the request): the request it carries out, written by `baton request plan`. */
 export const META_REQUEST_REF = "request_ref";
 
+/**
+ * A test request says so in its acceptance criteria, which are a fixed field (hashed at RECEIVE, so
+ * the marker cannot be added or removed afterwards).
+ */
+export const TEST_REQUEST_PREFIX = "TEST REQUEST, not from the user:";
+
+export function isTestRequest(criteria: string): boolean {
+  return criteria.startsWith(TEST_REQUEST_PREFIX);
+}
+
 export function isRfc3339(s: string): boolean {
   const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-](\d\d):(\d\d))$/.exec(s);
   if (!m) return false;
