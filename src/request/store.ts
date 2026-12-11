@@ -344,8 +344,10 @@ export class RequestStore {
     if (new Set(taskIds).size !== taskIds.length) {
       return { ok: false, reason: "a task is named twice" };
     }
-    if (cur.state.st !== "Received" && cur.state.st !== "Planned") {
-      return { ok: false, reason: `plan: request is ${cur.state.st}, needs Received` };
+    // A Rejected request is planned again (the model's `replan`) with the new work that answers
+    // the rejection; its earlier tasks stay linked and closed.
+    if (cur.state.st !== "Received" && cur.state.st !== "Planned" && cur.state.st !== "Rejected") {
+      return { ok: false, reason: `plan: request is ${cur.state.st}, needs Received or Rejected` };
     }
     const issues: BeadsIssue[] = [];
     for (const t of taskIds) {
@@ -380,7 +382,7 @@ export class RequestStore {
       if (w.code !== 0) throw new Error(`bd update failed (exit ${w.code}): ${w.stderr.trim()}`);
     }
     if (cur.state.st === "Planned") return { ok: true, view: cur };
-    return await this.apply(id, "plan");
+    return await this.apply(id, cur.state.st === "Rejected" ? "replan" : "plan");
   }
 
   /**

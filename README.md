@@ -105,7 +105,8 @@ request that awaits acceptance. A real request is decided only by a user actor (
 `TEST REQUEST, not
 from the user:` may also be decided by `--by orchestrator --test`, recorded as
 not the user's decision and left out of R1, R2 and R8. Every attempt, a refusal included, is an L1
-`exec` record (`request_decided`).
+`exec` record (`request_decided`). A rejected request is planned again with `baton request plan` and
+the new work (`rejected -> planned`).
 
 `baton next --as orchestrator --session <name>` issues `RECEIVE` for the first human turn (from
 `audit.jsonl`) that no action references, once per turn, also while an `away` / `day_end` stop is

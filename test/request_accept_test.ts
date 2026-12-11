@@ -152,6 +152,18 @@ Deno.test({
       assertEquals(await cli("request", "reject", test, "--by", "orchestrator", "--test"), 0);
       assertEquals((await store.get(test))?.state.st, "Rejected");
 
+      // a rejected request is planned again with new work, and can be accepted after it
+      const again = await createIssue(db, "rework");
+      assertEquals(await cli("request", "plan", test, again, "--session", "o1"), 0, err.join());
+      assertEquals((await store.get(test))?.state.st, "Planned");
+      await bd(db, "update", again, "-s", "in_progress");
+      assertEquals((await store.advance(test))?.state.st, "Working");
+      await bd(db, "close", again, "--force");
+      assertEquals((await store.advance(test))?.state.st, "AwaitingAcceptance");
+      assertEquals(await cli("request", "accept", test, "--by", "orchestrator", "--test"), 0);
+      const redone = await store.get(test);
+      assertEquals([redone?.state.st, redone?.state.rejections], ["Accepted", 1]);
+
       const log = new ActionLog(`${stateDir}/actions.jsonl`, () => new Date(0));
       const decided = (await log.events()).filter((e) =>
         e.type === "exec" && e.command.startsWith("request_decided")
@@ -166,10 +178,11 @@ Deno.test({
         "request_decided <id> accept by=user-a true",
         "request_decided <id> accept by=user-a false",
         "request_decided <id> reject by=orchestrator test true",
+        "request_decided <id> accept by=orchestrator test true",
       ]);
-      const last = (await log.events()).filter((e) => e.type === "exec").at(-1) as {
-        detail?: string;
-      };
+      const last = (await log.events()).filter((e) =>
+        e.type === "exec" && e.command.startsWith("request_decided")
+      ).at(-1) as { detail?: string };
       assert(/not the user's decision/.test(last.detail ?? ""));
     } finally {
       await db.dispose();

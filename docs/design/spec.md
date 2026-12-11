@@ -272,7 +272,9 @@ the report leaves a valid test request out of the R1, R2 and R8 request sets (it
 RECEIVE cross-check, R3's intervention limit and the validity checks, and is listed as
 `testRequestsExcluded` in R1; an invalid request that carries the marker is not excluded). Every attempt, a refusal included, is an L1 `exec` record
 `request_decided <request> <accept|reject> by=<actor>`; a refusal writes nothing to the request.
-No other actor (a worker, the evaluator) may decide a request.
+No other actor (a worker, the evaluator) may decide a request. After a rejection, `baton request
+plan <request> <task>...` with the new work moves `rejected → planned` (the model's `replan`); the
+earlier tasks stay linked and closed, and the request goes on from there as after the first plan.
 
 **Task** (beads statuses kept): `open → hooked → in_progress ⇄ blocked → closed`;
 `deferred` only for a dated wait (e.g. a usage wait or a dated park) or a
