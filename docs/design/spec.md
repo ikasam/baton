@@ -58,7 +58,8 @@ by the CLI, not tasks):
 - **L2 session transcripts**: the harness's own per-session files (Claude Code
   JSONL; Codex session logs). They hold user turns and every tool call. A
   **human turn** is an L2 user turn that is neither a harness insertion (task
-  notifications, sub-agent hand-backs, system reminders) nor matched to a
+  notifications, sub-agent hand-backs, system reminders, the summary Claude
+  Code writes at a compaction: `isCompactSummary`) nor matched to a
   delivery record. A turn is matched by provenance, not by content alone: it is
   the first user turn in that session after the record's delivered_at with the
   same text hash, and each delivery record matches at most one turn. A human
