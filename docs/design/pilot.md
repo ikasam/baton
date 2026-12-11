@@ -51,7 +51,8 @@ The gate states, for each: what it changes, how to undo it (below), and the reco
 ## Live steps (after the gate)
 
 1. Install: `release.ts install <tag>` then `release.ts switch <tag>` with the root of item 2. Check
-   `release.ts status` and `<root>/bin/baton day status --state-dir <state dir>`.
+   `release.ts status` and `<root>/bin/baton day status --state-dir <state dir>`. The second pilot
+   release is the tag `pilot-2` (commit `2f7505e`, gate bt-8lm).
 2. Policy file `<state dir>/dispatch-policy.json`:
    `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>","workspace":"baton"}`.
    `maxWorkers: 1` is the pilot's one worker; without `scopeLabel` baton would dispatch every task.

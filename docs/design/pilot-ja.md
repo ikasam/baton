@@ -45,6 +45,7 @@ R/bin/baton day status --state-dir <使い捨てのディレクトリ>
 
 1. install: 項目 2 の root で `release.ts install <tag>`、続けて `release.ts switch <tag>`。
    `release.ts status` と `<root>/bin/baton day status --state-dir <state dir>` で確かめる。
+   試験運用の 2 つ目の release は tag `pilot-2`（commit `2f7505e`、ゲート bt-8lm）。
 2. 方針ファイル `<state dir>/dispatch-policy.json`:
    `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>","workspace":"baton"}`。
    `maxWorkers: 1` が試験運用の worker 1 本。`scopeLabel` が無いと baton はすべての task を配車してしまう。
