@@ -53,23 +53,39 @@ Deno.test("mayDecide: no user actor configured, and an empty --by", () => {
   assert(isTestRequest(TEST) && !isTestRequest(` ${TEST}`) && !isTestRequest(REAL));
 });
 
-Deno.test("requestFacts: a test request is outside the request set, and still cross-checked", () => {
-  const view = (id: string, crit: string) => ({
+Deno.test("requestFacts: a valid test request is outside R1/R2/R8 only; an invalid marked one is not", () => {
+  const view = (id: string, crit: string, valid = true, wh = 0) => ({
     id,
     title: "t",
-    valid: true,
-    problems: [],
-    state: { st: "Accepted", crit, due: "2030-01-01T00:00:00.000Z", wh: 0, rejections: 0 },
+    valid,
+    problems: valid ? [] : ["fixed fields changed"],
+    state: { st: "Accepted", crit, due: "2030-01-01T00:00:00.000Z", wh, rejections: 0 },
     createdBy: `RECEIVE:a-${id}`,
     acceptedAt: "2029-12-31T00:00:00.000Z",
     beadsStatus: "closed",
   });
   // deno-lint-ignore no-explicit-any
-  const f = requestFacts([view("r1", REAL), view("t1", TEST)] as any, []);
-  assertEquals(f.all.map((x) => x.id), ["r1"]);
+  const facts = (vs: unknown[]) => requestFacts(vs as any, []);
+
+  // a valid test request: in all/usable (R3 sees it), not in inScope (R1/R2/R8)
+  const f = facts([view("r1", REAL), view("t1", TEST, true, 2)]);
+  assertEquals(f.all.map((x) => x.id), ["r1", "t1"]);
+  assertEquals(f.usable.map((x) => x.id), ["r1", "t1"]);
   assertEquals(f.testRequests, ["t1"]);
-  // both have no RECEIVE event here: the test request is cross-checked as well
+  assertEquals(f.inScope.map((x) => x.id), ["r1"]);
+  assertEquals(f.accepted.map((x) => x.id), ["r1"]);
+  assertEquals(f.pending, 0);
+  // the test request is cross-checked as well (no RECEIVE event in this fixture)
   assertEquals(f.cross.requestWithoutReceive.sort(), ["r1", "t1"]);
+
+  // an invalid request carrying the marker stays unusable evidence: R1 cannot settle
+  const bad = facts([view("r1", REAL), view("x1", TEST, false)]);
+  assertEquals(bad.testRequests, []);
+  assertEquals(bad.unusable.map((u) => u.id), ["x1"]);
+  assertEquals(bad.settled, false);
+
+  // only test requests: nothing is in scope, so R1/R2 are not defined
+  assertEquals(facts([view("t1", TEST)]).settled, false);
 });
 
 const skip = await scratchSkipReason();

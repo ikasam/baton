@@ -268,8 +268,9 @@ request is decided only by a user actor: `--by` must be one of `--user-actor` or
 of `dispatch-policy.json`. A request whose acceptance criteria start with `TEST REQUEST, not from
 the user:` (a fixed field, so the marker cannot be added or removed after RECEIVE) may also be
 decided by `--by orchestrator --test`; the L1 record then says it is not the user's decision, and
-the report leaves a test request out of R1, R2 and R8 (it stays in the RECEIVE cross-check and is
-listed as `testRequestsExcluded` in R1). Every attempt, a refusal included, is an L1 `exec` record
+the report leaves a valid test request out of the R1, R2 and R8 request sets (it stays in the
+RECEIVE cross-check, R3's intervention limit and the validity checks, and is listed as
+`testRequestsExcluded` in R1; an invalid request that carries the marker is not excluded). Every attempt, a refusal included, is an L1 `exec` record
 `request_decided <request> <accept|reject> by=<actor>`; a refusal writes nothing to the request.
 No other actor (a worker, the evaluator) may decide a request.
 
