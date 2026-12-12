@@ -242,9 +242,9 @@ on the owner's next action of any task. `report` uses the same `userActors` of t
 neither `--l3-events` nor `--user-actor` is given and `--beads-dir` is set. The journal has no
 request link, so only the task match is written. `--since <RFC 3339 with a zone>` is the start of
 the observation, named by the evaluator (no default; without it every input counts): human turns and
-user L3 events strictly before it that match no request are not charged to R3 and not pending for
-R15, nor is an unresolved `other` turn among them (an input at the very instant counts; one that
-matches a request, or starts one, stays charged), and R2, R3 and R15 list them under
+user L3 events strictly before it, also those that match a request started earlier, are not charged
+to R3 and not pending for R15, nor is an unresolved `other` turn among them (an input at the very
+instant counts; the turn that starts a request stays), and R2, R3 and R15 list them under
 `outsideObservation` so nothing is hidden (the user's closes of the pilot's own approval gates, made
 before the observation starts, are such events). A user event at or after `since` on a task that
 belongs to no request stays unmatched and goes to the evaluator: the journal has no request link,

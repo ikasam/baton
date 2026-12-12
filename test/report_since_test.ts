@@ -88,7 +88,7 @@ const req = (id: string) =>
     state: { st: "Working", crit: "c", due: at(600), rejections: 0, wh: 0, received: true },
   }) as unknown as RequestView;
 
-Deno.test("report window: an input before `since` that matches a request stays charged to it", () => {
+Deno.test("report window: an input before `since` is outside even when it matches a request that started earlier (bt-2f6 A)", () => {
   const events: LogEvent[] = [
     {
       type: "receive_class",
@@ -111,11 +111,39 @@ Deno.test("report window: an input before `since` that matches a request stays c
     perRequest: Record<string, number>;
     outsideObservation: { humanTurns: string[] };
   };
-  // the turn at 10 belongs to the open request r1: it is not dropped by the window
-  assertEquals(ev.perRequest.r1, 2);
-  assertEquals(ev.outsideObservation.humanTurns, []);
+  // r1 started at 0 (before the window). The turn at 10 belongs to it but is before `since`: outside.
+  // The turn at 30 is after `since`: it counts. The new_request turn is neither listed nor counted.
+  assertEquals(ev.perRequest.r1, 1);
+  assertEquals(ev.outsideObservation.humanTurns, ["t-before"]);
   // R2 names the window too
   assert("outsideObservation" in row(i, "R2").evidence);
+  // one counted intervention is within the limit: no fail (the other inputs of this fixture keep it
+  // from a pass)
+  assertEquals(row(i, "R3").value === "fail", false);
+});
+
+Deno.test("report window: a request with interventions only before `since` has none in the window", () => {
+  const events: LogEvent[] = [
+    {
+      type: "receive_class",
+      action: "a-r1",
+      session: "o1",
+      turn: "t-start",
+      token: "new_request",
+      request: "r1",
+      at: at(1),
+    },
+  ];
+  const i = input({
+    events,
+    requests: [req("r1")],
+    audit: [turn("t-start", 0), turn("t-b1", 10), turn("t-b2", 12), turn("t-b3", 14)],
+    l3Events: [],
+    since: at(20),
+  });
+  const ev = row(i, "R3").evidence as { perRequest: Record<string, number>; total: number };
+  assertEquals(ev.perRequest.r1, undefined);
+  assertEquals(ev.total, 0);
 });
 
 Deno.test("report window: an unresolved `other` turn before `since` is not pending for R15", () => {

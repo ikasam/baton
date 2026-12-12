@@ -244,11 +244,11 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const { supplied, invalid: suppliedInvalid } = validateSupplied(input.supplied);
   const rows: ReportRow[] = [];
   const l3 = validateL3Events(input.l3Events);
-  // The observation window: an input before `since` that belongs to no request is outside it (no
-  // backfill). One that matches a request stays charged to it (the window must not lower a
-  // request's count), and a `new_request` turn stays (RECEIVE references it). Coverage still reads
-  // the whole audit; only the inputs charged to R3 and R15 are windowed. Waiting_human entries
-  // (request state) carry no time and are never windowed.
+  // The observation window (gate bt-2f6 A): every input with an event time before `since` is
+  // outside it (no backfill), whether or not it matches a request that started earlier. The
+  // `new_request` turn stays (RECEIVE references it; it starts the request and is no
+  // intervention). Coverage still reads the whole audit; only the inputs charged to R3 and R15 are
+  // windowed. Waiting_human entries (request state) carry no time and are never windowed.
   const sinceMs = input.since === undefined ? undefined : ms(input.since);
   if (sinceMs !== undefined && Number.isNaN(sinceMs)) {
     throw new Error("computeReport: since must be an RFC 3339 date-time");
@@ -258,9 +258,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const outside = new Set(
     sinceMs === undefined
       ? []
-      : allItems.filter((i) => ms(i.at) < sinceMs && i.request === null && !i.newRequest).map((i) =>
-        i.id
-      ),
+      : allItems.filter((i) => ms(i.at) < sinceMs && !i.newRequest).map((i) => i.id),
   );
   const auditInWindow = audit.filter((a) => a.type !== "human_turn" || !outside.has(a.key));
   const l3InWindow = l3.events?.filter((e) => !outside.has(e.id));
