@@ -322,13 +322,17 @@ export interface R6Result {
   maxMs?: number;
   open: { session: string; since: string; ageMs: number }[];
   cleared: number;
+  /** Stalls resolved before the observation start (`since`): outside it, not measured. */
+  outsideObservation: number;
   reasons: string[];
 }
 
 export function r6StallToProgress(
   events: LogEvent[],
-  opts: { now: string; ticksObserved: number },
+  opts: { now: string; ticksObserved: number; since?: string },
 ): R6Result {
+  const sinceMs = opts.since === undefined ? undefined : ms(opts.since);
+  let outsideObservation = 0;
   const stalls = events.filter((e): e is StallEvent => e.type === "stall");
   const durations: number[] = [];
   let cleared = 0;
@@ -338,6 +342,12 @@ export function r6StallToProgress(
       openBy.set(s.session, s);
     } else {
       openBy.delete(s.session);
+      // A stall resolved before the observation start is outside it (no backfill); one that was
+      // open at the start and resolves after it stays charged.
+      if (sinceMs !== undefined && ms(s.started_at ?? s.at) < sinceMs) {
+        outsideObservation++;
+        continue;
+      }
       // A stall that ended without a start (the CAN action went away) still lasted until its
       // close event; it counts in p95 and in the 60-minute limit like any other (review 3 #7).
       if (s.resolved === "cleared" || !s.started_at) cleared++;
@@ -371,7 +381,7 @@ export function r6StallToProgress(
       reasons.push("no tick observed");
     }
   }
-  return { status, n: durations.length, p95Ms, maxMs, open, cleared, reasons };
+  return { status, n: durations.length, p95Ms, maxMs, open, cleared, outsideObservation, reasons };
 }
 
 // ---- R10 -----------------------------------------------------------------------
@@ -399,23 +409,32 @@ export interface R10Result {
   judgments: number;
   judgmentsWithRule: number;
   judgmentsWithoutRuleReview: number;
+  /** Records before the observation start (`since`): outside it, not measured. */
+  outsideObservation: { offTable: number; judgments: number };
   reasons: string[];
 }
 
 export function r10NoJudgment(
   audit: AuditRecord[],
   events: LogEvent[],
-  opts: { hasRule?: (judgment: IssuedEvent) => boolean | undefined } = {},
+  opts: { hasRule?: (judgment: IssuedEvent) => boolean | undefined; since?: string } = {},
 ): R10Result {
   const reasons: string[] = [];
-  const runs = audit.filter((r) => r.type === "audit_run");
-  const offTable = audit.filter((r) => r.type === "offtable").length;
-  const last = runs.at(-1);
+  const sinceMs = opts.since === undefined ? undefined : ms(opts.since);
+  const inWindow = (at: string) => sinceMs === undefined || ms(at) >= sinceMs;
+  const allOffTable = audit.filter((r) => r.type === "offtable");
+  const offTable = allOffTable.filter((r) => inWindow(r.at)).length;
+  // The last run is the coverage (missing sessions); only the sums over runs are windowed.
+  const allRuns = audit.filter((r) => r.type === "audit_run");
+  const runs = allRuns.filter((r) => inWindow(r.at));
+  const last = allRuns.at(-1);
   const missing = last?.type === "audit_run" ? last.missing : [];
   // Coverage is read from the per-occurrence records (written with the occurrence, so it survives
   // an append that stopped before `audit_run`); a run's own summary figure only adds to it.
   let perOccurrence = 0;
-  for (const r of audit) if (r.type === "unclassified") perOccurrence += r.count;
+  for (const r of audit) {
+    if (r.type === "unclassified" && inWindow(r.at)) perOccurrence += r.count;
+  }
   let fromRuns = 0;
   let malformed = 0;
   for (const r of runs) {
@@ -426,7 +445,9 @@ export function r10NoJudgment(
       }
     }
   }
-  const unclassified = Math.max(perOccurrence, fromRuns);
+  // A run's summary counts what it read whatever the commands' own times, so with a window only
+  // the per-occurrence records (dated by the command) are read.
+  const unclassified = sinceMs === undefined ? Math.max(perOccurrence, fromRuns) : perOccurrence;
   const audited = last?.type === "audit_run" ? last.sessions.length : 0;
   let a: Verdict = "pass";
   if (offTable > 0) {
@@ -457,10 +478,11 @@ export function r10NoJudgment(
   for (const e of events) {
     if (e.type === "done" && !closedWith.has(e.id)) closedWith.set(e.id, e.result);
   }
-  const judgments = issued.filter((e) =>
+  const allJudgments = issued.filter((e) =>
     e.kind === "WORK" && e.detail === "judge" &&
     !JUDGE_NO_ANSWER.includes(closedWith.get(e.id) ?? "")
   );
+  const judgments = allJudgments.filter((e) => inWindow(e.issued_at));
   let withRule = 0;
   let noReview = 0;
   let b: Verdict = issued.length === 0 ? "unknown" : "pass";
@@ -490,6 +512,10 @@ export function r10NoJudgment(
     judgments: judgments.length,
     judgmentsWithRule: withRule,
     judgmentsWithoutRuleReview: noReview,
+    outsideObservation: {
+      offTable: allOffTable.length - offTable,
+      judgments: allJudgments.length - judgments.length,
+    },
     reasons,
   };
 }
