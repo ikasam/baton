@@ -80,7 +80,12 @@ by the CLI, not tasks):
   lists them as `outsideObservation` in R2, R3 and R15 (the user's closes of the pilot's own
   approval gates, made before the observation starts, are such events); a user event at or after
   `since` on a task of no request stays unmatched and goes to the evaluator, since the journal has
-  no request link and no matching rule is added; waiting_human entries are never windowed.
+  no request link and no matching rule is added; waiting_human entries are never windowed. The
+  owner records what became of such an event with `baton event-disposed <journal-id>
+  <request|none> --session <name>` (an L1 `exec` `l3_event_disposed`; the first record of an event
+  counts): R15 then stops waiting for an action on it and lists it as `disposedEvents`; a named
+  request (one the store knows) attributes the event to it for R3; `none` attributes nothing, so
+  the event stays unmatched in R3 for the evaluator and a disposition never lowers a count.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A

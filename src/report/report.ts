@@ -12,6 +12,7 @@ import type { Telemetry } from "../telemetry/otel.ts";
 import { pendingOther } from "../request/other.ts";
 import type { Rule } from "../rules/store.ts";
 import { coverage, judgmentHasRule, requestFacts } from "./facts.ts";
+import { type L3Disposition, l3Dispositions } from "./l3_disposition.ts";
 import {
   type DispatchDelay,
   humanTurnItems,
@@ -200,6 +201,7 @@ export function interventionItems(
   events: LogEvent[],
   requests: RequestView[] | undefined,
   l3Events: L3Event[] = [],
+  dispositions: ReadonlyMap<string, L3Disposition> = new Map(),
 ): InterventionItem[] {
   const newRequestTurns = new Set<string>();
   const createdAt = new Map<string, string>();
@@ -209,15 +211,17 @@ export function interventionItems(
       if (e.request) createdAt.set(e.request, e.at);
     }
   }
-  const l3Items: InterventionItem[] = l3Events.map((e) => ({
-    id: e.id,
-    source: "l3_event" as const,
-    at: e.at,
-    // Matched only to a request the store knows (when it was read).
-    request: e.request !== undefined && (!requests || requests.some((r) => r.id === e.request))
-      ? e.request
-      : null,
-  }));
+  const l3Items: InterventionItem[] = l3Events.map((e) => {
+    // The exporter's link, else the request the owner recorded for it (`event-disposed`).
+    const req = e.request ?? dispositions.get(e.id)?.request ?? undefined;
+    return {
+      id: e.id,
+      source: "l3_event" as const,
+      at: e.at,
+      // Matched only to a request the store knows (when it was read).
+      request: req !== undefined && (!requests || requests.some((r) => r.id === req)) ? req : null,
+    };
+  });
   return [
     ...humanTurnItems(audit).map((i) => {
       if (newRequestTurns.has(i.id)) return { ...i, newRequest: true };
@@ -249,7 +253,8 @@ export function computeReport(input: ReportInput): ReportRow[] {
   if (sinceMs !== undefined && Number.isNaN(sinceMs)) {
     throw new Error("computeReport: since must be an RFC 3339 date-time");
   }
-  const allItems = interventionItems(audit, events, requests, l3.events);
+  const dispositions = l3Dispositions(events);
+  const allItems = interventionItems(audit, events, requests, l3.events, dispositions);
   const outside = new Set(
     sinceMs === undefined
       ? []
@@ -329,9 +334,12 @@ export function computeReport(input: ReportInput): ReportRow[] {
   // R3 first: R2 uses it.
   const { malformedLines, coverageComplete } = cov;
   const auditCovered = cov.auditComplete;
-  const r3 = r3Interventions(interventionItems(auditInWindow, events, requests, l3InWindow), {
-    coverageComplete,
-  });
+  const r3 = r3Interventions(
+    interventionItems(auditInWindow, events, requests, l3InWindow, dispositions),
+    {
+      coverageComplete,
+    },
+  );
   // waiting_human entries count as interventions too (spec 3.2, R3: every entry into waiting_human).
   const whOver = rf.usable.filter((f) => (r3.perRequest[f.id] ?? 0) + f.view.state.wh > 1)
     .map((f) => f.id);
@@ -816,7 +824,8 @@ export function computeReport(input: ReportInput): ReportRow[] {
       ),
       // An L3 event's owner is the session of the first action issued for its task (or request)
       // after it; with none yet, the event is pending.
-      ...(l3InWindow ?? []).map((e) => {
+      // An event the owner recorded a disposition for is not waited on (it is listed as disposed).
+      ...(l3InWindow ?? []).filter((e) => !dispositions.has(e.id)).map((e) => {
         const next = issued
           .filter((a) =>
             ms(a.issued_at) > ms(e.at) &&
@@ -852,6 +861,11 @@ export function computeReport(input: ReportInput): ReportRow[] {
       referenced: r15.referenced.length,
       unreferenced: r15.unreferenced,
       pending: r15.pending.length,
+      disposedEvents: (l3InWindow ?? []).flatMap((e) =>
+        dispositions.has(e.id)
+          ? [{ id: e.id, request: dispositions.get(e.id)!.request ?? "none" }]
+          : []
+      ),
       receiveOtherUnresolved: otherOpen.length,
       receiveOtherTurns: otherOpen.map((p) => p.turn),
       ...(excluded ? { outsideObservation: excluded } : {}),
