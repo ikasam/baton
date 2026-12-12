@@ -96,3 +96,24 @@ Deno.test("R10 window: the last audit run still gives the coverage", () => {
   const ev = w.evidence as { auditRan: boolean; auditedSessions: number };
   assertEquals([ev.auditRan, ev.auditedSessions], [true, 1]);
 });
+
+Deno.test("R10 window: an old command counted by a later run's summary does not make it unknown", () => {
+  const oldUnclassified = {
+    type: "unclassified",
+    key: "u1",
+    session: "o1",
+    at: at(10),
+    count: 1,
+  } as unknown as AuditRecord;
+  const lateRun = {
+    type: "audit_run",
+    key: "run:late",
+    at: at(3000),
+    sessions: [{ session: "o1", path_hash: "p", unclassified: 1, malformed: 0 }],
+    missing: [],
+  } as unknown as AuditRecord;
+  const audit = [oldUnclassified, lateRun];
+  assertEquals(row(input({ audit }), "R10").value, "unknown"); // no window: counted
+  const w = row(input({ audit, since: at(1000) }), "R10");
+  assertEquals((w.evidence as { unclassified: number }).unclassified, 0);
+});

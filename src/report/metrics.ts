@@ -445,7 +445,9 @@ export function r10NoJudgment(
       }
     }
   }
-  const unclassified = Math.max(perOccurrence, fromRuns);
+  // A run's summary counts what it read whatever the commands' own times, so with a window only
+  // the per-occurrence records (dated by the command) are read.
+  const unclassified = sinceMs === undefined ? Math.max(perOccurrence, fromRuns) : perOccurrence;
   const audited = last?.type === "audit_run" ? last.sessions.length : 0;
   let a: Verdict = "pass";
   if (offTable > 0) {
