@@ -83,7 +83,8 @@ by the CLI, not tasks):
   no request link and no matching rule is added; waiting_human entries are never windowed. The
   owner records what became of such an event with `baton event-disposed <journal-id>
   <request|none> --session <name>` (an L1 `exec` `l3_event_disposed`; the first record of an event
-  counts): R15 then stops waiting for an action on it and lists it as `disposedEvents`; a named
+  counts): R15 then stops waiting for an action on it (an action already issued for its task
+  without the ref stays a miss) and lists it as `disposedEvents`; a named
   request (one the store knows) attributes the event to it for R3; `none` attributes nothing, so
   the event stays unmatched in R3 for the evaluator and a disposition never lowers a count.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one

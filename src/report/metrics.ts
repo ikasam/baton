@@ -736,17 +736,20 @@ export interface R15Result {
   referenced: string[];
   unreferenced: string[];
   pending: string[];
+  /** Inputs no action was issued for whose owner recorded a disposition: not waited on. */
+  disposed: string[];
   reasons: string[];
 }
 
 export function r15UserInputSeen(
   inputs: UserInput[],
   actions: ActionRefs[],
-  opts: { coverageComplete: boolean },
+  opts: { coverageComplete: boolean; disposed?: ReadonlySet<string> },
 ): R15Result {
   const referenced: string[] = [];
   const unreferenced: string[] = [];
   const pending: string[] = [];
+  const disposed: string[] = [];
   for (const i of inputs) {
     const next = actions
       .filter((a) =>
@@ -754,7 +757,8 @@ export function r15UserInputSeen(
         (i.task === undefined || a.task === i.task)
       )
       .sort((a, b) => ms(a.issued_at) - ms(b.issued_at))[0];
-    if (!next) pending.push(i.id);
+    // A disposition only ends the wait; an action already issued without the ref stays a miss.
+    if (!next) (opts.disposed?.has(i.id) ? disposed : pending).push(i.id);
     else if (next.refs.includes(i.id)) referenced.push(i.id);
     else unreferenced.push(i.id);
   }
@@ -770,5 +774,5 @@ export function r15UserInputSeen(
     status = "unknown";
     reasons.push("input coverage incomplete");
   }
-  return { status, referenced, unreferenced, pending, reasons };
+  return { status, referenced, unreferenced, pending, disposed, reasons };
 }

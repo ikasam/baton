@@ -824,8 +824,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       ),
       // An L3 event's owner is the session of the first action issued for its task (or request)
       // after it; with none yet, the event is pending.
-      // An event the owner recorded a disposition for is not waited on (it is listed as disposed).
-      ...(l3InWindow ?? []).filter((e) => !dispositions.has(e.id)).map((e) => {
+      ...(l3InWindow ?? []).map((e) => {
         const next = issued
           .filter((a) =>
             ms(a.issued_at) > ms(e.at) &&
@@ -848,7 +847,8 @@ export function computeReport(input: ReportInput): ReportRow[] {
       refs: e.refs ?? [],
       task: e.task,
     })),
-    { coverageComplete },
+    // A disposition ends the wait for an event no action was issued for; it never hides a miss.
+    { coverageComplete, disposed: new Set(dispositions.keys()) },
   );
   // An `other` turn nobody answered is seen but not acted on: never a pass.
   const otherOpen = pendingOther(events).filter((p) => !outside.has(p.turn));
@@ -861,11 +861,10 @@ export function computeReport(input: ReportInput): ReportRow[] {
       referenced: r15.referenced.length,
       unreferenced: r15.unreferenced,
       pending: r15.pending.length,
-      disposedEvents: (l3InWindow ?? []).flatMap((e) =>
-        dispositions.has(e.id)
-          ? [{ id: e.id, request: dispositions.get(e.id)!.request ?? "none" }]
-          : []
-      ),
+      disposedEvents: r15.disposed.map((id) => ({
+        id,
+        request: dispositions.get(id)?.request ?? "none",
+      })),
       receiveOtherUnresolved: otherOpen.length,
       receiveOtherTurns: otherOpen.map((p) => p.turn),
       ...(excluded ? { outsideObservation: excluded } : {}),

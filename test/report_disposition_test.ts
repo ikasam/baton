@@ -72,6 +72,27 @@ Deno.test("disposition `none`: R15 stops waiting and lists it; R3 still counts i
   assertEquals(r3.unmatchedIds.sort(), ["journal-1", "journal-2"]);
 });
 
+Deno.test("disposition does not hide a miss: an action issued for the task without the ref stays unreferenced", () => {
+  const issuedFor = {
+    type: "issued",
+    id: "a-1",
+    role: "orchestrator",
+    session: "o1",
+    task: "bt-gate",
+    kind: "WORK",
+    commands: [],
+    accepts: [],
+    input: {},
+    issued_at: at(10),
+  } as unknown as LogEvent;
+  const i = input({ events: [issuedFor, disposed("journal-1", "none")] });
+  const r15 = row(i, "R15");
+  const ev = r15.evidence as { unreferenced: string[]; disposedEvents: unknown[] };
+  assertEquals(ev.unreferenced, ["journal-1"]);
+  assertEquals(ev.disposedEvents, []);
+  assertEquals(r15.value, "fail");
+});
+
 Deno.test("disposition with a request: R3 charges the event to that request", () => {
   const i = input({ events: [disposed("journal-1", "r1")], requests: [req("r1")] });
   const r3 = row(i, "R3").evidence as {
