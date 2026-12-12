@@ -511,7 +511,11 @@ export function computeReport(input: ReportInput): ReportRow[] {
     [],
   );
 
-  const r6 = r6StallToProgress(events, { now: input.now, ticksObserved: input.ticksObserved });
+  const r6 = r6StallToProgress(events, {
+    now: input.now,
+    ticksObserved: input.ticksObserved,
+    since: input.since,
+  });
   add(
     "R6",
     "stall-to-progress p95 <= 15 min, all <= 60 min",
@@ -522,6 +526,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
       maxMs: r6.maxMs,
       open: r6.open.length,
       cleared: r6.cleared,
+      ...(input.since !== undefined
+        ? { outsideObservation: { since: input.since, stalls: r6.outsideObservation } }
+        : {}),
       limitsMs: { p95: 15 * 60_000, max: 60 * 60_000 },
       reasons: r6.reasons,
     },
@@ -722,7 +729,10 @@ export function computeReport(input: ReportInput): ReportRow[] {
 
   // R10: a positively observed off-table command is a fail whatever the coverage; a pass needs
   // every registered session audited (the `audit` need), else it is withheld as unknown.
-  const r10 = r10NoJudgment(audit, events, { hasRule: judgmentHasRule(events, input.rules) });
+  const r10 = r10NoJudgment(audit, events, {
+    hasRule: judgmentHasRule(events, input.rules),
+    since: input.since,
+  });
   add(
     "R10",
     "no judgment outside WORK",
@@ -744,6 +754,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
       judgments: r10.judgments,
       judgmentsWithRule: r10.judgmentsWithRule,
       judgmentsWithoutRuleReview: r10.judgmentsWithoutRuleReview,
+      ...(input.since !== undefined
+        ? { outsideObservation: { since: input.since, ...r10.outsideObservation } }
+        : {}),
       ruleStoreRead: input.rules !== undefined,
       misclassifiedReceive: misclassifiedReceives(events),
       malformedLines,
