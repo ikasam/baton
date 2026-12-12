@@ -87,6 +87,12 @@ by the CLI, not tasks):
   without the ref stays a miss) and lists it as `disposedEvents`; a named
   request (one the store knows) attributes the event to it for R3; `none` attributes nothing, so
   the event stays unmatched in R3 for the evaluator and a disposition never lowers a count.
+  The
+  same window applies to R6 and R10 (`outsideObservation` in each): a stall resolved before
+  `since` is not measured (one still open at `since` stays charged); an off-table command, an
+  unclassified command and a judgment issued before `since` are not counted. The last audit run
+  still gives the coverage (missing sessions), and a session in L1 but not in L6 is still
+  disclosed (no backfill).
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
