@@ -848,7 +848,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       task: e.task,
     })),
     // A disposition ends the wait for an event no action was issued for; it never hides a miss.
-    { coverageComplete, disposed: new Set(dispositions.keys()) },
+    { coverageComplete, disposed: new Map([...dispositions].map(([k, d]) => [k, d.at])) },
   );
   // An `other` turn nobody answered is seen but not acted on: never a pass.
   const otherOpen = pendingOther(events).filter((p) => !outside.has(p.turn));

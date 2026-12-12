@@ -93,6 +93,28 @@ Deno.test("disposition does not hide a miss: an action issued for the task witho
   assertEquals(r15.value, "fail");
 });
 
+Deno.test("disposition: an action issued after it, without the ref, is not charged to the event", () => {
+  const later = {
+    type: "issued",
+    id: "a-2",
+    role: "orchestrator",
+    session: "o1",
+    task: "bt-gate",
+    kind: "WORK",
+    commands: [],
+    accepts: [],
+    input: {},
+    issued_at: at(60),
+  } as unknown as LogEvent;
+  const i = input({ events: [disposed("journal-1", "none", 50), later] });
+  const ev = row(i, "R15").evidence as {
+    unreferenced: string[];
+    disposedEvents: { id: string }[];
+  };
+  assertEquals(ev.unreferenced, []);
+  assertEquals(ev.disposedEvents.map((d) => d.id), ["journal-1"]);
+});
+
 Deno.test("disposition with a request: R3 charges the event to that request", () => {
   const i = input({ events: [disposed("journal-1", "r1")], requests: [req("r1")] });
   const r3 = row(i, "R3").evidence as {

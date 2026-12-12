@@ -744,7 +744,7 @@ export interface R15Result {
 export function r15UserInputSeen(
   inputs: UserInput[],
   actions: ActionRefs[],
-  opts: { coverageComplete: boolean; disposed?: ReadonlySet<string> },
+  opts: { coverageComplete: boolean; disposed?: ReadonlyMap<string, string> },
 ): R15Result {
   const referenced: string[] = [];
   const unreferenced: string[] = [];
@@ -757,8 +757,12 @@ export function r15UserInputSeen(
         (i.task === undefined || a.task === i.task)
       )
       .sort((a, b) => ms(a.issued_at) - ms(b.issued_at))[0];
-    // A disposition only ends the wait; an action already issued without the ref stays a miss.
-    if (!next) (opts.disposed?.has(i.id) ? disposed : pending).push(i.id);
+    // A disposition only ends the wait: an action issued before it without the ref stays a miss;
+    // one issued at or after it is not charged to the event.
+    const disposedAt = opts.disposed?.get(i.id);
+    if (disposedAt !== undefined && (!next || ms(next.issued_at) >= ms(disposedAt))) {
+      disposed.push(i.id);
+    } else if (!next) pending.push(i.id);
     else if (next.refs.includes(i.id)) referenced.push(i.id);
     else unreferenced.push(i.id);
   }
