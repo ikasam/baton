@@ -249,10 +249,10 @@ journal event（現在まで）のうち、前の action がまだ載せてい�
 では確かめない。`--l3-events` も `--user-actor` も無く `--beads-dir` があるとき、`report` も policy
 ファイルの同じ `userActors` を使う。journal に request への紐付けは無いので、書くのは task
 の一致だけ。`--since <ゾーン付きの RFC 3339>` は観測の開始で、評価者が決める（既定値は無く、指定しな
-ければ全ての入力を数える）。これより前の human turn と user の L3 event のうち、どの request
-にも紐付かないものは R3 に数えず、R15 でも未処理とせず、未解決の `other` の turn
-も未処理としない（ちょうどその時刻の入力は数える。request に紐付くもの、request
-を始めるものは数えたまま）。R2・R3・R15 の `outsideObservation`
+ければ全ての入力を数える）。これより前の human turn と user の L3 event は、以前に始まった request
+に紐付くものも含めて R3 に数えず、R15 でも未処理とせず、未解決の `other` の turn
+も未処理としない（ちょうどその時刻の入力は数える。request を始める turn は残る）。R2・R3・R15 の
+`outsideObservation`
 に一覧で残すので、隠れない（観測の開始前にユーザーが閉じた、試験運用自身の承認ゲートはこれにあたる）。
 `since` の時刻以降の user の event のうち、どの request にも属さない task
 のものは、紐付かないまま評価者に渡す。 journal に request
