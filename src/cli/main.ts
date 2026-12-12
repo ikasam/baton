@@ -38,6 +38,13 @@ import {
 } from "../request/other.ts";
 import { acquireDirLock, type LockOptions } from "../log/lock.ts";
 import {
+  isJournalId,
+  isRequestId,
+  L3_DISPOSED,
+  l3Dispositions,
+  NO_REQUEST,
+} from "../report/l3_disposition.ts";
+import {
   type AskFacts,
   findAsk,
   type FlowOutcome,
@@ -213,6 +220,7 @@ const USAGE = [
   "  baton done <action-id> --result filled --file <json>   (ASK: the gate template parts)",
   "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
   "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
+  "  baton event-disposed <journal-id> <request|none> --session <name>   (record what became of a user's L3 event: R15 stops waiting; a request attributes it for R3)",
   "  baton request plan <request-id> <task-id>... --session <name> --beads-dir <dir>   (link the tasks that carry a received request out; received -> planned)",
   "  baton request accept|reject <request-id> --by <actor> [--test] --session <name> --beads-dir <dir>   (awaiting_acceptance -> accepted|rejected; only a user actor, or the orchestrator with --test on a test request)",
   "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
@@ -343,6 +351,12 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         throw new UsageError("other-handled <turn> --session <name>");
       }
       return await cmdOtherHandled(ctx, dirs, rest[0], values.session);
+    }
+    case "event-disposed": {
+      if (rest.length !== 2 || !values.session) {
+        throw new UsageError("event-disposed <journal-id> <request|none> --session <name>");
+      }
+      return await cmdEventDisposed(ctx, dirs, rest[0], rest[1], values.session);
     }
     case "report":
       return await cmdReport(ctx, dirs, {
@@ -2013,6 +2027,36 @@ async function notifyAfterWrite(
   try {
     await notifyAffected(affectedDeps(ctx, dirs, undefined, runtime), task, actor);
   } catch { /* the write already happened; a notify never fails it */ }
+}
+
+/**
+ * `baton event-disposed <journal-id> <request|none> --session <name>`: the owner's record of what
+ * became of a user's L3 event (a gate answer about building baton, which no baton action follows).
+ * R15 stops waiting for it; a named request attributes it for R3; `none` leaves it unmatched there.
+ */
+async function cmdEventDisposed(
+  ctx: CliContext,
+  dirs: Dirs,
+  event: string,
+  request: string,
+  session: string,
+): Promise<number> {
+  if (!isJournalId(event)) {
+    ctx.err(`baton: ${event} is not a journal event id (journal-<seq>)`);
+    return 1;
+  }
+  if (request !== NO_REQUEST && !isRequestId(request)) {
+    ctx.err(`baton: ${request} is neither a request id nor \`none\``);
+    return 1;
+  }
+  const log = logFor(ctx, dirs);
+  if (l3Dispositions(await log.events()).has(event)) {
+    ctx.err(`baton: ${event} already has a disposition`);
+    return 1;
+  }
+  await log.exec({ id: null, session, command: `${L3_DISPOSED} ${event} ${request}`, ok: true });
+  ctx.out(`recorded: ${event} disposed (${request})`);
+  return 0;
 }
 
 /** Mark a pending `other` turn handled by hand (the normal paths: a precedent hit, the ASK). */

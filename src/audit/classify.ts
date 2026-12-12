@@ -268,6 +268,7 @@ const BATON_SELF = new Set([
   "tick",
   "audit",
   "other-handled",
+  "event-disposed",
   "dispatch",
   "day",
   "worker",
