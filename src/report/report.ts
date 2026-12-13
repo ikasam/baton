@@ -176,6 +176,13 @@ export interface ReportInput {
    * for R15, and listed in the evidence. Undefined = no window (every input counts).
    */
   since?: string;
+  /**
+   * Sessions the evaluator knows are driven by hand (the pilot orchestrator before cutover; gate
+   * bt-9cm A). Their off-table and unclassified commands are not counted in R10 (a) and are listed
+   * by name under `outsideAutomation`; the audit still reads them (coverage) and R10 (b) is
+   * unchanged. Undefined or empty = every session counts.
+   */
+  manualSessions?: readonly string[];
 }
 
 /** The class rule: a figure whose inputs were not all observed is `unknown`, never computed. */
@@ -730,6 +737,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const r10 = r10NoJudgment(audit, events, {
     hasRule: judgmentHasRule(events, input.rules),
     since: input.since,
+    manualSessions: input.manualSessions,
   });
   add(
     "R10",
@@ -755,6 +763,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       ...(input.since !== undefined
         ? { outsideObservation: { since: input.since, ...r10.outsideObservation } }
         : {}),
+      ...(r10.outsideAutomation ? { outsideAutomation: r10.outsideAutomation } : {}),
       ruleStoreRead: input.rules !== undefined,
       misclassifiedReceive: misclassifiedReceives(events),
       malformedLines,

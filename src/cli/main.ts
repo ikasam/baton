@@ -213,7 +213,7 @@ const USAGE = [
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
-  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>]",
+  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
@@ -285,6 +285,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         supplied: { type: "string" },
         "l3-events": { type: "string" },
         since: { type: "string" },
+        "manual-session": { type: "string", multiple: true },
         "user-actor": { type: "string", multiple: true },
         to: { type: "string" },
         create: { type: "boolean" },
@@ -365,6 +366,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         l3Events: values["l3-events"],
         userActors: values["user-actor"],
         since: values.since,
+        manualSessions: values["manual-session"],
       });
     case "request": {
       const op = rest[0];
@@ -846,6 +848,7 @@ async function cmdReport(
     l3Events?: string;
     userActors?: string[];
     since?: string;
+    manualSessions?: string[];
   },
 ): Promise<number> {
   if (opts.since !== undefined && !isRfc3339(opts.since)) {
@@ -952,6 +955,7 @@ async function cmdReport(
     l3Events,
     policy,
     since: opts.since,
+    manualSessions: opts.manualSessions,
   });
   ctx.out(JSON.stringify({ generated_at: ctx.clock().toISOString(), rows }));
   ctx.out("");

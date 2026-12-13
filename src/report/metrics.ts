@@ -411,19 +411,35 @@ export interface R10Result {
   judgmentsWithoutRuleReview: number;
   /** Records before the observation start (`since`): outside it, not measured. */
   outsideObservation: { offTable: number; judgments: number };
+  /**
+   * Sessions named as driven by hand (gate bt-9cm A): their off-table and unclassified commands
+   * (inside the window) are not counted above and are listed here by name. Undefined when none
+   * was named.
+   */
+  outsideAutomation?: { sessions: string[]; offTable: number; unclassified: number };
   reasons: string[];
 }
 
 export function r10NoJudgment(
   audit: AuditRecord[],
   events: LogEvent[],
-  opts: { hasRule?: (judgment: IssuedEvent) => boolean | undefined; since?: string } = {},
+  opts: {
+    hasRule?: (judgment: IssuedEvent) => boolean | undefined;
+    since?: string;
+    manualSessions?: readonly string[];
+  } = {},
 ): R10Result {
   const reasons: string[] = [];
   const sinceMs = opts.since === undefined ? undefined : ms(opts.since);
   const inWindow = (at: string) => sinceMs === undefined || ms(at) >= sinceMs;
-  const allOffTable = audit.filter((r) => r.type === "offtable");
+  const manual = new Set(opts.manualSessions ?? []);
+  const isManual = (session: string) => manual.has(session);
+  const offRecords = audit.filter((r): r is Extract<AuditRecord, { type: "offtable" }> =>
+    r.type === "offtable"
+  );
+  const allOffTable = offRecords.filter((r) => !isManual(r.session));
   const offTable = allOffTable.filter((r) => inWindow(r.at)).length;
+  const manualOffTable = offRecords.filter((r) => isManual(r.session) && inWindow(r.at)).length;
   // The last run is the coverage (missing sessions); only the sums over runs are windowed.
   const allRuns = audit.filter((r) => r.type === "audit_run");
   const runs = allRuns.filter((r) => inWindow(r.at));
@@ -431,23 +447,32 @@ export function r10NoJudgment(
   const missing = last?.type === "audit_run" ? last.missing : [];
   // Coverage is read from the per-occurrence records (written with the occurrence, so it survives
   // an append that stopped before `audit_run`); a run's own summary figure only adds to it.
-  let perOccurrence = 0;
-  for (const r of audit) {
-    if (r.type === "unclassified" && inWindow(r.at)) perOccurrence += r.count;
-  }
-  let fromRuns = 0;
+  const unclassifiedOf = (manualOnes: boolean) => {
+    let perOccurrence = 0;
+    for (const r of audit) {
+      if (r.type === "unclassified" && inWindow(r.at) && isManual(r.session) === manualOnes) {
+        perOccurrence += r.count;
+      }
+    }
+    let fromRuns = 0;
+    for (const r of runs) {
+      if (r.type === "audit_run") {
+        for (const s of r.sessions) {
+          if (isManual(s.session) === manualOnes) fromRuns += s.unclassified;
+        }
+      }
+    }
+    // A run's summary counts what it read whatever the commands' own times, so with a window only
+    // the per-occurrence records (dated by the command) are read.
+    return sinceMs === undefined ? Math.max(perOccurrence, fromRuns) : perOccurrence;
+  };
+  const unclassified = unclassifiedOf(false);
   let malformed = 0;
   for (const r of runs) {
     if (r.type === "audit_run") {
-      for (const s of r.sessions) {
-        fromRuns += s.unclassified;
-        malformed += s.malformed ?? 0;
-      }
+      for (const s of r.sessions) malformed += s.malformed ?? 0;
     }
   }
-  // A run's summary counts what it read whatever the commands' own times, so with a window only
-  // the per-occurrence records (dated by the command) are read.
-  const unclassified = sinceMs === undefined ? Math.max(perOccurrence, fromRuns) : perOccurrence;
   const audited = last?.type === "audit_run" ? last.sessions.length : 0;
   let a: Verdict = "pass";
   if (offTable > 0) {
@@ -516,6 +541,15 @@ export function r10NoJudgment(
       offTable: allOffTable.length - offTable,
       judgments: allJudgments.length - judgments.length,
     },
+    ...(manual.size
+      ? {
+        outsideAutomation: {
+          sessions: [...manual].sort(),
+          offTable: manualOffTable,
+          unclassified: unclassifiedOf(true),
+        },
+      }
+      : {}),
     reasons,
   };
 }

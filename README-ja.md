@@ -257,13 +257,17 @@ journal event（現在まで）のうち、前の action がまだ載せてい�
 `since` の時刻以降の user の event のうち、どの request にも属さない task
 のものは、紐付かないまま評価者に渡す。 journal に request
 への紐付けは無く、そのための照合規則も足さない。waiting_human の entry は時刻を持たない request
-の状態なので、窓では外さない。coverage と他の行は記録の全体を読む。不正な `--supplied`
-の値、読んでいない request タスク、ストアと L1 の `RECEIVE new_request` の不一致、部分的な telemetry
-は `unknown` になる。R12 は `<state-dir>/policy.json` が
-`{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a` （ファイルがなければ
-`unknown`）。`--telemetry` はローカルの OpenTelemetry collector が書いたファイルを読む（L7。設定例は
-`src/telemetry/otelcol.example.yaml`。baton は collector を起動しない）。R4 は `precedent` と
-`exec gate open` を読む。検索が当たりだったのに開いた
+の状態なので、窓では外さない。coverage と他の行は記録の全体を読む。
+`--manual-session <id>`（繰り返し可。評価者が名指す。既定値なし）は、cutover 前の pilot の
+orchestrator など、手で運転している session を名指す。その session の off-table の command と
+unclassified の command は R10 (a) に数えず、名前と件数を `outsideAutomation` に残す（audit
+は引き続きその session を読むので coverage は変わらず、R10 (b) も変わらない）。cutover 後は、この
+flag を渡さなくなる。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
+`RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12 は
+`<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
+（ファイルがなければ `unknown`）。`--telemetry` はローカルの OpenTelemetry collector
+が書いたファイルを読む（L7。設定例は `src/telemetry/otelcol.example.yaml`。baton は collector
+を起動しない）。R4 は `precedent` と `exec gate open` を読む。検索が当たりだったのに開いた
 gate、またはそのキーの有効なルールが既にあったのに開いた gate は `fail`。検索の記録が無い gate
 や、読めないルールストアは `unknown`。R5 は `gate_closed` と回答の参照を読み、それぞれに `rule` か
 `no_rule` で done になった RULE_REVIEW を求める（まだ done でなければ `unknown`、飛ばされていれば
