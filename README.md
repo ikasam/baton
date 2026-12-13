@@ -249,18 +249,22 @@ instant counts; the turn that starts a request stays), and R2, R3 and R15 list t
 before the observation starts, are such events). A user event at or after `since` on a task that
 belongs to no request stays unmatched and goes to the evaluator: the journal has no request link,
 and no matching rule is added for it. Waiting_human entries are request state with no time and are
-never windowed. Coverage and every other row still read the whole record. Invalid `--supplied`
-values, request tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request`
-events, and partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json`
-says `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads
-the file a local OpenTelemetry collector wrote (L7; example configuration in
-`src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`
-and `exec gate open` events: a gate opened while its lookup had a hit, or while an active rule for
-its key already existed, fails; a gate with no logged lookup, or an unreadable rule store, is
-`unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done with
-`rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report takes
-the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4 with a
-gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
+never windowed. Coverage and every other row still read the whole record. `--manual-session <id>`
+(repeatable, named by the evaluator, no default) names sessions driven by hand, such as the pilot
+orchestrator before cutover: their off-table and unclassified commands are not counted in R10 (a)
+and are listed by name and count under `outsideAutomation` (the audit still reads them, so coverage
+is unchanged, and R10 (b) is unchanged); after cutover the flag is no longer passed. Invalid
+`--supplied` values, request tasks that were not read, a store that disagrees with the L1
+`RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is `n/a` only while
+`<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}` (absent file:
+`unknown`). `--telemetry` reads the file a local OpenTelemetry collector wrote (L7; example
+configuration in `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads
+the `precedent` and `exec gate open` events: a gate opened while its lookup had a hit, or while an
+active rule for its key already existed, fails; a gate with no logged lookup, or an unreadable rule
+store, is `unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done
+with `rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report
+takes the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4
+with a gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
 
 ## Day end and away (child 7, PR A)
 

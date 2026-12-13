@@ -92,7 +92,12 @@ by the CLI, not tasks):
   `since` is not measured (one still open at `since` stays charged); an off-table command, an
   unclassified command and a judgment issued before `since` are not counted. The last audit run
   still gives the coverage (missing sessions), and a session in L1 but not in L6 is still
-  disclosed (no backfill).
+  disclosed (no backfill). R10 (a) applies to baton's automation only (gate bt-9cm A): `report
+  --manual-session <id>` (repeatable; the evaluator names the sessions it knows are driven by
+  hand, such as the pilot orchestrator before cutover; no default) leaves the off-table and
+  unclassified commands of those sessions out of R10 (a) and lists them by name and count as
+  `outsideAutomation`. The audit still reads them (coverage and `missing` are unchanged) and R10
+  (b), the judgments, is unchanged. After cutover the evaluator stops passing the flag.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
