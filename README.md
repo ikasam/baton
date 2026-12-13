@@ -253,10 +253,13 @@ never windowed. Coverage and every other row still read the whole record. `--man
 (repeatable, named by the evaluator, no default) names sessions driven by hand, such as the pilot
 orchestrator before cutover: their off-table and unclassified commands are not counted in R10 (a)
 and are listed by name and count under `outsideAutomation` (the audit still reads them, so coverage
-is unchanged, and R10 (b) is unchanged); after cutover the flag is no longer passed. Invalid
-`--supplied` values, request tasks that were not read, a store that disagrees with the L1
-`RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is `n/a` only while
-`<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}` (absent file:
+is unchanged, and R10 (b) is unchanged); after cutover the flag is no longer passed.
+`--gate-wait <gate-id>,<start>[,<end>]` (repeatable, named by the evaluator, no default; no `end` =
+the gate is still open) takes a wait for a human gate out of the R6 stalls and lists it by gate id
+and time taken out under `excludedHumanGateWaits`; a wait for a usage hold is never named and stays
+counted. Invalid `--supplied` values, request tasks that were not read, a store that disagrees with
+the L1 `RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is `n/a` only
+while `<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}` (absent file:
 `unknown`). `--telemetry` reads the file a local OpenTelemetry collector wrote (L7; example
 configuration in `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads
 the `precedent` and `exec gate open` events: a gate opened while its lookup had a hit, or while an

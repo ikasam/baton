@@ -213,7 +213,7 @@ const USAGE = [
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
-  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...]",
+  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...] [--gate-wait <gate-id>,<start>[,<end>] ...]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
@@ -286,6 +286,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         "l3-events": { type: "string" },
         since: { type: "string" },
         "manual-session": { type: "string", multiple: true },
+        "gate-wait": { type: "string", multiple: true },
         "user-actor": { type: "string", multiple: true },
         to: { type: "string" },
         create: { type: "boolean" },
@@ -367,6 +368,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         userActors: values["user-actor"],
         since: values.since,
         manualSessions: values["manual-session"],
+        gateWaits: values["gate-wait"],
       });
     case "request": {
       const op = rest[0];
@@ -849,11 +851,24 @@ async function cmdReport(
     userActors?: string[];
     since?: string;
     manualSessions?: string[];
+    gateWaits?: string[];
   },
 ): Promise<number> {
   if (opts.since !== undefined && !isRfc3339(opts.since)) {
     throw new UsageError("report: --since needs an RFC 3339 date-time with an explicit zone");
   }
+  const gateWaits = (opts.gateWaits ?? []).map((raw) => {
+    const [gate, start, end, ...extra] = raw.split(",");
+    const bad = !gate || !start || !isRfc3339(start) || extra.length > 0 ||
+      (end !== undefined && end !== "" && !isRfc3339(end)) ||
+      (end !== undefined && end !== "" && Date.parse(end) < Date.parse(start));
+    if (bad) {
+      throw new UsageError(
+        `report: --gate-wait needs <gate-id>,<start RFC3339>[,<end RFC3339 not before start>]: ${raw}`,
+      );
+    }
+    return { gate, start, ...(end ? { end } : {}) };
+  });
   const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
   const log = logFor(ctx, dirs);
   const events = await log.events();
@@ -956,6 +971,7 @@ async function cmdReport(
     policy,
     since: opts.since,
     manualSessions: opts.manualSessions,
+    gateWaits,
   });
   ctx.out(JSON.stringify({ generated_at: ctx.clock().toISOString(), rows }));
   ctx.out("");
