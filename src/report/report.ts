@@ -15,6 +15,7 @@ import { coverage, judgmentHasRule, requestFacts } from "./facts.ts";
 import { type L3Disposition, l3Dispositions } from "./l3_disposition.ts";
 import {
   type DispatchDelay,
+  type GateWait,
   humanTurnItems,
   type InterventionItem,
   r10NoJudgment,
@@ -183,6 +184,12 @@ export interface ReportInput {
    * unchanged. Undefined or empty = every session counts.
    */
   manualSessions?: readonly string[];
+  /**
+   * Waits for a human gate, named by the evaluator (gate bt-2nf: not counted in R6). The overlap
+   * with each stall is subtracted and listed by gate id; a usage-hold wait is never named here and
+   * stays counted. Undefined or empty = every stall counts in full.
+   */
+  gateWaits?: readonly GateWait[];
 }
 
 /** The class rule: a figure whose inputs were not all observed is `unknown`, never computed. */
@@ -520,6 +527,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
     now: input.now,
     ticksObserved: input.ticksObserved,
     since: input.since,
+    gateWaits: input.gateWaits,
   });
   add(
     "R6",
@@ -534,6 +542,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       ...(input.since !== undefined
         ? { outsideObservation: { since: input.since, stalls: r6.outsideObservation } }
         : {}),
+      ...(r6.excludedHumanGateWaits ? { excludedHumanGateWaits: r6.excludedHumanGateWaits } : {}),
       limitsMs: { p95: 15 * 60_000, max: 60 * 60_000 },
       reasons: r6.reasons,
     },

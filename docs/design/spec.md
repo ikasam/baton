@@ -97,7 +97,13 @@ by the CLI, not tasks):
   hand, such as the pilot orchestrator before cutover; no default) leaves the off-table and
   unclassified commands of those sessions out of R10 (a) and lists them by name and count as
   `outsideAutomation`. The audit still reads them (coverage and `missing` are unchanged) and R10
-  (b), the judgments, is unchanged. After cutover the evaluator stops passing the flag.
+  (b), the judgments, is unchanged. After cutover the evaluator stops passing the flag. R6 does
+  not count a stall while the orchestrator waits for a human gate (gate bt-2nf): `report
+  --gate-wait <gate-id>,<start>[,<end>]` (repeatable; the evaluator names each human-gate wait;
+  `end` absent = still open, to now; no default) takes the overlap of each named wait with each
+  stall out of that stall, merging overlaps so time is taken out once, and lists each wait by gate
+  id with the time taken out under `excludedHumanGateWaits`. A wait for a usage hold is never
+  named: it is counted in R6 in full, as a failure of usage control on the coding agent's side.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A

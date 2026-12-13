@@ -262,7 +262,10 @@ journal event（現在まで）のうち、前の action がまだ載せてい�
 orchestrator など、手で運転している session を名指す。その session の off-table の command と
 unclassified の command は R10 (a) に数えず、名前と件数を `outsideAutomation` に残す（audit
 は引き続きその session を読むので coverage は変わらず、R10 (b) も変わらない）。cutover 後は、この
-flag を渡さなくなる。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
+flag を渡さなくなる。`--gate-wait <gate-id>,<start>[,<end>]`（繰り返し可。評価者が名指す。既定値
+なし。`end` を省くと、そのゲートはまだ開いている）は、人のゲートを待っていた時間を R6 の stall
+から外し、gate id と外した時間を `excludedHumanGateWaits` に残す。usage の保留を待っていた時間は
+名指さず、そのまま数える。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
 `RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12 は
 `<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
 （ファイルがなければ `unknown`）。`--telemetry` はローカルの OpenTelemetry collector

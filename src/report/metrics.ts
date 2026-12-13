@@ -315,6 +315,17 @@ export function r5Review(events: readonly LogEvent[]): R5Result {
 export const R6_P95_LIMIT_MS = 15 * 60_000;
 export const R6_MAX_LIMIT_MS = 60 * 60_000;
 
+/**
+ * A wait for a human gate the evaluator names (gate bt-2nf: a stall while the orchestrator waits
+ * for a human gate is not counted in R6). `end` absent = the gate is still open: it runs to now.
+ * A wait for a usage hold is never named here: the user counts it as a failure of usage control.
+ */
+export interface GateWait {
+  gate: string;
+  start: string;
+  end?: string;
+}
+
 export interface R6Result {
   status: Verdict;
   n: number;
@@ -324,14 +335,60 @@ export interface R6Result {
   cleared: number;
   /** Stalls resolved before the observation start (`since`): outside it, not measured. */
   outsideObservation: number;
+  /**
+   * Human-gate waits taken out of the stalls, by name. `excludedMs` is each gate's own overlap
+   * with the stalls; `totalExcludedMs` is the union actually subtracted (overlaps counted once).
+   */
+  excludedHumanGateWaits?: {
+    waits: { gate: string; start: string; end: string; excludedMs: number }[];
+    totalExcludedMs: number;
+  };
   reasons: string[];
+}
+
+/** Length of [a, b] minus the union of `waits` clipped to it; and the length of that union. */
+function clippedUnionMs(a: number, b: number, waits: { s: number; e: number }[]): number {
+  const clipped = waits
+    .map((w) => ({ s: Math.max(w.s, a), e: Math.min(w.e, b) }))
+    .filter((w) => w.e > w.s)
+    .sort((x, y) => x.s - y.s);
+  let total = 0;
+  let curS = 0;
+  let curE = -Infinity;
+  for (const w of clipped) {
+    if (w.s > curE) {
+      if (curE > -Infinity) total += curE - curS;
+      curS = w.s;
+      curE = w.e;
+    } else if (w.e > curE) curE = w.e;
+  }
+  if (curE > -Infinity) total += curE - curS;
+  return total;
 }
 
 export function r6StallToProgress(
   events: LogEvent[],
-  opts: { now: string; ticksObserved: number; since?: string },
+  opts: { now: string; ticksObserved: number; since?: string; gateWaits?: readonly GateWait[] },
 ): R6Result {
   const sinceMs = opts.since === undefined ? undefined : ms(opts.since);
+  const nowMs = ms(opts.now);
+  const waits = (opts.gateWaits ?? []).map((w) => ({
+    gate: w.gate,
+    start: w.start,
+    end: w.end ?? opts.now,
+    s: ms(w.start),
+    e: ms(w.end ?? opts.now),
+    excludedMs: 0,
+  }));
+  let totalExcludedMs = 0;
+  // The stall interval [a, b] less the named human-gate waits; the exclusion is recorded.
+  const netOf = (a: number, b: number): number => {
+    if (!waits.length) return Math.max(0, b - a);
+    for (const w of waits) w.excludedMs += clippedUnionMs(a, b, [w]);
+    const cut = clippedUnionMs(a, b, waits);
+    totalExcludedMs += cut;
+    return Math.max(0, b - a - cut);
+  };
   let outsideObservation = 0;
   const stalls = events.filter((e): e is StallEvent => e.type === "stall");
   const durations: number[] = [];
@@ -351,13 +408,13 @@ export function r6StallToProgress(
       // A stall that ended without a start (the CAN action went away) still lasted until its
       // close event; it counts in p95 and in the 60-minute limit like any other (review 3 #7).
       if (s.resolved === "cleared" || !s.started_at) cleared++;
-      durations.push(Math.max(0, ms(s.started_at ?? s.at) - ms(s.since)));
+      durations.push(netOf(ms(s.since), ms(s.started_at ?? s.at)));
     }
   }
   const open = [...openBy.values()].map((s) => ({
     session: s.session,
     since: s.since,
-    ageMs: Math.max(0, ms(opts.now) - ms(s.since)),
+    ageMs: netOf(ms(s.since), nowMs),
   }));
   const p95Ms = percentile(durations, 0.95);
   const maxMs = durations.length ? Math.max(...durations) : undefined;
@@ -381,7 +438,29 @@ export function r6StallToProgress(
       reasons.push("no tick observed");
     }
   }
-  return { status, n: durations.length, p95Ms, maxMs, open, cleared, outsideObservation, reasons };
+  return {
+    status,
+    n: durations.length,
+    p95Ms,
+    maxMs,
+    open,
+    cleared,
+    outsideObservation,
+    ...(waits.length
+      ? {
+        excludedHumanGateWaits: {
+          waits: waits.map((w) => ({
+            gate: w.gate,
+            start: w.start,
+            end: w.end,
+            excludedMs: w.excludedMs,
+          })),
+          totalExcludedMs,
+        },
+      }
+      : {}),
+    reasons,
+  };
 }
 
 // ---- R10 -----------------------------------------------------------------------
