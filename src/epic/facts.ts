@@ -112,7 +112,10 @@ export async function readEpicFacts(deps: FactsDeps, epic: string): Promise<Epic
     const labels = k.labels ?? [];
     const inRange = (deps.scopeLabel === undefined || labels.includes(deps.scopeLabel)) &&
       !labels.includes("needs-reply");
-    const claimable = k.planned === true && k.status === "open" && !k.assignee && inRange &&
+    // (a `blocked` one is what a reason-2 retire leaves; its blockers are closed here, and the
+    // take unblocks it first, like a dispatch)
+    const claimable = k.planned === true && (k.status === "open" || k.status === "blocked") &&
+      !k.assignee && inRange &&
       k.blockers.every((b) => closedIds.has(b));
     children.push({
       id: k.id,

@@ -16,6 +16,8 @@ import {
 } from "../src/dispatch/types.ts";
 import { epicDispatchWindow } from "../src/dispatch/view.ts";
 import { acquireDirLock } from "../src/log/lock.ts";
+import { readEpicFacts } from "../src/epic/facts.ts";
+import type { ChildInfo, TaskStore } from "../src/store/port.ts";
 import { snapshot } from "../src/tick/tick.ts";
 import { daySetup } from "./day_support.ts";
 
@@ -226,6 +228,56 @@ Deno.test("baton task take refuses what is not the owner's own planned child", a
   } finally {
     await d.cleanup();
   }
+});
+
+Deno.test("a child a reason-2 retire left Blocked (its blockers closed) is takeable: unblocked, then handed over", async () => {
+  const d = await daySetup();
+  try {
+    d.useClock();
+    await d.addWorker("w1", "idle", "working");
+    d.fake.add({ id: "E", type: "epic", status: "InProgress", holder: "worker", assignee: "w1" });
+    d.fake.addChild("E", "E.1", { planned: true, status: "Blocked" });
+    d.fake.planMarks.set("E.1", "h:0");
+    const r = await d.h.exec(
+      `baton task take E.1 --session w1 --state-dir ${d.stateDir} --beads-dir /beads-fake`,
+    );
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assertEquals(
+      [d.fake.tasks.get("E.1")!.status, d.fake.tasks.get("E.1")!.assignee],
+      ["Hooked", "w1"],
+    );
+    // one that is still blocked is refused, nothing written
+    d.fake.addChild("E", "E.2", { planned: true, status: "Blocked", openBlockers: ["E.9"] });
+    const s = await d.h.exec(
+      `baton task take E.2 --session w1 --state-dir ${d.stateDir} --beads-dir /beads-fake`,
+    );
+    assertEquals(s.code, 1);
+    assertEquals(d.fake.tasks.get("E.2")!.assignee, "");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("readEpicFacts marks a `blocked` planned child claimable once its blockers are closed", async () => {
+  const kid = (id: string, o: Partial<ChildInfo>): ChildInfo => ({
+    id,
+    status: "open",
+    closed: false,
+    planned: true,
+    blockers: [],
+    assignee: "",
+    ...o,
+  });
+  const store = {
+    listChildren: () =>
+      Promise.resolve([
+        kid("E.1", { status: "closed", closed: true }),
+        kid("E.2", { status: "blocked", blockers: ["E.1"] }),
+        kid("E.3", { status: "blocked", blockers: ["E.2"] }),
+      ]),
+  } as unknown as TaskStore;
+  const facts = await readEpicFacts({ store, events: [] }, "E");
+  assertEquals(facts?.children.filter((c) => c.claimable).map((c) => c.id), ["E.2"]);
 });
 
 Deno.test("baton task take runs under the dispatch lock: a held lock refuses it, nothing is written", async () => {

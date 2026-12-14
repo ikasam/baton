@@ -2805,21 +2805,27 @@ async function takeRefusal(
   stateDir: string,
   read: (p: string) => Promise<string>,
   taskId: string,
-): Promise<string | undefined> {
+): Promise<{ refusal?: string; unblock?: boolean }> {
   const info = await readDispatchTask(store, taskId);
-  if (!info) return `task ${taskId} not found`;
-  if (info.status !== "Open") return `${taskId} is ${info.status}, not Open`;
+  if (!info) return { refusal: `task ${taskId} not found` };
+  // An unassigned Blocked child with its blockers closed is what a reason-2 retire leaves: like
+  // `baton dispatch`, the take unblocks it first (`ineligibleReason` refuses one still blocked).
+  if (info.status !== "Open" && info.status !== "Blocked") {
+    return { refusal: `${taskId} is ${info.status}, not Open` };
+  }
   const scope = (await readPolicy(stateDir, read)).scopeLabel;
   const why = ineligibleReason(info, scope);
-  if (why) return `${taskId} is not an unassigned open task of the queue (${why})`;
+  if (why) return { refusal: `${taskId} is not an unassigned open task of the queue (${why})` };
   const held = await store.listSessionTasks();
   if (!held.some((h) => info.chain.some((a) => a.id === h.id))) {
-    return `${taskId} is not a child of an EPIC you hold`;
+    return { refusal: `${taskId} is not a child of an EPIC you hold` };
   }
   if (!ownerMayTake(info, held)) {
-    return `${taskId} is not a child its PLAN created, or you hold a task besides the EPIC`;
+    return {
+      refusal: `${taskId} is not a child its PLAN created, or you hold a task besides the EPIC`,
+    };
   }
-  return undefined;
+  return { unblock: info.status === "Blocked" };
 }
 
 async function cmdTask(
@@ -2858,16 +2864,26 @@ async function cmdTask(
       };
     } else {
       try {
-        let why: string | undefined;
+        let check: { refusal?: string; unblock?: boolean };
         try {
-          why = await takeRefusal(store, dirs.stateDir, read, taskId);
+          check = await takeRefusal(store, dirs.stateDir, read, taskId);
         } catch (e) {
-          why = `could not check ${taskId}: ${e instanceof Error ? e.message : String(e)}`;
+          check = {
+            refusal: `could not check ${taskId}: ${e instanceof Error ? e.message : String(e)}`,
+          };
         }
-        out = why ? { ok: false, reason: why } : await store.apply(taskId, {
-          name: "handoff",
-          params: { actor: "Orch", to: "AgentA" },
-        });
+        if (check.refusal) out = { ok: false, reason: check.refusal };
+        else {
+          const un = check.unblock
+            ? await store.apply(taskId, { name: "unblock", params: { actor: "Orch" } })
+            : undefined;
+          out = un && !un.ok
+            ? { ok: false, reason: `unblock before the take was refused: ${un.reason}` }
+            : await store.apply(taskId, {
+              name: "handoff",
+              params: { actor: "Orch", to: "AgentA" },
+            });
+        }
       } finally {
         await release();
       }
