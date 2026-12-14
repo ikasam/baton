@@ -73,6 +73,9 @@ retiring、または adapter の handle が無い）を持ち、読み取りに�
 になる。読めなかったことが黙って消えることはない。handle のある session の state は、判断が `WAIT`
 のときも読む（以前はその読み取りを飛ばしていた）。
 
+`next` も呼ばれるたびに、自分の session について同じ記録を書く（読み取りは 5
+秒で区切る。orchestrator は adapter の handle が無いので、その理由付きの `not_read`）。
+
 `baton audit` は各セッションの Claude Code
 のトランスクリプトをカーソル（`audit-cursor.json`）から読み、状態ディレクトリの `audit.jsonl`
 に追記する。記録するのは、人のターン（ハーネスの挿入でも、配信記録とテキストのハッシュで一致するものでもない

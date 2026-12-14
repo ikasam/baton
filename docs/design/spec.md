@@ -111,7 +111,11 @@ by the CLI, not tasks):
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
-  `next` writes no L4 record of its own yet.
+  `next` writes one `runtime` record for its own session on every call, in the same form and with
+  the same reasons (a self-registered orchestrator has no adapter handle, so it is `not_read` with
+  that reason; a session with no registry record is `not_read` too). Its read is bounded (5 s),
+  and a record that cannot be written never fails the `next`. Calls before this record existed
+  have none, and it is not added afterwards.
 - **L5 usage**: harness usage figures at each `next` and `tick`. Each call appends one `usage`
   record to `actions.jsonl`: the figures, or `known: false` with the reason, so a missing source is
   visible. R7 reads the highest sampled week share (or the evaluator's supplied figure) and shows
