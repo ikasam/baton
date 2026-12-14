@@ -824,11 +824,16 @@ function storeFor(ctx: CliContext, dirs: Dirs, session: string): TaskStore {
  * decide the same. A read that fails leaves the EPIC unknown (held), never failing the caller.
  */
 function attachEpicsFor(ctx: CliContext, dirs: Dirs) {
-  return (session: string, tasks: TaskView[]): Promise<TaskView[]> =>
+  const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
+  return async (session: string, tasks: TaskView[]): Promise<TaskView[]> =>
     attachEpicFacts({
       store: storeFor(ctx, dirs, session),
       pr: ctx.makePrPort?.(),
       prDeadlineMs: ctx.prDeadlineMs,
+      // only an EPIC that is started and held needs the scope (the policy is read once per call)
+      scopeLabel: tasks.some((t) => t.type === "epic")
+        ? (await readPolicy(dirs.stateDir, read)).scopeLabel
+        : undefined,
       events: () => logFor(ctx, dirs).events(),
     }, tasks);
 }

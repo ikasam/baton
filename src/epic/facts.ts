@@ -80,6 +80,11 @@ export interface FactsDeps {
   prDeadlineMs?: number;
   /** Absent = every PR state is unknown (a close is then never allowed). */
   pr?: PrPort;
+  /**
+   * The pilot scope (`dispatch-policy.json` `scopeLabel`): only a child carrying it is takeable by
+   * its owner, as for dispatch. Unset = no scope.
+   */
+  scopeLabel?: string;
   /** L1 events (or a reader of them), for a PLAN that was begun and not finished. */
   events: LogEvent[] | (() => Promise<LogEvent[]>);
 }
@@ -102,7 +107,12 @@ export async function readEpicFacts(deps: FactsDeps, epic: string): Promise<Epic
     const pr = prOfRef(k.externalRef);
     if (pr && pr.state === undefined) exact.push(pr);
     // takeable by the owner: plan committed, open, unassigned, every blocker a closed child here
-    const claimable = k.planned === true && k.status === "open" && !k.assignee &&
+    // and in range for dispatch (the pilot scope, `needs-reply`): what `baton task take` checks,
+    // so a RUN that would be refused is never printed (a refusal changes nothing and would repeat)
+    const labels = k.labels ?? [];
+    const inRange = (deps.scopeLabel === undefined || labels.includes(deps.scopeLabel)) &&
+      !labels.includes("needs-reply");
+    const claimable = k.planned === true && k.status === "open" && !k.assignee && inRange &&
       k.blockers.every((b) => closedIds.has(b));
     children.push({
       id: k.id,

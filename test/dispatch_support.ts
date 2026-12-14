@@ -186,6 +186,7 @@ export class FakeStore {
               : {}),
             blockers: this.blockersOf.get(t.id) ?? [],
             assignee: t.assignee,
+            labels: t.labels,
           })).sort((a, b) => (a.id < b.id ? -1 : 1)),
         );
       },

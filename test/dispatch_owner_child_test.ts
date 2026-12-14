@@ -15,6 +15,7 @@ import {
   type DispatchView,
 } from "../src/dispatch/types.ts";
 import { epicDispatchWindow } from "../src/dispatch/view.ts";
+import { snapshot } from "../src/tick/tick.ts";
 import { daySetup } from "./day_support.ts";
 
 // ---- decide(): the owner takes the next startable child ------------------------------------
@@ -224,4 +225,38 @@ Deno.test("baton task take refuses what is not the owner's own planned child", a
   } finally {
     await d.cleanup();
   }
+});
+
+// ---- the pilot scope, and what R11 (1) records (Codex review of the first version) ------------
+
+Deno.test("a child outside the pilot scope is not takeable: the owner waits, an in-scope sibling is taken", async () => {
+  const d = await daySetup();
+  try {
+    d.useClock();
+    await Deno.writeTextFile(`${d.stateDir}/dispatch-policy.json`, `{"scopeLabel":"baton"}`);
+    await d.addWorker("w1", "idle", "working");
+    d.fake.add({ id: "E", type: "epic", status: "InProgress", holder: "worker", assignee: "w1" });
+    const child = (id: string, labels: string[]) => {
+      d.fake.addChild("E", id, { labels, planned: true });
+      d.fake.planMarks.set(id, "h:0");
+    };
+    child("E.1", []); // no scope label: dispatch would refuse it, so take must not be printed
+    const waits = await d.workerNext("w1");
+    assertEquals(waits.head, "ACTION WAIT task:E.1");
+    child("E.2", ["baton"]);
+    const takes = await d.workerNext("w1");
+    assert(takes.head.startsWith("ACTION RUN E.2"), takes.head); // not starved by E.1
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("the snapshot records `take` only for an owner that holds nothing but EPICs", () => {
+  const facts: EpicFacts = { children: [kid("E.1", false, true)] };
+  const rec = (tasks: TaskView[]) =>
+    (snapshot("w1", view(tasks)) as { tasks: { id: string; epic_action?: string }[] }).tasks
+      .find((t) => t.id === "E")?.epic_action;
+  assertEquals(rec([epicTask(facts)]), "take");
+  assertEquals(rec([epicTask(facts), other("T-9", "Blocked")]), "none");
+  assertEquals(rec([epicTask({ children: [] })]), "plan"); // plan and close are unchanged
 });
