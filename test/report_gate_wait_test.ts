@@ -140,3 +140,55 @@ Deno.test("the CLI rejects a malformed --gate-wait", async () => {
     await Deno.remove(dir, { recursive: true });
   }
 });
+
+Deno.test("R6 evidence lists every stall with its interval and the gate waits that overlap it", () => {
+  // stall 1: 0..300 min, a gate wait covers 60..120 and another 100..150 (union 90 min);
+  // stall 2: 400..410 min, no wait; stall 3 is still open: 4990..5000 (now), no wait.
+  const events = [open(0), close(0, 300), open(400), close(400, 410), open(4990)];
+  const w: GateWait[] = [
+    { gate: "bt-a", start: at(60), end: at(120) },
+    { gate: "bt-b", start: at(100), end: at(150) },
+  ];
+  const ev = r6(input({ events, gateWaits: w })).evidence as {
+    stalls: {
+      session: string;
+      since: string;
+      end: string;
+      open: boolean;
+      grossMs: number;
+      excludedMs: number;
+      netMs: number;
+      gates: { gate: string; overlapMs: number }[];
+    }[];
+    maxMs?: number;
+  };
+  // longest net first
+  assertEquals(ev.stalls.map((s) => [s.since, s.open, s.netMs / 60_000]), [
+    [at(0), false, 210],
+    [at(400), false, 10],
+    [at(4990), true, 10],
+  ]);
+  const first = ev.stalls[0];
+  assertEquals(
+    [first.end, first.grossMs, first.excludedMs, first.netMs],
+    [at(300), 300 * 60_000, 90 * 60_000, 210 * 60_000],
+  );
+  assertEquals(first.gates, [
+    { gate: "bt-a", overlapMs: 60 * 60_000 },
+    { gate: "bt-b", overlapMs: 50 * 60_000 },
+  ]);
+  // the open stall runs to now and names no gate
+  const o = ev.stalls.find((s) => s.open)!;
+  assertEquals([o.end, o.gates], [at(5000), []]);
+  // the longest net equals the evidence's max (open ones aside)
+  assertEquals(ev.maxMs, 210 * 60_000);
+});
+
+Deno.test("R6 evidence lists stalls without any gate wait given", () => {
+  const ev = r6(input({ events: [open(0), close(0, 30)] })).evidence as {
+    stalls: { grossMs: number; excludedMs: number; netMs: number; gates: unknown[] }[];
+  };
+  assertEquals(ev.stalls.map((s) => [s.grossMs, s.excludedMs, s.netMs, s.gates.length]), [
+    [30 * 60_000, 0, 30 * 60_000, 0],
+  ]);
+});

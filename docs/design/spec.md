@@ -104,6 +104,10 @@ by the CLI, not tasks):
   stall out of that stall, merging overlaps so time is taken out once, and lists each wait by gate
   id with the time taken out under `excludedHumanGateWaits`. A wait for a usage hold is never
   named: it is counted in R6 in full, as a failure of usage control on the coding agent's side.
+  R6's evidence also lists every stall under `stalls`, longest charged time first: its session,
+  `since`, `end` (`now` for one still open), the gross length, the time taken out, the charged
+  length (the figures `p95Ms` and `maxMs` are made of), and the named waits that overlap it with
+  each overlap, so a long stall can be read interval by interval. It changes no verdict.
 - **L4 runtime snapshots**: adapter `state` at each `next` and `tick`. `tick` writes one
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
