@@ -185,6 +185,7 @@ export class FakeStore {
               ? { plan: this.planMarks.get(t.id), planned: t.planned === true }
               : {}),
             blockers: this.blockersOf.get(t.id) ?? [],
+            assignee: t.assignee,
           })).sort((a, b) => (a.id < b.id ? -1 : 1)),
         );
       },
@@ -267,7 +268,26 @@ export class FakeStore {
             (t.status === "Open" || t.status === "Blocked") && t.assignee === ""
           ),
         ),
-      getDispatchTask: (id) => Promise.resolve(this.tasks.get(id) ?? null),
+      getDispatchTask: (id) => {
+        const t = this.tasks.get(id);
+        const parent = this.parentOf.get(id);
+        const p = parent === undefined ? undefined : this.tasks.get(parent);
+        // a child the fake created through `createChild` gets its chain from its parent, like bd
+        if (t && p && t.chain.length === 0) {
+          return Promise.resolve({
+            ...t,
+            chain: [{
+              id: p.id,
+              type: p.type,
+              status: p.status,
+              holder: p.holder,
+              assignee: p.assignee,
+              labels: p.labels,
+            }],
+          });
+        }
+        return Promise.resolve(t ?? null);
+      },
     };
   }
 }

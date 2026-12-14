@@ -63,11 +63,6 @@ export interface WorkerSlot {
   /** Tasks assigned to the session that are not closed. */
   activeTasks: number;
   /**
-   * Ids of the open EPICs the session holds (a subset of its active tasks). A worker that holds
-   * only EPICs and is idle may take a child of one of them (bt-rcq.41). Absent = none known.
-   */
-  ownedEpics?: string[];
-  /**
    * True when L6 says the session is `planned`: it was created but its bootstrap prompt was not
    * delivered. It is reused only through the `--create` line, which re-delivers the prompt.
    */

@@ -97,10 +97,19 @@ export async function readEpicFacts(deps: FactsDeps, epic: string): Promise<Epic
   const allClosed = kids.length > 0 && kids.every((k) => k.closed);
   const children = [];
   const exact: { url: string; n: number; state?: PrState }[] = [];
+  const closedIds = new Set(kids.filter((k) => k.closed).map((k) => k.id));
   for (const k of kids) {
     const pr = prOfRef(k.externalRef);
     if (pr && pr.state === undefined) exact.push(pr);
-    children.push({ id: k.id, closed: k.closed, ...(pr ? { pr } : {}) });
+    // takeable by the owner: plan committed, open, unassigned, every blocker a closed child here
+    const claimable = k.planned === true && k.status === "open" && !k.assignee &&
+      k.blockers.every((b) => closedIds.has(b));
+    children.push({
+      id: k.id,
+      closed: k.closed,
+      ...(pr ? { pr } : {}),
+      ...(claimable ? { claimable } : {}),
+    });
   }
   // only when every child is closed: no `gh` call needlessly, and none that could fail `next`.
   // All states are read in parallel under one deadline; what is not back by then is unknown.

@@ -95,6 +95,8 @@ export interface ChildInfo {
   planned?: boolean;
   /** Ids of every `blocks` dependency, closed ones included. */
   blockers: string[];
+  /** The raw assignee ("" or absent = unassigned). */
+  assignee?: string;
 }
 
 export interface ChildSpec {

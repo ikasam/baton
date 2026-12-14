@@ -296,6 +296,26 @@ export function decide(role: Role, view: WorkerView): Action {
     };
   }
 
+  // An owner that holds nothing but EPICs takes the next startable child its PLAN made (the first
+  // by id): the owner works through its own children, so no orchestrator DISPATCH is needed and
+  // none is counted against the EPIC (R11 (3); bt-rcq.42). Taken, the child is Hooked and the
+  // `start` above returns on the next call.
+  if (open.every((t) => t.type === "epic")) {
+    for (const t of can) {
+      if (t.type !== "epic" || t.state.status !== "InProgress" || !noBlocker(t)) continue;
+      const next = t.epic?.children.filter((k) => k.claimable)
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+      if (next) {
+        return {
+          kind: "RUN",
+          task: next.id,
+          commands: [`baton task take ${next.id} --session ${view.session}`],
+          accepts: ["ok", "failed"],
+        };
+      }
+    }
+  }
+
   // No CAN action. The rollover predicate (spec §3.2 steps 2-3; the model's `dec`): step 2, the
   // context is provably near (unknown never is); step 3, nothing is held (no open task of the
   // session at all, a parked one included: any left is blocked, deferred or waiting, and is a wake

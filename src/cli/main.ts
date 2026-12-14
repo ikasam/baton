@@ -125,7 +125,7 @@ import {
   WAIT_DISPATCH_UNAVAILABLE,
   WAIT_EPIC_LIMIT,
 } from "../dispatch/types.ts";
-import { epicOf, ineligibleReason } from "../dispatch/decide.ts";
+import { epicOf, ineligibleReason, ownerMayTake } from "../dispatch/decide.ts";
 import { isRedecidedKind, stillDecided } from "../tick/premise.ts";
 import { defaultRuntime } from "./runtime_default.ts";
 import { readWorkerContext } from "../day/worker_context.ts";
@@ -398,8 +398,8 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
     }
     case "task": {
       const [op, id] = rest;
-      if ((op !== "start" && op !== "unblock") || !id || rest.length !== 2) {
-        throw new UsageError("task: start|unblock <task-id>");
+      if ((op !== "start" && op !== "unblock" && op !== "take") || !id || rest.length !== 2) {
+        throw new UsageError("task: start|unblock|take <task-id>");
       }
       if (!values.session) throw new UsageError("task: --session is required");
       return await cmdTask(ctx, dirs, op, id, values.session);
@@ -2787,12 +2787,40 @@ async function cmdDone(
   return 0;
 }
 
-// ---- task start | unblock -------------------------------------------------
+// ---- task start | unblock | take -------------------------------------------
+
+/**
+ * Why `session` may not take `taskId` as one of its own EPIC's children (bt-rcq.42), or undefined.
+ * The owner takes a child its PLAN created while it holds nothing but EPICs of that child's chain:
+ * the same eligibility the orchestrator's dispatch checks (open, unassigned, planned, no open
+ * blocker, in scope), without a DISPATCH.
+ */
+async function takeRefusal(
+  store: TaskStore,
+  stateDir: string,
+  read: (p: string) => Promise<string>,
+  taskId: string,
+): Promise<string | undefined> {
+  const info = await readDispatchTask(store, taskId);
+  if (!info) return `task ${taskId} not found`;
+  if (info.status !== "Open") return `${taskId} is ${info.status}, not Open`;
+  const scope = (await readPolicy(stateDir, read)).scopeLabel;
+  const why = ineligibleReason(info, scope);
+  if (why) return `${taskId} is not an unassigned open task of the queue (${why})`;
+  const held = await store.listSessionTasks();
+  if (!held.some((h) => info.chain.some((a) => a.id === h.id))) {
+    return `${taskId} is not a child of an EPIC you hold`;
+  }
+  if (!ownerMayTake(info, held)) {
+    return `${taskId} is not a child its PLAN created, or you hold a task besides the EPIC`;
+  }
+  return undefined;
+}
 
 async function cmdTask(
   ctx: CliContext,
   dirs: Dirs,
-  op: "start" | "unblock",
+  op: "start" | "unblock" | "take",
   taskId: string,
   session: string,
 ): Promise<number> {
@@ -2802,12 +2830,29 @@ async function cmdTask(
   const open = await log.openAction(session);
   const underAction = open && open.kind === "RUN" && open.commands.includes(command) ? open : null;
 
-  const out = await store.apply(
-    taskId,
-    op === "start"
-      ? { name: "start", params: { actor: "AgentA" } }
-      : { name: "unblock", params: { actor: "AgentA" } },
-  );
+  let out: Awaited<ReturnType<typeof store.apply>>;
+  if (op === "take") {
+    // The owner's own `next` printed this line; the handoff is the orchestrator's model step
+    // (`Orch` hands the child to a worker), delegated to the EPIC owner for the children its PLAN
+    // made, so it is not an orchestrator dispatch and is not counted against the EPIC (R11 (3)).
+    const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
+    let why: string | undefined;
+    try {
+      why = await takeRefusal(store, dirs.stateDir, read, taskId);
+    } catch (e) {
+      why = `could not check ${taskId}: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    out = why
+      ? { ok: false, reason: why }
+      : await store.apply(taskId, { name: "handoff", params: { actor: "Orch", to: "AgentA" } });
+  } else {
+    out = await store.apply(
+      taskId,
+      op === "start"
+        ? { name: "start", params: { actor: "AgentA" } }
+        : { name: "unblock", params: { actor: "AgentA" } },
+    );
+  }
   await log.exec({
     id: underAction?.id ?? null,
     session,

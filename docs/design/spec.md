@@ -616,11 +616,18 @@ implementation where Appendix A left it open:
   with a `baton_plan` metadata mark and an exec, then dependencies, then a done exec. A different
   hash is refused naming the recorded one; children the plan did not make supersede the action. Plan
   intents count toward the per-epic dispatch window, and a `planned` child is exempt from the "child
-  of a worker-held epic" exclusion (the user-parked exclusion still applies). When the worker cap
-  (`maxWorkers`) leaves no slot for a new session, a `planned` child goes to the idle worker that
-  owns its EPIC (`baton dispatch <child> --to <owner>`, no `--create`), but only while that worker
-  holds nothing except EPICs of the child's chain: an EPIC is held, not worked, so it does not make
-  the worker busy (bt-rcq.41). Any other held task keeps the answer `no_capacity`.
+  of a worker-held epic" exclusion (the user-parked exclusion still applies). The owner
+  works through its own children (bt-rcq.42): while it holds nothing except EPICs, its `next`
+  returns `RUN baton task take <child>` for the first startable child its PLAN made (committed,
+  open, unassigned, every blocker a closed child of that EPIC; the facts mark it `claimable`, and
+  the input snapshot's `epic_action` is `take`, a CAN action for R11 (1)). `take` is the model's
+  `handoff` to the owner itself, refused unless the child is an unassigned open planned child of an
+  EPIC the session holds and the session holds nothing else; it is not an orchestrator DISPATCH, so
+  the EPIC window does not count it (R11 (3) counts the EPIC's own dispatch and the PLAN, the
+  task-creation action, so a three-child EPIC stays at 2). The orchestrator does not dispatch a
+  planned child at the worker cap (`no_capacity`): an EPIC is held, not worked, so its owner is
+  idle and takes the child itself. `baton dispatch <child> --to <owner>` still accepts such an
+  owner by hand.
 - `baton epic close` re-verifies the same verdict under the gate lock, writes an intent exec, closes
   through the model (actor = the holder), writes the outcome exec; a rerun finishes the record, and a
   closed epic with no recorded intent is refused. `done --result ok` of a CLOSE_EPIC needs the epic

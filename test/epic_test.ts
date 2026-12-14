@@ -426,8 +426,8 @@ Deno.test("next gives the owner a PLAN, which creates the children once, with th
     // the same report again is "already recorded"; nothing is created twice
     assertEquals((await planDone(d, r.p.id, file)).code, 0);
     assertEquals(d.fake.createCalls, 3);
-    // with open children the owner just holds the epic
-    assertEquals((await d.workerNext("w1")).head, "ACTION WAIT task:E.1");
+    // the first child is startable: the owner takes it (bt-rcq.42), it does not just hold the epic
+    assertEquals((await d.workerNext("w1")).head, "ACTION RUN E.1");
     // the PLAN is recorded with its epic (R11(3))
     const issued = (await d.events()).find((e) =>
       e.type === "issued" && e.id === r.p.id
@@ -906,8 +906,17 @@ Deno.test("BeadsStore: listChildren reads closed children and their refs, create
       closed: true,
       externalRef: "https://github.com/o/r/pull/3",
       blockers: [],
+      assignee: "",
     },
-    { id: "E.2", status: "open", closed: false, plan: "abc:1", planned: true, blockers: [] },
+    {
+      id: "E.2",
+      status: "open",
+      closed: false,
+      plan: "abc:1",
+      planned: true,
+      blockers: [],
+      assignee: "",
+    },
   ]);
   // a pending mark is listed (so a resume finds it) but is not planned, and not dispatchable
   rows.set("E.4", issue("E.4", "open", { metadata: { baton_plan_pending: "abc:3" } }));
