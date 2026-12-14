@@ -97,7 +97,14 @@ export interface GateStoreOptions {
   beadsDir: string;
   /** The acting session (BEADS_ACTOR of the child). */
   session: string;
+  /** The human the gates are assigned to (a real beads actor). Default `user` (tests only). */
   userName?: string;
+  /**
+   * Refuse to CREATE a gate when no `userName` is given: the `user` placeholder is nobody's
+   * actor, so a gate assigned to it is never seen by the human (bt-rcq.44). Reads and answers are
+   * not affected.
+   */
+  requireUserName?: boolean;
   orchestratorName?: string;
   runner?: BdRunner;
   clock?: () => Date;
@@ -119,6 +126,7 @@ export class GateStore {
   readonly #dir: string;
   readonly #session: string;
   readonly #id: Identity;
+  readonly #noHuman: boolean;
   readonly #run: BdRunner;
   readonly #clock: () => Date;
 
@@ -136,6 +144,7 @@ export class GateStore {
       user: opts.userName ?? DEFAULT_USER,
       orchestrator: opts.orchestratorName ?? DEFAULT_ORCHESTRATOR,
     };
+    this.#noHuman = !!opts.requireUserName && !opts.userName;
     this.#run = opts.runner ?? defaultRunner;
     this.#clock = opts.clock ?? (() => new Date());
   }
@@ -198,6 +207,13 @@ export class GateStore {
         ok: false,
         reason:
           `ASK ${input.action} already has ${same.length} gate task(s) and they are not one valid gate; nothing created`,
+      };
+    }
+    if (this.#noHuman) {
+      return {
+        ok: false,
+        reason: "no human actor is known to hold the gate (give --user-actor, set `userActors` " +
+          "in dispatch-policy.json, or set BD_HUMAN or USER); nothing created",
       };
     }
 
@@ -295,7 +311,7 @@ export class GateStore {
         "--if-status",
         "open",
         "--if-assignee",
-        this.#id.user,
+        issue.assignee,
         "-s",
         "closed",
         "--remove-label",
@@ -439,7 +455,9 @@ export async function toGateView(issue: BeadsIssue, id: Identity): Promise<GateV
   }
   // the task model's invariants hold for the gate as a task held by the user (I2, I3, I7, ...)
   try {
-    const ts = toTaskState(issue, id);
+    // a gate made before bt-rcq.44 is held by the placeholder `user`: still the user's gate
+    const held = issue.assignee === DEFAULT_USER ? { ...id, user: DEFAULT_USER } : id;
+    const ts = toTaskState(issue, held);
     if (ts.assignee !== "User") problems.push("a gate is held by the user");
     if (state === "open" && !ts.needs_reply) problems.push("an open gate needs needs-reply");
     const inv = violatedInvariants(ts);

@@ -50,10 +50,16 @@ Deno.test({
         makeStore: (o) => new BeadsStore(o),
         runtime: new FakeRuntime(registry),
       });
+      // the human the gate is assigned to (bt-rcq.44: no human, no gate)
+      h.ctx.env = (n) => (n === "BD_HUMAN" ? "human-e2e" : undefined);
       // no makeGateStore: the CLI uses the real GateStore on the scratch database
       const log = new ActionLog(`${stateDir}/actions.jsonl`, h.ctx.clock);
       const rules = new RuleStore(`${stateDir}/rules.json`);
-      const gates = new GateStore({ beadsDir: db.beadsDir, session: "probe" });
+      const gates = new GateStore({
+        beadsDir: db.beadsDir,
+        session: "probe",
+        userName: "human-e2e",
+      });
       const next = async () => {
         const r = await h.cli("next", "--as", "orchestrator", "--session", "o1");
         assertEquals(r.code, 0, r.errs.join("\n"));
