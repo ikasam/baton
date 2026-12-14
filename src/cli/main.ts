@@ -108,7 +108,7 @@ import { type JevPort, loadJevConfig, unavailableJevPort } from "../classify/jev
 import { FileTickState } from "../tick/state.ts";
 import { openActionHolds } from "../tick/premise.ts";
 import { CAN_NOT, closeStalls, updateStall } from "../tick/stall.ts";
-import { type Notifier, runTick, snapshot } from "../tick/tick.ts";
+import { type Notifier, readSessionState, runTick, snapshot } from "../tick/tick.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import { type AffectedDeps, notifyAffected, notifyOrchestrators } from "../dispatch/notify.ts";
 import { runDispatch } from "../dispatch/run.ts";
@@ -1048,6 +1048,9 @@ interface NextHold {
   fresh?: ActionRecord;
 }
 
+/** Bound of the L4 state read `next` makes of its own session (a tick's read is longer). */
+const NEXT_STATE_READ_TIMEOUT_MS = 5_000;
+
 async function cmdNext(
   ctx: CliContext,
   dirs: Dirs,
@@ -1101,6 +1104,22 @@ async function cmdNextHeld(
   // call, also when the open action is printed again. Best effort: it never fails `next`.
   try {
     await log.usage("next", await readUsage(dirs.stateDir, ctx.clock(), ctx.readFile));
+  } catch { /* recording must not break `next` */ }
+
+  // L4 (spec §3.1): the adapter state of this session, as `tick` records it for each registered
+  // one: `not_read` with the reason when it has no handle (a self-registered orchestrator) or is
+  // gone. The read is bounded; best effort, it never fails `next`.
+  try {
+    const rec = await new SessionRegistry(`${dirs.stateDir}/sessions.json`).get(session);
+    const reading = rec
+      ? await readSessionState(rec, runtimeFor(ctx, dirs), ctx.clock, NEXT_STATE_READ_TIMEOUT_MS)
+      : { state: "not_read", reason: "session not registered", at: ctx.clock().toISOString() };
+    await log.runtime({
+      session,
+      state: reading.state,
+      at: reading.at,
+      ...(reading.reason ? { reason: reading.reason } : {}),
+    });
   } catch { /* recording must not break `next` */ }
 
   // A lifecycle stop (spec §3.2 step 0) comes before any action, so it also comes before

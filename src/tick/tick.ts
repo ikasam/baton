@@ -45,6 +45,58 @@ export interface Notifier {
   readonly notifyText?: string;
 }
 
+/** One L4 reading: the adapter state of a session, or `not_read`/`unknown` with the reason. */
+export interface SessionStateReading {
+  state: string;
+  reason?: string;
+  at: string;
+}
+
+/**
+ * Reads one session's adapter state for the L4 record (spec §3.1), shared by `tick` (every
+ * registered session) and `next` (its own session). A gone session or one with no adapter handle
+ * is `not_read` with the reason; a read that fails, times out, or answers `unknown` is `unknown`
+ * with a reason, so a state is never recorded without evidence. The read is bounded, so one hung
+ * pane cannot hold the caller.
+ */
+export async function readSessionState(
+  rec: Pick<SessionRecord, "state" | "handle">,
+  notifier: Pick<Notifier, "state"> | undefined,
+  clock: Clock,
+  timeoutMs?: number,
+): Promise<SessionStateReading> {
+  if (isGoneState(rec.state)) {
+    return { state: "not_read", reason: `L6 state ${rec.state}`, at: clock().toISOString() };
+  }
+  if (!rec.handle) {
+    return { state: "not_read", reason: "no adapter handle", at: clock().toISOString() };
+  }
+  if (!notifier) {
+    return { state: "not_read", reason: "no runtime adapter", at: clock().toISOString() };
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const state = await Promise.race([
+      notifier.state(rec.handle),
+      new Promise<never>((_, rej) => {
+        timer = setTimeout(() => rej(new Error("timeout")), timeoutMs ?? STATE_READ_TIMEOUT_MS);
+      }),
+    ]);
+    // The production adapter answers a failed read with "unknown" instead of throwing: that is
+    // recorded with a reason too, so an unknown state is never without evidence.
+    return {
+      state: state as string,
+      reason: state === "unknown" ? "the adapter could not read the pane state" : undefined,
+      at: clock().toISOString(),
+    };
+  } catch (e) {
+    const why = e instanceof Error && e.message === "timeout" ? "timed out" : "failed";
+    return { state: "unknown", reason: `the adapter state read ${why}`, at: clock().toISOString() };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export interface TickDeps {
   clock: Clock;
   newId(): string;
@@ -205,42 +257,11 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
   // L4: one adapter-state record per registered session per tick. The reads run concurrently, each
   // bounded, so one hung pane cannot hold the tick. This reading is the record only: the decision
   // to notify reads the state again right before it (below), so it is never decided on a stale one.
-  const readings = await Promise.all(registered.map(async (rec) => {
-    if (isGoneState(rec.state)) {
-      return { state: "not_read", reason: `L6 state ${rec.state}`, at: deps.clock().toISOString() };
-    }
-    if (!rec.handle) {
-      return { state: "not_read", reason: "no adapter handle", at: deps.clock().toISOString() };
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const state = await Promise.race([
-        deps.notifier.state(rec.handle),
-        new Promise<never>((_, rej) => {
-          timer = setTimeout(
-            () => rej(new Error("timeout")),
-            deps.stateReadTimeoutMs ?? STATE_READ_TIMEOUT_MS,
-          );
-        }),
-      ]);
-      // The production adapter answers a failed read with "unknown" instead of throwing: that is
-      // recorded with a reason too, so an unknown state is never without evidence.
-      return {
-        state: state as string,
-        reason: state === "unknown" ? "the adapter could not read the pane state" : undefined,
-        at: deps.clock().toISOString(),
-      };
-    } catch (e) {
-      const why = e instanceof Error && e.message === "timeout" ? "timed out" : "failed";
-      return {
-        state: "unknown",
-        reason: `the adapter state read ${why}`,
-        at: deps.clock().toISOString(),
-      };
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-    }
-  }));
+  const readings = await Promise.all(
+    registered.map((rec) =>
+      readSessionState(rec, deps.notifier, deps.clock, deps.stateReadTimeoutMs)
+    ),
+  );
   for (let i = 0; i < registered.length; i++) {
     const { state, reason, at: readAt } = readings[i];
     try {

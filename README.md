@@ -70,6 +70,9 @@ read bounded) at the start of that tick. A session with no reading gets `state: 
 is `unknown` with a reason, so a missing reading is visible and never silent. The tick reads the
 state of every session with a handle, also for a `WAIT` decision (it used to skip that read).
 
+Every `next` writes the same record for its own session (a bounded 5 s read; an orchestrator has no
+adapter handle, so its record is `not_read` with that reason).
+
 `baton audit` reads each session's Claude Code transcript from a cursor (`audit-cursor.json`) and
 appends to `audit.jsonl` in the state dir: human turns (a user turn that is neither a harness
 insertion nor matched by text hash to a delivery record) and state-changing commands that match no
