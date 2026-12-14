@@ -51,7 +51,11 @@ Deno.test({
       });
       const log = new ActionLog(`${stateDir}/actions.jsonl`, h.ctx.clock);
       const rules = new RuleStore(`${stateDir}/rules.json`);
-      const gates = new GateStore({ beadsDir: db.beadsDir, session: "probe" });
+      const gates = new GateStore({
+        beadsDir: db.beadsDir,
+        session: "probe",
+        userName: "test-human",
+      });
       const next = async () => {
         const r = await h.cli("next", "--as", "orchestrator", "--session", "o1");
         assertEquals(r.code, 0, r.errs.join("\n"));

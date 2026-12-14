@@ -44,9 +44,18 @@ Deno.test({
         runtime,
       });
       h.ctx.gateLock = { pollMs: 2, polls: 2000 };
-      h.ctx.env = (n) => n === "CLAUDE_CONFIG_DIR" ? `${stateDir}/claude` : undefined;
+      h.ctx.env = (n) =>
+        n === "CLAUDE_CONFIG_DIR"
+          ? `${stateDir}/claude`
+          : n === "BD_HUMAN"
+          ? "test-human"
+          : undefined;
       const log = new ActionLog(`${stateDir}/actions.jsonl`, () => new Date(Date.UTC(2026, 11, 3)));
-      const gates = new GateStore({ beadsDir: db.beadsDir, session: "probe" });
+      const gates = new GateStore({
+        beadsDir: db.beadsDir,
+        session: "probe",
+        userName: "test-human",
+      });
       const nextAs = async (session: string) => {
         const r = await h.cli("next", "--as", "orchestrator", "--session", session);
         assertEquals(r.code, 0, r.errs.join("\n"));

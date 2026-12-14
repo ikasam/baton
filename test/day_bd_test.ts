@@ -38,7 +38,11 @@ Deno.test({
         runtime,
       });
       h.ctx.gateLock = { pollMs: 2, polls: 2000 };
-      const gates = new GateStore({ beadsDir: db.beadsDir, session: "probe" });
+      const gates = new GateStore({
+        beadsDir: db.beadsDir,
+        session: "probe",
+        userName: "test-human",
+      });
       const next = async () => {
         const r = await h.cli("next", "--as", "orchestrator", "--session", "o1");
         assertEquals(r.code, 0, r.errs.join("\n"));
