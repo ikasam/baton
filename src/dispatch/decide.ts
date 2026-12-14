@@ -98,6 +98,21 @@ export function nextWorkerId(workers: { id: string }[]): string {
   return `w-${max + 1}`;
 }
 
+/**
+ * May the owner of an EPIC take one of its children? (bt-rcq.41) Only a child its owner's PLAN
+ * created (`planned`), and only while everything the worker holds is an open EPIC of that child's
+ * chain: the EPIC itself is held, not worked, so it does not make the worker busy. Without this a
+ * one-worker pilot deadlocks: the owner holds the only slot and waits for the child, and the child
+ * waits for a slot.
+ */
+export function ownerMayTake(
+  task: Pick<DispatchTask, "planned" | "chain">,
+  held: readonly { id: string; type?: string }[],
+): boolean {
+  if (!task.planned) return false;
+  return held.every((h) => h.type === "epic" && task.chain.some((a) => a.id === h.id));
+}
+
 const SAFE = /^[A-Za-z0-9._:\/+][A-Za-z0-9._:\/+-]*$/;
 const q = (s: string) => (SAFE.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
 
@@ -165,7 +180,25 @@ export function decideDispatch(view: DispatchView): Action | null {
     };
   }
   const live = view.workers.filter((w) => LIVE.has(w.runtime)).length;
-  if (live >= view.policy.maxWorkers) return wait(WAIT_NO_CAPACITY);
+  if (live >= view.policy.maxWorkers) {
+    // No slot for a new session: a planned child goes to the idle owner of its EPIC, which holds
+    // only EPICs (bt-rcq.41); else the wait is no_capacity.
+    const owner = chosen.planned
+      ? view.workers.find((w) =>
+        w.runtime === "idle" && !w.promptPending && validId(w.id) &&
+        w.activeTasks > 0 && w.activeTasks === (w.ownedEpics?.length ?? 0) &&
+        ownerMayTake(chosen!, (w.ownedEpics ?? []).map((id) => ({ id, type: "epic" })))
+      )
+      : undefined;
+    if (!owner) return wait(WAIT_NO_CAPACITY);
+    return {
+      kind: "DISPATCH",
+      target: chosen.id,
+      to: owner.id,
+      commands: [`baton dispatch ${q(chosen.id)} --to ${q(owner.id)}`],
+      accepts: ["ok", "failed"],
+    };
+  }
   if (!view.policy.cwd) return wait(WAIT_NO_CWD);
   const to = nextWorkerId(view.workers);
   return {

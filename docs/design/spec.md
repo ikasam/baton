@@ -616,7 +616,11 @@ implementation where Appendix A left it open:
   with a `baton_plan` metadata mark and an exec, then dependencies, then a done exec. A different
   hash is refused naming the recorded one; children the plan did not make supersede the action. Plan
   intents count toward the per-epic dispatch window, and a `planned` child is exempt from the "child
-  of a worker-held epic" exclusion (the user-parked exclusion still applies).
+  of a worker-held epic" exclusion (the user-parked exclusion still applies). When the worker cap
+  (`maxWorkers`) leaves no slot for a new session, a `planned` child goes to the idle worker that
+  owns its EPIC (`baton dispatch <child> --to <owner>`, no `--create`), but only while that worker
+  holds nothing except EPICs of the child's chain: an EPIC is held, not worked, so it does not make
+  the worker busy (bt-rcq.41). Any other held task keeps the answer `no_capacity`.
 - `baton epic close` re-verifies the same verdict under the gate lock, writes an intent exec, closes
   through the model (actor = the holder), writes the outcome exec; a rerun finishes the record, and a
   closed epic with no recorded intent is refused. `done --result ok` of a CLOSE_EPIC needs the epic
