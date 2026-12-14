@@ -2841,15 +2841,37 @@ async function cmdTask(
     // (`Orch` hands the child to a worker), delegated to the EPIC owner for the children its PLAN
     // made, so it is not an orchestrator dispatch and is not counted against the EPIC (R11 (3)).
     const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
-    let why: string | undefined;
+    // The check "the owner holds only its EPIC" and the handoff are one step under the dispatch
+    // lock (the same lock `baton dispatch` holds), or two takes, or a take and a manual dispatch,
+    // could both see an empty hand and give the owner two children.
+    let release: (() => Promise<void>) | undefined;
+    let lockError: string | undefined;
     try {
-      why = await takeRefusal(store, dirs.stateDir, read, taskId);
+      release = await dispatchLockFor(ctx, dirs)();
     } catch (e) {
-      why = `could not check ${taskId}: ${e instanceof Error ? e.message : String(e)}`;
+      lockError = e instanceof Error ? e.message : String(e);
     }
-    out = why
-      ? { ok: false, reason: why }
-      : await store.apply(taskId, { name: "handoff", params: { actor: "Orch", to: "AgentA" } });
+    if (!release) {
+      out = {
+        ok: false,
+        reason: `the dispatch lock could not be taken (${lockError}); nothing written`,
+      };
+    } else {
+      try {
+        let why: string | undefined;
+        try {
+          why = await takeRefusal(store, dirs.stateDir, read, taskId);
+        } catch (e) {
+          why = `could not check ${taskId}: ${e instanceof Error ? e.message : String(e)}`;
+        }
+        out = why ? { ok: false, reason: why } : await store.apply(taskId, {
+          name: "handoff",
+          params: { actor: "Orch", to: "AgentA" },
+        });
+      } finally {
+        await release();
+      }
+    }
   } else {
     out = await store.apply(
       taskId,

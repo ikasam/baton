@@ -15,6 +15,7 @@ import {
   type DispatchView,
 } from "../src/dispatch/types.ts";
 import { epicDispatchWindow } from "../src/dispatch/view.ts";
+import { acquireDirLock } from "../src/log/lock.ts";
 import { snapshot } from "../src/tick/tick.ts";
 import { daySetup } from "./day_support.ts";
 
@@ -222,6 +223,34 @@ Deno.test("baton task take refuses what is not the owner's own planned child", a
     // the owner may
     assertEquals((await take("E.4")).code, 0);
     assertEquals(d.fake.tasks.get("E.4")!.assignee, "w1");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("baton task take runs under the dispatch lock: a held lock refuses it, nothing is written", async () => {
+  const d = await daySetup();
+  try {
+    d.useClock();
+    await d.addWorker("w1", "idle", "working");
+    d.fake.add({ id: "E", type: "epic", status: "InProgress", holder: "worker", assignee: "w1" });
+    d.fake.addChild("E", "E.1", { planned: true });
+    d.fake.planMarks.set("E.1", "h:0");
+    d.h.ctx.gateLock = { pollMs: 1, polls: 3 };
+    const dispatch = `${d.stateDir}/locks/dispatch.lock`;
+    const line =
+      `baton task take E.1 --session w1 --state-dir ${d.stateDir} --beads-dir /beads-fake`;
+    const held = await acquireDirLock({ dir: dispatch, what: "test dispatch" });
+    const r = await d.h.exec(line);
+    assertEquals(r.code, 1);
+    assert(r.errs.join("\n").includes("dispatch lock"), r.errs.join("\n"));
+    assertEquals(d.fake.tasks.get("E.1")!.assignee, "");
+    await held();
+    // released: the take goes through, and the lock is free again afterwards
+    d.h.ctx.gateLock = { pollMs: 2, polls: 2000 };
+    assertEquals((await d.h.exec(line)).code, 0);
+    assertEquals(d.fake.tasks.get("E.1")!.assignee, "w1");
+    await (await acquireDirLock({ dir: dispatch, what: "d" }))();
   } finally {
     await d.cleanup();
   }
