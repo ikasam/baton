@@ -469,6 +469,15 @@ block、タスクの unblock）は、持ち主のセッションに 1 回だけ�
 できるのは `usage.json` を誰か（評価者または後の収集機構）が書いている間だけで、書く者がいなければ
 標本はすべて `unknown` で、R7 の週の部分は `unknown` のまま。
 
+`baton usage collect --file <reading>` がその収集機構で、skill の `usage_gate.ts` の `--json`
+出力から `usage.json` を書く（session の窓が 5 時間の割合、`week (all models)`
+の窓（無ければ最も高いモデル別の週） が週の割合。パーセントは 0..1 の割合にし、`observed_at`
+は今の時刻）。使用量をすでに定期的に読んでいる もの、たとえば `usage_gate.ts --json > reading.json`
+のあとに `baton usage collect --file reading.json` （`--file /dev/stdin`
+も使える）で動かす。どちらかの窓が無い、または値が範囲外の読み取りは何も書かず exit 1 になり、古い
+`usage.json` は古くなって `unknown` と読まれる（推測した数値にはならない）。15 分
+より長い間隔を空けない: それより古い読み取りは `unknown`。
+
 ## ランタイムポート
 
 `src/runtime/port.ts` が、コアがランタイムについて知る唯一のものである。操作は `create`、`send`、
