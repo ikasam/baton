@@ -20,7 +20,12 @@ export async function daySetup() {
   const s = await setup();
   // S4's listing is injected (the real one runs `bd`): tests change `timed` between steps
   // the audit runner is faked by the harness; the claude dir is only resolved, never read
-  s.h.ctx.env = (n) => n === "CLAUDE_CONFIG_DIR" ? `${s.stateDir}/claude` : undefined;
+  s.h.ctx.env = (n) =>
+    n === "CLAUDE_CONFIG_DIR"
+      ? `${s.stateDir}/claude`
+      : n === "BD_HUMAN"
+      ? "test-human"
+      : undefined;
   const timed = { wakeDue: [] as string[], overdue: [] as string[], fail: false, calls: 0 };
   s.h.ctx.makeTimedReader = () => (now: Date) => {
     timed.calls++;

@@ -146,7 +146,7 @@ export interface CliContext {
   newId(): string;
   makeStore(opts: { beadsDir: string; session: string }): TaskStore;
   /** The gate store (ASK, the user's answer, RULE_REVIEW); default `GateStore`, injected by tests. */
-  makeGateStore?(opts: { beadsDir: string; session: string }): GatePort;
+  makeGateStore?(opts: { beadsDir: string; session: string; userName?: string }): GatePort;
   /** Options of the gate lock (`<state dir>/locks/gate.lock`): poll count and sleep, for tests. */
   gateLock?: Partial<Omit<LockOptions, "dir" | "what">>;
   /**
@@ -693,7 +693,7 @@ async function dayDepsFor(
       : undefined,
     verifyGates: dirs.beadsDir
       ? async () => {
-        const views = await gatePortFor(ctx, dirs, "baton").list();
+        const views = await gatePortFor(ctx, dirs, "baton", await gateHumanFor(ctx, dirs)).list();
         const bad = views.filter((v) => !v.valid && v.beadsStatus !== "closed");
         if (bad.length > 0) {
           throw new Error(
@@ -716,7 +716,7 @@ async function dayDepsFor(
       : undefined,
     openGates: async () => {
       if (!dirs.beadsDir || !gatesEverOpened(await logFor(ctx, dirs).events())) return [];
-      const views = await gatePortFor(ctx, dirs, "baton").list();
+      const views = await gatePortFor(ctx, dirs, "baton", await gateHumanFor(ctx, dirs)).list();
       // An open gate task that does not read as a valid gate (tampered, foreign, unreadable) is
       // never dropped: the handoff cannot name it, so E6 fails closed. A gate closed outside baton
       // is not waiting for the user and does not block.
@@ -1406,11 +1406,37 @@ async function closeStaleGateAction(log: ActionLog, rec: ActionRecord): Promise<
 }
 
 /** The gate store: the injected one (tests) or the real one on the beads dir. */
-function gatePortFor(ctx: CliContext, dirs: Dirs, session: string): GatePort {
+function gatePortFor(
+  ctx: CliContext,
+  dirs: Dirs,
+  session: string,
+  human?: string,
+): GatePort {
   const beadsDir = requireBeadsDir(dirs);
   return ctx.makeGateStore
-    ? ctx.makeGateStore({ beadsDir, session })
-    : new GateStore({ beadsDir, session, clock: ctx.clock });
+    ? ctx.makeGateStore({ beadsDir, session, userName: human })
+    : new GateStore({
+      beadsDir,
+      session,
+      clock: ctx.clock,
+      userName: human,
+      requireUserName: true,
+    });
+}
+
+/**
+ * The human a gate is assigned to: the first `userActors` of dispatch-policy.json, else `BD_HUMAN`,
+ * else `USER` (the order the skill's tools use); none when no one is known, and then no gate is
+ * created (bt-rcq.44: the `user` placeholder is nobody's actor, so its gates were never seen).
+ */
+async function gateHumanFor(ctx: CliContext, dirs: Dirs): Promise<string | undefined> {
+  const [first] = await readPolicyUserActors(dirs.stateDir, ctx.readFile);
+  if (first) return first;
+  for (const name of ["BD_HUMAN", "USER"]) {
+    const v = ctx.env(name)?.trim();
+    if (v) return v;
+  }
+  return undefined;
 }
 
 /** The ONE lock that serializes every gate writer: ASK done, the user's answer, RULE_REVIEW done. */
@@ -1724,7 +1750,7 @@ async function orchestratorDecisionFor(
       try {
         openGates = await syncGateClosures({
           log,
-          gates: gatePortFor(ctx, dirs, session),
+          gates: gatePortFor(ctx, dirs, session, await gateHumanFor(ctx, dirs)),
           session,
           events,
           actions: await log.actions(),
@@ -2026,7 +2052,7 @@ function affectedDeps(
       const actions = await log.actions();
       const owned = adoptedSessions(events, s);
       try {
-        return (await gatePortFor(ctx, dirs, s).list())
+        return (await gatePortFor(ctx, dirs, s, await gateHumanFor(ctx, dirs)).list())
           .filter((v) =>
             v.beadsStatus === "closed" && /^ASK:.+/.test(v.createdBy) && !logged.has(v.id) &&
             owned.has(actions.get(v.createdBy.slice(4))?.session ?? s)
@@ -2659,7 +2685,7 @@ async function cmdDone(
     // A judgment's review has no gate task: it needs no task store at all.
     const gates = a.kind === "RULE_REVIEW" && a.detail?.startsWith("judge:")
       ? NO_GATES
-      : gatePortFor(ctx, dirs, a.session);
+      : gatePortFor(ctx, dirs, a.session, await gateHumanFor(ctx, dirs));
     const out: FlowOutcome = a.kind === "ASK"
       ? await handleAskDone(
         { log, gates, rules: rulesFor(ctx, dirs), readFile, lock: gateLockFor(ctx, dirs) },
@@ -2689,6 +2715,7 @@ async function cmdDone(
     }
   }
   if (a.kind === "RECEIVE") {
+    const human = await gateHumanFor(ctx, dirs);
     const out = await handleReceiveDone(
       {
         log,
@@ -2700,7 +2727,7 @@ async function cmdDone(
             clock: ctx.clock,
           }),
         readFile: ctx.readFile ?? ((p) => Deno.readTextFile(p)),
-        gates: (session) => gatePortFor(ctx, dirs, session),
+        gates: (session) => gatePortFor(ctx, dirs, session, human),
         lock: gateLockFor(ctx, dirs),
         newUuid: ctx.newUuid,
         registry: new SessionRegistry(`${dirs.stateDir}/sessions.json`),

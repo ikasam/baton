@@ -324,7 +324,7 @@ export function harness(o: {
   h.ctx = {
     out: (l) => h.lines.push(l),
     err: (l) => h.errs.push(l),
-    env: () => undefined,
+    env: (n) => (n === "BD_HUMAN" ? "test-human" : undefined),
     // 15 s per call keeps usage.json readings fresh and ordering strict
     clock: () => new Date(Date.UTC(2026, 11, 2, 10, 0, 0) + 1000 * tick++),
     newId: () => `a-${++ids}`,
