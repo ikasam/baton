@@ -961,7 +961,9 @@ function hadCanAction(e: IssuedEvent): boolean | undefined {
   for (const t of tasks) {
     if ((t.open_blockers?.length ?? 0) !== 0) continue;
     if (t.type === "epic" && t.status === "InProgress") {
-      if (t.epic_action === "plan" || t.epic_action === "close") return true;
+      if (t.epic_action === "plan" || t.epic_action === "close" || t.epic_action === "take") {
+        return true;
+      }
       if (t.epic_action !== "none") unobserved = true;
       continue;
     }

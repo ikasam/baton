@@ -125,7 +125,7 @@ import {
   WAIT_DISPATCH_UNAVAILABLE,
   WAIT_EPIC_LIMIT,
 } from "../dispatch/types.ts";
-import { epicOf, ineligibleReason } from "../dispatch/decide.ts";
+import { epicOf, ineligibleReason, ownerMayTake } from "../dispatch/decide.ts";
 import { isRedecidedKind, stillDecided } from "../tick/premise.ts";
 import { defaultRuntime } from "./runtime_default.ts";
 import { readWorkerContext } from "../day/worker_context.ts";
@@ -398,8 +398,8 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
     }
     case "task": {
       const [op, id] = rest;
-      if ((op !== "start" && op !== "unblock") || !id || rest.length !== 2) {
-        throw new UsageError("task: start|unblock <task-id>");
+      if ((op !== "start" && op !== "unblock" && op !== "take") || !id || rest.length !== 2) {
+        throw new UsageError("task: start|unblock|take <task-id>");
       }
       if (!values.session) throw new UsageError("task: --session is required");
       return await cmdTask(ctx, dirs, op, id, values.session);
@@ -824,11 +824,16 @@ function storeFor(ctx: CliContext, dirs: Dirs, session: string): TaskStore {
  * decide the same. A read that fails leaves the EPIC unknown (held), never failing the caller.
  */
 function attachEpicsFor(ctx: CliContext, dirs: Dirs) {
-  return (session: string, tasks: TaskView[]): Promise<TaskView[]> =>
+  const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
+  return async (session: string, tasks: TaskView[]): Promise<TaskView[]> =>
     attachEpicFacts({
       store: storeFor(ctx, dirs, session),
       pr: ctx.makePrPort?.(),
       prDeadlineMs: ctx.prDeadlineMs,
+      // only an EPIC that is started and held needs the scope (the policy is read once per call)
+      scopeLabel: tasks.some((t) => t.type === "epic")
+        ? (await readPolicy(dirs.stateDir, read)).scopeLabel
+        : undefined,
       events: () => logFor(ctx, dirs).events(),
     }, tasks);
 }
@@ -2787,12 +2792,46 @@ async function cmdDone(
   return 0;
 }
 
-// ---- task start | unblock -------------------------------------------------
+// ---- task start | unblock | take -------------------------------------------
+
+/**
+ * Why `session` may not take `taskId` as one of its own EPIC's children (bt-rcq.42), or undefined.
+ * The owner takes a child its PLAN created while it holds nothing but EPICs of that child's chain:
+ * the same eligibility the orchestrator's dispatch checks (open, unassigned, planned, no open
+ * blocker, in scope), without a DISPATCH.
+ */
+async function takeRefusal(
+  store: TaskStore,
+  stateDir: string,
+  read: (p: string) => Promise<string>,
+  taskId: string,
+): Promise<{ refusal?: string; unblock?: boolean }> {
+  const info = await readDispatchTask(store, taskId);
+  if (!info) return { refusal: `task ${taskId} not found` };
+  // An unassigned Blocked child with its blockers closed is what a reason-2 retire leaves: like
+  // `baton dispatch`, the take unblocks it first (`ineligibleReason` refuses one still blocked).
+  if (info.status !== "Open" && info.status !== "Blocked") {
+    return { refusal: `${taskId} is ${info.status}, not Open` };
+  }
+  const scope = (await readPolicy(stateDir, read)).scopeLabel;
+  const why = ineligibleReason(info, scope);
+  if (why) return { refusal: `${taskId} is not an unassigned open task of the queue (${why})` };
+  const held = await store.listSessionTasks();
+  if (!held.some((h) => info.chain.some((a) => a.id === h.id))) {
+    return { refusal: `${taskId} is not a child of an EPIC you hold` };
+  }
+  if (!ownerMayTake(info, held)) {
+    return {
+      refusal: `${taskId} is not a child its PLAN created, or you hold a task besides the EPIC`,
+    };
+  }
+  return { unblock: info.status === "Blocked" };
+}
 
 async function cmdTask(
   ctx: CliContext,
   dirs: Dirs,
-  op: "start" | "unblock",
+  op: "start" | "unblock" | "take",
   taskId: string,
   session: string,
 ): Promise<number> {
@@ -2802,12 +2841,61 @@ async function cmdTask(
   const open = await log.openAction(session);
   const underAction = open && open.kind === "RUN" && open.commands.includes(command) ? open : null;
 
-  const out = await store.apply(
-    taskId,
-    op === "start"
-      ? { name: "start", params: { actor: "AgentA" } }
-      : { name: "unblock", params: { actor: "AgentA" } },
-  );
+  let out: Awaited<ReturnType<typeof store.apply>>;
+  if (op === "take") {
+    // The owner's own `next` printed this line; the handoff is the orchestrator's model step
+    // (`Orch` hands the child to a worker), delegated to the EPIC owner for the children its PLAN
+    // made, so it is not an orchestrator dispatch and is not counted against the EPIC (R11 (3)).
+    const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
+    // The check "the owner holds only its EPIC" and the handoff are one step under the dispatch
+    // lock (the same lock `baton dispatch` holds), or two takes, or a take and a manual dispatch,
+    // could both see an empty hand and give the owner two children.
+    let release: (() => Promise<void>) | undefined;
+    let lockError: string | undefined;
+    try {
+      release = await dispatchLockFor(ctx, dirs)();
+    } catch (e) {
+      lockError = e instanceof Error ? e.message : String(e);
+    }
+    if (!release) {
+      out = {
+        ok: false,
+        reason: `the dispatch lock could not be taken (${lockError}); nothing written`,
+      };
+    } else {
+      try {
+        let check: { refusal?: string; unblock?: boolean };
+        try {
+          check = await takeRefusal(store, dirs.stateDir, read, taskId);
+        } catch (e) {
+          check = {
+            refusal: `could not check ${taskId}: ${e instanceof Error ? e.message : String(e)}`,
+          };
+        }
+        if (check.refusal) out = { ok: false, reason: check.refusal };
+        else {
+          const un = check.unblock
+            ? await store.apply(taskId, { name: "unblock", params: { actor: "Orch" } })
+            : undefined;
+          out = un && !un.ok
+            ? { ok: false, reason: `unblock before the take was refused: ${un.reason}` }
+            : await store.apply(taskId, {
+              name: "handoff",
+              params: { actor: "Orch", to: "AgentA" },
+            });
+        }
+      } finally {
+        await release();
+      }
+    }
+  } else {
+    out = await store.apply(
+      taskId,
+      op === "start"
+        ? { name: "start", params: { actor: "AgentA" } }
+        : { name: "unblock", params: { actor: "AgentA" } },
+    );
+  }
   await log.exec({
     id: underAction?.id ?? null,
     session,

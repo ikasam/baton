@@ -13,6 +13,11 @@ export interface EpicChild {
    * child is closed (no `gh` call needlessly); absent then means unread, which counts as unknown.
    */
   pr?: { url: string; n: number; state?: PrState };
+  /**
+   * The owner may take this child now (bt-rcq.42): a child its PLAN committed, still open and
+   * unassigned, every blocker of which is a closed child of the same EPIC.
+   */
+  claimable?: boolean;
 }
 
 export interface EpicFacts {
@@ -89,8 +94,10 @@ export function epicVerdict(epic: string, facts: EpicFacts | null | undefined): 
 export function epicActionOf(
   epic: string,
   facts: EpicFacts | null | undefined,
-): "plan" | "close" | "none" | "unknown" {
+): "plan" | "close" | "take" | "none" | "unknown" {
   if (!facts) return "unknown";
   const v = epicVerdict(epic, facts);
-  return v.kind === "wait" ? "none" : v.kind;
+  if (v.kind !== "wait") return v.kind;
+  // a startable child the owner can take is a CAN action too (bt-rcq.42)
+  return facts.children.some((c) => c.claimable) ? "take" : "none";
 }

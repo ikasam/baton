@@ -128,6 +128,13 @@ interface Decision {
 
 /** The input snapshot, in the exact shape `baton next` records in L1. */
 export function snapshot(session: string, view: WorkerView): unknown {
+  // A take is a CAN action only for an owner that holds nothing but EPICs (the decision's own
+  // condition): with another task held, the worker legitimately waits, so it is recorded as none.
+  const onlyEpics = view.tasks.every((t) => t.type === "epic");
+  const actionOf = (t: WorkerView["tasks"][number]) => {
+    const a = epicActionOf(t.id, t.epic);
+    return a === "take" && !onlyEpics ? "none" : a;
+  };
   return {
     session,
     lifecycle_stop: view.lifecycleStop ?? null,
@@ -145,7 +152,7 @@ export function snapshot(session: string, view: WorkerView): unknown {
         ? {
           type: "epic",
           ...(t.state.status === "InProgress" && !isParked(t) && t.openBlockers.length === 0
-            ? { epic_action: epicActionOf(t.id, t.epic) }
+            ? { epic_action: actionOf(t) }
             : {}),
         }
         : {}),
