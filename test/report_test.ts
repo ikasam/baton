@@ -3,6 +3,7 @@ import type { AuditRecord } from "../src/audit/audit.ts";
 import type { DeliveryEvent, IssuedEvent, LogEvent, StallEvent } from "../src/log/actions.ts";
 import {
   type DispatchDelay,
+  dispatchDelaysFrom,
   percentile,
   r10NoJudgment,
   r13Rollover,
@@ -297,7 +298,61 @@ Deno.test("R13 table", () => {
     "pass",
   );
   assertEquals(r13Rollover([], [delay({ reason: undefined })]).status, "unknown");
-  assertEquals(r13Rollover([], [delay({ canAction: undefined })]).status, "unknown");
+  assertEquals(
+    r13Rollover([], [delay({ reason: "context_size", canAction: undefined })]).status,
+    "unknown",
+    "a context-size hold with an unknown fact",
+  );
+  assertEquals(
+    r13Rollover([], [delay({ canAction: undefined, capacity: undefined })]).status,
+    "pass",
+    "a hold for a known reason other than context size needs no other fact",
+  );
+});
+
+Deno.test("R13: delays built from L1 WAITs (the report CLI passes them)", () => {
+  const wait = (id: string, detail: string | undefined, over: Record<string, unknown> = {}) =>
+    issued(id, "orch", 1, { kind: "WAIT", detail, ...over });
+  // no hold recorded: observed, none, pass
+  assertEquals(dispatchDelaysFrom([]), []);
+  assertEquals(r13Rollover([], dispatchDelaysFrom([])).status, "pass");
+  // holds for dispatch reasons are listed with their reason and counted
+  const events = [
+    wait("a", "no_capacity", { task: "t-1" }),
+    wait("b", "usage_throttled"),
+    wait("c", "epic_dispatch_limit"),
+    wait("d", "usage_throttled"),
+    wait("e", "nothing_to_do"), // not a dispatch wait source: not a hold
+    issued("f", "orch", 1, { kind: "STOP", detail: "no_capacity" }),
+  ];
+  const delays = dispatchDelaysFrom(events);
+  assertEquals(delays.map((d) => d.reason), [
+    "no_capacity",
+    "usage_throttled",
+    "epic_dispatch_limit",
+    "usage_throttled",
+  ]);
+  assertEquals(delays[0].task, "t-1");
+  assertEquals(delays[0].capacity, false);
+  const r = r13Rollover([], delays);
+  assertEquals(r.status, "pass");
+  assertEquals(r.heldBack, { no_capacity: 1, usage_throttled: 2, epic_dispatch_limit: 1 });
+  // a hold whose reason is unknown (the store was down) stays unknown
+  const down = dispatchDelaysFrom([wait("g", "dispatch_unavailable")]);
+  assertEquals(down[0].reason, undefined);
+  assertEquals(r13Rollover([], down).status, "unknown");
+  // a recorded context_size hold with work and capacity is still a fail
+  assertEquals(
+    r13Rollover([], [{
+      task: "t",
+      since: at(1),
+      canAction: true,
+      capacity: true,
+      reason: "context_size",
+    }])
+      .status,
+    "fail",
+  );
 });
 
 // ---- R14 ---------------------------------------------------------------------

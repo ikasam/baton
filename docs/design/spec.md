@@ -588,6 +588,11 @@ implementation where Appendix A left it open:
   no stop. The ROLLOVER prints the fixed line `baton worker rollover --session <s> --reason <1|2>`
   and records its predicate (`reason`, `context`, `open_tasks`) in the issued input; R13 fails a
   reason that its predicate does not justify and keeps a missing predicate `unknown`.
+  R13's dispatch part reads the L1 WAITs whose source is a dispatch reason (`epic_dispatch_limit`,
+  `usage_throttled`, `no_capacity`, `no_worker_cwd`): `baton report` builds the delays from them
+  itself and lists the holds by reason. A hold for a known reason other than context size is not
+  what R13 forbids; `dispatch_unavailable` (the reason is not known) keeps it `unknown`. `decide()`
+  never takes context size as an input, so a context-size hold does not occur.
 - `baton worker rollover` recomputes the premise under the gate lock (`decide()` is ROLLOVER, and
   reason 1 holds no open task / reason 2 has near evidence), then writes L6 `rollover_requested`
   and an L1 exec. Same reason again: nothing written; another reason: refused naming the
