@@ -8,7 +8,7 @@ import { acquireDirLock, type LockOptions } from "../log/lock.ts";
 import { isGoneState, isLeavingState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
-import { epicOf, ineligibleReason, isLiveRuntime, validId } from "./decide.ts";
+import { epicOf, ineligibleReason, isLiveRuntime, ownerMayTake, validId } from "./decide.ts";
 import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
 import {
   dispatchCommand,
@@ -231,14 +231,16 @@ async function runDispatchLocked(
     if (rt !== "idle" && !gone) {
       return fail(`dispatch: worker session ${a.to} is ${rt}, not idle`);
     }
-    let active: number;
+    let held;
     try {
-      active = (await store.listSessionTasks()).length;
+      held = await store.listSessionTasks();
     } catch (e) {
       return fail(`dispatch: the tasks of ${a.to} could not be read (${msg(e)}); nothing written`);
     }
-    if (active > 0) {
-      return fail(`dispatch: worker session ${a.to} already has ${active} active task(s)`);
+    // The owner of an EPIC may take a child its PLAN created while it holds nothing but that
+    // EPIC (bt-rcq.41); any other active task refuses the handoff.
+    if (held.length > 0 && !ownerMayTake(info, held)) {
+      return fail(`dispatch: worker session ${a.to} already has ${held.length} active task(s)`);
     }
   } else if (!a.create) {
     return fail(`dispatch: ${a.to} is not a registered worker session`);

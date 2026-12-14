@@ -194,12 +194,21 @@ export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | u
       }
     }
     let activeTasks: number;
+    let ownedEpics: string[] = [];
     try {
-      activeTasks = (await deps.makeStore(r.id).listSessionTasks()).length;
+      const held = await deps.makeStore(r.id).listSessionTasks();
+      activeTasks = held.length;
+      ownedEpics = held.filter((t) => t.type === "epic").map((t) => t.id);
     } catch {
       activeTasks = 1; // unreadable: treat the session as busy, never as free
     }
-    workers.push({ id: r.id, runtime, activeTasks, promptPending: r.state === "planned" });
+    workers.push({
+      id: r.id,
+      runtime,
+      activeTasks,
+      ownedEpics,
+      promptPending: r.state === "planned",
+    });
   }
   const policy = await readPolicy(deps.stateDir, deps.read);
   if (policy.cwd === undefined && deps.cwd) policy.cwd = deps.cwd;
