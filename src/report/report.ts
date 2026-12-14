@@ -538,6 +538,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       p95Ms: r6.p95Ms,
       maxMs: r6.maxMs,
       open: r6.open.length,
+      stalls: r6.stalls,
       cleared: r6.cleared,
       ...(input.since !== undefined
         ? { outsideObservation: { since: input.since, stalls: r6.outsideObservation } }

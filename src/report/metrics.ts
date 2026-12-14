@@ -326,12 +326,31 @@ export interface GateWait {
   end?: string;
 }
 
+/** One stall of R6 with the human-gate waits that overlap it (so a long stall can be read). */
+export interface R6Stall {
+  session: string;
+  since: string;
+  /** The `started_at` that resolved it (or the close event); `now` for a stall still open. */
+  end: string;
+  open: boolean;
+  /** end - since. */
+  grossMs: number;
+  /** The union of the named waits clipped to the stall (overlaps counted once). */
+  excludedMs: number;
+  /** What R6 charges: grossMs - excludedMs. */
+  netMs: number;
+  /** The named waits that overlap it, each with its own overlap. */
+  gates: { gate: string; overlapMs: number }[];
+}
+
 export interface R6Result {
   status: Verdict;
   n: number;
   p95Ms?: number;
   maxMs?: number;
   open: { session: string; since: string; ageMs: number }[];
+  /** Every stall counted in n or open, longest net first. */
+  stalls: R6Stall[];
   cleared: number;
   /** Stalls resolved before the observation start (`since`): outside it, not measured. */
   outsideObservation: number;
@@ -382,12 +401,29 @@ export function r6StallToProgress(
   }));
   let totalExcludedMs = 0;
   // The stall interval [a, b] less the named human-gate waits; the exclusion is recorded.
-  const netOf = (a: number, b: number): number => {
-    if (!waits.length) return Math.max(0, b - a);
-    for (const w of waits) w.excludedMs += clippedUnionMs(a, b, [w]);
-    const cut = clippedUnionMs(a, b, waits);
-    totalExcludedMs += cut;
-    return Math.max(0, b - a - cut);
+  const detail: R6Stall[] = [];
+  const netOf = (a: number, b: number, who: { session: string; since: string; open: boolean }) => {
+    const gates: { gate: string; overlapMs: number }[] = [];
+    let cut = 0;
+    if (waits.length) {
+      for (const w of waits) {
+        const o = clippedUnionMs(a, b, [w]);
+        w.excludedMs += o;
+        if (o > 0) gates.push({ gate: w.gate, overlapMs: o });
+      }
+      cut = clippedUnionMs(a, b, waits);
+      totalExcludedMs += cut;
+    }
+    const net = Math.max(0, b - a - cut);
+    detail.push({
+      ...who,
+      end: new Date(b).toISOString(),
+      grossMs: Math.max(0, b - a),
+      excludedMs: cut,
+      netMs: net,
+      gates,
+    });
+    return net;
   };
   let outsideObservation = 0;
   const stalls = events.filter((e): e is StallEvent => e.type === "stall");
@@ -408,13 +444,19 @@ export function r6StallToProgress(
       // A stall that ended without a start (the CAN action went away) still lasted until its
       // close event; it counts in p95 and in the 60-minute limit like any other (review 3 #7).
       if (s.resolved === "cleared" || !s.started_at) cleared++;
-      durations.push(netOf(ms(s.since), ms(s.started_at ?? s.at)));
+      durations.push(
+        netOf(ms(s.since), ms(s.started_at ?? s.at), {
+          session: s.session,
+          since: s.since,
+          open: false,
+        }),
+      );
     }
   }
   const open = [...openBy.values()].map((s) => ({
     session: s.session,
     since: s.since,
-    ageMs: netOf(ms(s.since), nowMs),
+    ageMs: netOf(ms(s.since), nowMs, { session: s.session, since: s.since, open: true }),
   }));
   const p95Ms = percentile(durations, 0.95);
   const maxMs = durations.length ? Math.max(...durations) : undefined;
@@ -444,6 +486,7 @@ export function r6StallToProgress(
     p95Ms,
     maxMs,
     open,
+    stalls: detail.sort((x, y) => y.netMs - x.netMs),
     cleared,
     outsideObservation,
     ...(waits.length
