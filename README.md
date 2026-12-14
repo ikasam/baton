@@ -456,6 +456,16 @@ its evidence (`l5`) shows the sample count, how many were known or unknown and w
 sample. Samples exist only while `usage.json` is written by something (the evaluator or a later
 collector); without one every sample is `unknown` and R7's weekly part stays `unknown`.
 
+`baton usage collect --file <reading>` is that collector: it writes `usage.json` from the `--json`
+output of the skill's `usage_gate.ts` (the session window is the five-hour share; the
+`week (all models)` window, or the highest per-model week when there is none, is the week share;
+percentages become shares in 0..1; `observed_at` is now). It is run by whatever already reads the
+usage on a schedule, e.g. `usage_gate.ts --json > reading.json` then
+`baton usage collect --file reading.json` (`--file /dev/stdin` also works). A reading that lacks
+either window or has a figure out of range writes nothing and exits 1, so the old `usage.json` goes
+stale and reads `unknown`, never a guessed number. Run it at least every 15 minutes: a reading older
+than that is `unknown`.
+
 ## Runtime port
 
 `src/runtime/port.ts` is the only thing the core knows about a runtime: `create`, `send`, `state`,

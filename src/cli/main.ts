@@ -68,6 +68,7 @@ import {
   readUserL3Events,
   userEventRefsFor,
 } from "../report/l3_journal.ts";
+import { collectUsage, writeUsage } from "../dispatch/usage_collect.ts";
 import { dispatchDelaysFrom } from "../report/metrics.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
@@ -222,6 +223,7 @@ const USAGE = [
   "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
   "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
   "  baton event-disposed <journal-id> <request|none> --session <name>   (record what became of a user's L3 event: R15 stops waiting; a request attributes it for R3)",
+  "  baton usage collect --file <reading> [--state-dir <dir>]   (write usage.json from the --json output of the skill's usage_gate.ts, e.g. --file /dev/stdin; an unusable reading writes nothing and exits 1)",
   "  baton request plan <request-id> <task-id>... --session <name> --beads-dir <dir>   (link the tasks that carry a received request out; received -> planned)",
   "  baton request accept|reject <request-id> --by <actor> [--test] --session <name> --beads-dir <dir>   (awaiting_acceptance -> accepted|rejected; only a user actor, or the orchestrator with --test on a test request)",
   "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
@@ -360,6 +362,12 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         throw new UsageError("event-disposed <journal-id> <request|none> --session <name>");
       }
       return await cmdEventDisposed(ctx, dirs, rest[0], rest[1], values.session);
+    }
+    case "usage": {
+      if (rest[0] !== "collect" || rest.length !== 1 || !values.file) {
+        throw new UsageError("usage collect --file <usage_gate.ts --json output; /dev/stdin>");
+      }
+      return await cmdUsageCollect(ctx, dirs, values.file);
     }
     case "report":
       return await cmdReport(ctx, dirs, {
@@ -2088,6 +2096,32 @@ async function notifyAfterWrite(
  * became of a user's L3 event (a gate answer about building baton, which no baton action follows).
  * R15 stops waiting for it; a named request attributes it for R3; `none` leaves it unmatched there.
  */
+/**
+ * `baton usage collect --file <reading>`: write `usage.json` from a usage reading (the `--json`
+ * output of the skill's `usage_gate.ts`). A reading that cannot be used writes nothing and exits
+ * 1: the old `usage.json` goes stale and reads `unknown`, never a guessed figure.
+ */
+async function cmdUsageCollect(ctx: CliContext, dirs: Dirs, file: string): Promise<number> {
+  const read = ctx.readFile ?? ((p: string) => Deno.readTextFile(p));
+  let text: string;
+  try {
+    text = await read(file);
+  } catch (e) {
+    ctx.err(`baton: usage collect: cannot read ${file}: ${e instanceof Error ? e.message : e}`);
+    return 1;
+  }
+  const got = collectUsage(text, ctx.clock());
+  if (!got.ok) {
+    ctx.err(`baton: usage collect: ${got.reason}; usage.json not written`);
+    return 1;
+  }
+  await writeUsage(dirs.stateDir, got.usage);
+  ctx.out(
+    `usage.json: week ${got.usage.week_share}, five-hour ${got.usage.five_hour_share} (observed ${got.usage.observed_at})`,
+  );
+  return 0;
+}
+
 async function cmdEventDisposed(
   ctx: CliContext,
   dirs: Dirs,
