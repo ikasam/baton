@@ -907,6 +907,7 @@ Deno.test("BeadsStore: listChildren reads closed children and their refs, create
       externalRef: "https://github.com/o/r/pull/3",
       blockers: [],
       assignee: "",
+      labels: [],
     },
     {
       id: "E.2",
@@ -916,6 +917,7 @@ Deno.test("BeadsStore: listChildren reads closed children and their refs, create
       planned: true,
       blockers: [],
       assignee: "",
+      labels: [],
     },
   ]);
   // a pending mark is listed (so a resume finds it) but is not planned, and not dispatchable
