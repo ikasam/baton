@@ -10,7 +10,9 @@
 //     `origin.kind` is absent or "human" for a person; "task-notification", "peer" (an injected
 //     cross-session message) and others for harness insertions. `isMeta: true` marks harness
 //     context. Strings starting with a harness tag (<system-reminder>, <task-notification>,
-//     <command-name>, <local-command-...>, ...) are harness insertions too.
+//     <command-name>, <local-command-...>, ...) are harness insertions too, except a slash
+//     command the person typed with arguments (`<command-name>` + `<command-args>`, origin human):
+//     that is a human turn, kept as `/name args` (bt-rcq.40).
 //   attachment `queued_command`: a prompt queued while the agent was busy, with
 //     `attachment.prompt`, `attachment.commandMode`, optional `attachment.origin.kind`.
 
@@ -93,6 +95,25 @@ function contentText(
   return { text, onlyToolResults };
 }
 
+const SLASH_NAME_RE = /<command-name>\s*([^<]*?)\s*<\/command-name>/;
+const SLASH_ARGS_RE = /<command-args>([\s\S]*?)<\/command-args>/;
+
+/**
+ * A slash command the person typed with arguments (`/name args`) is a human turn, and it is how a
+ * request may arrive (bt-rcq.40). Claude Code stores it as a user line whose string content opens
+ * with `<command-message>` / `<command-name>` and carries `<command-args>`; the skill body it
+ * expands to is a separate `isMeta` line (already harness). Returns the turn text `/name args`,
+ * or null when the text is not such a command. A command without arguments (`/clear`, `/compact`)
+ * says nothing the person asked for, so it stays harness.
+ */
+export function slashCommandText(text: string): string | null {
+  if (!/^\s*<command-(message|name)>/.test(text)) return null;
+  const name = SLASH_NAME_RE.exec(text)?.[1];
+  const args = SLASH_ARGS_RE.exec(text)?.[1]?.trim();
+  if (!name || !args) return null;
+  return `${name.startsWith("/") ? name : `/${name}`} ${args}`;
+}
+
 /** Why a user line is not a person's turn, or null when it may be one. */
 export function harnessReason(o: Obj, text: string, onlyToolResults: boolean): string | null {
   if (onlyToolResults) return "tool_result";
@@ -103,6 +124,7 @@ export function harnessReason(o: Obj, text: string, onlyToolResults: boolean): s
   const origin = isObj(o.origin) ? o.origin : undefined;
   const kind = origin && typeof origin.kind === "string" ? origin.kind : undefined;
   if (kind !== undefined && kind !== "human") return `origin:${kind}`;
+  if (slashCommandText(text) !== null) return null;
   const m = TAG_RE.exec(text);
   if (m) return `tag:${m[1]}`;
   if (INTERRUPT_RE.test(text)) return "interrupt";
@@ -125,13 +147,11 @@ export function parseObject(o: Obj, out: ParsedLines): void {
       out.toolUses.push(tu);
     }
   } else if (o.type === "user" && message) {
-    const { text, onlyToolResults } = contentText(message.content);
-    out.turns.push({
-      at,
-      text,
-      source: "user",
-      harness: harnessReason(o, text, onlyToolResults),
-    });
+    const { text: raw, onlyToolResults } = contentText(message.content);
+    const harness = harnessReason(o, raw, onlyToolResults);
+    // A typed slash command is kept as `/name args`, not as its tag markup.
+    const text = harness === null ? (slashCommandText(raw) ?? raw) : raw;
+    out.turns.push({ at, text, source: "user", harness });
   } else if (o.type === "attachment" && isObj(o.attachment)) {
     const a = o.attachment;
     if (a.type === "queued_command" && typeof a.prompt === "string") {
