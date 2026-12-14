@@ -184,8 +184,19 @@ Deno.test("EPIC dispatched, PLAN makes 3 chained children: all three reach the o
       if (i < ids.length - 1) {
         // (the WORK action is superseded by what is decided now)
         assert(next.head.includes(`RUN ${ids[i + 1]}`), next.head);
-      } else assertEquals(next.head, "ACTION CLOSE_EPIC E", next.lines.join("\n"));
+      } else {
+        // bt-rcq.43: all three are closed but none recorded a PR (the shape of bt-o35), so there is
+        // no CLOSE_EPIC: the owner is told what to record
+        assertEquals(next.head, "ACTION WAIT no_pr:E.1", next.lines.join("\n"));
+        assert(next.lines.join("\n").includes("no-pr"), next.lines.join("\n"));
+      }
     }
+    // E.1 and E.2 record a PR; E.3 is marked `no-pr`: now the EPIC may close
+    d.fake.externalRefs.set("E.1", "https://github.com/o/r/pull/1");
+    d.fake.externalRefs.set("E.2", "https://github.com/o/r/pull/2");
+    d.fake.tasks.get("E.3")!.labels = ["baton", "no-pr"];
+    d.h.ctx.makePrPort = () => ({ state: () => Promise.resolve("merged" as const) });
+    assertEquals((await d.workerNext("w1")).head, "ACTION CLOSE_EPIC E");
     // R11 (3): the EPIC window counts the PLAN only; no orchestrator dispatch was made
     const win = epicDispatchWindow(await d.events(), new Date(), 10 * 365 * 24 * 3_600_000);
     assertEquals(win.counts["E"], 1);

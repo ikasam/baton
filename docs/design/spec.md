@@ -603,8 +603,11 @@ implementation where Appendix A left it open:
 - The task model is unchanged. An EPIC owner is a worker whose own started tasks include an
   `epic`-type task. The worker order stays stop, CAN, rollover, WAIT; PLAN and CLOSE_EPIC are CAN
   actions. The verdict (`src/epic/model.ts`) is pure: no children (or a begun, unfinished plan) ->
-  PLAN; an open child -> WAIT `task:<id>`; then per child PR open -> `pr:<n>`, closed unmerged ->
-  `pr_closed:<n>`, unknown or unread -> `pr_unknown:<n>`; otherwise CLOSE_EPIC. Unreadable children
+  PLAN; an open child -> WAIT `task:<id>`; then per child: a closed child that recorded nothing to
+  check (no `external_ref` and no `no-pr` label) -> WAIT `no_pr:<id>` (bt-rcq.43: an unread PR is not
+  a computed precondition; a non-PR ref such as a Jira key, or the `no-pr` label, is a record made on
+  purpose), PR open -> `pr:<n>`, closed unmerged -> `pr_closed:<n>`, unknown or unread ->
+  `pr_unknown:<n>`; otherwise CLOSE_EPIC. Unreadable children
   -> WAIT `epic_unreadable:<id>` (never PLAN or CLOSE_EPIC, never a rollover). A merged-PR wait is a
   WAIT, not a STOP, and `decide` issues no `STOP epic_done`: after the close the worker holds nothing
   and ROLLOVER reason 1 applies. Decision (bt-rcq.13): an epic waiting on `pr_unknown:<n>` holds

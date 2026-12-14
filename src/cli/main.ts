@@ -2352,7 +2352,8 @@ async function print(
     }
     case "CLOSE_EPIC":
       ctx.out(
-        `Every child of epic ${a.task} is closed and every child PR is merged (baton computed it). ` +
+        `Every child of epic ${a.task} is closed, and each one either has its PR read as merged or ` +
+          "is recorded as having none (a non-PR ref or the `no-pr` label) (baton computed it). " +
           "Run exactly this line, then report:",
       );
       for (const c of a.commands) ctx.out(`  ${c}`);
@@ -2506,6 +2507,17 @@ async function print(
       break;
     }
     case "WAIT":
+      if ((a.detail ?? "").startsWith("no_pr:")) {
+        // nothing will wake the owner for this one: it is the owner's own record that is missing
+        const child = (a.detail ?? "").slice("no_pr:".length);
+        ctx.out(
+          `Epic cannot be closed yet: ${child} is closed but records no PR (no external_ref) and is ` +
+            "not marked `no-pr`, so baton has no PR to check. If it has a PR, set the child's " +
+            `external_ref to the PR URL; if it had none, run \`bd label add ${child} no-pr\`. ` +
+            "Then run `baton next` again. Do not close the epic by hand.",
+        );
+        break;
+      }
       ctx.out(
         DISPATCH_WAIT_REASONS.includes(a.detail ?? "")
           ? `End your turn. Dispatch is held back: ${a.detail}. You will be woken when that changes.`

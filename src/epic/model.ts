@@ -14,6 +14,11 @@ export interface EpicChild {
    */
   pr?: { url: string; n: number; state?: PrState };
   /**
+   * A closed child that recorded nothing to check (bt-rcq.43): no `external_ref` and no `no-pr`
+   * label. Its PR, if any, was never read, so the EPIC cannot be closed on it.
+   */
+  unrecorded?: boolean;
+  /**
    * The owner may take this child now (bt-rcq.42): a child its PLAN committed, still open and
    * unassigned, every blocker of which is a closed child of the same EPIC.
    */
@@ -66,7 +71,9 @@ export function prOfRef(
  * The verdict for an owned, started EPIC. `facts` null or undefined = the children could not be
  * read: a wait, never a plan or a close (fail closed). A WAIT source is always one of: `task:<child>`
  * (an open child), `pr:<n>` (its PR is open), `pr_closed:<n>` (closed without merging: the owner must
- * look), `pr_unknown:<n>` (the PR state could not be read: never a close), `epic_unreadable:<epic>`.
+ * look), `pr_unknown:<n>` (the PR state could not be read: never a close), `no_pr:<child>` (a closed
+ * child with neither an `external_ref` nor the `no-pr` label: the owner records the PR URL, or marks
+ * the child `no-pr`), `epic_unreadable:<epic>`.
  */
 export function epicVerdict(epic: string, facts: EpicFacts | null | undefined): EpicVerdict {
   if (!facts) return { kind: "wait", source: `epic_unreadable:${epic}` };
@@ -75,7 +82,12 @@ export function epicVerdict(epic: string, facts: EpicFacts | null | undefined): 
   const open = children.find((c) => !c.closed);
   if (open) return { kind: "wait", source: `task:${open.id}` };
   for (const c of children) {
-    if (!c.pr) continue; // a closed child with no PR ref does not block
+    if (!c.pr) {
+      // a ref that is not a PR (a Jira key) or a `no-pr` label was recorded on purpose; nothing at
+      // all was not, and a PR nobody named is a PR nobody read (bt-rcq.43)
+      if (c.unrecorded) return { kind: "wait", source: `no_pr:${c.id}` };
+      continue;
+    }
     switch (c.pr.state) {
       case "merged":
         break;
