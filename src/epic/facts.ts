@@ -117,10 +117,13 @@ export async function readEpicFacts(deps: FactsDeps, epic: string): Promise<Epic
     const claimable = k.planned === true && (k.status === "open" || k.status === "blocked") &&
       !k.assignee && inRange &&
       k.blockers.every((b) => closedIds.has(b));
+    // closed with nothing recorded to check: no ref at all and not marked `no-pr` (bt-rcq.43)
+    const unrecorded = k.closed && !(k.externalRef ?? "").trim() && !labels.includes("no-pr");
     children.push({
       id: k.id,
       closed: k.closed,
       ...(pr ? { pr } : {}),
+      ...(unrecorded ? { unrecorded } : {}),
       ...(claimable ? { claimable } : {}),
     });
   }
