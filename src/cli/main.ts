@@ -68,6 +68,7 @@ import {
   readUserL3Events,
   userEventRefsFor,
 } from "../report/l3_journal.ts";
+import { dispatchDelaysFrom } from "../report/metrics.ts";
 import { computeReport, type Policy, renderTable } from "../report/report.ts";
 import { readTelemetry } from "../telemetry/otel.ts";
 import { ActionLog, type ActionRecord, type Clock, type LogEvent } from "../log/actions.ts";
@@ -971,6 +972,8 @@ async function cmdReport(
     telemetry,
     sessions: registry.map((r) => ({ id: r.id, telemetryId: r.env["CLAUDE_SESSION_ID"] ?? r.id })),
     ticksObserved,
+    // L1 is read in full above: the dispatch holds it records are the observed ones (R13).
+    delays: dispatchDelaysFrom(events),
     supplied,
     l3Events,
     policy,

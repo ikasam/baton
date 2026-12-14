@@ -825,6 +825,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       badRollovers: r13.badRollovers,
       unjustifiedRollovers: r13.unjustifiedRollovers,
       contextDelays: r13.contextDelays.length,
+      heldBack: r13.heldBack,
       reasons: r13.reasons,
     },
     r13.status !== "unknown",

@@ -12,6 +12,11 @@ import {
   REVIEW_SUPERSEDED,
   reviewViolations,
 } from "../core/review.ts";
+import {
+  DISPATCH_WAIT_REASONS,
+  WAIT_DISPATCH_UNAVAILABLE,
+  WAIT_NO_CAPACITY,
+} from "../dispatch/types.ts";
 import type { Rule } from "../rules/store.ts";
 import { rulesAsOf } from "./facts.ts";
 
@@ -695,7 +700,33 @@ export interface DispatchDelay {
   reason: string | undefined;
 }
 
+/**
+ * The dispatch holds recorded in L1: every issued WAIT whose source is one of the reasons dispatch
+ * can wait for (`DISPATCH_WAIT_REASONS`). A hold means a dispatchable task existed (`decide`
+ * returns no WAIT for an empty queue), so `canAction` is true; `capacity` is false only for
+ * `no_capacity` and otherwise not recorded (undefined). `dispatch_unavailable` says nothing about
+ * why work was held back: its reason is undefined (unknown), never taken as fine.
+ */
+export function dispatchDelaysFrom(events: LogEvent[]): DispatchDelay[] {
+  const out: DispatchDelay[] = [];
+  for (const e of events) {
+    if (e.type !== "issued" || e.kind !== "WAIT") continue;
+    const source = e.detail;
+    if (source === undefined || !DISPATCH_WAIT_REASONS.includes(source)) continue;
+    out.push({
+      task: e.task ?? e.id,
+      since: e.issued_at,
+      canAction: source === WAIT_DISPATCH_UNAVAILABLE ? undefined : true,
+      capacity: source === WAIT_NO_CAPACITY ? false : undefined,
+      reason: source === WAIT_DISPATCH_UNAVAILABLE ? undefined : source,
+    });
+  }
+  return out;
+}
+
 export interface R13Result {
+  /** Dispatch holds counted per reason (evidence: "with their reason"); empty when not observed. */
+  heldBack: Record<string, number>;
   status: Verdict;
   rollovers: { id: string; session: string; reason: number | undefined }[];
   badRollovers: string[];
@@ -789,11 +820,18 @@ export function r13Rollover(events: LogEvent[], delays: DispatchDelay[] | undefi
     reasons.push(`rollover with no (or an incomplete) recorded predicate: ${unproven.join(", ")}`);
   }
   const contextDelays: DispatchDelay[] = [];
+  const heldBack: Record<string, number> = {};
   if (delays === undefined) {
     status = worst(status, "unknown");
     reasons.push("dispatch delays not observed");
   } else {
     for (const d of delays) {
+      if (d.reason !== undefined) heldBack[d.reason] = (heldBack[d.reason] ?? 0) + 1;
+      if (d.reason !== undefined && d.reason !== "context_size") {
+        // Held back for a known reason other than context size: not what R13 forbids, whatever
+        // else was or was not recorded about it.
+        continue;
+      }
       if (d.reason === undefined || d.canAction === undefined || d.capacity === undefined) {
         status = worst(status, "unknown");
         reasons.push(`delay of ${d.task} has unknown facts`);
@@ -807,6 +845,7 @@ export function r13Rollover(events: LogEvent[], delays: DispatchDelay[] | undefi
     }
   }
   return {
+    heldBack,
     status,
     rollovers,
     badRollovers: bad.map((r) => r.id),
