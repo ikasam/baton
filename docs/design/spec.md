@@ -277,7 +277,9 @@ periodic trigger ──▶ baton tick (script only) ──notify only when actio
 **Request**: `received → planned → working ⇄ waiting_human → awaiting_acceptance
 → accepted | rejected`. Created only by `RECEIVE`. Every entry into
 `waiting_human` is an intervention (R3). `rejected` returns to `planned` and
-keeps the original criteria and due date.
+keeps the original criteria and due date. `accepted` is left only by a withdrawn acceptance
+(`withdraw_accept`, bt-rcq.52: the user rejects a request already accepted), which makes it
+`rejected` and counts as a rejection (R1).
 
 *After RECEIVE (bt-rcq.31).* A task carries a request when its metadata has
 `request_ref=<request id>`; a child under such a task carries it too. `baton request plan
@@ -303,8 +305,11 @@ decided by `--by orchestrator --test`; the L1 record then says it is not the use
 the report leaves a valid test request out of the R1, R2 and R8 request sets (it stays in the
 RECEIVE cross-check, R3's intervention limit and the validity checks, and is listed as
 `testRequestsExcluded` in R1; an invalid request that carries the marker is not excluded). Every attempt, a refusal included, is an L1 `exec` record
-`request_decided <request> <accept|reject> by=<actor>`; a refusal writes nothing to the request.
-No other actor (a worker, the evaluator) may decide a request. After a rejection, `baton request
+`request_decided <request> <accept|reject|withdraw> by=<actor>`; a refusal writes nothing to the request.
+`baton request withdraw <request> --by <actor> --session <name>` (bt-rcq.52) withdraws an acceptance:
+`accepted → rejected`, counted as a rejection, the request task open again and `request_accepted_at`
+cleared; the earlier `request_decided accept` stays in L1. It is decided by the same actors as an
+accept. No other actor (a worker, the evaluator) may decide a request. After a rejection, `baton request
 plan <request> <task>...` with the new work moves `rejected → planned` (the model's `replan`); the
 earlier tasks stay linked and closed, and the request goes on from there as after the first plan.
 

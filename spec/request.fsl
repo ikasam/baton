@@ -88,6 +88,14 @@ spec Request {
     rejections = inc(rejections)
   }
 
+  // The user rejects a request already accepted (bt-rcq.52): the acceptance is
+  // withdrawn and the request is rejected, counted like any rejection (R1).
+  action withdraw_accept() {
+    requires st == Accepted
+    st = Rejected
+    rejections = inc(rejections)
+  }
+
   // rejected returns to planned and keeps the original criteria and due date.
   // baton issues it (fair).
   fair action replan() {
@@ -105,14 +113,16 @@ spec Request {
     or (p == Working and s == AwaitingAcceptance)
     or (p == AwaitingAcceptance and s == Accepted)
     or (p == AwaitingAcceptance and s == Rejected)
+    or (p == Accepted and s == Rejected)
     or (p == Rejected and s == Planned)
 
   // Only the edges of section 3.2 exist; a request is created only by RECEIVE
   // (the only edge out of NoReq), accepted / rejected only from
-  // awaiting_acceptance, and rejected goes back only to planned.
+  // awaiting_acceptance, an acceptance is withdrawn only into rejected, and
+  // rejected goes back only to planned.
   trans Q_edges { edge_ok(old(st), st) }
-  // accepted is final.
-  trans Q_accepted_final { old(st) == Accepted => st == Accepted }
+  // accepted is left only by a withdrawn acceptance, which rejects (bt-rcq.52).
+  trans Q_accepted_leaves_only_rejected { old(st) == Accepted => (st == Accepted or st == Rejected) }
   // The original criteria and due date never change after RECEIVE (also across
   // rejected -> planned).
   trans Q_fixed_fields { old(st) != NoReq => (crit == old(crit) and due == old(due)) }
@@ -121,7 +131,7 @@ spec Request {
   trans Q_wh_only_on_entry { wh != old(wh) => (st == WaitingHuman and old(st) == Working) }
   // R1: every rejection is counted, and nothing else counts.
   trans Q_rejection_counted { (st == Rejected and old(st) != Rejected) => rejections == inc(old(rejections)) }
-  trans Q_rejection_only_on_reject { rejections != old(rejections) => (st == Rejected and old(st) == AwaitingAcceptance) }
+  trans Q_rejection_only_on_reject { rejections != old(rejections) => (st == Rejected and (old(st) == AwaitingAcceptance or old(st) == Accepted)) }
   // The RECEIVE turn is not an intervention: a new request starts at 0.
   trans Q_receive_not_intervention { (old(st) == NoReq and st == Received) => (wh == 0 and rejections == 0) }
 
@@ -137,8 +147,6 @@ spec Request {
   leadsTo L_received_planned { st == Received ~> st == Planned decreases 1 helpful plan() }
   leadsTo L_planned_working { st == Planned ~> st == Working decreases 1 helpful start_work() }
   leadsTo L_rejected_replanned { st == Rejected ~> st == Planned decreases 1 helpful replan() }
-
-  terminal { st == Accepted }
 
   reachable R_accepted_first_time { st == Accepted and rejections == 0 and wh == 0 }
   reachable R_rejected { st == Rejected }

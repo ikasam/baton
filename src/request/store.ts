@@ -239,6 +239,11 @@ export class RequestStore {
         "closed",
       );
     }
+    if (name === "withdraw_accept") {
+      // the acceptance is withdrawn: the request task is open again, `accepted_at` is cleared (the
+      // accept stays in L1 as the request_decided accept before the request_decided withdraw)
+      set.push("--unset-metadata", META_ACCEPTED_AT, "-s", "open");
+    }
     if (set.length > 0) {
       const w = await this.#run(
         ["update", id, "--if-status", issue.status, ...set],

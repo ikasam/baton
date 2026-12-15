@@ -226,6 +226,7 @@ const USAGE = [
   "  baton usage collect --file <reading> [--state-dir <dir>]   (write usage.json from the --json output of the skill's usage_gate.ts, e.g. --file /dev/stdin; an unusable reading writes nothing and exits 1)",
   "  baton request plan <request-id> <task-id>... --session <name> --beads-dir <dir>   (link the tasks that carry a received request out; received -> planned)",
   "  baton request accept|reject <request-id> --by <actor> [--test] --session <name> --beads-dir <dir>   (awaiting_acceptance -> accepted|rejected; only a user actor, or the orchestrator with --test on a test request)",
+  "  baton request withdraw <request-id> --by <actor> [--test] --session <name> --beads-dir <dir>   (accepted -> rejected: the user rejects an accepted request; same authority as accept)",
   "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
   "  baton day s1|s2|s3|s4|s5|s6|s7|s8|s9|s10 [--record <id>] [--worker <id>] [--item <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>] [--claude-dir <dir>]   (the day start / return steps; --worker for S6, --item for S8)",
   "  baton day rollover [--record <id>]   (the allowed mid-day orchestrator rollover: the line a ROLLOVER action prints)",
@@ -381,10 +382,10 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
       });
     case "request": {
       const op = rest[0];
-      if (op === "accept" || op === "reject") {
+      if (op === "accept" || op === "reject" || op === "withdraw") {
         if (rest.length !== 2 || !values.by) {
           throw new UsageError(
-            "request: accept|reject <request-id> --by <actor> [--test] --session <name>",
+            "request: accept|reject|withdraw <request-id> --by <actor> [--test] --session <name>",
           );
         }
         if (!values.session) throw new UsageError(`request ${op}: --session is required`);
@@ -2218,8 +2219,9 @@ async function cmdRequestPlan(
 }
 
 /**
- * `baton request accept|reject <request> --by <actor> [--test]` (bt-rcq.31, gate bt-4th = A): the
- * decision on a request that awaits acceptance. A real request is decided only by a user actor
+ * `baton request accept|reject|withdraw <request> --by <actor> [--test]` (bt-rcq.31, gate bt-4th
+ * = A; withdraw: bt-rcq.52): the decision on a request that awaits acceptance, or the withdrawal
+ * of an acceptance (Accepted -> Rejected, counted as a rejection; the accept stays in L1). A real request is decided only by a user actor
  * (`--user-actor`, else `userActors` of dispatch-policy.json); the orchestrator may decide a
  * test-marked request with `--test`, and that is recorded as not the user's decision. A refusal is
  * recorded in L1 too and writes nothing to the request.
@@ -2227,7 +2229,7 @@ async function cmdRequestPlan(
 async function cmdRequestDecide(
   ctx: CliContext,
   dirs: Dirs,
-  op: "accept" | "reject",
+  op: "accept" | "reject" | "withdraw",
   request: string,
   a: { by: string; test: boolean; session: string; userActors?: string[] },
 ): Promise<number> {
@@ -2261,7 +2263,7 @@ async function cmdRequestDecide(
     ctx.err(`baton: ${may.reason}`);
     return 1;
   }
-  const out = await store.apply(request, op);
+  const out = await store.apply(request, op === "withdraw" ? "withdraw_accept" : op);
   await record(
     out.ok,
     out.ok ? (may.test ? "test request: not the user's decision" : undefined) : out.reason,
