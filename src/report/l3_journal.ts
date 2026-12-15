@@ -71,6 +71,28 @@ export async function readPolicyUserActors(
 }
 
 /**
+ * The slash commands named in `dispatch-policy.json` (`handledCommands`, a list of `/name`): a turn
+ * that is exactly `<command> <word>` of one of them is audited with its command and argument, so a
+ * precedent rule can settle a repeat (bt-rcq.53). None when the file or the list is absent.
+ */
+export async function readPolicyHandledCommands(
+  stateDir: string,
+  read: (path: string) => Promise<string> = (p) => Deno.readTextFile(p),
+): Promise<string[]> {
+  try {
+    const o: unknown = JSON.parse(await read(`${stateDir}/dispatch-policy.json`));
+    const v = typeof o === "object" && o !== null
+      ? (o as Record<string, unknown>).handledCommands
+      : null;
+    return Array.isArray(v)
+      ? v.filter((a): a is string => typeof a === "string" && /^\/[\w.:-]+$/.test(a))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The ids of the user's events on `task` that an action issued now for that task must reference
  * (R15): events strictly before `now` (`report` selects only actions issued strictly after an event, so an event at the very same instant waits for the next action) that no earlier action already lists in its `refs`. `report`
  * charges an event to the first action issued for its task after it, so the first such `next`

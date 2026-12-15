@@ -45,6 +45,13 @@ export interface AskFacts {
   key: string;
   key_text: string;
   text_hash: string | null;
+  /**
+   * The command and its first argument word of an allowlisted slash-command turn (bt-rcq.53): the
+   * ASK's precedent key is then `{command, arg}`, and the turn's `text_hash` is the second key
+   * looked up. Absent for every other turn.
+   */
+  command?: string;
+  arg?: string;
   options: string[];
   approval: boolean;
   /**
@@ -55,9 +62,55 @@ export interface AskFacts {
   scene?: { id: string; fields: Scene; answers: string[]; facts: Record<string, string> };
 }
 
-/** The scene whose key an ASK's facts stand for (a human turn: its text hash, else its id). */
-const askScene = (facts: AskFacts, turn: string): Scene =>
-  facts.scene ? facts.scene.fields : facts.text_hash ? { text_hash: facts.text_hash } : { turn };
+/** What identifies a human turn to the rule store (the audit's `human_turn` fields). */
+export interface TurnIdentity {
+  text_hash?: string | null;
+  command?: string;
+  arg?: string;
+}
+
+/**
+ * The scenes whose keys can settle a human turn, most specific first: `{command, arg}` of an
+ * allowlisted slash command (bt-rcq.53), then `{text_hash}`; the turn id only when neither exists.
+ * The first one is the key an ASK carries (and so the key of the rule its review writes).
+ */
+export const turnScenes = (t: TurnIdentity | undefined, turn: string): Scene[] => {
+  const out: Scene[] = [];
+  if (t?.command && t.arg) out.push({ command: t.command, arg: t.arg });
+  if (t?.text_hash) out.push({ text_hash: t.text_hash });
+  return out.length ? out : [{ turn }];
+};
+
+/** The scenes an ASK's facts stand for (a scene ASK: its fixed fields; a human turn: turnScenes). */
+const askScenes = (facts: AskFacts, turn: string): Scene[] =>
+  facts.scene ? [facts.scene.fields] : turnScenes(facts, turn);
+
+/** Look the scenes up in order, logging each lookup; stops at the first HIT (else the last MISS). */
+async function lookupScenes(
+  rules: Pick<RuleStore, "lookup">,
+  log: Pick<ActionLog, "precedent">,
+  q: { session: string; action: string | null; kindName: string },
+  scenes: readonly Scene[],
+): Promise<Awaited<ReturnType<typeof lookupLogged>>> {
+  let r: Awaited<ReturnType<typeof lookupLogged>> | undefined;
+  for (const scene of scenes) {
+    r = await lookupLogged(rules, log, { ...q, scene });
+    if (r.hit) return r;
+  }
+  return r!;
+}
+
+/** The same without logging: does any of the scenes have a rule. */
+async function anyRule(
+  rules: Pick<RuleStore, "lookup">,
+  kindName: string,
+  scenes: readonly Scene[],
+): Promise<boolean> {
+  for (const scene of scenes) {
+    if ((await rules.lookup((await ruleKey(kindName, scene)).key)) !== undefined) return true;
+  }
+  return false;
+}
 
 /** The state of the scene an ASK ref names (undefined for a turn ref or an unknown scene). */
 const sceneOfRef = (events: readonly LogEvent[], ref: string): SceneState | undefined =>
@@ -84,7 +137,7 @@ export interface FindAskDeps {
   owned?: ReadonlySet<string>;
   events: LogEvent[];
   actions: Map<string, ActionRecord>;
-  turns: Map<string, { at: string; text_hash?: string }>;
+  turns: Map<string, { at: string } & TurnIdentity>;
   /** True on the `next` path: the lookup is logged and a HIT is recorded. False: read-only. */
   write: boolean;
   newId(): string;
@@ -192,20 +245,21 @@ export async function findAsk(
       // of the same key may have been answered and reviewed since it was issued (R4). A HIT settles
       // the turn as a fresh hit does and closes the ASK; a MISS re-offers it.
       const ot = deps.turns.get(p.turn);
-      const oh = ot?.text_hash ?? stored.text_hash ?? undefined;
-      const oscene: Scene = oh ? { text_hash: oh } : { turn: p.turn };
+      const oscenes = turnScenes({
+        text_hash: ot?.text_hash ?? stored.text_hash,
+        command: ot?.command ?? stored.command,
+        arg: ot?.arg ?? stored.arg,
+      }, p.turn);
       try {
         if (!deps.write) {
-          const k = await ruleKey(stored.kind, oscene);
-          if ((await deps.rules.lookup(k.key)) !== undefined) continue;
+          if (await anyRule(deps.rules, stored.kind, oscenes)) continue;
           return { found: { facts: stored, open } };
         }
-        const r = await lookupLogged(deps.rules, deps.log, {
+        const r = await lookupScenes(deps.rules, deps.log, {
           session: deps.session,
           action: open.id,
           kindName: stored.kind,
-          scene: oscene,
-        });
+        }, oscenes);
         if (!r.hit) return { found: { facts: stored, open } };
         await settleByRule(deps.log, deps.session, p.turn, r.rule);
         await closeOnce(deps.log, open.id, PRECEDENT_HIT);
@@ -216,21 +270,20 @@ export async function findAsk(
     }
     if (asks.some((a) => a.result === "filled" || a.result === PRECEDENT_HIT)) continue; // resolved
     const t = deps.turns.get(p.turn);
-    const scene: Scene = t?.text_hash ? { text_hash: t.text_hash } : { turn: p.turn };
+    const scenes = turnScenes(t, p.turn);
     try {
-      const k = await ruleKey(OTHER_KIND, scene);
-      const hitNow = (await deps.rules.lookup(k.key)) !== undefined;
+      const k = await ruleKey(OTHER_KIND, scenes[0]);
+      const hitNow = await anyRule(deps.rules, OTHER_KIND, scenes);
       const askId = deps.write && !hitNow ? deps.newId() : undefined;
       let hit = hitNow;
       let ruleId: string | undefined;
       let outcomeOfRule: string | undefined;
       if (deps.write) {
-        const r = await lookupLogged(deps.rules, deps.log, {
+        const r = await lookupScenes(deps.rules, deps.log, {
           session: deps.session,
           action: askId ?? null,
           kindName: OTHER_KIND,
-          scene,
-        });
+        }, scenes);
         hit = r.hit;
         ruleId = r.rule?.id;
         outcomeOfRule = r.rule?.outcome;
@@ -254,6 +307,7 @@ export async function findAsk(
             key: k.key,
             key_text: k.key_text,
             text_hash: t?.text_hash ?? null,
+            ...(t?.command && t.arg ? { command: t.command, arg: t.arg } : {}),
             options: [...ASK_OPTIONS],
             approval: false,
           },
@@ -419,15 +473,13 @@ async function askDone(
     // The premise of an ASK is that no rule decides the turn: a rule may have been written since
     // the ASK was issued (another gate of the same key was answered and reviewed). Looked up now,
     // under the lock, before any gate exists; a HIT creates no gate (R4).
-    const scene: Scene = askScene(facts, turn);
     let r: Awaited<ReturnType<typeof lookupLogged>>;
     try {
-      r = await lookupLogged(deps.rules, deps.log, {
+      r = await lookupScenes(deps.rules, deps.log, {
         session: a.session,
         action: a.id,
         kindName: facts.kind,
-        scene,
-      });
+      }, askScenes(facts, turn));
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       return fail(`the rule store cannot be read (${m}); no gate was created, retry later`);

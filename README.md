@@ -127,8 +127,15 @@ record a reference (`answer:<gate>` also closes the gate, see below); `other` is
 `ASK` (next section); `baton other-handled <turn> --session <name>` resolves a pending `other` turn
 by hand. A turn the orchestrator has already handled itself (a skill command such as pause or
 resume, a question answered in the chat) is reported as `other` and then marked with `other-handled`
-before the next `baton next`, so no ASK is issued; the RECEIVE text says so. `due` must be RFC 3339
-with an explicit zone. Every token is recorded in L1 (`receive_class`).
+before the next `baton next`, so no ASK is issued; the RECEIVE text says so. A repeated skill
+command can also be settled by a rule: list the command in `handledCommands` of
+`<state-dir>/dispatch-policy.json` (for example `["/herdr-tab-orchestration"]`) and `baton audit`
+records `command` and `arg` on the `human_turn` of a turn that is exactly `<command> <word>` (the
+word made of letters, digits, `_` and `-`; a turn with more text, or any other command, keeps only
+its text hash and nothing else of it is stored). The precedent lookup then tries `{command, arg}`
+first and `{text_hash}` second, and an ASK for such a turn carries the `{command, arg}` key, so the
+rule its review writes covers the repeats. `due` must be RFC 3339 with an explicit zone. Every token
+is recorded in L1 (`receive_class`).
 
 ## Gates, ASK and RULE_REVIEW
 

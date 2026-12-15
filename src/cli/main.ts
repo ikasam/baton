@@ -64,6 +64,7 @@ import { RuleStore } from "../rules/store.ts";
 import { pendingReview } from "../core/review.ts";
 import {
   NoUserRowsError,
+  readPolicyHandledCommands,
   readPolicyUserActors,
   readUserL3Events,
   userEventRefsFor,
@@ -510,6 +511,7 @@ async function auditDeps(ctx: CliContext, dirs: Dirs, claude: string | undefined
     })),
     events: () => log.events(),
     actions: () => log.actions(),
+    handledCommands: await readPolicyHandledCommands(dirs.stateDir, ctx.readFile),
   };
 }
 
@@ -1631,9 +1633,13 @@ async function orchestratorDecisionFor(
     auditRecords.flatMap((r) =>
       r.type === "human_turn"
         ? [
-          [r.key, { at: r.at, text_hash: r.text_hash }] as [
+          [r.key, {
+            at: r.at,
+            text_hash: r.text_hash,
+            ...(r.command && r.arg ? { command: r.command, arg: r.arg } : {}),
+          }] as [
             string,
-            { at: string; text_hash: string },
+            { at: string; text_hash: string; command?: string; arg?: string },
           ],
         ]
         : []

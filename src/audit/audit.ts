@@ -25,6 +25,14 @@ export type AuditRecord =
     request: null;
     /** `at` of a queued attachment paired with this user line: accounted for by this record. */
     queued_at?: string;
+    /**
+     * Only for a turn that is exactly `<command> <word>` of a command on the allowlist
+     * (`handledCommands` of dispatch-policy.json): the command and its one argument word, the
+     * precedent key a `receive_other` rule can be written for (bt-rcq.53). Nothing else of a turn's
+     * text is ever stored.
+     */
+    command?: string;
+    arg?: string;
   }
   | {
     type: "offtable";
@@ -246,6 +254,24 @@ export function auditCommand(
 
 // ---- human-turn provenance (spec §1 L2) ------------------------------------------
 
+/** The argument word kept in a record: a plain word, so no free text or secret lands in L2. */
+const ARG_WORD_RE = /^[\p{L}\p{N}_-]{1,32}$/u;
+
+/**
+ * `{command, arg}` of a turn that is exactly `<command> <word>` with the command on `allow`
+ * (bt-rcq.53); undefined for every other turn. A turn with more text (a remark that merely starts
+ * with the command) or with an argument that is not a plain word keeps only its text hash.
+ */
+export function handledCommandOf(
+  text: string,
+  allow: readonly string[] | undefined,
+): { command: string; arg: string } | undefined {
+  if (!allow || allow.length === 0) return undefined;
+  const m = /^(\/\S+)\s+(\S+)$/.exec(text.trim());
+  if (!m || !allow.includes(m[1]) || !ARG_WORD_RE.test(m[2])) return undefined;
+  return { command: m[1], arg: m[2] };
+}
+
 export interface HashedTurn extends UserTurn {
   hash: string;
 }
@@ -391,6 +417,8 @@ export interface AuditDeps {
   events(): Promise<LogEvent[]>;
   actions(): Promise<Map<string, ActionRecord>>;
   match?: MatchOptions;
+  /** Slash commands whose `<command> <word>` turns carry `command` / `arg` (bt-rcq.53). */
+  handledCommands?: readonly string[];
 }
 
 export interface AuditSummary {
@@ -782,6 +810,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         source: t.source,
         request: null,
         ...(qa === undefined ? {} : { queued_at: qa }),
+        ...handledCommandOf(t.text, deps.handledCommands),
       });
       if (t.source !== "queued_command") continue;
       accounting.push({
