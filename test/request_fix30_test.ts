@@ -154,6 +154,25 @@ Deno.test("other: an ASK is issued (no marker), re-printed while open, and close
   }
 });
 
+Deno.test("RECEIVE text names `baton other-handled <turn> --session <name>` for a turn already handled (bt-rcq.53)", async () => {
+  const h = await harness();
+  try {
+    await h.turn("t1", 0);
+    const a = await h.next();
+    assert(a.head.startsWith("ACTION RECEIVE t1"), a.head);
+    const line = h.out.find((l) => l.includes("other-handled"));
+    assert(line !== undefined, h.out.join("\n"));
+    assert(line.includes("baton other-handled t1 --session o1"), line);
+    // the steps it names work as written: report `other`, mark the turn handled; no ASK follows
+    await h.done(a.id, "other");
+    assertEquals(await h.cli("other-handled", "t1", "--session", "o1"), 0, h.err.join());
+    const w = await h.next();
+    assert(w.head.startsWith("ACTION WAIT"), w.head);
+  } finally {
+    await Deno.remove(h.stateDir, { recursive: true });
+  }
+});
+
 Deno.test("pendingOther: a later answer/comment reference or a handled event resolves it", () => {
   const other = (turn: string, action: string): LogEvent => ({
     type: "receive_other",
