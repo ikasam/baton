@@ -124,9 +124,11 @@ shutdown is at E1-E4 or a day start runs, and in any other phase it keeps its le
 removing an `away` record that sits outside the machine); `answer:<gate>` / `comment:<task>` only
 record a reference (`answer:<gate>` also closes the gate, see below); `other` is recorded
 (`receive_other`) and settled by the next orchestrator `next` through the precedent lookup, or an
-`ASK` (next section); `baton other-handled <turn> --session <name>` still resolves a pending `other`
-turn by hand. `due` must be RFC 3339 with an explicit zone. Every token is recorded in L1
-(`receive_class`).
+`ASK` (next section); `baton other-handled <turn> --session <name>` resolves a pending `other` turn
+by hand. A turn the orchestrator has already handled itself (a skill command such as pause or
+resume, a question answered in the chat) is reported as `other` and then marked with `other-handled`
+before the next `baton next`, so no ASK is issued; the RECEIVE text says so. `due` must be RFC 3339
+with an explicit zone. Every token is recorded in L1 (`receive_class`).
 
 ## Gates, ASK and RULE_REVIEW
 
