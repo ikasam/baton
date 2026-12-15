@@ -2503,7 +2503,9 @@ async function print(
         "  handled: a turn you have already handled yourself (a skill command such as pause or " +
           "resume, or a question you answered in the chat) needs no gate: report it as `other`, " +
           `then, before the next \`baton next\`, mark it with ` +
-          `\`baton other-handled ${a.detail} --session ${rec.session}\` and no ASK is issued.`,
+          `\`${
+            withDirs(`baton other-handled ${a.detail} --session ${rec.session}`, dirs)
+          }\` and no ASK is issued.`,
       );
       break;
     }

@@ -163,6 +163,8 @@ Deno.test("RECEIVE text names `baton other-handled <turn> --session <name>` for 
     const line = h.out.find((l) => l.includes("other-handled"));
     assert(line !== undefined, h.out.join("\n"));
     assert(line.includes("baton other-handled t1 --session o1"), line);
+    // the printed command carries the resolved state dir, so it runs as shown (no helper appends it)
+    assert(line.includes(`--state-dir '${h.stateDir}'`), line);
     // the steps it names work as written: report `other`, mark the turn handled; no ASK follows
     await h.done(a.id, "other");
     assertEquals(await h.cli("other-handled", "t1", "--session", "o1"), 0, h.err.join());
