@@ -2501,6 +2501,14 @@ async function print(
       ctx.out(
         "  other: the next `baton next` settles it by precedent or issues an ASK (a gate for the user).",
       );
+      ctx.out(
+        "  handled: a turn you have already handled yourself (a skill command such as pause or " +
+          "resume, or a question you answered in the chat) needs no gate: report it as `other`, " +
+          `then, before the next \`baton next\`, mark it with ` +
+          `\`${
+            withDirs(`baton other-handled ${a.detail} --session ${rec.session}`, dirs)
+          }\` and no ASK is issued.`,
+      );
       break;
     }
     case "ASK": {

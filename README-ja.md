@@ -136,8 +136,10 @@ accept は L1 に残す。却下されたリクエストは、新しい作業を
 は参照を記録するだけ（`answer:<gate>` は gate も閉じる。次の節）。`other`
 は記録（`receive_other`）し、次の orchestrator の `next` が前例の検索か
 `ASK`（次の節）で片付ける。`baton other-handled <turn> --session <name>` で保留中の `other`
-のターンを手で解決することもできる。`due` はタイムゾーン明示の RFC 3339 のみ。どのトークンも
-L1（`receive_class`）に残る。
+のターンを手で解決できる。orchestrator がすでに自分で処理したターン（中断・再開のような skill
+command、チャットで答えた質問）は、`other` で報告したあと、次の `baton next` の前に `other-handled`
+で記録する。そうすれば ASK は出ない（RECEIVE の文面にもこの案内がある）。`due` はタイムゾーン明示の
+RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
 
 ## gate、ASK、RULE_REVIEW
 
