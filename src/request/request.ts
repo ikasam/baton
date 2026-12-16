@@ -53,6 +53,7 @@ export type RequestAction<C = number, D = number> =
       | "submit"
       | "accept"
       | "reject"
+      | "withdraw_accept"
       | "replan";
     params: Record<string, never>;
   };
@@ -109,6 +110,8 @@ export function applyRequest<C, D>(
       return need("AwaitingAcceptance", "Accepted");
     case "reject":
       return need("AwaitingAcceptance", "Rejected", { rejections: inc(s.rejections) });
+    case "withdraw_accept":
+      return need("Accepted", "Rejected", { rejections: inc(s.rejections) });
     case "replan":
       return need("Rejected", "Planned");
   }
@@ -133,6 +136,7 @@ const EDGES: ReadonlyArray<readonly [RequestStatus, RequestStatus]> = [
   ["Working", "AwaitingAcceptance"],
   ["AwaitingAcceptance", "Accepted"],
   ["AwaitingAcceptance", "Rejected"],
+  ["Accepted", "Rejected"],
   ["Rejected", "Planned"],
 ];
 
@@ -144,7 +148,9 @@ export function violatedTransitions<C, D>(
   const v: string[] = [];
   const edgeOk = old.st === now.st || EDGES.some(([p, s]) => p === old.st && s === now.st);
   if (!edgeOk) v.push("Q_edges");
-  if (old.st === "Accepted" && now.st !== "Accepted") v.push("Q_accepted_final");
+  if (old.st === "Accepted" && now.st !== "Accepted" && now.st !== "Rejected") {
+    v.push("Q_accepted_leaves_only_rejected");
+  }
   if (old.st !== "NoReq" && !(now.crit === old.crit && now.due === old.due)) {
     v.push("Q_fixed_fields");
   }
@@ -158,7 +164,8 @@ export function violatedTransitions<C, D>(
     v.push("Q_rejection_counted");
   }
   if (
-    now.rejections !== old.rejections && !(now.st === "Rejected" && old.st === "AwaitingAcceptance")
+    now.rejections !== old.rejections &&
+    !(now.st === "Rejected" && (old.st === "AwaitingAcceptance" || old.st === "Accepted"))
   ) {
     v.push("Q_rejection_only_on_reject");
   }

@@ -156,6 +156,61 @@ Deno.test("human turns: new_request is no intervention; matched only to one open
   assertEquals(interventionItems(audit, events, undefined).every((i) => i.request === null), true);
 });
 
+Deno.test("human turns: a withdrawn accept keeps its closed interval (bt-rcq.52)", () => {
+  const turn = (key: string, min: number): AuditRecord => ({
+    type: "human_turn",
+    key,
+    session: "o1",
+    at: at(min),
+    text_hash: "h",
+    source: "user",
+    request: null,
+  });
+  const cls = (turnId: string, request: string, min: number): LogEvent => ({
+    type: "receive_class",
+    action: `a-${turnId}`,
+    session: "o1",
+    turn: turnId,
+    token: "new_request",
+    request,
+    at: at(min),
+  });
+  const decided = (op: string, min: number, ok = true): LogEvent => ({
+    type: "exec",
+    id: null,
+    session: "o1",
+    command: `request_decided r1 ${op} by=user-a`,
+    at: at(min),
+    ok,
+  } as LogEvent);
+  // r1 is accepted at 10 and withdrawn at 20 (acceptedAt is cleared); r2 stays open throughout.
+  const events = [
+    cls("n1", "r1", 1),
+    cls("n2", "r2", 2),
+    decided("accept", 10),
+    decided("withdraw", 20),
+  ];
+  const requests = [request("r1", { st: "Rejected" }), request("r2", { st: "Working" })];
+  const audit = [
+    turn("n1", 0),
+    turn("n2", 1),
+    turn("in", 15),
+    turn("before", 5),
+    turn("after", 25),
+  ];
+  const items = interventionItems(audit, events, requests);
+  const of = (id: string) => items.find((i) => i.id === id)!.request;
+  assertEquals(of("before"), null); // both open: ambiguous
+  assertEquals(of("in"), "r2"); // r1 was closed (accepted) at that time
+  assertEquals(of("after"), null); // withdrawn: both open again
+  // a failed accept does not close the request
+  const failed = [cls("n1", "r1", 1), cls("n2", "r2", 2), decided("accept", 10, false)];
+  assertEquals(
+    interventionItems(audit, failed, requests).find((i) => i.id === "in")!.request,
+    null,
+  );
+});
+
 Deno.test("R7 / R8 / R9 / R16 need supplied inputs; telemetry gives numbers", () => {
   const tel = parseTelemetry(
     JSON.stringify({

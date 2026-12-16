@@ -2055,7 +2055,7 @@
       },
       "target": "reject requires #1 AwaitingAcceptance->Accepted",
       "status": "killed",
-      "killed_by": "Q_edges",
+      "killed_by": "R_counts_saturate",
       "requirement": null,
       "source": "builtin"
     },
@@ -2067,7 +2067,7 @@
       },
       "target": "reject requires #1 AwaitingAcceptance->Rejected",
       "status": "killed",
-      "killed_by": "R_rejected",
+      "killed_by": "Q_rejection_only_on_reject",
       "requirement": null,
       "source": "builtin"
     },
@@ -2185,7 +2185,7 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1",
+      "target": "withdraw_accept requires #1",
       "status": "killed",
       "killed_by": "Q_created_by_receive",
       "requirement": null,
@@ -2197,7 +2197,7 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1",
+      "target": "withdraw_accept requires #1",
       "status": "killed",
       "killed_by": "Q_created_by_receive",
       "requirement": null,
@@ -2209,7 +2209,7 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1",
+      "target": "withdraw_accept requires #1",
       "status": "killed",
       "killed_by": "Q_created_by_receive",
       "requirement": null,
@@ -2221,7 +2221,7 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1 Rejected->NoReq",
+      "target": "withdraw_accept requires #1 Accepted->NoReq",
       "status": "killed",
       "killed_by": "Q_created_by_receive",
       "requirement": null,
@@ -2233,31 +2233,7 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1 Rejected->Received",
-      "status": "killed",
-      "killed_by": "R_reject_then_replan",
-      "requirement": null,
-      "source": "builtin"
-    },
-    {
-      "op": "enum_constant_swap",
-      "loc": {
-        "line": 94,
-        "column": 5
-      },
-      "target": "replan requires #1 Rejected->Planned",
-      "status": "killed",
-      "killed_by": "R_reject_then_replan",
-      "requirement": null,
-      "source": "builtin"
-    },
-    {
-      "op": "enum_constant_swap",
-      "loc": {
-        "line": 94,
-        "column": 5
-      },
-      "target": "replan requires #1 Rejected->Working",
+      "target": "withdraw_accept requires #1 Accepted->Received",
       "status": "killed",
       "killed_by": "Q_edges",
       "requirement": null,
@@ -2269,7 +2245,7 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1 Rejected->WaitingHuman",
+      "target": "withdraw_accept requires #1 Accepted->Planned",
       "status": "killed",
       "killed_by": "Q_edges",
       "requirement": null,
@@ -2281,7 +2257,7 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1 Rejected->AwaitingAcceptance",
+      "target": "withdraw_accept requires #1 Accepted->Working",
       "status": "killed",
       "killed_by": "Q_edges",
       "requirement": null,
@@ -2293,9 +2269,33 @@
         "line": 94,
         "column": 5
       },
-      "target": "replan requires #1 Rejected->Accepted",
+      "target": "withdraw_accept requires #1 Accepted->WaitingHuman",
       "status": "killed",
       "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "withdraw_accept requires #1 Accepted->AwaitingAcceptance",
+      "status": "survived",
+      "killed_by": null,
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 94,
+        "column": 5
+      },
+      "target": "withdraw_accept requires #1 Accepted->Rejected",
+      "status": "killed",
+      "killed_by": "Q_rejection_only_on_reject",
       "requirement": null,
       "source": "builtin"
     },
@@ -2305,9 +2305,9 @@
         "line": 95,
         "column": 5
       },
-      "target": "replan assignment",
+      "target": "withdraw_accept assignment",
       "status": "killed",
-      "killed_by": "R_reject_then_replan",
+      "killed_by": "Q_rejection_only_on_reject",
       "requirement": null,
       "source": "builtin"
     },
@@ -2317,7 +2317,7 @@
         "line": 95,
         "column": 5
       },
-      "target": "replan assignment Planned->NoReq",
+      "target": "withdraw_accept assignment Rejected->NoReq",
       "status": "killed",
       "killed_by": "Q_no_counts_before_receive",
       "requirement": null,
@@ -2329,7 +2329,7 @@
         "line": 95,
         "column": 5
       },
-      "target": "replan assignment Planned->Received",
+      "target": "withdraw_accept assignment Rejected->Received",
       "status": "killed",
       "killed_by": "Q_edges",
       "requirement": null,
@@ -2341,7 +2341,7 @@
         "line": 95,
         "column": 5
       },
-      "target": "replan assignment Planned->Working",
+      "target": "withdraw_accept assignment Rejected->Planned",
       "status": "killed",
       "killed_by": "Q_edges",
       "requirement": null,
@@ -2353,7 +2353,19 @@
         "line": 95,
         "column": 5
       },
-      "target": "replan assignment Planned->WaitingHuman",
+      "target": "withdraw_accept assignment Rejected->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 95,
+        "column": 5
+      },
+      "target": "withdraw_accept assignment Rejected->WaitingHuman",
       "status": "killed",
       "killed_by": "Q_wh_counted",
       "requirement": null,
@@ -2365,7 +2377,7 @@
         "line": 95,
         "column": 5
       },
-      "target": "replan assignment Planned->AwaitingAcceptance",
+      "target": "withdraw_accept assignment Rejected->AwaitingAcceptance",
       "status": "killed",
       "killed_by": "Q_edges",
       "requirement": null,
@@ -2375,6 +2387,222 @@
       "op": "enum_constant_swap",
       "loc": {
         "line": 95,
+        "column": 5
+      },
+      "target": "withdraw_accept assignment Rejected->Accepted",
+      "status": "killed",
+      "killed_by": "Q_rejection_only_on_reject",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 96,
+        "column": 5
+      },
+      "target": "withdraw_accept assignment",
+      "status": "killed",
+      "killed_by": "Q_rejected_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_remove",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "requires_negate",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "equality_operator_flip",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->NoReq",
+      "status": "killed",
+      "killed_by": "Q_created_by_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Received",
+      "status": "killed",
+      "killed_by": "R_reject_then_replan",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Planned",
+      "status": "killed",
+      "killed_by": "R_reject_then_replan",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 102,
+        "column": 5
+      },
+      "target": "replan requires #1 Rejected->Accepted",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "assignment_remove",
+      "loc": {
+        "line": 103,
+        "column": 5
+      },
+      "target": "replan assignment",
+      "status": "killed",
+      "killed_by": "R_reject_then_replan",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 103,
+        "column": 5
+      },
+      "target": "replan assignment Planned->NoReq",
+      "status": "killed",
+      "killed_by": "Q_no_counts_before_receive",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 103,
+        "column": 5
+      },
+      "target": "replan assignment Planned->Received",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 103,
+        "column": 5
+      },
+      "target": "replan assignment Planned->Working",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 103,
+        "column": 5
+      },
+      "target": "replan assignment Planned->WaitingHuman",
+      "status": "killed",
+      "killed_by": "Q_wh_counted",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 103,
+        "column": 5
+      },
+      "target": "replan assignment Planned->AwaitingAcceptance",
+      "status": "killed",
+      "killed_by": "Q_edges",
+      "requirement": null,
+      "source": "builtin"
+    },
+    {
+      "op": "enum_constant_swap",
+      "loc": {
+        "line": 103,
         "column": 5
       },
       "target": "replan assignment Planned->Accepted",
@@ -2386,7 +2614,7 @@
     {
       "op": "enum_constant_swap",
       "loc": {
-        "line": 95,
+        "line": 103,
         "column": 5
       },
       "target": "replan assignment Planned->Rejected",
@@ -2398,7 +2626,7 @@
     {
       "op": "fair_remove",
       "loc": {
-        "line": 93,
+        "line": 101,
         "column": 3
       },
       "target": "replan fair",
@@ -2409,18 +2637,18 @@
     }
   ],
   "summary": {
-    "total": 203,
-    "killed": 190,
-    "survived": 13,
+    "total": 222,
+    "killed": 208,
+    "survived": 14,
     "invalid": 0,
-    "kill_rate": 0.936,
+    "kill_rate": 0.9369,
     "by_source": {
       "builtin": {
-        "total": 203,
-        "killed": 190,
-        "survived": 13,
+        "total": 222,
+        "killed": 208,
+        "survived": 14,
         "invalid": 0,
-        "kill_rate": 0.936
+        "kill_rate": 0.9369
       },
       "external": {
         "total": 0,
@@ -2436,6 +2664,3 @@
     "possible equivalent mutants should be reviewed manually; survivors are a review queue, not a hard failure"
   ]
 }
-
-# exit code: 0
-# wall time: 278.6 s

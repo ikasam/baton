@@ -113,10 +113,10 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | 性質 | spec | 結果 |
 |---|---|---|
 | Q_edges: 3.2 の辺だけ。作成は RECEIVE だけ | 3.2 Request | proved、bounded 16 |
-| Q_accepted_final | 3.2 | proved |
+| Q_accepted_leaves_only_rejected: accepted から出られるのは受け入れの取り下げ (`withdraw_accept`、bt-rcq.52) だけで、そのとき rejected になる。`Q_accepted_final` の置き換え | 3.2 | proved |
 | Q_fixed_fields: criteria と due は RECEIVE 後に変わらない (rejected -> planned でも) | 1 章 (request の単位)、3.2 | proved |
 | Q_wh_entry_counted、Q_wh_only_on_entry、Q_wh_counted: waiting_human への遷移を毎回数え、それ以外は数えない | R3、3.2 | proved |
-| Q_rejection_counted、Q_rejection_only_on_reject、Q_rejected_counted | R1 | proved |
+| Q_rejection_counted、Q_rejection_only_on_reject (却下は `reject` と `withdraw_accept` で数える)、Q_rejected_counted | R1 | proved |
 | Q_receive_not_intervention、Q_no_counts_before_receive | R3 | proved |
 | Q_created_by_receive | 1 章、3.2 | proved |
 | L_received_planned、L_planned_working、L_rejected_replanned | R6 | proved (ranking) |
@@ -193,7 +193,7 @@ fslc は `leadsTo P ~> Q` を、`fair action` と宣言した action の弱公�
 - task: `wake` (bd が日付つきの task を自分で戻す) と `unblock` (blocker が
   なくなれば baton が出す) が fair。他はない。
 - request: `plan`、`start_work`、`replan` (baton が出す) が fair。agent の作業
-  (`submit`、`wait_human`) と人 (`accept`、`reject`、`resume_work`) は fair でない。
+  (`submit`、`wait_human`) と人 (`accept`、`reject`、`withdraw_accept`、`resume_work`) は fair でない。
   fair にならない `elsewhere` action が時間の経過を表すので、公平性が実際に効く。
 - routing: baton が実行する段の各手順と `rule_review` が fair。ただしスケジュール
   だけ (action に引数はない)。その入力 (Jev の score `jscore`、LLM の回答 `lans`、
@@ -219,7 +219,7 @@ stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> 
 | モデル | カタログと抽出したもの | 判定 | killed | kill rate | 生出力 |
 |---|---|---|---|---|---|
 | `task.fsl` | fslc 組み込みカタログ、全 mutant、BMC 深さ 10。操作の契約 C_* を完成させた後 (すべての操作の前提と効果) | 1062 (全数) | 844 | 79.5 % (最初の契約では 71.8 %、契約の前は 57.3 %、初版 37.6 %) | `results/task-mutate.txt` |
-| `request.fsl` | 組み込み、全数、深さ 14 | 203 (全数) | 190 | 93.6 % | `results/request-mutate.txt` |
+| `request.fsl` | 組み込み、全数、深さ 14 | 222 (全数) | 208 | 93.7 % | `results/request-mutate.txt` |
 | `routing.fsl` | 組み込み、全数、深さ 10 (結果の契約の後) | 442 (全数) | 404 | 91.4 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | 外部カタログ (下記)。すべての action と guard が読むすべての定義を対象にした 1021 個 (`env_answers` の前は 1013 個、操作の ghost の前は 840 個) のうち 1000 個を判定 | 1000 | 899 | 89.9 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
@@ -382,12 +382,19 @@ variant での判定と照らし直した。根拠を 2 つ直した: `s1` は�
   外部イベントの `act == NoOne`) で死ぬ。release のまとまり (worker や orchestrator
   以外が blocked の task を外す) は強めた `C_release` で死ぬ。公平性に頼る根拠はない
   (`fair` の削除で生き残るものはない)。一覧: `results/task-mutation-survivors.txt`。
-- `request.fsl` (13): 境界のみ 8 (型の範囲)、固定フィールドの初期値 2、ghost の
+- `request.fsl` (14): 境界のみ 8 (型の範囲)、固定フィールドの初期値 2、ghost の
   init 1 (`received`)、`receive` でのその書き込みの削除 2。この 2 つについて
   `fslc diff` が振る舞いの追加を報告するのは action の引数を通してだけ (状態が
   `c` / `d` を無視する `receive(c, d)` のステップ)。`receive` は初期状態から 1 回
   だけ動くので、mutant の状態の列はすべて `c = 0` / `d = 0` の元のモデルの列:
-  状態の列の部分集合で、禁じられた操作はなく、公平性の議論もない。13 個すべて残る。
+  状態の列の部分集合で、禁じられた操作はなく、公平性の議論もない。14 個目は
+  `withdraw_accept` (bt-rcq.52) で増えたもので、`requires` が `Accepted` ではなく
+  `AwaitingAcceptance` を読む mutant: action が 2 つ目の `reject` になり、
+  `Accepted -> Rejected` の辺がなくなる。振る舞いを減らすだけ (部分集合) だが、
+  これを見分ける性質はない。性質は状態についてのもので、「受け入れのあとに
+  却下された」ことの witness には「受け入れたことがある」という ghost が要り、
+  モデルにはない (辺は conformance の vector と CLI のテストが覆う)。14 個すべて
+  残る。この 1 つは既知の穴である。ほかの 13 個は変わらない。
 - `routing.fsl` (38、結果の契約の後): 境界のみ 2。init 34 (変異後の初期状態が到達
   可能な状態か、ghost `by`、`tok`、`rop`、または `judge_input` が任意の値にできる
   入力 `jscore` / `lans` / `rvw` を設定するもの)。`RSetAllow` / `RJudgeInput` と記録
@@ -466,8 +473,12 @@ variant での判定と照らし直した。根拠を 2 つ直した: `s1` は�
   orchestrator だけに限る。check、induction、深さ 10、組み込みカタログ全数の
   mutation を再実行した: 79.5 % が killed。生き残り 218 個は等価 (58)、ghost のみ
   (27)、init (31)、部分集合 (102)。振る舞いを足すものはない。
-- request: 変更なし。生き残り 13 個は残る (境界、init、ghost、`receive` の状態の列の
-  部分集合 2 個)。93.6 % が killed。
+- request: `withdraw_accept` を足した (bt-rcq.52: `Accepted -> Rejected`、却下 1 回と
+  して数える)。`Q_accepted_final` は `Q_accepted_leaves_only_rejected` になり、
+  `terminal { st == Accepted }` は外した (accepted はもう終端ではない)。check、深さ 16、
+  帰納法 (すべての invariant、trans、順位つき leadsTo が proved)、mutation をやり直し、
+  conformance の fixture も作り直した。93.7 % が killed。生き残り 14 個は残る
+  (これまでの 13 個と、上に書いた 1 個)。
 - lifecycle: resume の結果 (`rok[w]`) と handoff の項目 (`items`) は、fair に
   ならない `env_answers` が決める環境の状態。`s6_resume` と `e6` はスケジュールと
   してだけ fair。見直しで `P_op_e1`、`P_op_roll_fresh`、`P_op_env_answers`、

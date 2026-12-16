@@ -114,10 +114,10 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | Property | Spec | Result |
 |---|---|---|
 | Q_edges: only the edges of 3.2; created only by RECEIVE | 3.2 Request | proved; bounded 16 |
-| Q_accepted_final | 3.2 | proved |
+| Q_accepted_leaves_only_rejected: accepted is left only by a withdrawn acceptance (`withdraw_accept`, bt-rcq.52), which rejects; it replaced `Q_accepted_final` | 3.2 | proved |
 | Q_fixed_fields: criteria and due never change after RECEIVE (incl. rejected -> planned) | 1 (unit of a request), 3.2 | proved |
 | Q_wh_entry_counted, Q_wh_only_on_entry, Q_wh_counted: every entry into waiting_human is counted, nothing else | R3, 3.2 | proved |
-| Q_rejection_counted, Q_rejection_only_on_reject, Q_rejected_counted | R1 | proved |
+| Q_rejection_counted, Q_rejection_only_on_reject (a rejection is counted on `reject` and on `withdraw_accept`), Q_rejected_counted | R1 | proved |
 | Q_receive_not_intervention, Q_no_counts_before_receive | R3 | proved |
 | Q_created_by_receive | 1, 3.2 | proved |
 | L_received_planned, L_planned_working, L_rejected_replanned | R6 | proved (ranked) |
@@ -195,7 +195,7 @@ runs up to the stated depth. Fairness assumptions, per model:
   it once no blocker is open) are fair. Nothing else.
 - request: `plan`, `start_work`, `replan` (baton issues them) are fair. The
   agent's work (`submit`, `wait_human`) and the human (`accept`, `reject`,
-  `resume_work`) are not; a never-fair `elsewhere` action stands for time
+  `withdraw_accept`, `resume_work`) are not; a never-fair `elsewhere` action stands for time
   passing, so fairness actually matters.
 - routing: every ladder step baton runs and `rule_review` are fair, as
   scheduling only (the actions have no parameters). Their inputs (Jev's score
@@ -224,7 +224,7 @@ first version (mark stopped only after STOP <k>), `L_e3_completes` is violated
 | Model | Catalog and what was sampled | Judged | Killed | Kill rate | Raw |
 |---|---|---|---|---|---|
 | `task.fsl` | fslc builtin catalog, all mutants, BMC depth 10, after completing the operation contracts C_* (every operation, precondition and effect) | 1062 (all) | 844 | 79.5 % (with the first contracts 71.8 %; before the contracts 57.3 %; first version 37.6 %) | `results/task-mutate.txt` |
-| `request.fsl` | builtin, all, depth 14 | 203 (all) | 190 | 93.6 % | `results/request-mutate.txt` |
+| `request.fsl` | builtin, all, depth 14 | 222 (all) | 208 | 93.7 % | `results/request-mutate.txt` |
 | `routing.fsl` | builtin, all, depth 10 (after the outcome contracts) | 442 (all) | 404 | 91.4 % | `results/routing-mutate.txt` |
 | `lifecycle.fsl` | external catalog (below), 1021 mutants (1013 before `env_answers`; 840 before the operation ghost) covering every action and every definition guards read; 1000 judged | 1000 | 899 | 89.9 % | `results/mutation/lifecycle-mutation-summary.txt` |
 
@@ -417,13 +417,21 @@ would break `P_op_e2_notify`), not "fewer notifies". The final table is
   task) dies by the strengthened `C_release`. No justification relies on
   fairness (no `fair` removal survives). List:
   `results/task-mutation-survivors.txt`.
-- `request.fsl` (13): 8 bound-only (type ranges), 2 init values of the fixed
+- `request.fsl` (14): 8 bound-only (type ranges), 2 init values of the fixed
   fields, 1 ghost init (`received`), and 2 removals of their write in
   `receive`. `fslc diff` reports behaviour added for those two only through
   the action's parameter (a `receive(c, d)` step whose state ignores `c` /
   `d`); `receive` runs once, from the initial state, so every state sequence
   of the mutant is the original's with `c = 0` / `d = 0`: a state-trace
-  subset, no forbidden operation, and no fairness argument. All 13 stand.
+  subset, no forbidden operation, and no fairness argument. The 14th, new
+  with `withdraw_accept` (bt-rcq.52), is the mutant whose `requires` reads
+  `AwaitingAcceptance` instead of `Accepted`: the action becomes a second
+  `reject` and the edge `Accepted -> Rejected` is lost. It only removes
+  behaviour (a subset), but no property distinguishes it: the properties are on
+  states, and a witness of "rejected after being accepted" needs a ghost for
+  "was accepted", which the model does not have (the conformance vectors and
+  the CLI test cover the edge). All 14 stand; this one is a known gap.
+  The other 13 are unchanged.
 - `routing.fsl` (38, after the outcome contracts): 2 bound-only; 34 init (the
   mutated initial state is a reachable state, or sets a ghost: `by`, `tok`,
   `rop`, or an input `jscore` / `lans` / `rvw` that `judge_input` can set to any
@@ -513,8 +521,13 @@ reach a step the spec forbids. It is complete; nothing from it remains open.
   a blocked task. check, induction, depth 10 and the full builtin mutation
   were re-run: 79.5 % killed; the 218 survivors are equivalent (58),
   ghost-only (27), init (31) and subset (102); none adds behaviour.
-- request: unchanged; the 13 survivors stand (bound, init, ghost, and two
-  state-trace subsets in `receive`). 93.6 % killed.
+- request: `withdraw_accept` was added (bt-rcq.52: `Accepted -> Rejected`,
+  counted as a rejection); `Q_accepted_final` became
+  `Q_accepted_leaves_only_rejected`, and `terminal { st == Accepted }` was
+  dropped (accepted is no longer terminal). check, depth 16, induction (all
+  invariants, trans and ranked leadsTo proved) and the mutation were re-run;
+  the conformance fixture was regenerated. 93.7 % killed; the 14 survivors
+  stand (the 13 earlier ones, and the one named above).
 - lifecycle: the resume outcome (`rok[w]`) and the handoff items (`items`) are
   environment state set by the never-fair `env_answers`; `s6_resume` and `e6`
   are fair as scheduling only. The sweep added `P_op_e1`, `P_op_roll_fresh`,

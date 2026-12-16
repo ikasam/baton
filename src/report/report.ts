@@ -225,6 +225,23 @@ export function interventionItems(
       if (e.request) createdAt.set(e.request, e.at);
     }
   }
+  // accept / withdraw history per request, from L1: a withdraw clears `acceptedAt`, so the
+  // current value alone would make a withdrawn request look open since RECEIVE (bt-rcq.52).
+  const decisions = new Map<string, { at: number; accept: boolean }[]>();
+  for (const e of events) {
+    if (e.type !== "exec" || !e.ok) continue;
+    const m = /^request_decided (\S+) (accept|withdraw)\b/.exec(e.command);
+    if (!m) continue;
+    const list = decisions.get(m[1]) ?? [];
+    list.push({ at: ms(e.at), accept: m[2] === "accept" });
+    decisions.set(m[1], list);
+  }
+  const acceptedBefore = (r: RequestView, at: string): boolean => {
+    const history = decisions.get(r.id);
+    if (!history) return !!r.acceptedAt && ms(r.acceptedAt) < ms(at);
+    const last = history.filter((d) => d.at < ms(at)).sort((a, b) => a.at - b.at).at(-1);
+    return last?.accept ?? false;
+  };
   const l3Items: InterventionItem[] = l3Events.map((e) => {
     // The exporter's link, else the request the owner recorded for it (`event-disposed`).
     const req = e.request ?? dispositions.get(e.id)?.request ?? undefined;
@@ -243,7 +260,7 @@ export function interventionItems(
       const open = requests.filter((r) => {
         const from = createdAt.get(r.id);
         if (!r.valid || !from || ms(from) > ms(i.at)) return false;
-        return !(r.acceptedAt && ms(r.acceptedAt) < ms(i.at));
+        return !acceptedBefore(r, i.at);
       });
       return open.length === 1 ? { ...i, request: open[0].id } : i;
     }),

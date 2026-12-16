@@ -115,8 +115,12 @@ baton は確かめない。オーケストレーターが行う）。 その後�
 from the user:` で始まるリクエストは、`--by orchestrator --test`
 でも決められる。この場合はユーザーの判断ではないと記録し、R1・R2・R8
 から外す。拒否も含め、試みはすべて L1 の `exec`
-記録（`request_decided`）になる。却下されたリクエストは、新しい作業を指して `baton request plan`
-を実行すると `rejected -> planned` に戻る。
+記録（`request_decided`）になる。`baton request withdraw <request> --by <actor> --session <name>
+--beads-dir <dir>`
+は、受け入れ済みのリクエストをユーザーが差し戻す（決められる actor は accept
+と同じ）。`accepted → rejected` に進め、却下 1 回として数え、リクエストの task を open に戻し、先の
+accept は L1 に残す。却下されたリクエストは、新しい作業を指して `baton request plan` を実行すると
+`rejected -> planned` に戻る。
 
 `baton next --as orchestrator --session <name>`
 は、どのアクションも参照していない最初の人のターン（`audit.jsonl` から）に対して `RECEIVE` を 1

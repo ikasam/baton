@@ -35,7 +35,7 @@
   ],
   "transitions_checked": [
     "Q_edges",
-    "Q_accepted_final",
+    "Q_accepted_leaves_only_rejected",
     "Q_fixed_fields",
     "Q_wh_entry_counted",
     "Q_wh_only_on_entry",
@@ -53,7 +53,8 @@
     "resume_work": true,
     "start_work": true,
     "submit": true,
-    "wait_human": true
+    "wait_human": true,
+    "withdraw_accept": true
   },
   "reachables": {
     "R_accepted_first_time": {
@@ -226,7 +227,7 @@
           "step": 1,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 0,
             "st": "Received",
@@ -236,7 +237,7 @@
             "name": "receive",
             "params": {
               "c": 1,
-              "d": 2
+              "d": 0
             },
             "loc": {
               "line": 37,
@@ -247,10 +248,6 @@
             "crit": {
               "from": 0,
               "to": 1
-            },
-            "due": {
-              "from": 0,
-              "to": 2
             },
             "received": {
               "from": false,
@@ -266,7 +263,7 @@
           "step": 2,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 0,
             "st": "Planned",
@@ -291,7 +288,7 @@
           "step": 3,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 0,
             "st": "Working",
@@ -316,7 +313,7 @@
           "step": 4,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 0,
             "st": "WaitingHuman",
@@ -345,7 +342,7 @@
           "step": 5,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 0,
             "st": "Working",
@@ -370,7 +367,7 @@
           "step": 6,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 0,
             "st": "AwaitingAcceptance",
@@ -395,7 +392,7 @@
           "step": 7,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 1,
             "st": "Rejected",
@@ -424,7 +421,7 @@
           "step": 8,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 1,
             "st": "Planned",
@@ -434,7 +431,7 @@
             "name": "replan",
             "params": {},
             "loc": {
-              "line": 93,
+              "line": 101,
               "column": 3
             }
           },
@@ -449,7 +446,7 @@
           "step": 9,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 1,
             "st": "Working",
@@ -474,7 +471,7 @@
           "step": 10,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 1,
             "st": "WaitingHuman",
@@ -503,7 +500,7 @@
           "step": 11,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 1,
             "st": "Working",
@@ -528,7 +525,7 @@
           "step": 12,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 1,
             "st": "AwaitingAcceptance",
@@ -553,7 +550,7 @@
           "step": 13,
           "state": {
             "crit": 1,
-            "due": 2,
+            "due": 0,
             "received": true,
             "rejections": 2,
             "st": "Rejected",
@@ -598,7 +595,7 @@
           "step": 1,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 0,
             "st": "Received",
@@ -608,7 +605,7 @@
             "name": "receive",
             "params": {
               "c": 2,
-              "d": 0
+              "d": 2
             },
             "loc": {
               "line": 37,
@@ -617,6 +614,10 @@
           },
           "changes": {
             "crit": {
+              "from": 0,
+              "to": 2
+            },
+            "due": {
               "from": 0,
               "to": 2
             },
@@ -634,7 +635,7 @@
           "step": 2,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 0,
             "st": "Planned",
@@ -659,7 +660,7 @@
           "step": 3,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 0,
             "st": "Working",
@@ -684,7 +685,7 @@
           "step": 4,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 0,
             "st": "AwaitingAcceptance",
@@ -709,7 +710,7 @@
           "step": 5,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 1,
             "st": "Rejected",
@@ -738,7 +739,7 @@
           "step": 6,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 1,
             "st": "Planned",
@@ -748,7 +749,7 @@
             "name": "replan",
             "params": {},
             "loc": {
-              "line": 93,
+              "line": 101,
               "column": 3
             }
           },
@@ -763,7 +764,7 @@
           "step": 7,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 1,
             "st": "Working",
@@ -788,7 +789,7 @@
           "step": 8,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 1,
             "st": "AwaitingAcceptance",
@@ -813,7 +814,7 @@
           "step": 9,
           "state": {
             "crit": 2,
-            "due": 0,
+            "due": 2,
             "received": true,
             "rejections": 1,
             "st": "Accepted",
@@ -853,7 +854,7 @@
         {
           "step": 1,
           "state": {
-            "crit": 1,
+            "crit": 2,
             "due": 1,
             "received": true,
             "rejections": 0,
@@ -863,7 +864,7 @@
           "action": {
             "name": "receive",
             "params": {
-              "c": 1,
+              "c": 2,
               "d": 1
             },
             "loc": {
@@ -874,7 +875,7 @@
           "changes": {
             "crit": {
               "from": 0,
-              "to": 1
+              "to": 2
             },
             "due": {
               "from": 0,
@@ -893,7 +894,7 @@
         {
           "step": 2,
           "state": {
-            "crit": 1,
+            "crit": 2,
             "due": 1,
             "received": true,
             "rejections": 0,
@@ -918,7 +919,7 @@
         {
           "step": 3,
           "state": {
-            "crit": 1,
+            "crit": 2,
             "due": 1,
             "received": true,
             "rejections": 0,
@@ -943,7 +944,7 @@
         {
           "step": 4,
           "state": {
-            "crit": 1,
+            "crit": 2,
             "due": 1,
             "received": true,
             "rejections": 0,
@@ -968,7 +969,7 @@
         {
           "step": 5,
           "state": {
-            "crit": 1,
+            "crit": 2,
             "due": 1,
             "received": true,
             "rejections": 1,
@@ -997,7 +998,7 @@
         {
           "step": 6,
           "state": {
-            "crit": 1,
+            "crit": 2,
             "due": 1,
             "received": true,
             "rejections": 1,
@@ -1008,7 +1009,7 @@
             "name": "replan",
             "params": {},
             "loc": {
-              "line": 93,
+              "line": 101,
               "column": 3
             }
           },
@@ -1194,8 +1195,8 @@
         {
           "step": 1,
           "state": {
-            "crit": 1,
-            "due": 0,
+            "crit": 0,
+            "due": 1,
             "received": true,
             "rejections": 0,
             "st": "Received",
@@ -1204,8 +1205,8 @@
           "action": {
             "name": "receive",
             "params": {
-              "c": 1,
-              "d": 0
+              "c": 0,
+              "d": 1
             },
             "loc": {
               "line": 37,
@@ -1213,7 +1214,7 @@
             }
           },
           "changes": {
-            "crit": {
+            "due": {
               "from": 0,
               "to": 1
             },
@@ -1230,8 +1231,8 @@
         {
           "step": 2,
           "state": {
-            "crit": 1,
-            "due": 0,
+            "crit": 0,
+            "due": 1,
             "received": true,
             "rejections": 0,
             "st": "Planned",
@@ -1255,8 +1256,8 @@
         {
           "step": 3,
           "state": {
-            "crit": 1,
-            "due": 0,
+            "crit": 0,
+            "due": 1,
             "received": true,
             "rejections": 0,
             "st": "Working",
@@ -1280,8 +1281,8 @@
         {
           "step": 4,
           "state": {
-            "crit": 1,
-            "due": 0,
+            "crit": 0,
+            "due": 1,
             "received": true,
             "rejections": 0,
             "st": "WaitingHuman",
@@ -1309,8 +1310,8 @@
         {
           "step": 5,
           "state": {
-            "crit": 1,
-            "due": 0,
+            "crit": 0,
+            "due": 1,
             "received": true,
             "rejections": 0,
             "st": "Working",
@@ -1369,13 +1370,13 @@
   },
   "note": "invariants and ranked leadsTo proved for all depths",
   "cost": {
-    "elapsed_s": 0.448171333,
+    "elapsed_s": 0.594242042,
     "solver": {
-      "checks": 1409,
-      "check_elapsed_s": 0.3865327780000009,
-      "conflicts": 4232,
-      "decisions": 13558,
-      "propagations": 532909,
+      "checks": 1405,
+      "check_elapsed_s": 0.530880177,
+      "conflicts": 5696,
+      "decisions": 18465,
+      "propagations": 788226,
       "memory_mb": 33.84
     },
     "properties": [
@@ -1383,445 +1384,457 @@
         "kind": "action_coverage",
         "name": "accept",
         "checks": 5,
-        "elapsed_s": 0.0012326659999999999
+        "elapsed_s": 0.000969749
       },
       {
         "kind": "action_coverage",
         "name": "elsewhere",
         "checks": 1,
-        "elapsed_s": 3.708e-6
+        "elapsed_s": 3.875e-6
       },
       {
         "kind": "action_coverage",
         "name": "plan",
         "checks": 2,
-        "elapsed_s": 0.000038459000000000006
+        "elapsed_s": 0.000041125000000000004
       },
       {
         "kind": "action_coverage",
         "name": "receive",
         "checks": 1,
-        "elapsed_s": 0.000010208
+        "elapsed_s": 0.000010417
       },
       {
         "kind": "action_coverage",
         "name": "reject",
         "checks": 5,
-        "elapsed_s": 0.001597833
+        "elapsed_s": 0.000944499
       },
       {
         "kind": "action_coverage",
         "name": "replan",
         "checks": 6,
-        "elapsed_s": 0.001603208
+        "elapsed_s": 0.001894041
       },
       {
         "kind": "action_coverage",
         "name": "resume_work",
         "checks": 5,
-        "elapsed_s": 0.000756876
+        "elapsed_s": 0.000843208
       },
       {
         "kind": "action_coverage",
         "name": "start_work",
         "checks": 3,
-        "elapsed_s": 0.000156959
+        "elapsed_s": 0.000177542
       },
       {
         "kind": "action_coverage",
         "name": "submit",
         "checks": 4,
-        "elapsed_s": 0.000582082
+        "elapsed_s": 0.000321833
       },
       {
         "kind": "action_coverage",
         "name": "wait_human",
         "checks": 4,
-        "elapsed_s": 0.000519792
+        "elapsed_s": 0.00040475000000000005
+      },
+      {
+        "kind": "action_coverage",
+        "name": "withdraw_accept",
+        "checks": 6,
+        "elapsed_s": 0.006235916
+      },
+      {
+        "kind": "deadlock",
+        "name": "deadlock",
+        "checks": 17,
+        "elapsed_s": 0.000025165000000000004
       },
       {
         "kind": "init",
         "name": "initial_state",
         "checks": 1,
-        "elapsed_s": 0.000634833
+        "elapsed_s": 0.000620084
       },
       {
         "kind": "invariant",
         "name": "Q_created_by_receive",
         "checks": 18,
-        "elapsed_s": 0.0055519589999999995
+        "elapsed_s": 0.0074849190000000005
       },
       {
         "kind": "invariant",
         "name": "Q_no_counts_before_receive",
         "checks": 18,
-        "elapsed_s": 0.010557372999999998
+        "elapsed_s": 0.012683542
       },
       {
         "kind": "invariant",
         "name": "Q_rejected_counted",
         "checks": 18,
-        "elapsed_s": 0.013898708999999999
+        "elapsed_s": 0.014520584999999996
       },
       {
         "kind": "invariant",
         "name": "Q_wh_counted",
         "checks": 18,
-        "elapsed_s": 0.013949374
+        "elapsed_s": 0.012367166999999997
       },
       {
         "kind": "leadsTo",
         "name": "L_planned_working",
         "checks": 153,
-        "elapsed_s": 0.00010179000000000003
+        "elapsed_s": 0.0000957880000000002
       },
       {
         "kind": "leadsTo",
         "name": "L_received_planned",
         "checks": 153,
-        "elapsed_s": 0.00010188400000000006
+        "elapsed_s": 0.0001045450000000001
       },
       {
         "kind": "leadsTo",
         "name": "L_rejected_replanned",
         "checks": 153,
-        "elapsed_s": 0.00009266900000000002
+        "elapsed_s": 0.00009538300000000018
       },
       {
         "kind": "leadsTo_rank",
         "name": "L_planned_working",
-        "checks": 40,
-        "elapsed_s": 0.000863955
+        "checks": 42,
+        "elapsed_s": 0.00099108
       },
       {
         "kind": "leadsTo_rank",
         "name": "L_received_planned",
-        "checks": 40,
-        "elapsed_s": 0.000971586
+        "checks": 42,
+        "elapsed_s": 0.001037833
       },
       {
         "kind": "leadsTo_rank",
         "name": "L_rejected_replanned",
-        "checks": 40,
-        "elapsed_s": 0.000840836
+        "checks": 42,
+        "elapsed_s": 0.0009262130000000001
       },
       {
         "kind": "partial_op",
         "name": "L_planned_working",
         "checks": 34,
-        "elapsed_s": 0.000020038999999999996
+        "elapsed_s": 0.000020580000000000006
       },
       {
         "kind": "partial_op",
         "name": "L_received_planned",
         "checks": 34,
-        "elapsed_s": 0.000022248999999999997
+        "elapsed_s": 0.000023166000000000005
       },
       {
         "kind": "partial_op",
         "name": "L_rejected_replanned",
         "checks": 34,
-        "elapsed_s": 0.00001954
+        "elapsed_s": 0.000019830999999999997
       },
       {
         "kind": "partial_op",
-        "name": "Q_accepted_final",
+        "name": "Q_accepted_leaves_only_rejected",
         "checks": 16,
-        "elapsed_s": 0.000014873
+        "elapsed_s": 0.000015165999999999997
       },
       {
         "kind": "partial_op",
         "name": "Q_created_by_receive",
         "checks": 17,
-        "elapsed_s": 0.000013626
+        "elapsed_s": 0.000014918999999999999
       },
       {
         "kind": "partial_op",
         "name": "Q_edges",
         "checks": 16,
-        "elapsed_s": 0.000015043000000000001
+        "elapsed_s": 0.000012917999999999999
       },
       {
         "kind": "partial_op",
         "name": "Q_fixed_fields",
         "checks": 16,
-        "elapsed_s": 0.000012499999999999999
+        "elapsed_s": 0.000013334
       },
       {
         "kind": "partial_op",
         "name": "Q_no_counts_before_receive",
         "checks": 17,
-        "elapsed_s": 0.000015414999999999997
+        "elapsed_s": 0.000018752000000000003
       },
       {
         "kind": "partial_op",
         "name": "Q_receive_not_intervention",
         "checks": 16,
-        "elapsed_s": 0.000012122999999999997
+        "elapsed_s": 0.000012457999999999998
       },
       {
         "kind": "partial_op",
         "name": "Q_rejected_counted",
         "checks": 17,
-        "elapsed_s": 0.000013999999999999998
+        "elapsed_s": 0.000019544000000000005
       },
       {
         "kind": "partial_op",
         "name": "Q_rejection_counted",
         "checks": 16,
-        "elapsed_s": 0.00051575
+        "elapsed_s": 0.0005126250000000001
       },
       {
         "kind": "partial_op",
         "name": "Q_rejection_only_on_reject",
         "checks": 16,
-        "elapsed_s": 0.000012501999999999998
+        "elapsed_s": 0.000013164999999999998
       },
       {
         "kind": "partial_op",
         "name": "Q_wh_counted",
         "checks": 17,
-        "elapsed_s": 0.000014959
+        "elapsed_s": 0.000016335
       },
       {
         "kind": "partial_op",
         "name": "Q_wh_entry_counted",
         "checks": 16,
-        "elapsed_s": 0.000584749
+        "elapsed_s": 0.000543293
       },
       {
         "kind": "partial_op",
         "name": "Q_wh_only_on_entry",
         "checks": 16,
-        "elapsed_s": 0.000013709
+        "elapsed_s": 0.000013166
       },
       {
         "kind": "partial_op",
         "name": "R_accepted_first_time",
         "checks": 6,
-        "elapsed_s": 4.999e-6
+        "elapsed_s": 4.790000000000001e-6
       },
       {
         "kind": "partial_op",
         "name": "R_counts_saturate",
         "checks": 14,
-        "elapsed_s": 0.000010293000000000001
+        "elapsed_s": 0.000010999000000000001
       },
       {
         "kind": "partial_op",
         "name": "R_reject_replan_accept",
         "checks": 10,
-        "elapsed_s": 6.832000000000001e-6
+        "elapsed_s": 7.541e-6
       },
       {
         "kind": "partial_op",
         "name": "R_reject_then_replan",
         "checks": 7,
-        "elapsed_s": 9.665e-6
+        "elapsed_s": 5.083e-6
       },
       {
         "kind": "partial_op",
         "name": "R_rejected",
         "checks": 6,
-        "elapsed_s": 3.916e-6
+        "elapsed_s": 4.084e-6
       },
       {
         "kind": "partial_op",
         "name": "R_waiting_then_working",
         "checks": 6,
-        "elapsed_s": 3.916e-6
+        "elapsed_s": 3.917e-6
       },
       {
         "kind": "partial_op",
         "name": "actions",
         "checks": 32,
-        "elapsed_s": 0.0062238300000000005
-      },
-      {
-        "kind": "partial_op",
-        "name": "terminal",
-        "checks": 34,
-        "elapsed_s": 0.00004199500000000001
+        "elapsed_s": 0.006171044
       },
       {
         "kind": "reachable",
         "name": "R_accepted_first_time",
         "checks": 7,
-        "elapsed_s": 0.0033292499999999997
+        "elapsed_s": 0.003168667
       },
       {
         "kind": "reachable",
         "name": "R_counts_saturate",
         "checks": 15,
-        "elapsed_s": 0.121105543
+        "elapsed_s": 0.19601762399999997
       },
       {
         "kind": "reachable",
         "name": "R_reject_replan_accept",
         "checks": 11,
-        "elapsed_s": 0.021816626000000002
+        "elapsed_s": 0.045668375
       },
       {
         "kind": "reachable",
         "name": "R_reject_then_replan",
         "checks": 8,
-        "elapsed_s": 0.005753207000000001
+        "elapsed_s": 0.008151375
       },
       {
         "kind": "reachable",
         "name": "R_rejected",
         "checks": 7,
-        "elapsed_s": 0.002267622
+        "elapsed_s": 0.0019863759999999998
       },
       {
         "kind": "reachable",
         "name": "R_waiting_then_working",
         "checks": 7,
-        "elapsed_s": 0.001545
+        "elapsed_s": 0.002360167
       },
       {
         "kind": "trans",
-        "name": "Q_accepted_final",
+        "name": "Q_accepted_leaves_only_rejected",
         "checks": 17,
-        "elapsed_s": 0.002126332
+        "elapsed_s": 0.001879081
       },
       {
         "kind": "trans",
         "name": "Q_edges",
         "checks": 17,
-        "elapsed_s": 0.007247916
+        "elapsed_s": 0.007050168
       },
       {
         "kind": "trans",
         "name": "Q_fixed_fields",
         "checks": 17,
-        "elapsed_s": 0.0024032100000000002
+        "elapsed_s": 0.002338082
       },
       {
         "kind": "trans",
         "name": "Q_receive_not_intervention",
         "checks": 17,
-        "elapsed_s": 0.003774999
+        "elapsed_s": 0.004041
       },
       {
         "kind": "trans",
         "name": "Q_rejection_counted",
         "checks": 17,
-        "elapsed_s": 0.003373
+        "elapsed_s": 0.0031845829999999995
       },
       {
         "kind": "trans",
         "name": "Q_rejection_only_on_reject",
         "checks": 17,
-        "elapsed_s": 0.00058196
+        "elapsed_s": 0.0009340400000000001
       },
       {
         "kind": "trans",
         "name": "Q_wh_entry_counted",
         "checks": 17,
-        "elapsed_s": 0.0038724149999999997
+        "elapsed_s": 0.0038228769999999997
       },
       {
         "kind": "trans",
         "name": "Q_wh_only_on_entry",
         "checks": 17,
-        "elapsed_s": 0.000608876
+        "elapsed_s": 0.000619126
       },
       {
         "kind": "type_bound",
         "name": "_bounds_crit",
         "checks": 18,
-        "elapsed_s": 0.010932164999999999
+        "elapsed_s": 0.01665804
       },
       {
         "kind": "type_bound",
         "name": "_bounds_due",
         "checks": 18,
-        "elapsed_s": 0.008076417
+        "elapsed_s": 0.00941946
       },
       {
         "kind": "type_bound",
         "name": "_bounds_received",
         "checks": 17,
-        "elapsed_s": 0.000022042000000000003
+        "elapsed_s": 0.000020914
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rejections",
         "checks": 18,
-        "elapsed_s": 0.010976081999999998
+        "elapsed_s": 0.031130667
       },
       {
         "kind": "type_bound",
         "name": "_bounds_st",
         "checks": 18,
-        "elapsed_s": 0.07316345999999999
+        "elapsed_s": 0.072852917
       },
       {
         "kind": "type_bound",
         "name": "_bounds_wh",
         "checks": 18,
-        "elapsed_s": 0.015575665999999998
+        "elapsed_s": 0.03485483600000001
       },
       {
         "kind": "vacuity",
         "name": "accept",
         "checks": 1,
-        "elapsed_s": 0.0012515
+        "elapsed_s": 0.001377542
       },
       {
         "kind": "vacuity",
         "name": "plan",
         "checks": 1,
-        "elapsed_s": 0.001350041
+        "elapsed_s": 0.001244
       },
       {
         "kind": "vacuity",
         "name": "receive",
         "checks": 1,
-        "elapsed_s": 0.001330667
+        "elapsed_s": 0.001274167
       },
       {
         "kind": "vacuity",
         "name": "reject",
         "checks": 1,
-        "elapsed_s": 0.001276292
+        "elapsed_s": 0.001255416
       },
       {
         "kind": "vacuity",
         "name": "replan",
         "checks": 1,
-        "elapsed_s": 0.001362333
+        "elapsed_s": 0.001204917
       },
       {
         "kind": "vacuity",
         "name": "resume_work",
         "checks": 1,
-        "elapsed_s": 0.001263833
+        "elapsed_s": 0.001266125
       },
       {
         "kind": "vacuity",
         "name": "session",
         "checks": 1,
-        "elapsed_s": 0.014450083
+        "elapsed_s": 0.001441125
       },
       {
         "kind": "vacuity",
         "name": "start_work",
         "checks": 1,
-        "elapsed_s": 0.001383834
+        "elapsed_s": 0.00136425
       },
       {
         "kind": "vacuity",
         "name": "submit",
         "checks": 1,
-        "elapsed_s": 0.001306542
+        "elapsed_s": 0.001425291
       },
       {
         "kind": "vacuity",
         "name": "wait_human",
         "checks": 1,
-        "elapsed_s": 0.001332583
+        "elapsed_s": 0.001402208
+      },
+      {
+        "kind": "vacuity",
+        "name": "withdraw_accept",
+        "checks": 1,
+        "elapsed_s": 0.001190792
       }
     ]
   },
@@ -1841,6 +1854,3 @@
     }
   }
 }
-
-# exit code: 0
-# wall time: 0.5 s
