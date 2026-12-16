@@ -5,6 +5,7 @@ import { assert, assertEquals } from "./deps.ts";
 import {
   auditCommand,
   AuditStore,
+  handledCommandOf,
   type HashedTurn,
   matchProvenance,
   runAudit,
@@ -664,6 +665,68 @@ Deno.test("runAudit: counts human turns and off-table commands once across runs;
     const human = recs.find((x) => x.type === "human_turn");
     assert(human?.type === "human_turn" && human.request === null);
     assert(!JSON.stringify(recs).includes("please stop"), "no message text is stored");
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("handledCommandOf: only `<allowlisted command> <plain word>` is kept (bt-rcq.53)", () => {
+  const allow = ["/herdr-tab-orchestration"];
+  assertEquals(handledCommandOf("/herdr-tab-orchestration 中断", allow), {
+    command: "/herdr-tab-orchestration",
+    arg: "中断",
+  });
+  assertEquals(handledCommandOf("  /herdr-tab-orchestration 再開\n", allow)?.arg, "再開");
+  // not on the allowlist, or no allowlist at all
+  assertEquals(handledCommandOf("/other 中断", allow), undefined);
+  assertEquals(handledCommandOf("/herdr-tab-orchestration 中断", []), undefined);
+  assertEquals(handledCommandOf("/herdr-tab-orchestration 中断", undefined), undefined);
+  // a remark that merely starts with the command, an argument with punctuation or a second word
+  assertEquals(
+    handledCommandOf(
+      "/herdr-tab-orchestration の中断はやはり受け入れできない、不具合がある",
+      allow,
+    ),
+    undefined,
+  );
+  assertEquals(handledCommandOf("/herdr-tab-orchestration 中断 しない", allow), undefined);
+  assertEquals(handledCommandOf("/herdr-tab-orchestration key=abc.def", allow), undefined);
+  assertEquals(handledCommandOf("/herdr-tab-orchestration", allow), undefined);
+  assertEquals(handledCommandOf("please /herdr-tab-orchestration 中断", allow), undefined);
+});
+
+Deno.test("runAudit: an allowlisted slash-command turn is recorded with its command and argument; others are not", async () => {
+  const r = await auditRig();
+  try {
+    const slash = (s: number, name: string, args: string) =>
+      user(
+        s,
+        `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>\n` +
+          `<command-args>${args}</command-args>`,
+      );
+    await Deno.writeTextFile(
+      r.transcript,
+      [
+        slash(5, "herdr-tab-orchestration", "中断"),
+        slash(6, "herdr-tab-orchestration", "の中断は受け入れできない、不具合がある"),
+        slash(7, "other-skill", "中断"),
+        user(8, "plain text"),
+      ].join("\n") + "\n",
+    );
+    await runAudit({ ...r.deps(), handledCommands: ["/herdr-tab-orchestration"] });
+    const human = (await r.store.records()).filter((x) => x.type === "human_turn");
+    assertEquals(human.length, 4);
+    const withCommand = human.filter((h) => h.type === "human_turn" && h.command !== undefined);
+    assertEquals(withCommand.length, 1);
+    assert(withCommand[0].type === "human_turn");
+    assertEquals([withCommand[0].command, withCommand[0].arg], [
+      "/herdr-tab-orchestration",
+      "中断",
+    ]);
+    // the text itself is still never stored
+    const raw = await Deno.readTextFile(r.store.logPath);
+    assertEquals(raw.includes("不具合"), false);
+    assertEquals(raw.includes("plain text"), false);
   } finally {
     await r.clean();
   }

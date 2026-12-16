@@ -138,8 +138,14 @@ accept は L1 に残す。却下されたリクエストは、新しい作業を
 `ASK`（次の節）で片付ける。`baton other-handled <turn> --session <name>` で保留中の `other`
 のターンを手で解決できる。orchestrator がすでに自分で処理したターン（中断・再開のような skill
 command、チャットで答えた質問）は、`other` で報告したあと、次の `baton next` の前に `other-handled`
-で記録する。そうすれば ASK は出ない（RECEIVE の文面にもこの案内がある）。`due` はタイムゾーン明示の
-RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
+で記録する。そうすれば ASK は出ない（RECEIVE の文面にもこの案内がある）。繰り返す skill command
+は、ルールでも片付けられる。`<state-dir>/dispatch-policy.json` の `handledCommands` にその command
+を書く（例: `["/herdr-tab-orchestration"]`）と、`baton audit` は、ちょうど `<command> <語>`
+だけのターン（語は文字・数字・`_`・`-` だけ）の `human_turn` に `command` と `arg` を記録する。
+それ以外の文が付いたターンや、リストにない command のターンは、text hash だけを残し、本文は何も
+保存しない。前例の検索は `{command, arg}` を先に、`{text_hash}` を後に引き、そのターンの ASK は
+`{command, arg}` のキーを持つので、その review が書くルールが次の繰り返しも片付ける。`due` は
+タイムゾーン明示の RFC 3339 のみ。どのトークンも L1（`receive_class`）に残る。
 
 ## gate、ASK、RULE_REVIEW
 

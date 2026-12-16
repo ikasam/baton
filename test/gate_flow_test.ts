@@ -3,6 +3,7 @@
 // gate store against bd is covered in gate_store_test.ts.
 
 import { assert, assertEquals } from "./deps.ts";
+import { AuditStore } from "../src/audit/audit.ts";
 import { ActionLog, type LogEvent } from "../src/log/actions.ts";
 import { pendingReview } from "../src/core/review.ts";
 import { SessionRegistry } from "../src/log/sessions.ts";
@@ -1064,6 +1065,86 @@ const handledOf = async (s: S, turn: string) =>
   (await s.events()).filter((e) =>
     e.type === "exec" && e.command === `receive_other_handled ${turn}`
   );
+
+/** A human turn of an allowlisted slash command: the audit record carries `command` / `arg`. */
+async function commandTurn(s: S, key: string, minute: number, hash: string, arg: string) {
+  await new AuditStore(s.stateDir).append([{
+    type: "human_turn",
+    key,
+    session: "o1",
+    at: new Date(Date.UTC(2026, 11, 1, 0, minute)).toISOString(),
+    text_hash: hash,
+    source: "user",
+    request: null,
+    command: "/herdr-tab-orchestration",
+    arg,
+  }]);
+  const r = await s.next();
+  assert(r.head.startsWith(`ACTION RECEIVE ${key}`), r.head);
+  const d = await s.done(r.p.id, "other");
+  assertEquals(d.code, 0, d.errs.join("\n"));
+}
+
+Deno.test("a slash-command turn is settled by a {command, arg} rule; its text hash is the second key (bt-rcq.53)", async () => {
+  const s = await setup();
+  try {
+    // the first turn of the command with this argument: no rule, an ASK whose key is {command, arg}
+    await commandTurn(s, "t1", 0, "h1", "中断");
+    const ask = await s.next();
+    assertEquals(ask.p.kind, "ASK");
+    const want = await ruleKey("receive_other", {
+      command: "/herdr-tab-orchestration",
+      arg: "中断",
+    });
+    const stored = (await s.log.actions()).get(ask.p.id)!.input as { ask: { key: string } };
+    assertEquals(stored.ask.key, want.key);
+    // the answer is a rule on that key (as a RULE_REVIEW writes it)
+    const rule = await s.rules.addRule({
+      key: want.key,
+      key_text: want.key_text,
+      kind: "receive_other",
+      condition: "skill command pause",
+      scope: "receive",
+      exceptions: "none",
+      outcome: "already handled",
+      source: "gate",
+    }, "rr-x");
+    // the open ASK is settled by it on the next `next`
+    const n = await s.next();
+    assertEquals(n.p.kind, "WAIT");
+    assertEquals(s.gates.creates, 0);
+    // a repeat of the command with another text hash (another day's wording): settled, no ASK
+    await commandTurn(s, "t2", 10, "h2", "中断");
+    const after = await s.next();
+    assertEquals(after.p.kind, "WAIT");
+    assert(
+      after.lines.join("\n").includes(`turn t2 settled by rule ${rule.id}`),
+      after.lines.join("\n"),
+    );
+    // another argument word is another key: not settled
+    await commandTurn(s, "t3", 20, "h3", "再開");
+    assertEquals((await s.next()).p.kind, "ASK");
+    // a turn with no command fields keeps the text hash key only, so the rule does not touch it
+    await otherTurn(s, "t4", 30, "h4");
+    const plain = await s.next();
+    assertEquals(plain.p.kind, "ASK");
+  } finally {
+    await s.cleanup();
+  }
+});
+
+Deno.test("a rule on the text hash still settles a slash-command turn (the second key) (bt-rcq.53)", async () => {
+  const s = await setup();
+  try {
+    const rule = await addOtherRule(s, "h5");
+    await commandTurn(s, "t1", 0, "h5", "再開");
+    const n = await s.next();
+    assertEquals(n.p.kind, "WAIT");
+    assert(n.lines.join("\n").includes(`turn t1 settled by rule ${rule.id}`), n.lines.join("\n"));
+  } finally {
+    await s.cleanup();
+  }
+});
 
 Deno.test("an open ASK is re-checked against the rule store in `next`: a hit settles the turn once and closes the ASK", async () => {
   const s = await setup();

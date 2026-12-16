@@ -9,7 +9,11 @@ import { ActionLog } from "../src/log/actions.ts";
 import { INIT } from "../src/core/task.ts";
 import type { TaskStore, TaskView } from "../src/store/port.ts";
 import type { BdRunner } from "../src/store/beads.ts";
-import { readPolicyUserActors, userEventRefsFor } from "../src/report/l3_journal.ts";
+import {
+  readPolicyHandledCommands,
+  readPolicyUserActors,
+  userEventRefsFor,
+} from "../src/report/l3_journal.ts";
 import { r15UserInputSeen } from "../src/report/metrics.ts";
 import { tempDir } from "./scratch_db.ts";
 
@@ -270,6 +274,24 @@ Deno.test("readPolicyUserActors: a list of names, else none", async () => {
     assertEquals(await readPolicyUserActors(dir), []);
     await Deno.writeTextFile(`${dir}/dispatch-policy.json`, "not json");
     assertEquals(await readPolicyUserActors(dir), []);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("readPolicyHandledCommands: a list of `/name` commands, else none (bt-rcq.53)", async () => {
+  const dir = await tempDir();
+  try {
+    assertEquals(await readPolicyHandledCommands(dir), []);
+    await Deno.writeTextFile(
+      `${dir}/dispatch-policy.json`,
+      '{"handledCommands":["/herdr-tab-orchestration","x","/a b","",3]}',
+    );
+    assertEquals(await readPolicyHandledCommands(dir), ["/herdr-tab-orchestration"]);
+    await Deno.writeTextFile(`${dir}/dispatch-policy.json`, '{"handledCommands":"/a"}');
+    assertEquals(await readPolicyHandledCommands(dir), []);
+    await Deno.writeTextFile(`${dir}/dispatch-policy.json`, "not json");
+    assertEquals(await readPolicyHandledCommands(dir), []);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
