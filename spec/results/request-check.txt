@@ -21,6 +21,3 @@
     }
   }
 }
-
-# exit code: 0
-# wall time: 0.0 s
