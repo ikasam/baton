@@ -446,6 +446,9 @@ retrospective hook、adapter の stop、L6 `retired` の順で、再実行は止
   `gh pr view`（PR port）で読む。読めない状態では epic を close しない。PR が open
   か未読の間、担当は 待つだけ。
 - epic を WORK として close することはない。epic への `done --result done` は拒否される。
+- `user-feedback` task の WORK は `done <id> --result done --recheck "<見守る内容>"` で close する。
+  `--recheck` が無いと close は拒否され、拒否文がこの option を示す。テキストは action log の exec
+  record に記録される。
 
 ## dispatch、通知、スロットリング
 

@@ -436,6 +436,10 @@ A worker whose own tasks include an `epic`-type task is that epic's owner.
   idempotent. PR state is read through `gh pr view` (the PR port); an unreadable state never closes
   an epic. While a PR is open or unread the owner just waits.
 - An epic is never closed as WORK: `done --result done` on an epic is refused.
+- A WORK on a `user-feedback` task is closed with
+  `done <id> --result done --recheck "<what to
+  watch>"`; without `--recheck` the close is refused
+  and the refusal names the option. The text is recorded in the action log's exec record.
 
 ## Dispatch, notify and throttle
 
