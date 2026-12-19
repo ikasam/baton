@@ -64,6 +64,13 @@ by the CLI, not tasks):
   the first user turn in that session after the record's delivered_at with the
   same text hash, and each delivery record matches at most one turn. A human
   who types the same text as a baton prompt is therefore still a human turn.
+  A session that was in use before baton is adopted starts its audit at a time:
+  `baton audit|next --audit-from <RFC 3339>` makes the first read of a session
+  that has no cursor yet begin at its first transcript line at or after that
+  time, so earlier input (including cron prompts) is never classified. Once a
+  cursor exists the flag changes nothing. Chosen over a registration time (L6 has
+  none) and over excluding cron prompts (the transcript does not mark them
+  reliably); the observer names the time, as for `report --since` (bt-rcq.54).
 - **L3 task store**: beads events and comments (assignments, status, gates,
   labels). The user-authored ones are read by `baton report` from the beads events
   journal (`bd events export`) for the actors named with `--user-actor`; the journal
