@@ -3,9 +3,12 @@
 // a crash in between is retried (creation is idempotent per action id).
 //
 //   new_request     create the request task (state Received) with criteria and due fixed
-//   away | day_end  BEGIN the day machine (src/day/steps.ts; its E1 writes the lifecycle record);
+//   away | pause | day_end
+//                   BEGIN the day machine (src/day/steps.ts; its E1 writes the lifecycle record);
 //   return          BEGIN the return machine from `away` (src/day/start.ts: S2-S6, then running);
 //                   in any other phase the legacy effect: release an `away` record outside the machine
+//   resume          BEGIN the resume machine from `Paused` (S2-S6, S9, S10, then running); a pause that
+//                   began on another day is resumed as a day start (S1...)
 //   answer:<gate>   needs --answer <token>: the gate is closed with it (src/request/gate_flow.ts),
 //                   then `gate_closed` and the reference (`receive_ref`) raise the RULE_REVIEW
 //   comment:<task>  only the reference (`receive_ref`)
@@ -16,7 +19,7 @@ import { type GateLock, type GatePort, receiveAnswer } from "./gate_flow.ts";
 import { parseNewRequestFile, parseReceiveToken } from "./receive.ts";
 import { releaseAway } from "./lifecycle_write.ts";
 import { beginDay } from "../day/steps.ts";
-import { beginReturn } from "../day/start.ts";
+import { beginResume, beginReturn } from "../day/start.ts";
 import { readDay } from "../day/state.ts";
 import type { SessionRegistry } from "../log/sessions.ts";
 import type { RequestStore } from "./store.ts";
@@ -88,8 +91,8 @@ export async function handleReceiveDone(
   let beganKind: string | undefined;
   for (const e of await log.events()) {
     if (e.type !== "exec" || e.id !== a.id || !e.ok) continue;
-    const m = /^lifecycle (away|day_end|return)$/.exec(e.command) ??
-      /^day begin (away|day_end|return) \S+$/.exec(e.command);
+    const m = /^lifecycle (away|pause|day_end|return|resume)$/.exec(e.command) ??
+      /^day begin (away|pause|day_end|return|resume) \S+$/.exec(e.command);
     if (m) {
       beganKind = m[1];
       break;
@@ -131,8 +134,10 @@ export async function handleReceiveDone(
       break;
     }
     case "away":
+    case "pause":
     case "day_end": {
-      // BEGIN the machine (begin_away only from running, begin_day_end from running or away); the
+      // BEGIN the machine (begin_away / begin_pause only from running, begin_day_end from running
+      // or away); the
       // E1 step writes the record (src/day/steps.ts). A begin the machine refuses is recorded and
       // printed, and the RECEIVE is still closed: an open RECEIVE would outrank the day step.
       const who = { actionId: a.id, session: a.session };
@@ -190,6 +195,24 @@ export async function handleReceiveDone(
           error: `the day state is unreadable (${e instanceof Error ? e.message : String(e)}); ` +
             "nothing was released",
         };
+      }
+      // A pause is ended by `resume`, never by `return`: releasing its `away` record outside the
+      // machine would leave the machine paused with the trigger off and the workers stopped.
+      if (
+        day.phase === "Paused" ||
+        (day.mode === "KPause" && day.ret && /^S(10|[1-9])$/.test(day.phase))
+      ) {
+        const why =
+          "the day is paused (or being resumed): a pause ends with `resume`, not `return`";
+        await log.exec({
+          id: a.id,
+          session: a.session,
+          command: "lifecycle return",
+          ok: false,
+          detail: why,
+        });
+        messages.push(`return was refused: ${why}; nothing was released`);
+        break;
       }
       if (day.phase === "Away" || (day.ret && /^S(10|[1-9])$/.test(day.phase))) {
         let begun: Awaited<ReturnType<typeof beginReturn>>;
@@ -262,6 +285,46 @@ export async function handleReceiveDone(
           : r === "none"
           ? "no away record to release"
           : `the ${r.kept} stop stays in force (return releases only away)`,
+      );
+      break;
+    }
+    case "resume": {
+      // The phase is `Paused`: BEGIN the resume (S2-S6, S9, S10, then running), or, when the pause
+      // began on another day, the day start (S1...) (src/day/start.ts `beginResume`). The same
+      // RECEIVE again is idempotent. In any other phase it is refused: nothing is released.
+      let begun: Awaited<ReturnType<typeof beginResume>>;
+      try {
+        begun = await beginResume(
+          {
+            stateDir: deps.stateDir,
+            log,
+            lock: deps.lock,
+            newUuid: deps.newUuid,
+            registry: deps.registry,
+            claudeSessionId: deps.claudeSessionId,
+            cwd: deps.cwd,
+          },
+          { actionId: a.id, session: a.session },
+        );
+      } catch (e) {
+        begun = {
+          ok: false,
+          transient: true,
+          refused: `the begin failed (${e instanceof Error ? e.message : String(e)}); retry`,
+        };
+      }
+      if (!begun.ok && begun.transient) {
+        return { ok: false, error: `resume was not begun: ${begun.refused}` };
+      }
+      await log.exec({
+        id: a.id,
+        session: a.session,
+        command: "lifecycle resume",
+        ok: begun.ok,
+        detail: begun.ok ? begun.record : begun.refused,
+      });
+      messages.push(
+        begun.ok ? begun.message : `resume was refused: ${begun.refused}; nothing was started`,
       );
       break;
     }

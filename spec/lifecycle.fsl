@@ -1,4 +1,4 @@
-// Orchestrator day start / day end / away / return (spec Appendix A) with
+// Orchestrator day start / day end / away / return / pause / resume (spec Appendix A) with
 // N = 2 worker sessions: worker decide() with step 0 and the rollover
 // predicate (3.2), tick / notify / work CAN / actionable (3.1), the
 // orchestrator rollover flag (3.2), R6, R11(1), R14. Commands: spec/README.md.
@@ -11,7 +11,9 @@
 //  - Adapter state: Absent / Idle / Working; a Working worker is AtNext
 //    (about to run `baton next`) or Acting (running a work action until
 //    `done`). L6 state: Active / Stopped.
-//  - One lifecycle record flag per kind (rde = day_end, raw = away).
+//  - One lifecycle record flag per kind (rde = day_end, raw = away). A pause (bt-yjg) stops the
+//    workers with the away record (STOP away): the workers cannot tell it from away; the machine
+//    does, by `mode == KPause`.
 //  - A worker rollover restarts the slot with fresh context (successor).
 //  - The E3 timeout, adapter failures and the orchestrator session ending
 //    mid-shutdown are actions that are never fair.
@@ -20,8 +22,8 @@ spec Lifecycle {
   type Tries = 0..3
 
   enum Phase { Off, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, Running, RollingOver,
-               E1, E2, E3, E4, E5, E6, E7, E8, Away }
-  enum Kind { KNone, KDayEnd, KAway }
+               E1, E2, E3, E4, E5, E6, E7, E8, Away, Paused }
+  enum Kind { KNone, KDayEnd, KAway, KPause }
   enum Flag { Prohibited, Allowed }        // orchestrator_midday_rollover
   enum L6 { Active, Stopped }
   enum Ad { Absent, Idle, Working }
@@ -30,14 +32,14 @@ spec Lifecycle {
   enum Last { LNone, LCan, LWait, LStopDE, LStopAway, LRoll }   // last action issued to the worker
   enum Dec { DStopDE, DStopAway, DCan, DRoll, DWait }           // decide() result
   // The executed operation (ghost, L1), and the worker it acted on.
-  enum LOp { ONone, OEnvAnswers, OEnv, OCrash, OOrchDies, OTickNotify, ONextCan, ONextWait, ONextStop, ONextRoll, ODone, OBeginDayEnd, OBeginAway, OE1, OE2Notify, OE2Done, OE3Mark, OE3Stop, OE3Complete, OE3Timeout, OE4, OE5, OE6, OE7, OE8, OStart, OBeginReturn, OS1, OS2, OS3, OS4, OS5, OS6Resume, OS6Reconcile, OS6Done, OS7, OS8Item, OS8Done, OS9, OS10, OSetFlag, OOrchThreshold, OOrchRolloverDone }
+  enum LOp { ONone, OEnvAnswers, OEnv, OCrash, OOrchDies, OTickNotify, ONextCan, ONextWait, ONextStop, ONextRoll, ODone, OBeginDayEnd, OBeginAway, OBeginPause, OE1, OE2Notify, OE2Done, OE3Mark, OE3Stop, OE3Complete, OE3Timeout, OE4, OE5, OE6, OE7, OE8, OStart, OBeginReturn, OBeginResume, OS1, OS2, OS3, OS4, OS5, OS6Resume, OS6Reconcile, OS6Done, OS7, OS8Item, OS8Done, OS9, OS10, OSetFlag, OOrchThreshold, OOrchRolloverDone }
 
   state {
     phase: Phase,
     rde: Bool,                // lifecycle record of kind day_end is active
-    raw: Bool,                // lifecycle record of kind away is active
+    raw: Bool,                // lifecycle record of kind away is active (also for a pause)
     mode: Kind,               // kind of the shutdown in progress
-    ret: Bool,                // the current S2-S6 sequence is a return
+    ret: Bool,                // the current S2-S6 sequence is a return (or a resume)
     trig: Bool,               // the periodic trigger for tick is enabled
     coll: Bool,               // the L7 telemetry collector runs (O8)
     flag: Flag,
@@ -134,13 +136,13 @@ spec Lifecycle {
     or ((p == Running or p == Away) and q == E1)
     or (p == Running and q == RollingOver) or (p == RollingOver and q == Running)
     or (p == E1 and q == E2) or (p == E2 and q == E3)
-    or (p == E3 and (q == E4 or q == E5 or q == Away))
-    or (p == E4 and (q == E5 or q == Away))
-    or (p == E5 and q == E6) or (p == E6 and q == E7) or (p == E7 and q == E8) or (p == E8 and q == Off)
+    or (p == E3 and (q == E4 or q == E5 or q == Away or q == E7))
+    or (p == E4 and (q == E5 or q == Away or q == E7))
+    or (p == E5 and q == E6) or (p == E6 and q == E7) or (p == E7 and (q == E8 or q == Paused)) or (p == E8 and q == Off)
     or ((p == E2 or p == E3 or p == E4 or p == E5 or p == E6 or p == E7) and q == Off)
-    or (p == Off and q == S1) or (p == Away and q == S2)
+    or ((p == Off or p == Paused) and q == S1) or ((p == Away or p == Paused) and q == S2)
     or (p == S1 and q == S2) or (p == S2 and q == S3) or (p == S3 and q == S4) or (p == S4 and q == S5)
-    or (p == S5 and q == S6) or (p == S6 and (q == S7 or q == Running))
+    or (p == S5 and q == S6) or (p == S6 and (q == S7 or q == Running or q == S9))
     or (p == S7 and q == S8) or (p == S8 and q == S9) or (p == S9 and q == S10) or (p == S10 and q == Running)
 
   // ---- environment (never fair) ----
@@ -263,12 +265,22 @@ spec Lifecycle {
     lop = OBeginAway
   }
 
+  // Pause (bt-yjg): the workers are stopped like away (E1-E4), then the trigger and the collector
+  // are switched off (E7); E5 (usage record), E6 (handoff) and E8 (day end report) are skipped.
+  action begin_pause() {
+    requires phase == Running
+    phase = E1
+    mode = KPause
+    ret = false
+    lop = OBeginPause
+  }
+
   // E1: create the record of kind <k>; it replaces any active record.
   fair action e1() {
     requires phase == E1
     phase = E2
     rde = mode == KDayEnd
-    raw = mode == KAway
+    raw = mode == KAway or mode == KPause
     forall w: W {
       nt[w] = false
       chg[w] = true
@@ -322,7 +334,7 @@ spec Lifecycle {
   fair action e3_complete() {
     requires phase == E3
     requires allStopped()
-    phase = if mode == KAway then Away else E5
+    phase = if mode == KAway then Away else if mode == KPause then E7 else E5
     lop = OE3Complete
   }
 
@@ -338,7 +350,7 @@ spec Lifecycle {
   // E4: REPORT the workers not confirmed absent; away mode ends in away.
   fair action e4() {
     requires phase == E4
-    phase = if mode == KAway then Away else E5
+    phase = if mode == KAway then Away else if mode == KPause then E7 else E5
     lop = OE4
   }
 
@@ -358,10 +370,10 @@ spec Lifecycle {
     lop = OE6
   }
 
-  // E7: disable the periodic trigger and stop the L7 collector.
+  // E7: disable the periodic trigger and stop the L7 collector. A pause ends here, in Paused.
   fair action e7() {
     requires phase == E7
-    phase = E8
+    phase = if mode == KPause then Paused else E8
     trig = false
     coll = false
     lop = OE7
@@ -376,8 +388,10 @@ spec Lifecycle {
 
   // ---- day start (S1-S10), return ----
 
+  // A day start follows a day end (Off) or a pause (Paused: a resume on another day is read as a
+  // day start, bt-yjg); the pause skipped E5-E8, so S1 finds no handoff and S8 nothing to consume.
   action start() {
-    requires phase == Off
+    requires phase == Off or phase == Paused
     phase = S1
     ret = false
     lop = OStart
@@ -389,6 +403,15 @@ spec Lifecycle {
     phase = S2
     ret = true
     lop = OBeginReturn
+  }
+
+  // Resume = S2 (releases the away record), S3-S6, S9 (enables the trigger and the collector),
+  // S10, then running (S1, S7, S8 are skipped).
+  action begin_resume() {
+    requires phase == Paused
+    phase = S2
+    ret = true
+    lop = OBeginResume
   }
 
   fair action s1() {
@@ -464,7 +487,7 @@ spec Lifecycle {
   fair action s6_done() {
     requires phase == S6
     requires forall w: W { (l6[w] == Stopped => done6[w]) and (l6[w] == Active => ad[w] != Absent) }
-    phase = if ret then Running else S7
+    phase = if ret then (if mode == KPause then S9 else Running) else S7
     ret_done = ret_done or ret
     lop = OS6Done
   }
@@ -535,21 +558,23 @@ spec Lifecycle {
 
   // ---- auxiliary invariants (induction helpers, not spec properties) ----
   invariant AUX_trig {
-    (ret => trig) and
+    (ret => (trig or mode == KPause)) and
     ((phase == Running or phase == RollingOver or phase == Away or phase == S10
       or phase == E1 or phase == E2 or phase == E3 or phase == E4 or phase == E5 or phase == E6 or phase == E7) => trig)
   }
   invariant AUX_rec_none { (phase == Running or phase == RollingOver or inS26(phase) and phase != S2 or inS710(phase)) => not anyRec() }
   invariant AUX_rec_shutdown {
-    ((phase == E2 or phase == E3 or phase == E4) => ((rde and mode == KDayEnd) or (raw and mode == KAway)))
+    ((phase == E2 or phase == E3 or phase == E4) => ((rde and mode == KDayEnd) or (raw and (mode == KAway or mode == KPause))))
     and (phase == E1 => mode != KNone)
   }
   invariant AUX_tries { forall w: W { (tries[w] == 3 => (done6[w] and l6[w] == Stopped)) and (l6[w] == Stopped => ad[w] == Absent) } }
   // S2 resets the per-day-start failure count and reports (S6 counts only
   // this day start's failures).
   invariant P_s6_fresh { (phase == S3 or phase == S4 or phase == S5) => (forall w: W { not done6[w] and tries[w] == 0 }) }
-  invariant AUX_ret { ret => (inS26(phase) or phase == Running or phase == RollingOver) }
+  invariant AUX_ret { ret => (inS26(phase) or phase == Running or phase == RollingOver or phase == S9 or phase == S10) }
   invariant AUX_s7_ho { (phase == S9 or phase == S10) => not ho }
+  // A pause skips E6, so it writes no handoff: E7 of a pause has none (and so Paused has none).
+  invariant AUX_pause_no_ho { (phase == E7 and mode == KPause) => not ho }
   invariant AUX_woke { forall w: W { woke[w] => (ad[w] == Working and turn[w] == AtNext) } }
   invariant AUX_woke_unchanged { forall w: W { (woke[w] and not chg[w]) => (anyRec() or actionable(w)) } }
   // While a record is active, an idle active worker has STOP <k> or has not
@@ -584,15 +609,19 @@ spec Lifecycle {
   invariant P_collector_with_trigger { coll == trig }
   // E3 leaves for E5 / away only when every worker is stopped; the timeout
   // only when one is not.
-  trans P_e3_exit { (old(phase) == E3 and (phase == E5 or phase == Away)) => (forall w: W { old(l6[w]) == Stopped }) }
+  trans P_e3_exit { (old(phase) == E3 and (phase == E5 or phase == Away or phase == E7)) => (forall w: W { old(l6[w]) == Stopped }) }
   trans P_e3_timeout_only_unstopped { (old(phase) == E3 and phase == E4) => (exists w: W { old(l6[w]) == Active }) }
   // Away mode never executes E5-E8 and ends in away; day-end mode never
   // ends in away.
-  invariant P_away_skips_e5 { inE58(phase) => (mode == KDayEnd and rde) }
-  trans P_shutdown_end { ((old(phase) == E3 or old(phase) == E4) and (phase == Away or phase == E5)) => ((phase == Away) == (mode == KAway)) }
+  // A pause runs E7 only (E5, E6, E8 never) and ends in Paused.
+  invariant P_away_skips_e5 { inE58(phase) => ((mode == KDayEnd and rde) or (phase == E7 and mode == KPause and raw)) }
+  trans P_shutdown_end { ((old(phase) == E3 or old(phase) == E4) and (phase == Away or phase == E5 or phase == E7)) => (((phase == Away) == (mode == KAway)) and ((phase == E7) == (mode == KPause))) }
   invariant P_away_state { phase == Away => (raw and not rde and mode == KAway) }
+  // Paused: the away record is in force, the trigger and the collector are off.
+  invariant P_paused_state { phase == Paused => (raw and not rde and mode == KPause and not trig and not coll) }
   // Return = S2-S6 then running (never S1, S7-S10); a day start goes S6 -> S7.
-  trans P_s6_exit { (old(phase) == S6 and phase != S6) => ((phase == Running) == old(ret)) }
+  // A resume after a pause goes on to S9 (the trigger is enabled again), not to running.
+  trans P_s6_exit { (old(phase) == S6 and phase != S6) => (phase == (if old(ret) then (if old(mode) == KPause then S9 else Running) else S7)) }
   // S6 runs only after S2 released the record, and leaves only when no
   // stopped worker is left unprocessed.
   invariant P_s6_no_record { phase == S6 => not anyRec() }
@@ -649,19 +678,20 @@ spec Lifecycle {
   // the phase the table gives (Appendix A; 3.2 for the rollover).
   def stepok(o: LOp, p: Phase, q: Phase, md: Kind, rt: Bool, fl: Flag) =
     (o == OBeginDayEnd => ((p == Running or p == Away) and q == E1))
-    and (o == OBeginAway => (p == Running and q == E1))
+    and (o == OBeginAway => (p == Running and q == E1)) and (o == OBeginPause => (p == Running and q == E1))
     and (o == OE1 => (p == E1 and q == E2)) and (o == OE2Done => (p == E2 and q == E3))
-    and (o == OE3Complete => (p == E3 and q == (if md == KAway then Away else E5)))
+    and (o == OE3Complete => (p == E3 and q == (if md == KAway then Away else if md == KPause then E7 else E5)))
     and (o == OE3Timeout => (p == E3 and q == E4))
-    and (o == OE4 => (p == E4 and q == (if md == KAway then Away else E5)))
+    and (o == OE4 => (p == E4 and q == (if md == KAway then Away else if md == KPause then E7 else E5)))
     and (o == OE5 => (p == E5 and q == E6)) and (o == OE6 => (p == E6 and q == E7))
-    and (o == OE7 => (p == E7 and q == E8)) and (o == OE8 => (p == E8 and q == Off))
+    and (o == OE7 => (p == E7 and q == (if md == KPause then Paused else E8))) and (o == OE8 => (p == E8 and q == Off))
     and (o == OOrchDies => ((p == E2 or p == E3 or p == E4 or p == E5 or p == E6 or p == E7) and q == Off))
-    and (o == OStart => (p == Off and q == S1)) and (o == OBeginReturn => (p == Away and q == S2))
+    and (o == OStart => ((p == Off or p == Paused) and q == S1)) and (o == OBeginReturn => (p == Away and q == S2))
+    and (o == OBeginResume => (p == Paused and q == S2))
     and (o == OS1 => (p == S1 and q == S2)) and (o == OS2 => (p == S2 and q == S3))
     and (o == OS3 => (p == S3 and q == S4)) and (o == OS4 => (p == S4 and q == S5))
     and (o == OS5 => (p == S5 and q == S6))
-    and (o == OS6Done => (p == S6 and q == (if rt then Running else S7)))
+    and (o == OS6Done => (p == S6 and q == (if rt then (if md == KPause then S9 else Running) else S7)))
     and (o == OS7 => (p == S7 and q == S8)) and (o == OS8Item => (p == S8 and q == S8))
     and (o == OS8Done => (p == S8 and q == S9)) and (o == OS9 => (p == S9 and q == S10))
     and (o == OS10 => (p == S10 and q == Running))
@@ -680,7 +710,7 @@ spec Lifecycle {
   // The adapter's answers are not task-store inputs: env_answers changes no
   // can / held / ctx.
   trans P_op_env_answers { lop == OEnvAnswers => (forall w: W { can[w] == old(can[w]) and held[w] == old(held[w]) and ctx[w] == old(ctx[w]) }) }
-  trans P_op_begin { (lop == OBeginDayEnd => mode == KDayEnd) and (lop == OBeginAway => mode == KAway) and (lop == OSetFlag => (rpend == old(rpend) and phase == old(phase))) }
+  trans P_op_begin { (lop == OBeginDayEnd => mode == KDayEnd) and (lop == OBeginAway => mode == KAway) and (lop == OBeginPause => mode == KPause) and (lop == OSetFlag => (rpend == old(rpend) and phase == old(phase))) }
   trans P_step_table { stepok(lop, old(phase), phase, old(mode), old(ret), old(flag)) }
   // Only S6 brings a session back, and only a stopped one, after S2.
   trans P_resume_idle { forall w: W { (old(ad[w]) == Absent and ad[w] != Absent) => (ad[w] == Idle and turn[w] == AtNext) } }
@@ -738,8 +768,8 @@ spec Lifecycle {
   leadsTo L_stop_reached { forall w: W { (anyRec() and l6[w] == Active and ad[w] != Absent) ~> (stopk(w) or ad[w] == Absent or not anyRec() or phase == Off) } }
   // E3 finishes without needing the timeout.
   leadsTo L_e3_completes { phase == E3 ~> phase != E3 }
-  // A day end reaches off (or away in away mode).
-  leadsTo L_day_end { phase == E1 ~> (phase == Off or phase == Away) }
+  // A day end reaches off (or away in away mode, paused in pause mode).
+  leadsTo L_day_end { phase == E1 ~> (phase == Off or phase == Away or phase == Paused) }
   // A day start or a return reaches running.
   leadsTo L_day_start { (phase == S1 or phase == S2) ~> phase == Running }
   // R6: a worker with a work CAN action that is idle is woken by tick.
@@ -750,6 +780,11 @@ spec Lifecycle {
   // ---- reachability ----
   reachable R_day_end_then_running { phase == Running and de_done and (forall w: W { l6[w] == Active }) }
   reachable R_away_state { phase == Away and (forall w: W { l6[w] == Stopped }) }
+  reachable R_paused_state { phase == Paused and (forall w: W { l6[w] == Stopped }) }
+  // Resume after a pause: S9 enables the trigger again, then running with the workers back.
+  reachable R_pause_resume_running { phase == Running and ret_done and mode == KPause and trig and (forall w: W { l6[w] == Active }) }
+  // A resume on another day is a day start from the pause: S1 from Paused, on to S9.
+  reachable R_pause_day_start { phase == S9 and mode == KPause and not ret and (forall w: W { l6[w] == Active }) }
   reachable R_away_return_running { phase == Running and ret_done and (forall w: W { l6[w] == Active }) }
   reachable R_timeout_e4 { phase == E4 and to4 }
   reachable R_timeout_then_off { phase == Off and to4 and de_done }

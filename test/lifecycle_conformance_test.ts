@@ -75,10 +75,10 @@ Deno.test("lifecycle fixture states start at INIT and satisfy the invariants", a
   for (const s of conformance.states) assertEquals(violatedInvariants(s.state), [], s.id);
 });
 
-Deno.test("the parameter space of the port is the model's (85 instantiations)", async () => {
+Deno.test("the parameter space of the port is the model's (87 instantiations)", async () => {
   const { conformance } = await loadFixture();
   const mine = new Set(allLifecycleActions().map((a) => `${a.name} ${JSON.stringify(a.params)}`));
-  assertEquals(mine.size, 85);
+  assertEquals(mine.size, 87);
   const theirs = new Set(
     conformance.vectors.filter((v) => v.state === conformance.states[0].id)
       .map((v) => `${v.action.name} ${JSON.stringify(v.action.params)}`),

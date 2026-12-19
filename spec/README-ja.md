@@ -15,7 +15,7 @@ English: [README.md](README.md)。このモデルは
 | ファイル | モデル | spec |
 |---|---|---|
 | `task.fsl` | task の状態・担当者の遷移。現行の `status_rules.fsl` の移植 (action と I1-I10 は変更なし) に、権限・辺・進行の性質を加えた | 3.2 Task |
-| `lifecycle.fsl` | orchestrator の day start / day end / away / return と worker session 2 つ。lifecycle レコード、worker の `decide()` (手順 0 と rollover の述語)、tick / notify、adapter の stop / resume、orchestrator の rollover flag、handoff、L7 collector | 1 章 (R6、R11(1)、R13、R14)、3.1、3.2、付録 A |
+| `lifecycle.fsl` | orchestrator の day start / day end / away / return / pause / resume と worker session 2 つ。lifecycle レコード、worker の `decide()` (手順 0 と rollover の述語)、tick / notify、adapter の stop / resume、orchestrator の rollover flag、handoff、L7 collector | 1 章 (R6、R11(1)、R13、R14)、3.1、3.2、付録 A |
 | `request.fsl` | request のライフサイクル (状態のみ) | 1 章 (R1-R3)、3.2 Request |
 | `routing.fsl` | 判断の段 (decision ladder): rule store、allow list / 計算済みの前提条件、Jev、LLM の判断、人の gate、RULE_REVIEW | 1 章 (R4、R5、R10b)、3.1 decision rule store、3.5 |
 | `results/*.txt` | コマンドの生出力。1 行目がリポジトリのルートで実行した正確なコマンド | |
@@ -155,8 +155,9 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_phase_edges: phase は付録 A / 3.2 の辺に沿ってだけ変わる | 付録 A、3.2 Orchestrator | proved |
 | P_trig_on_s9、P_trig_off_e7、P_trig_running、P_collector_with_trigger | 付録 A S9、E7、away、O8 | proved |
 | P_e3_exit、P_e3_timeout_only_unstopped | 付録 A E3 | proved |
-| P_away_skips_e5、P_shutdown_end、P_away_state | 付録 A away mode | proved |
-| P_s6_exit (return -> running、day start -> S7)、P_s6_no_record、P_s6_complete (S6 が stopped のまま残す worker は 3 回失敗して REPORT されたもの)、P_s6_reconciled (active な session が absent のあいだは S6 を終えない) | 付録 A S6、return | proved |
+| P_away_skips_e5 (E5、E6、E8 は業務終了だけ。E7 は中断も通る)、P_shutdown_end (away は away で、中断は E7 で、業務終了は E5 で終わる)、P_away_state | 付録 A away mode、pause mode | proved |
+| P_paused_state: Paused は away の記録、mode pause、trigger と collector が止まっている。AUX_pause_no_ho: 中断は handoff を書かない | 付録 A pause mode | proved |
+| P_s6_exit (return -> running、中断後の resume -> S9、day start -> S7)、P_s6_no_record、P_s6_complete (S6 が stopped のまま残す worker は 3 回失敗して REPORT されたもの)、P_s6_reconciled (active な session が absent のあいだは S6 を終えない) | 付録 A S6、return | proved |
 | P_s6_reported_after_three: S6 が stopped の worker をあきらめるのは失敗 3 回のときだけ。P_s6_fresh: S2 が失敗回数と REPORT をリセットする | 付録 A S2、S6 | proved |
 | P_handoff_written_e6、P_handoff_consumed_s8、P_handoff_before_s9 | 付録 A E6、S8、K、R12 | proved |
 | P_no_midday_rollover、P_rpend_consumed、P_rpend_set、P_s7_consumes_rpend (S7 と allowed での rollover が保留中の rollover を消す) | 3.2 Orchestrator、O2、S7 | proved |
@@ -177,11 +178,11 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_s6_absent_again_counts: ok で resume した後に再び absent になった session は失敗 1 回に数え、3 回目の失敗までは再び resume できる | 付録 A S6 (D5) | proved |
 | L_stop_reached: worker は STOP <k> に達する (または消える / レコード解放 / off) | 付録 A E2 | bounded 12 (main)、10 (E3 開始、worker 2) |
 | L_e3_completes: E3 は timeout なしで終わる | 付録 A E3 | bounded 12 (main)、10 (E3 開始、worker 2) |
-| L_day_end: E1 から off か away に達する | 付録 A | bounded 12 (main)、12 (away 開始、worker 1) |
+| L_day_end: E1 から off、away、paused のどれかに達する | 付録 A | bounded 12 (main)、12 (away 開始、worker 1。中断を足す前の実行) |
 | L_day_start: S1 / S2 から running に達する | 付録 A S1-S10、return | bounded 12 (main: S2 からの return の経路)、14 (off 開始、worker 1: S1 から)、12 (away 開始、worker 1) |
 | L_r6_woken: 作業の CAN を持つ idle の worker は tick に起こされる | R6 | bounded 12 (main) と各 variant |
 | L_rpend_at_day_start | 3.2 Orchestrator、S7 | bounded 14 (off 開始、worker 1) |
-| R_* (15 個の証跡: day end から day start、away と return、timeout の経路、すでに STOP <k> を持つ worker を E2 が飛ばす、E3 が crash した worker を stopped にする、S6 の REPORT、handoff の消費、allowed での rollover、prohibited での rollover 保留、worker の WAIT / CAN / ROLLOVER) | 付録 A、3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
+| R_* (18 個の証跡: 中断の `R_paused_state`、`R_pause_resume_running`、`R_pause_day_start` (別の日の再開は Paused からの day start。@9、@16、@12 で到達)、day end から day start、away と return、timeout の経路、すでに STOP <k> を持つ worker を E2 が飛ばす、E3 が crash した worker を stopped にする、S6 の REPORT、handoff の消費、allowed での rollover、prohibited での rollover 保留、worker の WAIT / CAN / ROLLOVER) | 付録 A、3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
 
 ## liveness
 
@@ -207,7 +208,7 @@ fslc は `leadsTo P ~> Q` を、`fair action` と宣言した action の弱公�
   されるか 3 回の失敗の後に REPORT される)、E6 (未完了の項目があるかは同じく
   `env_answers` が決める状態 `items`)、allowed での rollover の完了が fair。fair にしないもの:
   `env` (task store の入力)、`crash`、`orch_dies`、`e3_timeout`、`start`、
-  `begin_day_end`、`begin_away`、`begin_return`、`set_flag`、`orch_threshold`。
+  `begin_day_end`、`begin_away`、`begin_pause`、`begin_return`、`begin_resume`、`set_flag`、`orch_threshold`。
 
 liveness の性質が失敗しうることの確認: 初版の E3 のルール (STOP <k> の後だけ
 stopped にする) では `L_e3_completes` に違反する (worker が STOP <k> の前に crash
@@ -489,6 +490,18 @@ variant での判定と照らし直した。根拠を 2 つ直した: `s1` は�
   第 9 回の後の mutation: 89.9 % が killed (判定 1000 個のうち 899 個)。生き残り 101 個は
   liveness のみ (31、`fair` の削除)、ghost のみ (29)、環境の部分集合 (16)、部分集合
   (10)、等価 (7)、init 到達可能 (7)、許容 (1)。
+
+- lifecycle の中断と再開 (bt-yjg): フェーズ `Paused`、種別 `KPause`、操作 `begin_pause` /
+  `begin_resume` を足した (日の machine の中断は E1-E4、E7、Paused。再開は S2-S6、S9、
+  S10。`start` は Paused からも合法で、別の日の再開がこれにあたる)。worker は away の記録
+  を使うので、`decide()` と停止の種別は変わらない。check、induction (全 invariant と `trans`
+  を unbounded で proved)、深さ 32 (verified。新しい証跡 3 つに到達) と、main の liveness
+  (深さ 12、`results/lifecycle-live-running-d12.txt`) を再実行した。再実行していないもの:
+  `results/variants/` の worker 1 つの liveness variant (中断と新しい性質より前のもの)
+  と mutation (catalog を作り直していないので、新しい 2 つの操作と、変えた定義 `edge`、
+  `stepok`、`e1`、`e3_complete`、`e4`、`e7`、`start`、`s6_done` は mutation で判定して
+  いない。上の 89.9 % は中断を足す前のモデルの数字)。適合性のフィクスチャ (深さ 1) と
+  witness のフィクスチャは作り直した。
 
 mutation の判定の既知の穴 (この回の残作業ではない): lifecycle の mutant は worker
 1 つの variant でだけ判定した (worker 2 つの variant は時間の予算内で実行しなかった)。

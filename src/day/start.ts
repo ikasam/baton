@@ -2,7 +2,8 @@
 // spec/lifecycle.fsl `start`, `begin_return`, `s1` .. `s10`, `orch_rollover_done`). PR B of child 7.
 //
 // Entry points (no new RECEIVE token):
-//   - `beginStart`: the model's environment action `start` (phase Off -> S1). The writing `next` of
+//   - `beginStart`: the model's environment action `start` (phase Off -> S1, or Paused -> S1 when the
+//     pause began on another day). The writing `next` of
 //     an orchestrator session calls it while the machine is Off, for a session that has NOT acted
 //     since the last shutdown began (a NEW session; a session name reused across the day end never
 //     starts a day by itself: it gets the stop).
@@ -151,7 +152,17 @@ export async function beginStart(deps: BeginDeps, who: StepCaller): Promise<Star
       return { kind: "transient", why: `the day state is unreadable (${msg(e)})` };
     }
     if (day.phase === "S1" && day.orch === who.session) return { kind: "already" };
-    if (day.phase !== "Off") return { kind: "no", why: `the machine is at ${day.phase}` };
+    // A pause that began on another day is resumed as a day start (the model's `start` is legal from
+    // Paused): the same entry as after a day end, the first `next` of a NEW orchestrator session.
+    const fromPause = day.phase === "Paused" && !sameLocalDay(day.begun_at, deps.log.now());
+    if (day.phase !== "Off" && !fromPause) {
+      return {
+        kind: "no",
+        why: day.phase === "Paused"
+          ? "the machine is paused (today): `resume` ends it"
+          : `the machine is at ${day.phase}`,
+      };
+    }
     // A NEW session issued NO day-step action (a RUN `day:*`) and no STOP of the shutdown record
     // since the shutdown began. A RECEIVE, a RULE_REVIEW, a WAIT ... issued in the interim do not
     // count; a session that ran the E-steps (the day-end session) is the old one.
@@ -281,6 +292,113 @@ export async function beginReturn(
   return r;
 }
 
+/**
+ * The day boundary baton uses to read a resume as a day start: the LOCAL calendar date of the
+ * machine's time zone (`TZ`), compared between the time the pause began and now. baton had no other
+ * definition of "the day" (the day end and start are commands, not clock times). An unknown time
+ * (no `begun_at`) is another day: the day start loses nothing a resume would have done.
+ * It is the "other day" of both entries: RECEIVE `resume` refuses and the first `next` of a NEW
+ * orchestrator session starts the day (`beginStart`, the model's `start` from Paused).
+ */
+export function sameLocalDay(since: string | null, now: string): boolean {
+  if (!since) return false;
+  const a = new Date(since);
+  const b = new Date(now);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return false;
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+}
+
+/**
+ * RECEIVE `resume` while the phase is `Paused`, on the day the pause began: the model's
+ * `begin_resume` (Paused -> S2, `ret`): S2-S6 bring the workers back, S9 enables the trigger, S10
+ * reports, then running. On another day a resume is a DAY START, and a day start is begun by a NEW
+ * orchestrator session (its first `next`, `beginStart`), never by the session that received the turn:
+ * that session would be its own successor and the orchestrator rollover (S7) would be lost. So the
+ * resume is refused here, naming that entry, and nothing is written. The same RECEIVE again is
+ * idempotent; the begin intent (`day begin resume <record>`, under the RECEIVE's action id) is
+ * written before day.json.
+ */
+export async function beginResume(
+  deps: BeginDeps,
+  who: StepCaller,
+): Promise<BeginOutcome> {
+  const r = await underLock(deps.lock, async (): Promise<BeginOutcome> => {
+    let day: DayState;
+    try {
+      day = await readDay(deps.stateDir);
+    } catch (e) {
+      return {
+        ok: false,
+        transient: true,
+        refused: `the day state is unreadable (${msg(e)}); nothing was started`,
+      };
+    }
+    let record = (deps.newUuid ?? (() => crypto.randomUUID()))();
+    let began = false;
+    if (who.actionId) {
+      for (const e of await deps.log.events()) {
+        if (e.type !== "exec" || e.id !== who.actionId || !e.ok) continue;
+        const m = /^day begin resume (\S+)$/.exec(e.command);
+        if (m) {
+          record = m[1];
+          began = true;
+          break;
+        }
+      }
+    }
+    if (began && day.record === record) {
+      return { ok: true, record, already: true, message: "resume is already in progress" };
+    }
+    if (day.phase !== "Paused") {
+      return {
+        ok: false,
+        refused: `the machine is at ${day.phase}: resume starts only from paused` +
+          (day.phase === "Away" ? " (an away ends with `return`)" : ""),
+      };
+    }
+    const now = deps.log.now();
+    if (!sameLocalDay(day.begun_at, now)) {
+      return {
+        ok: false,
+        refused: "the pause began on another day, so resume is a day start, which a NEW " +
+          "orchestrator session begins (start one: its first `baton next` begins the day, so the " +
+          "orchestrator rollover and the daily steps are not missed)",
+      };
+    }
+    const legal = legalPhase(await basicFacts(deps.stateDir, day), "begin_resume");
+    if (!legal.ok) return { ok: false, refused: legal.reason };
+    const cmd = `day begin resume ${record}`;
+    if (!(await execOf(deps, cmd))) await writeExec(deps, who, cmd, true, "from Paused");
+    await ensure(deps, who.session);
+    await writeDay(deps.stateDir, {
+      ...day,
+      phase: legal.state.phase,
+      ret: true,
+      record,
+      prev_record: day.record,
+      orch: who.session,
+      begun_at: now,
+      e3_deadline: null,
+      workers: {},
+      failed: null,
+    });
+    return { ok: true, record, already: false, message: "resume begun: the machine is at S2" };
+  }).catch((e): BeginOutcome => ({
+    ok: false,
+    transient: true,
+    refused: `the begin could not be written (${msg(e)}); retry`,
+  }));
+  if (isLockError(r)) {
+    return {
+      ok: false,
+      transient: true,
+      refused: `the gate lock could not be taken (${r.lockError}); nothing was written, retry`,
+    };
+  }
+  return r;
+}
+
 // ---- the steps ---------------------------------------------------------------------------------
 
 /** The common premise check of a start step (the lock is held by the caller). */
@@ -307,7 +425,12 @@ async function sgate(
     );
   }
   const want = srank(phaseOfStep(step))!;
-  if (day.ret && want >= 7 && rank !== 11) {
+  if (day.ret && day.mode === "KPause" && (want === 7 || want === 8) && rank !== 11) {
+    return fail(
+      `day ${step}: a resume runs S2-S6, S9 and S10 only (S7 and S8 are skipped); nothing was done`,
+    );
+  }
+  if (day.ret && day.mode !== "KPause" && want >= 7 && rank !== 11) {
     return fail(`day ${step}: a return runs S2-S6 only (S7-S10 are skipped); nothing was done`);
   }
   if (rank === want) return { day, record: day.record };
@@ -676,7 +799,8 @@ async function s6Finish(
   if (typeof it === "object") return fail(it.conflict);
   const lines: string[] = [];
   if (day.ret) {
-    // the return ends here: S7-S10 are skipped (the model's P_s6_exit)
+    // the return ends here: S7-S10 are skipped (the model's P_s6_exit); a resume goes on to S9
+    const what = day.mode === "KPause" ? "resume" : "return";
     const marks = (await deps.log.events()).filter((e) =>
       e.type === "exec" && e.command.startsWith("day s6.a") && e.command.includes(` ${record} `)
     );
@@ -685,10 +809,10 @@ async function s6Finish(
       await report(
         deps,
         who,
-        "return",
+        what,
         record,
         undefined,
-        `the return finished: ${n(" resumed")} resume(s) done, ${
+        `the ${what} finished: ${n(" resumed")} resume(s) done, ${
           n(" failed")
         } failed attempt(s); ` +
           `the machine is ${legal.state.phase}`,
@@ -1078,6 +1202,24 @@ async function s10(deps: DayDeps, who: StepCaller, day: DayState, record: string
   if (!legal.ok) return fail(`S10 is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "s10", record, undefined, "report");
   if (typeof it === "object") return fail(it.conflict);
+  if (day.ret) {
+    // a resume after a pause: no day start report (no handoff was consumed, nothing was listed)
+    const line = await report(
+      deps,
+      who,
+      "resume_done",
+      record,
+      undefined,
+      "the pause ended: the workers are back, the trigger and the collector are enabled",
+    );
+    await writeDay(deps.stateDir, advance(day, legal.state.phase));
+    await done(deps, who, "s10", record);
+    return {
+      ok: true,
+      phase: legal.state.phase,
+      lines: [line, "S10 done: the machine is running"],
+    };
+  }
   const h = await readHandoff(deps.stateDir);
   const events = await deps.log.events();
   const exec = (suffix: string) =>

@@ -82,7 +82,7 @@ baton は、`herdr-tab-orchestration` skill（以下「現行 skill」）を小�
 | 6b | bd_status ラッパーのコード | 再構築 | `core/task.ts` の遷移関数。CI で replay 適合性を検証する | bd_status.ts は 85 コミット中 63 が修正。conform.ts は手動 |
 | 7 | bd_ask / ゲート / 先例 / ledger | 再構築（最小限） | 固定テンプレートのゲート。baton 自前の判断ルールストア（§3.1）での完全一致キー検索。現行の ledger は読み取り専用（O3） | bd_ask.ts が 5,883 行、テストが 10,143 行。気軽に質問すると承認が溢れる（sk-hr8）。ギャップ A ○ D ○ |
 | 8 | 承認 judge | 廃止 | なし。承認は分類器に渡さない | 誤許可 2 件で撤回済み。A により sk-yqaf.12.17 の再開は禁止 |
-| 9 | 日次開始 / 離席 / 日次終了 | 再構築 | ステップマシン（§3.2、付録 A） | ギャップ A B D ○。sk-wrmn、sk-xrpa、sk-baau、sk-t0pb、sk-kned。day-start-end.md は 124 コミット |
+| 9 | 日次開始 / 離席 / 中断 / 日次終了 | 再構築 | ステップマシン（§3.2、付録 A） | ギャップ A B D ○。sk-wrmn、sk-xrpa、sk-baau、sk-t0pb、sk-kned。day-start-end.md は 124 コミット |
 | 10 | orchestrator のロールオーバーと測定 | 再構築 | ポリシーフラグ付きの `ROLLOVER`（§3.2）。構造化 handoff | sk-wrmn（エージェントが保留を判断した）、sk-ief1（自由テキストの handoff でリクエストが脱落した）。ギャップ A B D G ○ |
 | 11 | worker のロールオーバー | 再構築 | `decide()` の中の厳密な述語（§3.2） | 散文の「本当に実行可能な作業がない」（survey §6） |
 | 12 | retire と retrospective の fork | retire を再構築 | `RETIRE` = adapter の `stop` と L6 の更新。retrospective skill は 1 つのフック点で呼ぶ | retire のバグが 10 件。retrospective は別 skill |
@@ -157,7 +157,7 @@ worker の `decide()` は次の順に評価する（ロールオーバー述語�
 3. 理由 1: CAN アクションがなく、この worker が持つ未解決の起床元もなく、割り当て済みの未完了タスクもなければ `ROLLOVER`（dispatch キューに返す）。
 4. それ以外は `WAIT <wake source>`。閾値の証拠がなければ UNKNOWN とし、ステップ 2 には進まない。
 
-**orchestrator**: `off → day_start → running ⇄ away → day_end → off`。`rolling_over` に入れるのは `running` からだけで、ポリシーフラグ `orchestrator_midday_rollover` が `allowed` のときに限る。フラグは今は `prohibited` である（sk-3lo7.5.8、人間の指示）。`prohibited` の間に日中で閾値に達しても、`decide()` は作業を出し続ける（ネイティブの自動 compaction が続く。dispatch は止めない。I）。後継は次の `day_start` で起動する。`allowed` のときは、R12 の間隔と 1 日の上限を満たす場合にだけ `ROLLOVER` を発行する。フラグをどちらの値にするかは O2 である。
+**orchestrator**: `off → day_start → running ⇄ away → day_end → off`（ほかに `running ⇄ paused`。中断は日の区切りなしで全部を止める。付録 A）。`rolling_over` に入れるのは `running` からだけで、ポリシーフラグ `orchestrator_midday_rollover` が `allowed` のときに限る。フラグは今は `prohibited` である（sk-3lo7.5.8、人間の指示）。`prohibited` の間に日中で閾値に達しても、`decide()` は作業を出し続ける（ネイティブの自動 compaction が続く。dispatch は止めない。I）。後継は次の `day_start` で起動する。`allowed` のときは、R12 の間隔と 1 日の上限を満たす場合にだけ `ROLLOVER` を発行する。フラグをどちらの値にするかは O2 である。
 
 日次開始と日次終了はステップマシンである（付録 A）。`next` は 1 回に 1 ステップを返す。各ステップは閉じた結果集合を持ち、結果ごとに次のステップが固定されている。
 
@@ -174,13 +174,13 @@ worker の `decide()` は次の順に評価する（ロールオーバー述語�
 | `WRITE <template>` | 自由テキストのフィールド（コメント、報告）を埋める | ファイル | baton が投稿する |
 | `ASK <gate>` | 出力された事実から、ゲートテンプレートの各部分を埋める | ファイル | baton がゲートを作る（人間向け） |
 | `RULE_REVIEW <decision>` | ルールの有無、条件、範囲、理由を埋める | ファイル | baton が、その判断のタスクに投稿する（R5） |
-| `RECEIVE <user turn>` | ユーザーのターンを {new_request, away, return, day_end, answer:<gate>, comment:<task>, other} に分類する。new_request では基準と期日も埋める | トークンとファイル | baton が記録を作成/更新する。`other` は `ASK` に進む |
+| `RECEIVE <user turn>` | ユーザーのターンを {new_request, away, return, pause, resume, day_end, answer:<gate>, comment:<task>, other} に分類する。new_request では基準と期日も埋める | トークンとファイル | baton が記録を作成/更新する。`other` は `ASK` に進む |
 | `DISPATCH <task>` | 出力された adapter/beads の行を実行する | ok / failed | `done` |
 | `MERGE <pr>` | 出力されたマージ行を実行する（レビューが収束し、チェックが通ったときだけ発行する） | ok / failed | `done` |
 | `REPORT <task>` | 出力された報告テンプレートを埋める | ファイル | baton が投稿する |
 | `WAIT <source>` | ターンを終える | なし | `notify` で起こされる |
 | `ROLLOVER` / `RETIRE` | 出力された行を実行し、ターンを終える | ok / failed | 後継、または何もなし |
-| `STOP <reason>` | ターンを終える | なし | reason ∈ {epic_done, gate, pr_merge, quota, day_end, away} |
+| `STOP <reason>` | ターンを終える | なし | reason ∈ {epic_done, gate, pr_merge, quota, day_end, away}（中断は worker を `away` で止める） |
 
 `RECEIVE` は、ユーザーのチャットが機械に届く経路である。フック点は、どのアクションからも参照されていない人の発言の後の、最初の `next` である。分類が fallback 判断になるのは、トークンが `other` のときだけである（その場合はゲートになる）。後から別の種類に直された `RECEIVE` のトークンは、`audit` が分類違いとして数える（R10b）。
 
@@ -251,6 +251,17 @@ Jev と LLM のステップに渡すのは、`next` が出力する事実（短�
 - intent が先: ステップは L1 の `exec` `day <step> <record> [<worker>] intent`、次に効果、最後に `done` を書く。REPORT は L1 の `exec` `REPORT <topic> <record>` で、topic・record・worker ごとに 1 回。使用量の記録（E5）は `usage-samples.jsonl` の 1 行。
 - handoff の項目種別は、消費アクションの文を 1 つずつ持つ閉じた表（`src/day/handoff.ts`）。消費（S8）は PR B（下記）。E7 の hook は `hooks.json` の任意の引数配列で、`trigger.json` / `collector.json` は baton 自身の状態。
 - リトライ後も失敗したステップは REPORT と `day.json` の `failed` マーカーを書く。orchestrator には `WAIT day:<step>:failed` が返り（RUN の繰り返しにはならない）、`tick` がそのステップを再実行する。マーカーは machine が進むと消える。report（R5、R10(b)）は、day のステップの `RUN` を「次に出たアクション」とレビュー保留中に出たアクションの数え方から除く（day のステップは RULE_REVIEW より先のため）。
+
+**実装メモ（中断と再開、bt-yjg）**: 中断は、定期トリガーとコレクターも止める離席であり、再開は、それらを再び有効にする復帰である。日の区切りではない。handoff も、usage の記録も、業務終了の報告も、orchestrator の交代もしない。
+
+- RECEIVE `pause` は `away` と同じように machine を開始する（`begin_pause`。`running` からだけ。`day.json` の mode は `KPause`）。E1 は `away` の記録を書く。worker（と orchestrator 自身）は `STOP away` を受け取る。worker は中断と離席を区別できず、`decide()` も R11(4) も変わらない。区別できるのは machine（`mode`）だけである。
+- E1–E4 は離席のステップである。E3 / E4 が `away` で終わるところで、中断は E7 に進む（トリガーとコレクターを止める。`hooks.json` の `trigger_disable` / `collector_stop` を業務終了と同じように実行する）。そして `Paused` フェーズで終わる。中断モードでは E5、E6、E8 は拒否する。中断の E7 は短いチェックポイントを 1 つ書く（`REPORT pause <record>`。いつ止めたか、停止を確認できなかった worker）。
+- RECEIVE `resume` を受け付けるのは `Paused` のときだけで、それ以外は見える形で拒否する（`away` を終えるのは `return`）。フェーズが `Paused` の間は、`return`、`away`、`pause`、`day_end` を拒否する（先に再開する）。`return` を通すと machine の外で `away` の記録が外れ、トリガーが止まったまま残るためである。中断中の業務終了は、再開してからの業務終了になる。
+- 中断を始めた日のうちの `resume` は `begin_resume`（`Paused -> S2`、`ret`）である。S2 が記録を外し、S3–S6 は復帰と同じステップで、S9 がトリガーとコレクターを有効にし（`trigger_enable` / `collector_start`）、S10 が報告し（`REPORT resume_done`）、`running` になる。S1、S7、S8 は行わない（handoff は読まず、rollover もしない）。S3–S5（audit の追いつき、期限到来の一覧、usage の読み取り）は復帰と同じく行う。読むだけであり、OS 再起動後の再開では復帰と同じく必要だからである。
+- 別の日の再開は業務開始である。`Paused` からの `start`（`Paused -> S1`、`ret` なし）で、業務開始の全ステップ（S1–S10）を行う。orchestrator の交代（S7）と日次の処理を取りこぼさない。入口は業務開始と同じで、新しい orchestrator session の最初の書き込み `next` である（中断を実行した session は中断で止められており、自分自身が後継になってしまうため）。したがって別の日の RECEIVE `resume` は、この入口を示して拒否する。中断した日のうちは、新しい session は日を始めない（`resume` が中断を終わらせる）。S1 は handoff を見つけられない（中断は書かない）ので、handoff が無いものとして報告する。これは前任者の handoff が無い業務開始と同じ扱いである。
+- 「別の日」は、machine のタイムゾーン（`TZ`）の **ローカルの暦日** で決める。中断を始めた時刻（`begun_at`）の日付と、RECEIVE の日付を比べる。baton には「日」を表す別の定義が無かった（業務開始と業務終了はコマンドであり、時刻ではない）。`begun_at` が無い、または読めない場合は別の日と数える。業務開始がやることを取りこぼさないためである。
+- `Paused` の間は、orchestrator は起こされない（machine は「進行中」ではなく、トリガーも止まっている）。OS 再起動後の入口は orchestrator 自身の session の復元で、そのあとにユーザーの `resume` を受ける。
+- 作業側 orchestrator との共同停止（中断の種別を足し、作業側も日の区切りの処理を飛ばさせる control）はこのリポジトリの外にある。baton は machine のフェーズ（`baton day status`、`day.json` の `mode`）と `away` の記録を出すだけで、作業側で変える点は bt-yjg のタスクに書く。
 
 **実装メモ（業務開始、復帰、handoff、rollover フラグ。子 7 の PR B）**:
 
@@ -402,3 +413,5 @@ O1〜O8 は 2026-11-27 に orchestrator が決めた（EPIC sk-v3qi と子タス
 S6 が再開するのは、L6 の状態が `stopped`（E3 が `absent` を確かめたあとに付けたもの）のセッションだけである。E4 で別の状態のまま残ったセッションは、日次開始時に通常の規則で扱う（adapter の `state` で決める。`absent` なら停止済みにして再開し、まだ動いていれば作業中として扱う）。
 
 離席モードは、`<k>` = `away` として E1–E4 を行う。E3 または E4 が E5 へ進むところで、離席モードは状態 `away` に移る（E5–E8 は行わず、定期トリガーは有効のままにする）。復帰は、S2（`away` の記録を解除する）のあとに S3–S6 を行い、状態 `running` に移る（S7–S10 は行わない）。
+
+中断モード（bt-yjg）は、`<k>` = `away` として E1–E4 を行う（worker は `STOP away` を受け取る）。E3 または E4 が E5 へ進むところで、中断モードは E7 に移り（E5、E6、E8 は行わない。usage の記録も、handoff も、業務終了の報告も書かない）、E7 は E8 ではなく状態 `paused` で終わる。再開は、S2（`away` の記録を解除する）のあとに S3–S6 を行い、S9（トリガーとコレクターを有効にする）と S10 を行って、状態 `running` に移る（S1、S7、S8 は行わない）。中断を始めた日と別の日の再開は、`paused` からの業務開始（S1–S10。S1 は handoff を見つけない）である。`paused` から出られるのはこの 2 つだけで、業務終了、離席、復帰は `paused` から始まらない。

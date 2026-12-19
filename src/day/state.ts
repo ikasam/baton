@@ -88,7 +88,7 @@ export function defaultDay(): DayState {
   };
 }
 
-const KINDS: readonly Kind[] = ["KNone", "KDayEnd", "KAway"];
+const KINDS: readonly Kind[] = ["KNone", "KDayEnd", "KAway", "KPause"];
 
 /** Parse and validate the text of day.json; throws DayStateError. */
 export function parseDay(text: string): DayState {
@@ -251,7 +251,7 @@ export const SAFE_ITEM = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
  */
 export function dayView(day: DayState, hint: ViewHint = {}): DayView {
   const p = day.phase;
-  if (p === "Running" || p === "Away" || p === "Off") return { kind: "idle" };
+  if (p === "Running" || p === "Away" || p === "Paused" || p === "Off") return { kind: "idle" };
   if (p === "RollingOver") {
     if (!day.record) return { kind: "wait", source: "day:rollover:no_record" };
     if (day.failed && day.failed.record === day.record && day.failed.step === "rollover") {
