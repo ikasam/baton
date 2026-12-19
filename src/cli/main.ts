@@ -2919,7 +2919,8 @@ async function cmdDone(
       command: result === "done" ? `close ${task}` : `block ${task} by ${blocker}`,
       ok: true,
       detail: already
-        ? "recovered: the store already reflected the result"
+        ? "recovered: the store already reflected the result" +
+          (recheck !== undefined ? `; recheck: ${recheck}` : "")
         : recheck !== undefined
         ? `recheck: ${recheck}`
         : undefined,
