@@ -15,7 +15,7 @@ their verification results; the prose follows the models.
 | File | Models | Spec |
 |---|---|---|
 | `task.fsl` | task status / assignee transitions: port of the current `status_rules.fsl` (actions and I1-I10 unchanged) plus authority, edge and progress properties | 3.2 Task |
-| `lifecycle.fsl` | orchestrator day start / day end / away / return with 2 worker sessions: lifecycle records, worker `decide()` (step 0 and the rollover predicate), tick / notify, adapter stop / resume, the orchestrator rollover flag, handoff, L7 collector | 1 (R6, R11(1), R13, R14), 3.1, 3.2, Appendix A |
+| `lifecycle.fsl` | orchestrator day start / day end / away / return / pause / resume with 2 worker sessions: lifecycle records, worker `decide()` (step 0 and the rollover predicate), tick / notify, adapter stop / resume, the orchestrator rollover flag, handoff, L7 collector | 1 (R6, R11(1), R13, R14), 3.1, 3.2, Appendix A |
 | `request.fsl` | request lifecycle (states only) | 1 (R1-R3), 3.2 Request |
 | `routing.fsl` | the decision ladder: rule store, allow list / precondition, Jev, LLM judgment, human gate, RULE_REVIEW | 1 (R4, R5, R10b), 3.1 decision rule store, 3.5 |
 | `results/*.txt` | raw command output; line 1 is the exact command, run from the repo root | |
@@ -156,8 +156,9 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_phase_edges: phases change only along the Appendix A / 3.2 edges | Appendix A, 3.2 Orchestrator | proved |
 | P_trig_on_s9, P_trig_off_e7, P_trig_running, P_collector_with_trigger | Appendix A S9, E7, away; O8 | proved |
 | P_e3_exit, P_e3_timeout_only_unstopped | Appendix A E3 | proved |
-| P_away_skips_e5, P_shutdown_end, P_away_state | Appendix A away mode | proved |
-| P_s6_exit (return -> running, day start -> S7), P_s6_no_record, P_s6_complete (a stopped worker left by S6 was reported after three failures), P_s6_reconciled (S6 does not finish while an active session is absent) | Appendix A S6, return | proved |
+| P_away_skips_e5 (E5, E6, E8 only by a day end; E7 also by a pause), P_shutdown_end (away ends in away, pause in E7, a day end in E5), P_away_state | Appendix A away mode, pause mode | proved |
+| P_paused_state: Paused has the away record, mode pause, trigger and collector off; AUX_pause_no_ho: a pause writes no handoff | Appendix A pause mode | proved |
+| P_s6_exit (return -> running, resume after a pause -> S9, day start -> S7), P_s6_no_record, P_s6_complete (a stopped worker left by S6 was reported after three failures), P_s6_reconciled (S6 does not finish while an active session is absent) | Appendix A S6, return | proved |
 | P_s6_reported_after_three: in S6 a stopped worker is given up only with three failures; P_s6_fresh: S2 resets the failure count and reports | Appendix A S2, S6 | proved |
 | P_handoff_written_e6, P_handoff_consumed_s8, P_handoff_before_s9 | Appendix A E6, S8; K, R12 | proved |
 | P_no_midday_rollover, P_rpend_consumed, P_rpend_set, P_s7_consumes_rpend (S7 and an allowed rollover clear the pending rollover) | 3.2 Orchestrator, O2, S7 | proved |
@@ -178,11 +179,11 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_s6_absent_again_counts: a session resumed with ok and absent again counts as a failed attempt and stays eligible for another resume until the third failure | Appendix A S6 (D5) | proved |
 | L_stop_reached: a worker reaches STOP <k> (or is gone / record released / off) | Appendix A E2 | bounded 12 (main), 10 (E3 start, 2 workers) |
 | L_e3_completes: E3 finishes without the timeout | Appendix A E3 | bounded 12 (main), 10 (E3 start, 2 workers) |
-| L_day_end: E1 reaches off or away | Appendix A | bounded 12 (main), 12 (away start, 1 worker) |
+| L_day_end: E1 reaches off, away or paused | Appendix A | bounded 12 (main), 12 (away start, 1 worker; re-run with the pause) |
 | L_day_start: S1 / S2 reach running | Appendix A S1-S10, return | bounded 12 (main: the return path from S2), 14 (off start, 1 worker: from S1), 12 (away start, 1 worker) |
 | L_r6_woken: an idle worker with a work CAN is woken by tick | R6 | bounded 12 (main) and in each variant |
 | L_rpend_at_day_start | 3.2 Orchestrator, S7 | bounded 14 (off start, 1 worker) |
-| R_* (15 witnesses: day end then day start, away and return, timeout paths, E2 skipping a worker that already has STOP <k>, E3 marks a crashed worker, S6 report, handoff consumed, rollover when allowed, pending rollover while prohibited, worker WAIT / CAN / ROLLOVER) | Appendix A, 3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
+| R_* (18 witnesses: the pause's `R_paused_state`, `R_pause_resume_running`, `R_pause_day_start` (a resume on another day is a day start from Paused; witnessed @9, @16, @12); day end then day start, away and return, timeout paths, E2 skipping a worker that already has STOP <k>, E3 marks a crashed worker, S6 report, handoff consumed, rollover when allowed, pending rollover while prohibited, worker WAIT / CAN / ROLLOVER) | Appendix A, 3.2 | witnessed @1-22 (results/lifecycle-verify-depth32.txt) |
 
 ## Liveness
 
@@ -211,7 +212,7 @@ runs up to the stated depth. Fairness assumptions, per model:
   items exist is the state `items`, also set by `env_answers`), and the allowed
   rollover's completion are fair.
   Never fair: `env` (task-store inputs), `crash`, `orch_dies`, `e3_timeout`,
-  `start`, `begin_day_end`, `begin_away`, `begin_return`, `set_flag`,
+  `start`, `begin_day_end`, `begin_away`, `begin_pause`, `begin_return`, `begin_resume`, `set_flag`,
   `orch_threshold`.
 
 Sanity check that the liveness properties can fail: with the E3 rule of the
@@ -540,6 +541,24 @@ reach a step the spec forbids. It is complete; nothing from it remains open.
   survivors are liveness-only (31, `fair` removals), ghost-only (29),
   env-subset (16), subset (10), equivalent (7), init-reachable (7) and
   allowed (1).
+
+- lifecycle, pause and resume (bt-yjg): the phase `Paused`, the kind `KPause` and the
+  operations `begin_pause` / `begin_resume` were added (the day machine's pause: E1-E4, E7,
+  Paused; resume: S2-S6, S9, S10; `start` is also legal from Paused, which is a resume on
+  another day). The workers use the away record, so `decide()` and the stop kinds are
+  unchanged. check, induction (all invariants and `trans` properties proved, unbounded) and
+  depth 32 (verified; the three new witnesses reachable) were re-run, and the main liveness
+  run at depth 12 (`results/lifecycle-live-running-d12.txt`). The one-worker liveness
+  variants in `results/variants/` were regenerated from the current model and re-run:
+  `lifecycle-live-away-w1-d12.txt`, `lifecycle-live-off-w1-d14.txt` and
+  `lifecycle-live-e3w-w2-d10.txt` (all verified, bounded). Mutation round 10
+  (`results/mutation/round10-pause.txt`): the catalog was regenerated (1101 mutants) and the 214
+  mutants of `begin_pause`, `begin_resume`, `e1`, `e3_complete`, `e4`, `e7`, `start` and
+  `s6_done` were judged on the pause variants and the older variants: 205 killed, 9 survived,
+  all classified (5 `fair` removals, 2 ghost writes of `chg`, 1 subset in `start`, 1
+  equivalent `ret = false`). The mutants of the other actions keep their earlier judgments, so
+  the 89.9 % figure above is not recomputed. The conformance fixture (depth 1) and the
+  witness fixture were regenerated.
 
 Known gaps of the mutation judgments (not open work of this round): the
 lifecycle mutants were judged on one-worker variants only (the two-worker

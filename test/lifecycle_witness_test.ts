@@ -49,6 +49,12 @@ const GOALS: Record<string, (s: LifecycleState) => boolean> = {
   R_day_end_then_running: (s) =>
     s.phase === "Running" && s.de_done && each((w) => s.l6[w] === "Active"),
   R_away_state: (s) => s.phase === "Away" && each((w) => s.l6[w] === "Stopped"),
+  R_paused_state: (s) => s.phase === "Paused" && each((w) => s.l6[w] === "Stopped"),
+  R_pause_resume_running: (s) =>
+    s.phase === "Running" && s.ret_done && s.mode === "KPause" && s.trig &&
+    each((w) => s.l6[w] === "Active"),
+  R_pause_day_start: (s) =>
+    s.phase === "S9" && s.mode === "KPause" && !s.ret && each((w) => s.l6[w] === "Active"),
   R_away_return_running: (s) =>
     s.phase === "Running" && s.ret_done && each((w) => s.l6[w] === "Active"),
   R_timeout_e4: (s) => s.phase === "E4" && s.to4,

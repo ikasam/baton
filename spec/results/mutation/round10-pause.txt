@@ -1,0 +1,48 @@
+Round 10 (bt-yjg, pause and resume): mutation re-judgement of the changed and new actions.
+
+Catalog: genmut.py over the current spec/lifecycle.fsl, 1101 mutants. Judged here: the 214 mutants
+owned by begin_pause (19), begin_resume (16), e1 (36), e3_complete (31), e4 (29), e7 (26),
+start (21) and s6_done (36). The definitions `edge` and `stepok` have no mutants in the catalog
+(the generator does not mutate them), so they are not judged here; their effect is covered by
+P_step_table and P_phase_edges, which the 214 mutants exercise. The other 887 mutants keep their
+earlier judgments (they are not re-judged: their actions did not change).
+
+Variants (one worker, baselines verified): stage T on `pse-w1-d6` (E7 of a pause, workers stopped),
+`e3p-w1-d8` (E3 of a pause, workers working), `pau-w1-d10` (Paused, workers stopped, trigger and
+collector off) and `run-w1-d8`; stage U on the older `e5-w1-d8`, `off-w1-d8`, `away-w1-d8` and
+`s6-w1-d8` for the survivors of stage T that the older variants reach (the E8 swap of `e7`, the
+`s6_done` Running swaps, the `e1` `sr` removal).
+
+Result: 214 judged, 205 killed, 9 survived, 0 invalid.
+  begin_pause 19/19, begin_resume 16/16, e1 33/36, e3_complete 30/31, e4 28/29, e7 25/26,
+  s6_done 35/36, start 19/21.
+
+Survivors (all classified; none is a gap):
+  m436 e1 fair_remove          liveness-only: only a fairness assumption is removed
+  m576 e3_complete fair_remove liveness-only
+  m626 e4 fair_remove          liveness-only
+  m687 e7 fair_remove          liveness-only
+  m940 s6_done fair_remove     liveness-only
+  m464 e1 chg[w] = true removed        ghost-only: writes only a ghost variable (as m435 in round 8)
+  m465 e1 chg[w] = true -> false       ghost-only
+  m735 start `Off or Paused` -> `Paused or Paused`
+        subset: start can no longer leave Off, so there are fewer transitions; it survived on every
+        variant that reaches `start`, so no safety property or kept reachable of those variants
+        needs `start` to leave Off (a fewer-transitions mutant, as the other subset survivors)
+  m745 start ret = false removed
+        equivalent: ret is read only at S6, and every path to S6 sets it (start, begin_return,
+        begin_resume); as in the earlier classification of the same mutation
+
+Killed by stage U after surviving stage T: m466 (e1 sr[w] = false removed), m702-m704 (e7 E8
+replaced by Away / E7 / Running, in a non-pause mode), m965-m966 (s6_done Running replaced by
+RollingOver / S10). These need the older variants because the pause variants do not reach those
+modes.
+
+The one-worker liveness variants were regenerated from the current model (mkvariants.py) and re-run
+with the five new safety properties excluded as before:
+  lifecycle-live-away-w1-d12.txt   verified (bounded 12)
+  lifecycle-live-off-w1-d14.txt    verified (bounded 14)
+  lifecycle-live-e3w-w2-d10.txt    verified (bounded 10; the old command excluded P_adapter_stop,
+                                   which no longer exists, so the exclude list was rebuilt from
+                                   the away run)
+lifecycle-live-running-d12.txt (the main liveness run) was verified earlier in this round.

@@ -1,4 +1,4 @@
-// Orchestrator day start / day end / away / return with two worker sessions, ported 1:1 from
+// Orchestrator day start / day end / away / return / pause / resume with two worker sessions, ported 1:1 from
 // spec/lifecycle.fsl (spec Appendix A, §3.2 decide() step 0 and the rollover predicate, §3.1 tick
 // / notify): same enum values, field names and action names. Pure; the replay conformance test
 // (depth-1 fixture), the witness replay and the seeded random walk check it against the model.
@@ -8,7 +8,7 @@
 // answers (`rok`, `items`) and the failures (`crash`, `e3_timeout`, `orch_dies`) are INPUT
 // operations: the environment performs them, the port only applies them.
 //
-// There are 42 operations (the model's `LOp` enum has 43 values: `ONone` is the init value).
+// There are 44 operations (the model's `LOp` enum has 45 values: `ONone` is the init value).
 
 export type Phase =
   | "Off"
@@ -32,7 +32,8 @@ export type Phase =
   | "E6"
   | "E7"
   | "E8"
-  | "Away";
+  | "Away"
+  | "Paused";
 export const PHASES: readonly Phase[] = [
   "Off",
   "S1",
@@ -56,8 +57,9 @@ export const PHASES: readonly Phase[] = [
   "E7",
   "E8",
   "Away",
+  "Paused",
 ];
-export type Kind = "KNone" | "KDayEnd" | "KAway";
+export type Kind = "KNone" | "KDayEnd" | "KAway" | "KPause";
 export type Flag = "Prohibited" | "Allowed";
 export const FLAGS: readonly Flag[] = ["Prohibited", "Allowed"];
 export type L6 = "Active" | "Stopped";
@@ -81,6 +83,7 @@ export type LOp =
   | "ODone"
   | "OBeginDayEnd"
   | "OBeginAway"
+  | "OBeginPause"
   | "OE1"
   | "OE2Notify"
   | "OE2Done"
@@ -95,6 +98,7 @@ export type LOp =
   | "OE8"
   | "OStart"
   | "OBeginReturn"
+  | "OBeginResume"
   | "OS1"
   | "OS2"
   | "OS3"
@@ -120,11 +124,11 @@ export interface LifecycleState {
   phase: Phase;
   /** Lifecycle record of kind day_end is active. */
   rde: boolean;
-  /** Lifecycle record of kind away is active. */
+  /** Lifecycle record of kind away is active (a pause writes it too). */
   raw: boolean;
   /** Kind of the shutdown in progress. */
   mode: Kind;
-  /** The current S2-S6 sequence is a return. */
+  /** The current S2-S6 sequence is a return (or a resume). */
   ret: boolean;
   /** The periodic trigger for tick is enabled. */
   trig: boolean;
@@ -229,6 +233,7 @@ export type LifecycleAction =
       | "orch_dies"
       | "begin_day_end"
       | "begin_away"
+      | "begin_pause"
       | "e1"
       | "e2_done"
       | "e3_complete"
@@ -240,6 +245,7 @@ export type LifecycleAction =
       | "e8"
       | "start"
       | "begin_return"
+      | "begin_resume"
       | "s1"
       | "s2"
       | "s3"
@@ -260,7 +266,7 @@ export type LifecycleResult =
   | { ok: true; state: LifecycleState }
   | { ok: false; reason: string };
 
-/** All 42 operation names, in the model's declaration order. */
+/** All 44 operation names, in the model's declaration order. */
 export const LIFECYCLE_ACTIONS: readonly LifecycleAction["name"][] = [
   "env",
   "crash",
@@ -274,6 +280,7 @@ export const LIFECYCLE_ACTIONS: readonly LifecycleAction["name"][] = [
   "done",
   "begin_day_end",
   "begin_away",
+  "begin_pause",
   "e1",
   "e2_notify",
   "e2_done",
@@ -288,6 +295,7 @@ export const LIFECYCLE_ACTIONS: readonly LifecycleAction["name"][] = [
   "e8",
   "start",
   "begin_return",
+  "begin_resume",
   "s1",
   "s2",
   "s3",
@@ -338,15 +346,17 @@ export function edge(p: Phase, q: Phase): boolean {
     ((p === "Running" || p === "Away") && q === "E1") ||
     (p === "Running" && q === "RollingOver") || (p === "RollingOver" && q === "Running") ||
     (p === "E1" && q === "E2") || (p === "E2" && q === "E3") ||
-    (p === "E3" && (q === "E4" || q === "E5" || q === "Away")) ||
-    (p === "E4" && (q === "E5" || q === "Away")) ||
-    (p === "E5" && q === "E6") || (p === "E6" && q === "E7") || (p === "E7" && q === "E8") ||
+    (p === "E3" && (q === "E4" || q === "E5" || q === "Away" || q === "E7")) ||
+    (p === "E4" && (q === "E5" || q === "Away" || q === "E7")) ||
+    (p === "E5" && q === "E6") || (p === "E6" && q === "E7") ||
+    (p === "E7" && (q === "E8" || q === "Paused")) ||
     (p === "E8" && q === "Off") ||
     (inE27(p) && q === "Off") ||
-    (p === "Off" && q === "S1") || (p === "Away" && q === "S2") ||
+    ((p === "Off" || p === "Paused") && q === "S1") ||
+    ((p === "Away" || p === "Paused") && q === "S2") ||
     (p === "S1" && q === "S2") || (p === "S2" && q === "S3") || (p === "S3" && q === "S4") ||
     (p === "S4" && q === "S5") || (p === "S5" && q === "S6") ||
-    (p === "S6" && (q === "S7" || q === "Running")) ||
+    (p === "S6" && (q === "S7" || q === "Running" || q === "S9")) ||
     (p === "S7" && q === "S8") || (p === "S8" && q === "S9") || (p === "S9" && q === "S10") ||
     (p === "S10" && q === "Running");
 }
@@ -480,11 +490,17 @@ export function applyLifecycle(s: LifecycleState, a: LifecycleAction): Lifecycle
       n.mode = "KAway";
       n.ret = false;
       return done("OBeginAway");
+    case "begin_pause":
+      if (s.phase !== "Running") return refuse("needs Running");
+      n.phase = "E1";
+      n.mode = "KPause";
+      n.ret = false;
+      return done("OBeginPause");
     case "e1":
       if (s.phase !== "E1") return refuse("needs E1");
       n.phase = "E2";
       n.rde = s.mode === "KDayEnd";
-      n.raw = s.mode === "KAway";
+      n.raw = s.mode === "KAway" || s.mode === "KPause";
       for (const w of WORKERS) {
         n.nt[w] = false;
         n.chg[w] = true;
@@ -531,7 +547,7 @@ export function applyLifecycle(s: LifecycleState, a: LifecycleAction): Lifecycle
     case "e3_complete":
       if (s.phase !== "E3") return refuse("needs E3");
       if (!allStopped(s)) return refuse("a worker is not stopped");
-      n.phase = s.mode === "KAway" ? "Away" : "E5";
+      n.phase = s.mode === "KAway" ? "Away" : s.mode === "KPause" ? "E7" : "E5";
       return done("OE3Complete");
     case "e3_timeout":
       if (s.phase !== "E3") return refuse("needs E3");
@@ -541,7 +557,7 @@ export function applyLifecycle(s: LifecycleState, a: LifecycleAction): Lifecycle
       return done("OE3Timeout");
     case "e4":
       if (s.phase !== "E4") return refuse("needs E4");
-      n.phase = s.mode === "KAway" ? "Away" : "E5";
+      n.phase = s.mode === "KAway" ? "Away" : s.mode === "KPause" ? "E7" : "E5";
       return done("OE4");
     case "e5":
       if (s.phase !== "E5") return refuse("needs E5");
@@ -554,7 +570,7 @@ export function applyLifecycle(s: LifecycleState, a: LifecycleAction): Lifecycle
       return done("OE6");
     case "e7":
       if (s.phase !== "E7") return refuse("needs E7");
-      n.phase = "E8";
+      n.phase = s.mode === "KPause" ? "Paused" : "E8";
       n.trig = false;
       n.coll = false;
       return done("OE7");
@@ -565,7 +581,7 @@ export function applyLifecycle(s: LifecycleState, a: LifecycleAction): Lifecycle
       return done("OE8");
     // ---- day start (S1-S10), return ----
     case "start":
-      if (s.phase !== "Off") return refuse("needs Off");
+      if (!(s.phase === "Off" || s.phase === "Paused")) return refuse("needs Off or Paused");
       n.phase = "S1";
       n.ret = false;
       return done("OStart");
@@ -574,6 +590,11 @@ export function applyLifecycle(s: LifecycleState, a: LifecycleAction): Lifecycle
       n.phase = "S2";
       n.ret = true;
       return done("OBeginReturn");
+    case "begin_resume":
+      if (s.phase !== "Paused") return refuse("needs Paused");
+      n.phase = "S2";
+      n.ret = true;
+      return done("OBeginResume");
     case "s1":
       if (s.phase !== "S1") return refuse("needs S1");
       n.phase = "S2";
@@ -631,7 +652,7 @@ export function applyLifecycle(s: LifecycleState, a: LifecycleAction): Lifecycle
           (s.l6[w] !== "Stopped" || s.done6[w]) && (s.l6[w] !== "Active" || s.ad[w] !== "Absent")
         )
       ) return refuse("S6 has unfinished workers");
-      n.phase = s.ret ? "Running" : "S7";
+      n.phase = s.ret ? (s.mode === "KPause" ? "S9" : "Running") : "S7";
       n.ret_done = s.ret_done || s.ret;
       return done("OS6Done");
     case "s7":
@@ -691,7 +712,7 @@ export function violatedInvariants(s: LifecycleState): string[] {
   );
   ok(
     "AUX_trig",
-    (!s.ret || s.trig) &&
+    (!s.ret || s.trig || s.mode === "KPause") &&
       (!(p === "Running" || p === "RollingOver" || p === "Away" || p === "S10" || p === "E1" ||
         inE27(p)) || s.trig),
   );
@@ -703,7 +724,8 @@ export function violatedInvariants(s: LifecycleState): string[] {
   ok(
     "AUX_rec_shutdown",
     (!(p === "E2" || p === "E3" || p === "E4") ||
-      ((s.rde && s.mode === "KDayEnd") || (s.raw && s.mode === "KAway"))) &&
+      ((s.rde && s.mode === "KDayEnd") ||
+        (s.raw && (s.mode === "KAway" || s.mode === "KPause")))) &&
       (p !== "E1" || s.mode !== "KNone"),
   );
   ok(
@@ -717,8 +739,12 @@ export function violatedInvariants(s: LifecycleState): string[] {
     "P_s6_fresh",
     !(p === "S3" || p === "S4" || p === "S5") || each((w) => !s.done6[w] && s.tries[w] === 0),
   );
-  ok("AUX_ret", !s.ret || inS26(p) || p === "Running" || p === "RollingOver");
+  ok(
+    "AUX_ret",
+    !s.ret || inS26(p) || p === "Running" || p === "RollingOver" || p === "S9" || p === "S10",
+  );
   ok("AUX_s7_ho", !(p === "S9" || p === "S10") || !s.ho);
+  ok("AUX_pause_no_ho", !(p === "E7" && s.mode === "KPause") || !s.ho);
   ok("AUX_woke", each((w) => !s.woke[w] || (s.ad[w] === "Working" && s.turn[w] === "AtNext")));
   ok(
     "AUX_woke_unchanged",
@@ -735,8 +761,15 @@ export function violatedInvariants(s: LifecycleState): string[] {
   ok("P_running_no_record", !(p === "Running" || p === "RollingOver") || !anyRec(s));
   ok("P_trig_running", !(p === "Running" || p === "Away") || (s.trig && s.coll));
   ok("P_collector_with_trigger", s.coll === s.trig);
-  ok("P_away_skips_e5", !inE58(p) || (s.mode === "KDayEnd" && s.rde));
+  ok(
+    "P_away_skips_e5",
+    !inE58(p) || (s.mode === "KDayEnd" && s.rde) || (p === "E7" && s.mode === "KPause" && s.raw),
+  );
   ok("P_away_state", p !== "Away" || (s.raw && !s.rde && s.mode === "KAway"));
+  ok(
+    "P_paused_state",
+    p !== "Paused" || (s.raw && !s.rde && s.mode === "KPause" && !s.trig && !s.coll),
+  );
   ok("P_s6_no_record", p !== "S6" || !anyRec(s));
   ok(
     "P_s6_reported_after_three",
@@ -762,26 +795,29 @@ export function violatedInvariants(s: LifecycleState): string[] {
 /** The model's step table (`stepok`): the executed operation moves along its Appendix A edge. */
 function stepok(o: LOp, p: Phase, q: Phase, md: Kind, rt: boolean, fl: Flag): boolean {
   const imp = (c: boolean, r: boolean) => !c || r;
-  const toEnd = md === "KAway" ? "Away" : "E5";
+  const toEnd = md === "KAway" ? "Away" : md === "KPause" ? "E7" : "E5";
   const inPhase = o === "OEnvAnswers" || o === "OEnv" || o === "OCrash" || o === "OTickNotify" ||
     o === "ONextCan" || o === "ONextWait" || o === "ONextStop" || o === "ONextRoll" ||
     o === "ODone" || o === "OE2Notify" || o === "OE3Mark" || o === "OE3Stop" ||
     o === "OS6Resume" || o === "OS6Reconcile" || o === "OSetFlag";
   return imp(o === "OBeginDayEnd", (p === "Running" || p === "Away") && q === "E1") &&
     imp(o === "OBeginAway", p === "Running" && q === "E1") &&
+    imp(o === "OBeginPause", p === "Running" && q === "E1") &&
     imp(o === "OE1", p === "E1" && q === "E2") && imp(o === "OE2Done", p === "E2" && q === "E3") &&
     imp(o === "OE3Complete", p === "E3" && q === toEnd) &&
     imp(o === "OE3Timeout", p === "E3" && q === "E4") &&
     imp(o === "OE4", p === "E4" && q === toEnd) &&
     imp(o === "OE5", p === "E5" && q === "E6") && imp(o === "OE6", p === "E6" && q === "E7") &&
-    imp(o === "OE7", p === "E7" && q === "E8") && imp(o === "OE8", p === "E8" && q === "Off") &&
+    imp(o === "OE7", p === "E7" && q === (md === "KPause" ? "Paused" : "E8")) &&
+    imp(o === "OE8", p === "E8" && q === "Off") &&
     imp(o === "OOrchDies", inE27(p) && q === "Off") &&
-    imp(o === "OStart", p === "Off" && q === "S1") &&
+    imp(o === "OStart", (p === "Off" || p === "Paused") && q === "S1") &&
     imp(o === "OBeginReturn", p === "Away" && q === "S2") &&
+    imp(o === "OBeginResume", p === "Paused" && q === "S2") &&
     imp(o === "OS1", p === "S1" && q === "S2") && imp(o === "OS2", p === "S2" && q === "S3") &&
     imp(o === "OS3", p === "S3" && q === "S4") && imp(o === "OS4", p === "S4" && q === "S5") &&
     imp(o === "OS5", p === "S5" && q === "S6") &&
-    imp(o === "OS6Done", p === "S6" && q === (rt ? "Running" : "S7")) &&
+    imp(o === "OS6Done", p === "S6" && q === (rt ? (md === "KPause" ? "S9" : "Running") : "S7")) &&
     imp(o === "OS7", p === "S7" && q === "S8") && imp(o === "OS8Item", p === "S8" && q === "S8") &&
     imp(o === "OS8Done", p === "S8" && q === "S9") && imp(o === "OS9", p === "S9" && q === "S10") &&
     imp(o === "OS10", p === "S10" && q === "Running") &&
@@ -819,7 +855,7 @@ export function violatedTransitions(o: LifecycleState, n: LifecycleState): strin
   ok(
     "P_e3_exit",
     imp(
-      o.phase === "E3" && (n.phase === "E5" || n.phase === "Away"),
+      o.phase === "E3" && (n.phase === "E5" || n.phase === "Away" || n.phase === "E7"),
       each((w) => o.l6[w] === "Stopped"),
     ),
   );
@@ -830,11 +866,19 @@ export function violatedTransitions(o: LifecycleState, n: LifecycleState): strin
   ok(
     "P_shutdown_end",
     imp(
-      (o.phase === "E3" || o.phase === "E4") && (n.phase === "Away" || n.phase === "E5"),
-      (n.phase === "Away") === (n.mode === "KAway"),
+      (o.phase === "E3" || o.phase === "E4") &&
+        (n.phase === "Away" || n.phase === "E5" || n.phase === "E7"),
+      (n.phase === "Away") === (n.mode === "KAway") &&
+        (n.phase === "E7") === (n.mode === "KPause"),
     ),
   );
-  ok("P_s6_exit", imp(o.phase === "S6" && n.phase !== "S6", (n.phase === "Running") === o.ret));
+  ok(
+    "P_s6_exit",
+    imp(
+      o.phase === "S6" && n.phase !== "S6",
+      n.phase === (o.ret ? (o.mode === "KPause" ? "S9" : "Running") : "S7"),
+    ),
+  );
   ok(
     "P_s6_complete",
     imp(
@@ -963,6 +1007,7 @@ export function violatedTransitions(o: LifecycleState, n: LifecycleState): strin
     "P_op_begin",
     imp(op === "OBeginDayEnd", n.mode === "KDayEnd") &&
       imp(op === "OBeginAway", n.mode === "KAway") &&
+      imp(op === "OBeginPause", n.mode === "KPause") &&
       imp(op === "OSetFlag", n.rpend === o.rpend && n.phase === o.phase),
   );
   ok("P_step_table", stepok(op, o.phase, n.phase, o.mode, o.ret, o.flag));
@@ -1092,13 +1137,14 @@ export function violatedTransitions(o: LifecycleState, n: LifecycleState): strin
   return v;
 }
 
-/** Every instantiation of every operation (85 for N = 2): the parameter space of the model. */
+/** Every instantiation of every operation (87 for N = 2): the parameter space of the model. */
 export function allLifecycleActions(): LifecycleAction[] {
   const out: LifecycleAction[] = [];
   const noParams = [
     "orch_dies",
     "begin_day_end",
     "begin_away",
+    "begin_pause",
     "e1",
     "e2_done",
     "e3_complete",
@@ -1110,6 +1156,7 @@ export function allLifecycleActions(): LifecycleAction[] {
     "e8",
     "start",
     "begin_return",
+    "begin_resume",
     "s1",
     "s2",
     "s3",

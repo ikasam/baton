@@ -230,7 +230,7 @@ const USAGE = [
   "  baton request plan <request-id> <task-id>... --session <name> --beads-dir <dir>   (link the tasks that carry a received request out; received -> planned)",
   "  baton request accept|reject <request-id> --by <actor> [--test] --session <name> --beads-dir <dir>   (awaiting_acceptance -> accepted|rejected; only a user actor, or the orchestrator with --test on a test request)",
   "  baton request withdraw <request-id> --by <actor> [--test] --session <name> --beads-dir <dir>   (accepted -> rejected: the user rejects an accepted request; same authority as accept)",
-  "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away steps; the line a RUN day-step action prints)",
+  "  baton day e1|e2|e3|e4|e5|e6|e7|e8 [--record <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>]   (the day end / away / pause steps; the line a RUN day-step action prints)",
   "  baton day s1|s2|s3|s4|s5|s6|s7|s8|s9|s10 [--record <id>] [--worker <id>] [--item <id>] [--session <name>] [--beads-dir <dir>] [--state-dir <dir>] [--claude-dir <dir>]   (the day start / return steps; --worker for S6, --item for S8)",
   "  baton day rollover [--record <id>]   (the allowed mid-day orchestrator rollover: the line a ROLLOVER action prints)",
   "  baton day status [--state-dir <dir>]   (the day machine: phase, mode, record)",
@@ -1680,9 +1680,9 @@ async function orchestratorDecisionFor(
         cwd: ctx.cwd?.(),
       };
       let startFailed: string | undefined;
-      if (refresh && dayState.phase === "Off") {
+      if (refresh && (dayState.phase === "Off" || dayState.phase === "Paused")) {
         // The model's `start`: the first writing `next` of a NEW orchestrator session while the
-        // machine is off begins the day start (S1). A session that already acted since the last
+        // machine is off (or paused since another day) begins the day start (S1). A session that already acted since the last
         // shutdown began (the one that ran the day end) just gets the ordinary decisions.
         const b = await beginStart(beginDeps, { actionId: null, session });
         // (after a refusal the day state is read again: another session may have won the race
@@ -2519,8 +2519,13 @@ async function print(
         "  other: the next `baton next` settles it by precedent or issues an ASK (a gate for the user).",
       );
       ctx.out(
-        "  handled: a turn you have already handled yourself (a skill command such as pause or " +
-          "resume, or a question you answered in the chat) needs no gate: report it as `other`, " +
+        "  pause / resume: the user stops the whole day without ending it (pause: every worker is " +
+          "stopped, the trigger and the collector are off; resume brings it back, on the day it was " +
+          "paused; when the pause began on an earlier day, a new orchestrator session's first `next` starts the day instead and `resume` is refused). `resume` is accepted only while the day is paused.",
+      );
+      ctx.out(
+        "  handled: a turn you have already handled yourself (a skill command that no token above " +
+          "covers, or a question you answered in the chat) needs no gate: report it as `other`, " +
           `then, before the next \`baton next\`, mark it with ` +
           `\`${
             withDirs(`baton other-handled ${a.detail} --session ${rec.session}`, dirs)

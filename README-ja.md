@@ -126,9 +126,10 @@ accept は L1 に残す。却下されたリクエストは、新しい作業を
 は、どのアクションも参照していない最初の人のターン（`audit.jsonl` から）に対して `RECEIVE` を 1
 回だけ発行する。agent はターンを分類して `baton done <id> --result <token>`
 で報告する。`new_request --criteria <text> --due <ゾーン付き RFC 3339>` はリクエストを作る（file
-不要。`--file <JSON>` も使える）。`away` / `day_end` は day machine を開始する（次の節。lifecycle
-記録は E1 のステップが書く。記録は独立した複数の停止理由を持てる。`day_end` 中の `away`
-は拒否する）。`return` は、フェーズが `away` のとき return machine を開始する（S2-S6、そのあと
+不要。`--file <JSON>` も使える）。`away` / `pause` / `day_end` は day machine
+を開始する（次の節。lifecycle 記録は E1
+のステップが書く。記録は独立した複数の停止理由を持てる。`day_end` 中の `away` は拒否する）。`return`
+は、フェーズが `away` のとき return machine を開始する（S2-S6、そのあと
 `running`。下の「業務開始と復帰」。E1-E4 の途中や業務開始中は拒否し、他のフェーズでは machine
 の外にある `away` 記録を外す従来の効果のまま）。`away` / `day_end` の停止中でも、orchestrator
 では停止より先に `RECEIVE` を出す（利用者の `return` を受け取れるようにするため。worker
@@ -387,6 +388,28 @@ closed する。S8 は対象に何も変更を加えない。
 を 1 回立て、orchestrator は作業を出し続ける（次の業務開始の S7 が後任を始める）。`allowed` なら
 `ROLLOVER` を出し、その行 `baton day rollover --record <id>` が session の L6 記録を retired にして
 `running` に戻す（R12 の間隔・回数の制限は適用しない。O2）。
+
+## 中断と再開（bt-yjg）
+
+中断は、日の区切りなしで全部を止める（移動中のネットワーク断や OS 再起動）。handoff も、usage
+の記録も、業務終了の報告も、orchestrator の交代もしない。RECEIVE `pause` は `away` と同じように
+machine を開始する（`running` からだけ）。E1 は `away` の記録を書くので、worker は `STOP away`
+を受け取る。E2-E4 は離席のステップで、E3 / E4 が `away` で終わるところで、中断は E7
+を行い（トリガーとコレクターを止める。`hooks.json` の `trigger_disable` / `collector_stop`
+を実行する。baton の外にある cron や patrol を止めるのはここ）、フェーズ `Paused`
+で終わる。E5、E6、E8 は拒否する。E7 は短いチェックポイントを 1 つ残す（`REPORT pause <record>`）。
+
+RECEIVE `resume` を受け付けるのは `Paused`
+のときだけである。中断を始めた日のうちなら再開を始める。S2 が記録を外し、S3-S6
+は復帰と同じステップで、S9 がトリガーとコレクターを有効にし（`trigger_enable` / `collector_start` の
+hook。cron や patrol をもう一度作るのはここ）、S10 が報告し（`REPORT resume_done`）、`running`
+になる。S1、S7、S8 は行わない。別の日（machine の `TZ` のローカルの暦日。中断の `begun_at` と
+RECEIVE の日付を比べる）の再開は業務開始で、業務開始は新しい orchestrator session
+が始めるので、RECEIVE `resume` はそれを示して拒否し、新しい orchestrator session の最初の書き込み
+`next` が始める。`Paused -> S1` で、S1-S10 の全部を行う。中断した日のうちは、新しい session
+は日を始めない。`Paused` の間は `return`、`away`、`pause`、`day_end`
+を拒否し（先に再開する）、orchestrator は起こされない。OS 再起動後の入口は orchestrator 自身の
+session の復元で、そのあとにユーザーの `resume` を受ける。
 
 ## worker の rollover、RETIRE、retrospective hook
 

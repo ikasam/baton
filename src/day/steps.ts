@@ -1,5 +1,7 @@
-// The day end and away steps (spec Appendix A E1-E8, away E1-E4; model spec/lifecycle.fsl) as
-// commands the runtime executes: `begin` (from RECEIVE `away` / `day_end`), `baton day e1 ... e8`.
+// The day end, away and pause steps (spec Appendix A E1-E8, away E1-E4, pause E1-E4 + E7; model
+// spec/lifecycle.fsl) as commands the runtime executes: `begin` (from RECEIVE `away` / `pause` /
+// `day_end`), `baton day e1 ... e8`. A pause stops the workers with the `away` record (a worker
+// gets `STOP away`: it cannot tell a pause from an away); only the machine knows (`mode`).
 // (PR A of child 7; the day start, return, handoff consumption and the rollover flag are PR B:
 // src/day/start.ts.)
 //
@@ -175,6 +177,7 @@ const RANK: Partial<Record<Phase, number>> = {
   E7: 7,
   E8: 8,
   Away: 9,
+  Paused: 9,
   Off: 9,
 };
 
@@ -202,8 +205,12 @@ export const isLockError = (x: unknown): x is { lockError: string } =>
 export const lockFailure = (m: string) =>
   fail(`the gate lock could not be taken (${m}); nothing was written, retry`);
 
+/** The kind of the lifecycle record a mode writes: a pause writes the `away` record. */
 const kindOf = (mode: DayState["mode"]): "day_end" | "away" | undefined =>
-  mode === "KDayEnd" ? "day_end" : mode === "KAway" ? "away" : undefined;
+  mode === "KDayEnd" ? "day_end" : mode === "KAway" || mode === "KPause" ? "away" : undefined;
+
+const modeName = (mode: DayState["mode"]): string =>
+  mode === "KDayEnd" ? "day_end" : mode === "KAway" ? "away" : mode === "KPause" ? "pause" : "none";
 
 // ---- L1 records of a step ----------------------------------------------------------------------
 
@@ -408,14 +415,14 @@ export type BeginOutcome =
   | { ok: false; refused: string; transient?: true };
 
 /**
- * begin_away (only from `running`) / begin_day_end (from `running` or `away`): mint the record
+ * begin_away / begin_pause (only from `running`) / begin_day_end (from `running` or `away`): mint the record
  * instance id and put the machine at E1. E1 writes the lifecycle record; nothing is written to
  * lifecycle.json here. A begin that does not fit the machine is refused (visibly: the caller prints
  * it and records it), and the same begin again while its shutdown runs is idempotent.
  */
 export async function beginDay(
   deps: Pick<DayDeps, "stateDir" | "log" | "lock" | "newUuid">,
-  kind: "away" | "day_end",
+  kind: "away" | "pause" | "day_end",
   who: StepCaller,
 ): Promise<BeginOutcome> {
   const r = await underLock(deps.lock, async (): Promise<BeginOutcome> => {
@@ -429,7 +436,7 @@ export async function beginDay(
         refused: `the day state is unreadable (${msg(e)}); nothing was started`,
       };
     }
-    const want = kind === "away" ? "KAway" : "KDayEnd";
+    const want = kind === "away" ? "KAway" : kind === "pause" ? "KPause" : "KDayEnd";
     const p = day.phase;
     const shutting = p === "E1" || p === "E2" || p === "E3" || p === "E4" ||
       p === "E5" || p === "E6" || p === "E7" || p === "E8";
@@ -444,13 +451,11 @@ export async function beginDay(
       }
       return {
         ok: false,
-        refused: kind === "away"
-          ? `${
-            day.mode === "KDayEnd" ? "day_end" : "away"
-          } is in progress (the machine is at ${p}); ` +
-            "away is refused while day_end is active"
-          : `away is in progress (the machine is at ${p}); report day_end again once it is in the ` +
-            "`away` phase",
+        refused: kind === "day_end" && day.mode === "KAway"
+          ? `away is in progress (the machine is at ${p}); report day_end again once it is in the ` +
+            "`away` phase"
+          : `${modeName(day.mode)} is in progress (the machine is at ${p}); ` +
+            `${kind} is refused while ${modeName(day.mode)} is active`,
       };
     }
     if (p !== "Running" && p !== "Away") {
@@ -461,7 +466,18 @@ export async function beginDay(
           (p === "Off"
             ? " (the day is off: the next orchestrator session's first `next` starts " +
               "the day)"
+            : "") +
+          (p === "Paused"
+            ? " (the day is paused: first end the pause by reporting the user's resume turn: " +
+              "`baton done <the RECEIVE action id> --result resume`)"
             : ""),
+      };
+    }
+    if (kind === "pause" && p === "Away") {
+      return {
+        ok: false,
+        refused:
+          "pause starts only from running (report `return` first, or `day_end` to end the day)",
       };
     }
     if (kind === "away" && p === "Away") {
@@ -470,10 +486,10 @@ export async function beginDay(
         refused: "away is already active (report `return` first, or `day_end` to end the day)",
       };
     }
-    // legacy: a day_end record written outside the machine keeps refusing `away`
+    // legacy: a day_end record written outside the machine keeps refusing `away` and `pause`
     const lc = await readLifecycleFile(deps.stateDir);
-    if (kind === "away" && lc.kinds.includes("day_end")) {
-      return { ok: false, refused: "away is refused while day_end is active" };
+    if ((kind === "away" || kind === "pause") && lc.kinds.includes("day_end")) {
+      return { ok: false, refused: `${kind} is refused while day_end is active` };
     }
     const facts: DayFacts = {
       day,
@@ -485,7 +501,10 @@ export async function beginDay(
       items: false,
       workers: [],
     };
-    const legal = legalPhase(facts, kind === "away" ? "begin_away" : "begin_day_end");
+    const legal = legalPhase(
+      facts,
+      kind === "away" ? "begin_away" : kind === "pause" ? "begin_pause" : "begin_day_end",
+    );
     if (!legal.ok) return { ok: false, refused: legal.reason };
     // The begin intent comes BEFORE day.json: a crash between the two leaves the intent (this
     // RECEIVE, the kind and the record) and a retry of the same token completes with the same record.
@@ -493,7 +512,7 @@ export async function beginDay(
     if (who.actionId) {
       for (const e of await deps.log.events()) {
         if (e.type !== "exec" || e.id !== who.actionId || !e.ok) continue;
-        const m = /^day begin (away|day_end) (\S+)$/.exec(e.command);
+        const m = /^day begin (away|pause|day_end) (\S+)$/.exec(e.command);
         if (!m) continue;
         if (m[1] !== kind) {
           return {
@@ -593,6 +612,10 @@ async function gate(
   const want = STEP_PHASE[step];
   if (day.mode === "KAway" && RANK[want]! >= 5) {
     return fail(`day ${step}: away mode runs E1-E4 only; nothing was done`);
+  }
+  // a pause runs E1-E4 and E7 (the trigger and the collector off); E5, E6 and E8 are the day end's
+  if (day.mode === "KPause" && (step === "e5" || step === "e6" || step === "e8")) {
+    return fail(`day ${step}: pause mode runs E1-E4 and E7 only; nothing was done`);
   }
   if (day.phase === want) return { day, record: day.record };
   const have = RANK[day.phase];
@@ -1142,14 +1165,17 @@ async function e6(
   };
 }
 
-// E7: disable the periodic trigger and stop the L7 collector.
+// E7: disable the periodic trigger and stop the L7 collector. A pause ends here, in `Paused`: it
+// leaves a short checkpoint (one REPORT) and no handoff, usage record or day end report.
 async function e7(
   deps: DayDeps,
   who: StepCaller,
   day: DayState,
   record: string,
 ): Promise<StepOutcome> {
-  const facts = await loadFacts(deps, day, { handoff: "strict" });
+  const pause = day.mode === "KPause";
+  // a pause writes no handoff (the model's AUX_pause_no_ho): the handoff file is not consulted
+  const facts = await loadFacts(deps, day, { handoff: pause ? "none" : "strict" });
   const legal = legalPhase(facts, "e7");
   if (!legal.ok) return fail(`E7 is not legal: ${legal.reason}`);
   const it = await intent(deps, who, "e7", record, undefined, "switches");
@@ -1160,6 +1186,23 @@ async function e7(
     if (!r.ok) return await failStep(deps, who, "e7", record, sw, r.error);
     if (!r.already) await writeExec(deps, who, `${key("e7", record, sw)} disabled`, true, r.hook);
     lines.push(`E7: the ${sw} is disabled (hook: ${r.hook})`);
+  }
+  if (pause) {
+    // the checkpoint: when, and which workers were not confirmed absent (they keep their L6 state)
+    lines.push(
+      await report(
+        deps,
+        who,
+        "pause",
+        record,
+        undefined,
+        `the day is paused (not ended) at ${deps.log.now()}: ${
+          day.to4
+            ? `E3 timed out (not confirmed absent: ${day.unconfirmed.join(", ") || "none"})`
+            : "every worker stopped"
+        }; no handoff, usage record or day end report was written; \`resume\` brings the workers back`,
+      ),
+    );
   }
   await writeDay(deps.stateDir, advance(day, legal.state.phase));
   await writeExec(deps, who, `${key("e7", record)} done`, true);

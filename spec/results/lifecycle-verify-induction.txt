@@ -1,4 +1,4 @@
-# command: fslc verify spec/lifecycle.fsl --engine induction --depth 3 --exclude-property L_stop_reached --exclude-property L_e3_completes --exclude-property L_day_end --exclude-property L_day_start --exclude-property L_r6_woken --exclude-property L_rpend_at_day_start --exclude-property R_day_end_then_running --exclude-property R_away_state --exclude-property R_away_return_running --exclude-property R_timeout_e4 --exclude-property R_timeout_then_off --exclude-property R_away_then_day_end --exclude-property R_e3_absent_marked --exclude-property R_e2_skips_stopped --exclude-property R_s6_reported --exclude-property R_handoff_consumed --exclude-property R_rpend_kept_running --exclude-property R_rollover_when_allowed --exclude-property R_worker_rollover --exclude-property R_worker_wait --exclude-property R_worker_can
+# command: fslc verify spec/lifecycle.fsl --engine induction --depth 3 --exclude-property L_stop_reached --exclude-property L_e3_completes --exclude-property L_day_end --exclude-property L_day_start --exclude-property L_r6_woken --exclude-property L_rpend_at_day_start --exclude-property R_day_end_then_running --exclude-property R_away_state --exclude-property R_away_return_running --exclude-property R_timeout_e4 --exclude-property R_timeout_then_off --exclude-property R_away_then_day_end --exclude-property R_e3_absent_marked --exclude-property R_e2_skips_stopped --exclude-property R_s6_reported --exclude-property R_handoff_consumed --exclude-property R_rpend_kept_running --exclude-property R_rollover_when_allowed --exclude-property R_worker_rollover --exclude-property R_worker_wait --exclude-property R_worker_can --exclude-property R_paused_state --exclude-property R_pause_resume_running --exclude-property R_pause_day_start
 # fslc version: fslc 4.12.0
 {
   "fsl": "1.0",
@@ -12,6 +12,7 @@
   "checked_to_depth": 3,
   "k_used": {
     "AUX_idle_under_record": 1,
+    "AUX_pause_no_ho": 1,
     "AUX_rec_none": 1,
     "AUX_rec_shutdown": 1,
     "AUX_ret": 1,
@@ -26,6 +27,7 @@
     "P_handoff_region": 1,
     "P_no_midday_rollover": 1,
     "P_one_record": 1,
+    "P_paused_state": 1,
     "P_running_no_record": 1,
     "P_s6_fresh": 1,
     "P_s6_no_record": 1,
@@ -65,6 +67,7 @@
     "P_s6_fresh",
     "AUX_ret",
     "AUX_s7_ho",
+    "AUX_pause_no_ho",
     "AUX_woke",
     "AUX_woke_unchanged",
     "AUX_idle_under_record",
@@ -74,6 +77,7 @@
     "P_collector_with_trigger",
     "P_away_skips_e5",
     "P_away_state",
+    "P_paused_state",
     "P_s6_no_record",
     "P_s6_reported_after_three",
     "P_handoff_region",
@@ -137,6 +141,14 @@
   "action_coverage": {
     "begin_away": true,
     "begin_day_end": true,
+    "begin_pause": true,
+    "begin_resume": {
+      "covered": false,
+      "blocking_requires": [],
+      "hint": "these requires clauses are unsatisfiable at every step up to depth 3; weaken one of them, add an action that establishes them, or increase --depth",
+      "faithfulness_class": "intent_unexercised",
+      "recommended_action": "add a single-shot reachable for the action / raise --depth"
+    },
     "begin_return": {
       "covered": false,
       "blocking_requires": [],
@@ -330,7 +342,7 @@
       "message": "invariant 'P_s6_fresh' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 550,
+        "line": 573,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -344,7 +356,7 @@
       "message": "invariant 'AUX_ret' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 551,
+        "line": 574,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -358,7 +370,21 @@
       "message": "invariant 'AUX_s7_ho' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 552,
+        "line": 575,
+        "column": 3
+      },
+      "classification": "insufficient_depth",
+      "blocking": [],
+      "faithfulness_class": "intent_unexercised",
+      "recommended_action": "add a single-shot reachable for the action / raise --depth"
+    },
+    {
+      "kind": "vacuous_implication",
+      "name": "AUX_pause_no_ho",
+      "message": "invariant 'AUX_pause_no_ho' has an implication antecedent that is unreachable within depth 3",
+      "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
+      "loc": {
+        "line": 577,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -372,7 +398,7 @@
       "message": "invariant 'P_away_skips_e5' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 591,
+        "line": 617,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -386,7 +412,21 @@
       "message": "invariant 'P_away_state' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 593,
+        "line": 619,
+        "column": 3
+      },
+      "classification": "insufficient_depth",
+      "blocking": [],
+      "faithfulness_class": "intent_unexercised",
+      "recommended_action": "add a single-shot reachable for the action / raise --depth"
+    },
+    {
+      "kind": "vacuous_implication",
+      "name": "P_paused_state",
+      "message": "invariant 'P_paused_state' has an implication antecedent that is unreachable within depth 3",
+      "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
+      "loc": {
+        "line": 621,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -400,7 +440,7 @@
       "message": "invariant 'P_s6_no_record' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 598,
+        "line": 627,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -414,7 +454,7 @@
       "message": "invariant 'P_s6_reported_after_three' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 604,
+        "line": 633,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -428,7 +468,7 @@
       "message": "invariant 'P_handoff_region' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 609,
+        "line": 638,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -442,7 +482,7 @@
       "message": "invariant 'P_stopped_absent' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 622,
+        "line": 651,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -456,7 +496,7 @@
       "message": "invariant 'P_stop_instance' has an implication antecedent that is unreachable within depth 3",
       "hint": "the antecedent is not reachable within this depth; check whether an action that should establish it is missing, or whether the antecedent expression is wrong",
       "loc": {
-        "line": 727,
+        "line": 757,
         "column": 3
       },
       "classification": "insufficient_depth",
@@ -466,9 +506,20 @@
     },
     {
       "kind": "never_enabled_action",
+      "name": "begin_resume",
+      "loc": {
+        "line": 410,
+        "column": 3
+      },
+      "message": "action 'begin_resume' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
+      "hint": "these requires clauses are unsatisfiable at every step up to depth 3; weaken one of them, add an action that establishes them, or increase --depth",
+      "blocking_requires": []
+    },
+    {
+      "kind": "never_enabled_action",
       "name": "begin_return",
       "loc": {
-        "line": 387,
+        "line": 401,
         "column": 3
       },
       "message": "action 'begin_return' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -479,7 +530,7 @@
       "kind": "never_enabled_action",
       "name": "e2_done",
       "loc": {
-        "line": 295,
+        "line": 307,
         "column": 3
       },
       "message": "action 'e2_done' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -490,7 +541,7 @@
       "kind": "never_enabled_action",
       "name": "e3_complete",
       "loc": {
-        "line": 322,
+        "line": 334,
         "column": 3
       },
       "message": "action 'e3_complete' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -501,7 +552,7 @@
       "kind": "never_enabled_action",
       "name": "e3_mark",
       "loc": {
-        "line": 303,
+        "line": 315,
         "column": 3
       },
       "message": "action 'e3_mark' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -512,7 +563,7 @@
       "kind": "never_enabled_action",
       "name": "e3_stop",
       "loc": {
-        "line": 314,
+        "line": 326,
         "column": 3
       },
       "message": "action 'e3_stop' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -523,7 +574,7 @@
       "kind": "never_enabled_action",
       "name": "e3_timeout",
       "loc": {
-        "line": 330,
+        "line": 342,
         "column": 3
       },
       "message": "action 'e3_timeout' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -534,7 +585,7 @@
       "kind": "never_enabled_action",
       "name": "e4",
       "loc": {
-        "line": 339,
+        "line": 351,
         "column": 3
       },
       "message": "action 'e4' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -545,7 +596,7 @@
       "kind": "never_enabled_action",
       "name": "e5",
       "loc": {
-        "line": 345,
+        "line": 357,
         "column": 3
       },
       "message": "action 'e5' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -556,7 +607,7 @@
       "kind": "never_enabled_action",
       "name": "e6",
       "loc": {
-        "line": 354,
+        "line": 366,
         "column": 3
       },
       "message": "action 'e6' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -567,7 +618,7 @@
       "kind": "never_enabled_action",
       "name": "e7",
       "loc": {
-        "line": 362,
+        "line": 374,
         "column": 3
       },
       "message": "action 'e7' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -578,7 +629,7 @@
       "kind": "never_enabled_action",
       "name": "e8",
       "loc": {
-        "line": 370,
+        "line": 382,
         "column": 3
       },
       "message": "action 'e8' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -589,7 +640,7 @@
       "kind": "never_enabled_action",
       "name": "s1",
       "loc": {
-        "line": 394,
+        "line": 417,
         "column": 3
       },
       "message": "action 's1' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -600,7 +651,7 @@
       "kind": "never_enabled_action",
       "name": "s10",
       "loc": {
-        "line": 504,
+        "line": 527,
         "column": 3
       },
       "message": "action 's10' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -611,7 +662,7 @@
       "kind": "never_enabled_action",
       "name": "s2",
       "loc": {
-        "line": 401,
+        "line": 424,
         "column": 3
       },
       "message": "action 's2' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -622,7 +673,7 @@
       "kind": "never_enabled_action",
       "name": "s3",
       "loc": {
-        "line": 415,
+        "line": 438,
         "column": 3
       },
       "message": "action 's3' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -633,7 +684,7 @@
       "kind": "never_enabled_action",
       "name": "s4",
       "loc": {
-        "line": 421,
+        "line": 444,
         "column": 3
       },
       "message": "action 's4' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -644,7 +695,7 @@
       "kind": "never_enabled_action",
       "name": "s5",
       "loc": {
-        "line": 427,
+        "line": 450,
         "column": 3
       },
       "message": "action 's5' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -655,7 +706,7 @@
       "kind": "never_enabled_action",
       "name": "s6_done",
       "loc": {
-        "line": 464,
+        "line": 487,
         "column": 3
       },
       "message": "action 's6_done' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -666,7 +717,7 @@
       "kind": "never_enabled_action",
       "name": "s6_reconcile",
       "loc": {
-        "line": 454,
+        "line": 477,
         "column": 3
       },
       "message": "action 's6_reconcile' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -677,7 +728,7 @@
       "kind": "never_enabled_action",
       "name": "s6_resume",
       "loc": {
-        "line": 437,
+        "line": 460,
         "column": 3
       },
       "message": "action 's6_resume' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -688,7 +739,7 @@
       "kind": "never_enabled_action",
       "name": "s7",
       "loc": {
-        "line": 473,
+        "line": 496,
         "column": 3
       },
       "message": "action 's7' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -699,7 +750,7 @@
       "kind": "never_enabled_action",
       "name": "s8_done",
       "loc": {
-        "line": 488,
+        "line": 511,
         "column": 3
       },
       "message": "action 's8_done' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -710,7 +761,7 @@
       "kind": "never_enabled_action",
       "name": "s8_item",
       "loc": {
-        "line": 481,
+        "line": 504,
         "column": 3
       },
       "message": "action 's8_item' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -721,7 +772,7 @@
       "kind": "never_enabled_action",
       "name": "s9",
       "loc": {
-        "line": 496,
+        "line": 519,
         "column": 3
       },
       "message": "action 's9' is never enabled within depth 3 — the spec may be vacuous (check its requires clauses)",
@@ -730,33 +781,45 @@
     }
   ],
   "cost": {
-    "elapsed_s": 8.335894167,
+    "elapsed_s": 8.619080917,
     "solver": {
-      "checks": 920,
-      "check_elapsed_s": 1.056943463,
-      "conflicts": 5602,
-      "decisions": 36243,
-      "propagations": 1880223,
-      "memory_mb": 24.75
+      "checks": 945,
+      "check_elapsed_s": 1.1102369079999999,
+      "conflicts": 5918,
+      "decisions": 37709,
+      "propagations": 2035733,
+      "memory_mb": 24.95
     },
     "properties": [
       {
         "kind": "action_coverage",
         "name": "begin_away",
         "checks": 1,
-        "elapsed_s": 3.209e-6
+        "elapsed_s": 3.208e-6
       },
       {
         "kind": "action_coverage",
         "name": "begin_day_end",
         "checks": 1,
-        "elapsed_s": 3.583e-6
+        "elapsed_s": 3.542e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "begin_pause",
+        "checks": 1,
+        "elapsed_s": 3.125e-6
+      },
+      {
+        "kind": "action_coverage",
+        "name": "begin_resume",
+        "checks": 4,
+        "elapsed_s": 0.000566833
       },
       {
         "kind": "action_coverage",
         "name": "begin_return",
         "checks": 4,
-        "elapsed_s": 0.001976167
+        "elapsed_s": 0.00208475
       },
       {
         "kind": "action_coverage",
@@ -768,427 +831,445 @@
         "kind": "action_coverage",
         "name": "done",
         "checks": 7,
-        "elapsed_s": 0.003827376
+        "elapsed_s": 0.002248124
       },
       {
         "kind": "action_coverage",
         "name": "e1",
         "checks": 2,
-        "elapsed_s": 0.000152251
+        "elapsed_s": 0.000154709
       },
       {
         "kind": "action_coverage",
         "name": "e2_done",
         "checks": 4,
-        "elapsed_s": 0.012535
+        "elapsed_s": 0.009433126
       },
       {
         "kind": "action_coverage",
         "name": "e2_notify",
         "checks": 5,
-        "elapsed_s": 0.0006508750000000001
+        "elapsed_s": 0.0005797920000000001
       },
       {
         "kind": "action_coverage",
         "name": "e3_complete",
         "checks": 4,
-        "elapsed_s": 0.001674916
+        "elapsed_s": 0.001247625
       },
       {
         "kind": "action_coverage",
         "name": "e3_mark",
         "checks": 8,
-        "elapsed_s": 0.006176707
+        "elapsed_s": 0.008559249
       },
       {
         "kind": "action_coverage",
         "name": "e3_stop",
         "checks": 8,
-        "elapsed_s": 0.003352209
+        "elapsed_s": 0.0032031259999999997
       },
       {
         "kind": "action_coverage",
         "name": "e3_timeout",
         "checks": 4,
-        "elapsed_s": 0.0048880009999999995
+        "elapsed_s": 0.003215666
       },
       {
         "kind": "action_coverage",
         "name": "e4",
         "checks": 4,
-        "elapsed_s": 0.0049864570000000006
+        "elapsed_s": 0.003652458
       },
       {
         "kind": "action_coverage",
         "name": "e5",
         "checks": 4,
-        "elapsed_s": 0.001579709
+        "elapsed_s": 0.0017891650000000001
       },
       {
         "kind": "action_coverage",
         "name": "e6",
         "checks": 4,
-        "elapsed_s": 0.0015939180000000002
+        "elapsed_s": 0.001442041
       },
       {
         "kind": "action_coverage",
         "name": "e7",
         "checks": 4,
-        "elapsed_s": 0.004165458
+        "elapsed_s": 0.003611584
       },
       {
         "kind": "action_coverage",
         "name": "e8",
         "checks": 4,
-        "elapsed_s": 0.003847584
+        "elapsed_s": 0.0015852910000000002
       },
       {
         "kind": "action_coverage",
         "name": "env",
         "checks": 1,
-        "elapsed_s": 0.000034416
+        "elapsed_s": 0.000023084
       },
       {
         "kind": "action_coverage",
         "name": "env_answers",
         "checks": 1,
-        "elapsed_s": 3.709e-6
+        "elapsed_s": 3.583e-6
       },
       {
         "kind": "action_coverage",
         "name": "next_can",
         "checks": 5,
-        "elapsed_s": 0.002002625
+        "elapsed_s": 0.002268042
       },
       {
         "kind": "action_coverage",
         "name": "next_roll",
         "checks": 3,
-        "elapsed_s": 0.000211791
+        "elapsed_s": 0.000217583
       },
       {
         "kind": "action_coverage",
         "name": "next_stop",
         "checks": 7,
-        "elapsed_s": 0.006777417
+        "elapsed_s": 0.012562001
       },
       {
         "kind": "action_coverage",
         "name": "next_wait",
         "checks": 5,
-        "elapsed_s": 0.001345793
+        "elapsed_s": 0.000957917
       },
       {
         "kind": "action_coverage",
         "name": "orch_dies",
         "checks": 3,
-        "elapsed_s": 0.002687666
+        "elapsed_s": 0.001210083
       },
       {
         "kind": "action_coverage",
         "name": "orch_rollover_done",
         "checks": 3,
-        "elapsed_s": 0.0007369589999999999
+        "elapsed_s": 0.000755667
       },
       {
         "kind": "action_coverage",
         "name": "orch_threshold",
         "checks": 1,
-        "elapsed_s": 3.25e-6
+        "elapsed_s": 2.875e-6
       },
       {
         "kind": "action_coverage",
         "name": "s1",
         "checks": 4,
-        "elapsed_s": 0.009819124
+        "elapsed_s": 0.007777583
       },
       {
         "kind": "action_coverage",
         "name": "s10",
         "checks": 4,
-        "elapsed_s": 0.006464917
+        "elapsed_s": 0.007016458
       },
       {
         "kind": "action_coverage",
         "name": "s2",
         "checks": 4,
-        "elapsed_s": 0.009784666000000001
+        "elapsed_s": 0.008681916
       },
       {
         "kind": "action_coverage",
         "name": "s3",
         "checks": 4,
-        "elapsed_s": 0.0063788329999999996
+        "elapsed_s": 0.006572626
       },
       {
         "kind": "action_coverage",
         "name": "s4",
         "checks": 4,
-        "elapsed_s": 0.005510458
+        "elapsed_s": 0.006491917
       },
       {
         "kind": "action_coverage",
         "name": "s5",
         "checks": 4,
-        "elapsed_s": 0.006286374
+        "elapsed_s": 0.006665292
       },
       {
         "kind": "action_coverage",
         "name": "s6_done",
         "checks": 4,
-        "elapsed_s": 0.007752749
+        "elapsed_s": 0.008028582
       },
       {
         "kind": "action_coverage",
         "name": "s6_reconcile",
         "checks": 8,
-        "elapsed_s": 0.015262958
+        "elapsed_s": 0.017225124
       },
       {
         "kind": "action_coverage",
         "name": "s6_resume",
         "checks": 8,
-        "elapsed_s": 0.0033589170000000003
+        "elapsed_s": 0.004165833
       },
       {
         "kind": "action_coverage",
         "name": "s7",
         "checks": 4,
-        "elapsed_s": 0.005836709
+        "elapsed_s": 0.006317667
       },
       {
         "kind": "action_coverage",
         "name": "s8_done",
         "checks": 4,
-        "elapsed_s": 0.007015875
+        "elapsed_s": 0.006556042
       },
       {
         "kind": "action_coverage",
         "name": "s8_item",
         "checks": 4,
-        "elapsed_s": 0.0002545
+        "elapsed_s": 0.000126624
       },
       {
         "kind": "action_coverage",
         "name": "s9",
         "checks": 4,
-        "elapsed_s": 0.007388123999999999
+        "elapsed_s": 0.007558709
       },
       {
         "kind": "action_coverage",
         "name": "set_flag",
         "checks": 1,
-        "elapsed_s": 3.667e-6
+        "elapsed_s": 3.334e-6
       },
       {
         "kind": "action_coverage",
         "name": "start",
         "checks": 4,
-        "elapsed_s": 0.005965542000000001
+        "elapsed_s": 0.005613709
       },
       {
         "kind": "action_coverage",
         "name": "tick_notify",
         "checks": 1,
-        "elapsed_s": 3.5e-6
+        "elapsed_s": 3.333e-6
       },
       {
         "kind": "deadlock",
         "name": "deadlock",
         "checks": 4,
-        "elapsed_s": 4.542000000000001e-6
+        "elapsed_s": 3.917e-6
       },
       {
         "kind": "init",
         "name": "initial_state",
         "checks": 1,
-        "elapsed_s": 0.001151125
+        "elapsed_s": 0.000859542
       },
       {
         "kind": "invariant",
         "name": "AUX_idle_under_record",
         "checks": 5,
-        "elapsed_s": 0.015123166
+        "elapsed_s": 0.017782666
+      },
+      {
+        "kind": "invariant",
+        "name": "AUX_pause_no_ho",
+        "checks": 5,
+        "elapsed_s": 0.002402791
       },
       {
         "kind": "invariant",
         "name": "AUX_rec_none",
         "checks": 5,
-        "elapsed_s": 0.018458376
+        "elapsed_s": 0.022152834
       },
       {
         "kind": "invariant",
         "name": "AUX_rec_shutdown",
         "checks": 5,
-        "elapsed_s": 0.022052040999999998
+        "elapsed_s": 0.027881042
       },
       {
         "kind": "invariant",
         "name": "AUX_ret",
         "checks": 5,
-        "elapsed_s": 0.0068498330000000005
+        "elapsed_s": 0.005524542
       },
       {
         "kind": "invariant",
         "name": "AUX_s7_ho",
         "checks": 5,
-        "elapsed_s": 0.003249209
+        "elapsed_s": 0.0041748340000000005
       },
       {
         "kind": "invariant",
         "name": "AUX_tries",
         "checks": 5,
-        "elapsed_s": 0.013035874
+        "elapsed_s": 0.011471790999999999
       },
       {
         "kind": "invariant",
         "name": "AUX_trig",
         "checks": 5,
-        "elapsed_s": 0.007965709
+        "elapsed_s": 0.00629825
       },
       {
         "kind": "invariant",
         "name": "AUX_woke",
         "checks": 5,
-        "elapsed_s": 0.022543459
+        "elapsed_s": 0.021432082999999998
       },
       {
         "kind": "invariant",
         "name": "AUX_woke_unchanged",
         "checks": 5,
-        "elapsed_s": 0.013268627
+        "elapsed_s": 0.01729775
       },
       {
         "kind": "invariant",
         "name": "P_away_skips_e5",
         "checks": 5,
-        "elapsed_s": 0.026104416999999998
+        "elapsed_s": 0.022168876
       },
       {
         "kind": "invariant",
         "name": "P_away_state",
         "checks": 5,
-        "elapsed_s": 0.009716083
+        "elapsed_s": 0.012404042
       },
       {
         "kind": "invariant",
         "name": "P_collector_with_trigger",
         "checks": 5,
-        "elapsed_s": 0.0012277920000000001
+        "elapsed_s": 0.000740042
       },
       {
         "kind": "invariant",
         "name": "P_handoff_region",
         "checks": 5,
-        "elapsed_s": 0.0037132090000000003
+        "elapsed_s": 0.004711
       },
       {
         "kind": "invariant",
         "name": "P_no_midday_rollover",
         "checks": 5,
-        "elapsed_s": 0.006944250000000001
+        "elapsed_s": 0.009146874
       },
       {
         "kind": "invariant",
         "name": "P_one_record",
         "checks": 5,
-        "elapsed_s": 0.001790876
+        "elapsed_s": 0.004386917
+      },
+      {
+        "kind": "invariant",
+        "name": "P_paused_state",
+        "checks": 5,
+        "elapsed_s": 0.009699833
       },
       {
         "kind": "invariant",
         "name": "P_running_no_record",
         "checks": 5,
-        "elapsed_s": 0.0031325
+        "elapsed_s": 0.0035085
       },
       {
         "kind": "invariant",
         "name": "P_s6_fresh",
         "checks": 5,
-        "elapsed_s": 0.020005876
+        "elapsed_s": 0.021068833999999998
       },
       {
         "kind": "invariant",
         "name": "P_s6_no_record",
         "checks": 5,
-        "elapsed_s": 0.0033260850000000003
+        "elapsed_s": 0.0039947920000000005
       },
       {
         "kind": "invariant",
         "name": "P_s6_reported_after_three",
         "checks": 5,
-        "elapsed_s": 0.00898475
+        "elapsed_s": 0.011786084
       },
       {
         "kind": "invariant",
         "name": "P_stop_instance",
         "checks": 5,
-        "elapsed_s": 0.008757209
+        "elapsed_s": 0.007333667
       },
       {
         "kind": "invariant",
         "name": "P_stopped_absent",
         "checks": 5,
-        "elapsed_s": 0.0021497070000000003
+        "elapsed_s": 0.002042917
       },
       {
         "kind": "invariant",
         "name": "P_trig_running",
         "checks": 5,
-        "elapsed_s": 0.004473875
+        "elapsed_s": 0.005022792
       },
       {
         "kind": "partial_op",
         "name": "AUX_idle_under_record",
         "checks": 4,
-        "elapsed_s": 6.875e-6
+        "elapsed_s": 3.083e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "AUX_pause_no_ho",
+        "checks": 4,
+        "elapsed_s": 3.0820000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_rec_none",
         "checks": 4,
-        "elapsed_s": 3.084e-6
+        "elapsed_s": 3.042e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_rec_shutdown",
         "checks": 4,
-        "elapsed_s": 5.916999999999999e-6
+        "elapsed_s": 3.1670000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_ret",
         "checks": 4,
-        "elapsed_s": 6.791e-6
+        "elapsed_s": 2.9580000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_s7_ho",
         "checks": 4,
-        "elapsed_s": 6.376e-6
+        "elapsed_s": 3.333e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_tries",
         "checks": 4,
-        "elapsed_s": 6e-6
+        "elapsed_s": 3.7499999999999997e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_trig",
         "checks": 4,
-        "elapsed_s": 3.25e-6
+        "elapsed_s": 2.7899999999999995e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_woke",
         "checks": 4,
-        "elapsed_s": 3.707e-6
+        "elapsed_s": 3.124e-6
       },
       {
         "kind": "partial_op",
         "name": "AUX_woke_unchanged",
         "checks": 4,
-        "elapsed_s": 7.5840000000000006e-6
+        "elapsed_s": 3.25e-6
       },
       {
         "kind": "partial_op",
@@ -1200,739 +1281,745 @@
         "kind": "partial_op",
         "name": "P_answers_by_env",
         "checks": 3,
-        "elapsed_s": 5.5e-6
+        "elapsed_s": 3.209e-6
       },
       {
         "kind": "partial_op",
         "name": "P_away_skips_e5",
         "checks": 4,
-        "elapsed_s": 2.791e-6
+        "elapsed_s": 2.666e-6
       },
       {
         "kind": "partial_op",
         "name": "P_away_state",
         "checks": 4,
-        "elapsed_s": 5.665e-6
+        "elapsed_s": 2.9169999999999998e-6
       },
       {
         "kind": "partial_op",
         "name": "P_can_issued",
         "checks": 3,
-        "elapsed_s": 4.125e-6
+        "elapsed_s": 2.501e-6
       },
       {
         "kind": "partial_op",
         "name": "P_collector_with_trigger",
         "checks": 4,
-        "elapsed_s": 2.792e-6
+        "elapsed_s": 2.584e-6
       },
       {
         "kind": "partial_op",
         "name": "P_e3_exit",
         "checks": 3,
-        "elapsed_s": 2.416e-6
+        "elapsed_s": 2.791e-6
       },
       {
         "kind": "partial_op",
         "name": "P_e3_timeout_only_unstopped",
         "checks": 3,
-        "elapsed_s": 2.2920000000000002e-6
+        "elapsed_s": 2.333e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_before_s9",
         "checks": 3,
-        "elapsed_s": 1.917e-6
+        "elapsed_s": 2.083e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_consumed_s8",
         "checks": 3,
-        "elapsed_s": 2.041e-6
+        "elapsed_s": 2.375e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_region",
         "checks": 4,
-        "elapsed_s": 2.9990000000000004e-6
+        "elapsed_s": 3.333e-6
       },
       {
         "kind": "partial_op",
         "name": "P_handoff_written_e6",
         "checks": 3,
-        "elapsed_s": 2.25e-6
+        "elapsed_s": 2.458e-6
       },
       {
         "kind": "partial_op",
         "name": "P_issue_ready",
         "checks": 3,
-        "elapsed_s": 5.834e-6
+        "elapsed_s": 2.4999999999999998e-6
       },
       {
         "kind": "partial_op",
         "name": "P_issued_ends_turn",
         "checks": 3,
-        "elapsed_s": 3.001e-6
+        "elapsed_s": 2.458e-6
       },
       {
         "kind": "partial_op",
         "name": "P_last_recorded",
         "checks": 3,
-        "elapsed_s": 4.792e-6
+        "elapsed_s": 2.667e-6
       },
       {
         "kind": "partial_op",
         "name": "P_mark_stopped",
         "checks": 3,
-        "elapsed_s": 2.166e-6
+        "elapsed_s": 2.75e-6
       },
       {
         "kind": "partial_op",
         "name": "P_no_midday_rollover",
         "checks": 4,
-        "elapsed_s": 2.7910000000000005e-6
+        "elapsed_s": 3.1249999999999997e-6
       },
       {
         "kind": "partial_op",
         "name": "P_notify",
         "checks": 3,
-        "elapsed_s": 2.416e-6
+        "elapsed_s": 2.71e-6
       },
       {
         "kind": "partial_op",
         "name": "P_one_record",
         "checks": 4,
-        "elapsed_s": 4.1660000000000004e-6
+        "elapsed_s": 2.958e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_adapter_stop",
         "checks": 3,
-        "elapsed_s": 7.708e-6
+        "elapsed_s": 4.501e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_begin",
         "checks": 3,
-        "elapsed_s": 3.125e-6
+        "elapsed_s": 2.291e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_done",
         "checks": 3,
-        "elapsed_s": 6.917e-6
+        "elapsed_s": 5.374e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_e1",
-        "checks": 3,
-        "elapsed_s": 5.583000000000001e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_op_e2_notify",
-        "checks": 3,
-        "elapsed_s": 5.541e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_op_e6",
         "checks": 3,
         "elapsed_s": 3.7499999999999997e-6
       },
       {
         "kind": "partial_op",
+        "name": "P_op_e2_notify",
+        "checks": 3,
+        "elapsed_s": 6.874999999999999e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_op_e6",
+        "checks": 3,
+        "elapsed_s": 4.1660000000000004e-6
+      },
+      {
+        "kind": "partial_op",
         "name": "P_op_env_answers",
         "checks": 3,
-        "elapsed_s": 4.9589999999999994e-6
+        "elapsed_s": 2.541e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_env_crash",
         "checks": 3,
-        "elapsed_s": 3.667e-6
+        "elapsed_s": 2.458e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_issue",
         "checks": 3,
-        "elapsed_s": 6.75e-6
+        "elapsed_s": 4.1660000000000004e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_issue_kind",
         "checks": 3,
-        "elapsed_s": 4.916e-6
+        "elapsed_s": 4.375e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_mark",
         "checks": 3,
-        "elapsed_s": 5.5e-6
+        "elapsed_s": 3.749e-6
       },
       {
         "kind": "partial_op",
         "name": "P_op_recorded",
+        "checks": 3,
+        "elapsed_s": 2.959e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_op_resume",
+        "checks": 3,
+        "elapsed_s": 0.000152458
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_op_roll_fresh",
+        "checks": 3,
+        "elapsed_s": 3.5830000000000003e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_op_tick_notify",
+        "checks": 3,
+        "elapsed_s": 2.626e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_paused_state",
+        "checks": 4,
+        "elapsed_s": 3.4579999999999998e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_phase_edges",
         "checks": 3,
         "elapsed_s": 3.834e-6
       },
       {
         "kind": "partial_op",
-        "name": "P_op_resume",
-        "checks": 3,
-        "elapsed_s": 0.00016975
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_op_roll_fresh",
-        "checks": 3,
-        "elapsed_s": 4.75e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_op_tick_notify",
-        "checks": 3,
-        "elapsed_s": 2.584e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_phase_edges",
-        "checks": 3,
-        "elapsed_s": 2.917e-6
-      },
-      {
-        "kind": "partial_op",
         "name": "P_r14_no_empty_wake",
         "checks": 3,
-        "elapsed_s": 3e-6
+        "elapsed_s": 2.418e-6
       },
       {
         "kind": "partial_op",
         "name": "P_r14_no_repeat_stop",
         "checks": 3,
-        "elapsed_s": 2.25e-6
+        "elapsed_s": 2.626e-6
       },
       {
         "kind": "partial_op",
         "name": "P_record_clear_s2",
         "checks": 3,
-        "elapsed_s": 2.6250000000000003e-6
+        "elapsed_s": 2.291e-6
       },
       {
         "kind": "partial_op",
         "name": "P_record_set_e1",
         "checks": 3,
-        "elapsed_s": 2.2920000000000002e-6
+        "elapsed_s": 2.459e-6
       },
       {
         "kind": "partial_op",
         "name": "P_resume_idle",
         "checks": 3,
-        "elapsed_s": 6.417e-6
+        "elapsed_s": 4.542e-6
       },
       {
         "kind": "partial_op",
         "name": "P_resume_stopped",
         "checks": 3,
-        "elapsed_s": 2.834e-6
+        "elapsed_s": 2.667e-6
       },
       {
         "kind": "partial_op",
         "name": "P_roll_reason",
         "checks": 3,
-        "elapsed_s": 2.666e-6
+        "elapsed_s": 3.2500000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "P_rpend_consumed",
         "checks": 3,
-        "elapsed_s": 2.209e-6
+        "elapsed_s": 2.709e-6
       },
       {
         "kind": "partial_op",
         "name": "P_rpend_set",
-        "checks": 3,
-        "elapsed_s": 1.9990000000000003e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_running_no_record",
-        "checks": 4,
-        "elapsed_s": 3.084e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_s6_absent_again_counts",
-        "checks": 3,
-        "elapsed_s": 0.000133209
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_s6_complete",
-        "checks": 3,
-        "elapsed_s": 2.457e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_s6_exit",
-        "checks": 3,
-        "elapsed_s": 2.25e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_s6_fresh",
-        "checks": 4,
-        "elapsed_s": 5.5e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_s6_no_record",
-        "checks": 4,
-        "elapsed_s": 3.8740000000000005e-6
-      },
-      {
-        "kind": "partial_op",
-        "name": "P_s6_reconciled",
         "checks": 3,
         "elapsed_s": 2.2080000000000003e-6
       },
       {
         "kind": "partial_op",
+        "name": "P_running_no_record",
+        "checks": 4,
+        "elapsed_s": 2.7100000000000003e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_absent_again_counts",
+        "checks": 3,
+        "elapsed_s": 0.000123458
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_complete",
+        "checks": 3,
+        "elapsed_s": 2.583e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_exit",
+        "checks": 3,
+        "elapsed_s": 2.334e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_fresh",
+        "checks": 4,
+        "elapsed_s": 3.0820000000000003e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_no_record",
+        "checks": 4,
+        "elapsed_s": 3.542e-6
+      },
+      {
+        "kind": "partial_op",
+        "name": "P_s6_reconciled",
+        "checks": 3,
+        "elapsed_s": 9.666e-6
+      },
+      {
+        "kind": "partial_op",
         "name": "P_s6_reported_after_three",
         "checks": 4,
-        "elapsed_s": 3.4590000000000003e-6
+        "elapsed_s": 3.626e-6
       },
       {
         "kind": "partial_op",
         "name": "P_s7_consumes_rpend",
         "checks": 3,
-        "elapsed_s": 2e-6
+        "elapsed_s": 1.917e-6
       },
       {
         "kind": "partial_op",
         "name": "P_shutdown_end",
         "checks": 3,
-        "elapsed_s": 2.0830000000000002e-6
+        "elapsed_s": 2.458e-6
       },
       {
         "kind": "partial_op",
         "name": "P_step_table",
         "checks": 3,
-        "elapsed_s": 6.624e-6
+        "elapsed_s": 2.9580000000000003e-6
       },
       {
         "kind": "partial_op",
         "name": "P_stop_instance",
         "checks": 4,
-        "elapsed_s": 2.9990000000000004e-6
+        "elapsed_s": 2.9159999999999997e-6
       },
       {
         "kind": "partial_op",
         "name": "P_stop_kind",
         "checks": 3,
-        "elapsed_s": 3.959e-6
+        "elapsed_s": 2.583e-6
       },
       {
         "kind": "partial_op",
         "name": "P_stop_kind_away",
         "checks": 3,
-        "elapsed_s": 3.5000000000000004e-6
+        "elapsed_s": 2.332e-6
       },
       {
         "kind": "partial_op",
         "name": "P_stopped_absent",
         "checks": 4,
-        "elapsed_s": 3.832e-6
+        "elapsed_s": 3.209e-6
       },
       {
         "kind": "partial_op",
         "name": "P_trig_off_e7",
         "checks": 3,
-        "elapsed_s": 2.0429999999999998e-6
+        "elapsed_s": 2.374e-6
       },
       {
         "kind": "partial_op",
         "name": "P_trig_on_s9",
         "checks": 3,
-        "elapsed_s": 2.916e-6
+        "elapsed_s": 2.709e-6
       },
       {
         "kind": "partial_op",
         "name": "P_trig_running",
         "checks": 4,
-        "elapsed_s": 2.833e-6
+        "elapsed_s": 2.584e-6
       },
       {
         "kind": "partial_op",
         "name": "P_turn_end",
         "checks": 3,
-        "elapsed_s": 2.625e-6
+        "elapsed_s": 2.2920000000000002e-6
       },
       {
         "kind": "partial_op",
         "name": "P_wait_reason",
         "checks": 3,
-        "elapsed_s": 3.543e-6
+        "elapsed_s": 3.042e-6
       },
       {
         "kind": "partial_op",
         "name": "actions",
         "checks": 6,
-        "elapsed_s": 0.000728085
+        "elapsed_s": 0.0006827070000000001
       },
       {
         "kind": "trans",
         "name": "P_absent_keeps_last",
         "checks": 4,
-        "elapsed_s": 0.002357374
+        "elapsed_s": 0.0030152900000000003
       },
       {
         "kind": "trans",
         "name": "P_answers_by_env",
         "checks": 4,
-        "elapsed_s": 0.0031841260000000002
+        "elapsed_s": 0.002032084
       },
       {
         "kind": "trans",
         "name": "P_can_issued",
         "checks": 4,
-        "elapsed_s": 0.005906584
+        "elapsed_s": 0.006876376000000001
       },
       {
         "kind": "trans",
         "name": "P_e3_exit",
         "checks": 4,
-        "elapsed_s": 0.001081916
+        "elapsed_s": 0.001016583
       },
       {
         "kind": "trans",
         "name": "P_e3_timeout_only_unstopped",
         "checks": 4,
-        "elapsed_s": 0.000382791
+        "elapsed_s": 0.00039099999999999996
       },
       {
         "kind": "trans",
         "name": "P_handoff_before_s9",
         "checks": 4,
-        "elapsed_s": 0.000092541
+        "elapsed_s": 0.000107209
       },
       {
         "kind": "trans",
         "name": "P_handoff_consumed_s8",
         "checks": 4,
-        "elapsed_s": 0.00008025
+        "elapsed_s": 0.000082459
       },
       {
         "kind": "trans",
         "name": "P_handoff_written_e6",
         "checks": 4,
-        "elapsed_s": 0.00024199899999999998
+        "elapsed_s": 0.000259291
       },
       {
         "kind": "trans",
         "name": "P_issue_ready",
         "checks": 4,
-        "elapsed_s": 0.003699918
+        "elapsed_s": 0.004691333
       },
       {
         "kind": "trans",
         "name": "P_issued_ends_turn",
         "checks": 4,
-        "elapsed_s": 0.0022519999999999997
+        "elapsed_s": 0.002400083
       },
       {
         "kind": "trans",
         "name": "P_last_recorded",
         "checks": 4,
-        "elapsed_s": 0.0062899589999999995
+        "elapsed_s": 0.0054378329999999996
       },
       {
         "kind": "trans",
         "name": "P_mark_stopped",
         "checks": 4,
-        "elapsed_s": 0.004954083
+        "elapsed_s": 0.00607675
       },
       {
         "kind": "trans",
         "name": "P_notify",
         "checks": 4,
-        "elapsed_s": 0.004727207
+        "elapsed_s": 0.005027918
       },
       {
         "kind": "trans",
         "name": "P_op_adapter_stop",
         "checks": 4,
-        "elapsed_s": 0.017665792
+        "elapsed_s": 0.023122625
       },
       {
         "kind": "trans",
         "name": "P_op_begin",
         "checks": 4,
-        "elapsed_s": 0.026429750000000002
+        "elapsed_s": 0.029535165000000002
       },
       {
         "kind": "trans",
         "name": "P_op_done",
         "checks": 4,
-        "elapsed_s": 0.017363
+        "elapsed_s": 0.015537167
       },
       {
         "kind": "trans",
         "name": "P_op_e1",
         "checks": 4,
-        "elapsed_s": 0.014920623999999999
+        "elapsed_s": 0.019609209
       },
       {
         "kind": "trans",
         "name": "P_op_e2_notify",
         "checks": 4,
-        "elapsed_s": 0.019241043
+        "elapsed_s": 0.020428458
       },
       {
         "kind": "trans",
         "name": "P_op_e6",
         "checks": 4,
-        "elapsed_s": 0.015866665999999998
+        "elapsed_s": 0.017141623
       },
       {
         "kind": "trans",
         "name": "P_op_env_answers",
         "checks": 4,
-        "elapsed_s": 0.0035701250000000004
+        "elapsed_s": 0.0028165839999999996
       },
       {
         "kind": "trans",
         "name": "P_op_env_crash",
         "checks": 4,
-        "elapsed_s": 0.009334793000000001
+        "elapsed_s": 0.007913832
       },
       {
         "kind": "trans",
         "name": "P_op_issue",
         "checks": 4,
-        "elapsed_s": 0.039778501
+        "elapsed_s": 0.054452208
       },
       {
         "kind": "trans",
         "name": "P_op_issue_kind",
         "checks": 4,
-        "elapsed_s": 0.03954975
+        "elapsed_s": 0.03699025
       },
       {
         "kind": "trans",
         "name": "P_op_mark",
         "checks": 4,
-        "elapsed_s": 0.040979043
+        "elapsed_s": 0.042938958
       },
       {
         "kind": "trans",
         "name": "P_op_recorded",
         "checks": 4,
-        "elapsed_s": 0.015341917
+        "elapsed_s": 0.020644375
       },
       {
         "kind": "trans",
         "name": "P_op_resume",
         "checks": 4,
-        "elapsed_s": 0.020071334
+        "elapsed_s": 0.028391833999999998
       },
       {
         "kind": "trans",
         "name": "P_op_roll_fresh",
         "checks": 4,
-        "elapsed_s": 0.014884417
+        "elapsed_s": 0.021961833
       },
       {
         "kind": "trans",
         "name": "P_op_tick_notify",
         "checks": 4,
-        "elapsed_s": 0.024480667
+        "elapsed_s": 0.01928079
       },
       {
         "kind": "trans",
         "name": "P_phase_edges",
         "checks": 4,
-        "elapsed_s": 0.005909833
+        "elapsed_s": 0.005681375
       },
       {
         "kind": "trans",
         "name": "P_r14_no_empty_wake",
         "checks": 4,
-        "elapsed_s": 0.001627624
+        "elapsed_s": 0.0024828339999999997
       },
       {
         "kind": "trans",
         "name": "P_r14_no_repeat_stop",
         "checks": 4,
-        "elapsed_s": 0.0016880000000000003
+        "elapsed_s": 0.002431999
       },
       {
         "kind": "trans",
         "name": "P_record_clear_s2",
         "checks": 4,
-        "elapsed_s": 0.000636001
+        "elapsed_s": 0.000762709
       },
       {
         "kind": "trans",
         "name": "P_record_set_e1",
         "checks": 4,
-        "elapsed_s": 0.002517167
+        "elapsed_s": 0.002250082
       },
       {
         "kind": "trans",
         "name": "P_resume_idle",
         "checks": 4,
-        "elapsed_s": 0.010469041
+        "elapsed_s": 0.008089999
       },
       {
         "kind": "trans",
         "name": "P_resume_stopped",
         "checks": 4,
-        "elapsed_s": 0.004396875
+        "elapsed_s": 0.004537291
       },
       {
         "kind": "trans",
         "name": "P_roll_reason",
         "checks": 4,
-        "elapsed_s": 0.003422792
+        "elapsed_s": 0.003162959
       },
       {
         "kind": "trans",
         "name": "P_rpend_consumed",
         "checks": 4,
-        "elapsed_s": 0.000226709
+        "elapsed_s": 0.000222959
       },
       {
         "kind": "trans",
         "name": "P_rpend_set",
         "checks": 4,
-        "elapsed_s": 0.000578084
+        "elapsed_s": 0.000582458
       },
       {
         "kind": "trans",
         "name": "P_s6_absent_again_counts",
         "checks": 4,
-        "elapsed_s": 0.006810875000000001
+        "elapsed_s": 0.008950584000000001
       },
       {
         "kind": "trans",
         "name": "P_s6_complete",
         "checks": 4,
-        "elapsed_s": 0.000431208
+        "elapsed_s": 0.000510918
       },
       {
         "kind": "trans",
         "name": "P_s6_exit",
         "checks": 4,
-        "elapsed_s": 0.0018818320000000002
+        "elapsed_s": 0.001807167
       },
       {
         "kind": "trans",
         "name": "P_s6_reconciled",
         "checks": 4,
-        "elapsed_s": 0.000736583
+        "elapsed_s": 0.000565292
       },
       {
         "kind": "trans",
         "name": "P_s7_consumes_rpend",
         "checks": 4,
-        "elapsed_s": 0.004349541
+        "elapsed_s": 0.0030122079999999997
       },
       {
         "kind": "trans",
         "name": "P_shutdown_end",
         "checks": 4,
-        "elapsed_s": 0.00136075
+        "elapsed_s": 0.00272025
       },
       {
         "kind": "trans",
         "name": "P_step_table",
         "checks": 4,
-        "elapsed_s": 0.080952417
+        "elapsed_s": 0.0752265
       },
       {
         "kind": "trans",
         "name": "P_stop_kind",
         "checks": 4,
-        "elapsed_s": 0.005960706
+        "elapsed_s": 0.0067725419999999995
       },
       {
         "kind": "trans",
         "name": "P_stop_kind_away",
         "checks": 4,
-        "elapsed_s": 0.0034778760000000004
+        "elapsed_s": 0.004089332
       },
       {
         "kind": "trans",
         "name": "P_trig_off_e7",
         "checks": 4,
-        "elapsed_s": 0.00031900099999999996
+        "elapsed_s": 0.000315
       },
       {
         "kind": "trans",
         "name": "P_trig_on_s9",
         "checks": 4,
-        "elapsed_s": 0.000385625
+        "elapsed_s": 0.000427542
       },
       {
         "kind": "trans",
         "name": "P_turn_end",
         "checks": 4,
-        "elapsed_s": 0.009705333
+        "elapsed_s": 0.008826668
       },
       {
         "kind": "trans",
         "name": "P_wait_reason",
         "checks": 4,
-        "elapsed_s": 0.0031197910000000002
+        "elapsed_s": 0.003738334
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ad",
         "checks": 5,
-        "elapsed_s": 0.010690999999999999
+        "elapsed_s": 0.00989425
       },
       {
         "kind": "type_bound",
         "name": "_bounds_can",
         "checks": 4,
-        "elapsed_s": 3.6249999999999996e-6
+        "elapsed_s": 4.25e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_chg",
         "checks": 4,
-        "elapsed_s": 2.4989999999999997e-6
+        "elapsed_s": 2.333e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_coll",
         "checks": 4,
-        "elapsed_s": 2.5010000000000003e-6
+        "elapsed_s": 2.0850000000000004e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ctx",
         "checks": 5,
-        "elapsed_s": 0.0073153739999999995
+        "elapsed_s": 0.008654042
       },
       {
         "kind": "type_bound",
         "name": "_bounds_de_done",
         "checks": 4,
-        "elapsed_s": 2.375e-6
+        "elapsed_s": 2.2909999999999997e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_done6",
         "checks": 4,
-        "elapsed_s": 4.6669999999999995e-6
+        "elapsed_s": 2.917e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_flag",
         "checks": 5,
-        "elapsed_s": 0.001822543
+        "elapsed_s": 0.001516791
       },
       {
         "kind": "type_bound",
@@ -1944,373 +2031,385 @@
         "kind": "type_bound",
         "name": "_bounds_ho",
         "checks": 4,
-        "elapsed_s": 2.749e-6
+        "elapsed_s": 2.375e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_items",
         "checks": 4,
-        "elapsed_s": 2.29e-6
+        "elapsed_s": 1.959e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_l6",
         "checks": 5,
-        "elapsed_s": 0.007023708
+        "elapsed_s": 0.005606915999999999
       },
       {
         "kind": "type_bound",
         "name": "_bounds_last",
         "checks": 5,
-        "elapsed_s": 0.010802334
+        "elapsed_s": 0.010387542
       },
       {
         "kind": "type_bound",
         "name": "_bounds_lop",
         "checks": 5,
-        "elapsed_s": 0.019106042
+        "elapsed_s": 0.014633793
       },
       {
         "kind": "type_bound",
         "name": "_bounds_low",
         "checks": 5,
-        "elapsed_s": 0.003464792
+        "elapsed_s": 0.002177582
       },
       {
         "kind": "type_bound",
         "name": "_bounds_mode",
         "checks": 5,
-        "elapsed_s": 0.0036299179999999998
+        "elapsed_s": 0.004037791
       },
       {
         "kind": "type_bound",
         "name": "_bounds_nt",
         "checks": 4,
-        "elapsed_s": 3.207e-6
+        "elapsed_s": 3.0009999999999997e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_phase",
         "checks": 5,
-        "elapsed_s": 0.013193832
+        "elapsed_s": 0.010932500000000001
       },
       {
         "kind": "type_bound",
         "name": "_bounds_raw",
         "checks": 4,
-        "elapsed_s": 2.876e-6
+        "elapsed_s": 2.792e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rde",
         "checks": 4,
-        "elapsed_s": 5.001e-6
+        "elapsed_s": 4.9999999999999996e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ret",
         "checks": 4,
-        "elapsed_s": 3.3339999999999998e-6
+        "elapsed_s": 3.458e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_ret_done",
         "checks": 4,
-        "elapsed_s": 2.3329999999999995e-6
+        "elapsed_s": 1.999e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rok",
         "checks": 4,
-        "elapsed_s": 2.292e-6
+        "elapsed_s": 2.084e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_rpend",
         "checks": 4,
-        "elapsed_s": 4.541e-6
+        "elapsed_s": 3.165e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_sr",
         "checks": 4,
-        "elapsed_s": 2.2920000000000002e-6
+        "elapsed_s": 2.123e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_to4",
         "checks": 4,
-        "elapsed_s": 3.208e-6
+        "elapsed_s": 2.792e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_tries",
         "checks": 5,
-        "elapsed_s": 0.009443501
+        "elapsed_s": 0.009759124999999999
       },
       {
         "kind": "type_bound",
         "name": "_bounds_trig",
         "checks": 4,
-        "elapsed_s": 2.708e-6
+        "elapsed_s": 2.4160000000000002e-6
       },
       {
         "kind": "type_bound",
         "name": "_bounds_turn",
         "checks": 5,
-        "elapsed_s": 0.008333708
+        "elapsed_s": 0.008693042
       },
       {
         "kind": "type_bound",
         "name": "_bounds_woke",
         "checks": 4,
-        "elapsed_s": 2.6239999999999998e-6
+        "elapsed_s": 2.417e-6
       },
       {
         "kind": "vacuity",
         "name": "begin_away",
         "checks": 1,
-        "elapsed_s": 0.001031541
+        "elapsed_s": 0.000998875
       },
       {
         "kind": "vacuity",
         "name": "begin_day_end",
         "checks": 1,
-        "elapsed_s": 0.001091833
+        "elapsed_s": 0.001008958
+      },
+      {
+        "kind": "vacuity",
+        "name": "begin_pause",
+        "checks": 1,
+        "elapsed_s": 0.0009975
+      },
+      {
+        "kind": "vacuity",
+        "name": "begin_resume",
+        "checks": 1,
+        "elapsed_s": 0.000982
       },
       {
         "kind": "vacuity",
         "name": "begin_return",
         "checks": 1,
-        "elapsed_s": 0.000959666
+        "elapsed_s": 0.001024875
       },
       {
         "kind": "vacuity",
         "name": "crash",
         "checks": 1,
-        "elapsed_s": 0.001182917
+        "elapsed_s": 0.001109458
       },
       {
         "kind": "vacuity",
         "name": "done",
         "checks": 1,
-        "elapsed_s": 0.001223375
+        "elapsed_s": 0.001002583
       },
       {
         "kind": "vacuity",
         "name": "e1",
         "checks": 1,
-        "elapsed_s": 0.001026417
+        "elapsed_s": 0.001023375
       },
       {
         "kind": "vacuity",
         "name": "e2_done",
         "checks": 2,
-        "elapsed_s": 0.001991999
+        "elapsed_s": 0.001962
       },
       {
         "kind": "vacuity",
         "name": "e2_notify",
         "checks": 3,
-        "elapsed_s": 0.0029795410000000005
+        "elapsed_s": 0.002957833
       },
       {
         "kind": "vacuity",
         "name": "e3_complete",
         "checks": 2,
-        "elapsed_s": 0.002160001
+        "elapsed_s": 0.002001709
       },
       {
         "kind": "vacuity",
         "name": "e3_mark",
         "checks": 2,
-        "elapsed_s": 0.002572833
+        "elapsed_s": 0.001986501
       },
       {
         "kind": "vacuity",
         "name": "e3_stop",
         "checks": 2,
-        "elapsed_s": 0.002230042
+        "elapsed_s": 0.002006
       },
       {
         "kind": "vacuity",
         "name": "e3_timeout",
         "checks": 2,
-        "elapsed_s": 0.002358583
+        "elapsed_s": 0.001980875
       },
       {
         "kind": "vacuity",
         "name": "e4",
         "checks": 1,
-        "elapsed_s": 0.001263375
+        "elapsed_s": 0.000984958
       },
       {
         "kind": "vacuity",
         "name": "e5",
         "checks": 1,
-        "elapsed_s": 0.001295292
+        "elapsed_s": 0.001006209
       },
       {
         "kind": "vacuity",
         "name": "e6",
         "checks": 1,
-        "elapsed_s": 0.001058333
+        "elapsed_s": 0.000990333
       },
       {
         "kind": "vacuity",
         "name": "e7",
         "checks": 1,
-        "elapsed_s": 0.000964375
+        "elapsed_s": 0.000981458
       },
       {
         "kind": "vacuity",
         "name": "e8",
         "checks": 1,
-        "elapsed_s": 0.000952959
+        "elapsed_s": 0.000987
       },
       {
         "kind": "vacuity",
         "name": "next_can",
         "checks": 2,
-        "elapsed_s": 0.0025652089999999997
+        "elapsed_s": 0.002106501
       },
       {
         "kind": "vacuity",
         "name": "next_roll",
         "checks": 2,
-        "elapsed_s": 0.0022174589999999997
+        "elapsed_s": 0.002012791
       },
       {
         "kind": "vacuity",
         "name": "next_stop",
         "checks": 2,
-        "elapsed_s": 0.002381167
+        "elapsed_s": 0.0020445840000000003
       },
       {
         "kind": "vacuity",
         "name": "next_wait",
         "checks": 2,
-        "elapsed_s": 0.0025092919999999998
+        "elapsed_s": 0.0019729170000000002
       },
       {
         "kind": "vacuity",
         "name": "orch_dies",
         "checks": 1,
-        "elapsed_s": 0.001138542
+        "elapsed_s": 0.001077417
       },
       {
         "kind": "vacuity",
         "name": "orch_rollover_done",
         "checks": 1,
-        "elapsed_s": 0.001219583
+        "elapsed_s": 0.000986125
       },
       {
         "kind": "vacuity",
         "name": "orch_threshold",
         "checks": 1,
-        "elapsed_s": 0.001273916
+        "elapsed_s": 0.001041375
       },
       {
         "kind": "vacuity",
         "name": "s1",
         "checks": 1,
-        "elapsed_s": 0.001008375
+        "elapsed_s": 0.000981375
       },
       {
         "kind": "vacuity",
         "name": "s10",
         "checks": 1,
-        "elapsed_s": 0.00129275
+        "elapsed_s": 0.000971958
       },
       {
         "kind": "vacuity",
         "name": "s2",
         "checks": 1,
-        "elapsed_s": 0.000981125
+        "elapsed_s": 0.001014959
       },
       {
         "kind": "vacuity",
         "name": "s3",
         "checks": 1,
-        "elapsed_s": 0.000964333
+        "elapsed_s": 0.001004875
       },
       {
         "kind": "vacuity",
         "name": "s4",
         "checks": 1,
-        "elapsed_s": 0.000944792
+        "elapsed_s": 0.000976375
       },
       {
         "kind": "vacuity",
         "name": "s5",
         "checks": 1,
-        "elapsed_s": 0.001019375
+        "elapsed_s": 0.000971833
       },
       {
         "kind": "vacuity",
         "name": "s6_done",
         "checks": 2,
-        "elapsed_s": 0.002679
+        "elapsed_s": 0.00201825
       },
       {
         "kind": "vacuity",
         "name": "s6_reconcile",
         "checks": 2,
-        "elapsed_s": 0.002063834
+        "elapsed_s": 0.001932666
       },
       {
         "kind": "vacuity",
         "name": "s6_resume",
         "checks": 2,
-        "elapsed_s": 0.002111916
+        "elapsed_s": 0.001954291
       },
       {
         "kind": "vacuity",
         "name": "s7",
         "checks": 1,
-        "elapsed_s": 0.001356792
+        "elapsed_s": 0.001022625
       },
       {
         "kind": "vacuity",
         "name": "s8_done",
         "checks": 2,
-        "elapsed_s": 0.002346667
+        "elapsed_s": 0.002024708
       },
       {
         "kind": "vacuity",
         "name": "s8_item",
         "checks": 2,
-        "elapsed_s": 0.002371791
+        "elapsed_s": 0.002012
       },
       {
         "kind": "vacuity",
         "name": "s9",
         "checks": 1,
-        "elapsed_s": 0.001169542
+        "elapsed_s": 0.000994875
       },
       {
         "kind": "vacuity",
         "name": "session",
         "checks": 1,
-        "elapsed_s": 0.003082125
+        "elapsed_s": 0.001618083
       },
       {
         "kind": "vacuity",
         "name": "set_flag",
         "checks": 1,
-        "elapsed_s": 0.001270583
+        "elapsed_s": 0.000997041
       },
       {
         "kind": "vacuity",
         "name": "start",
         "checks": 1,
-        "elapsed_s": 0.000946333
+        "elapsed_s": 0.001015708
       },
       {
         "kind": "vacuity",
         "name": "tick_notify",
         "checks": 3,
-        "elapsed_s": 0.0034679999999999997
+        "elapsed_s": 0.003122041
       }
     ]
   },
