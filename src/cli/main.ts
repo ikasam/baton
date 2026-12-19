@@ -222,6 +222,7 @@ const USAGE = [
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
+  '  baton done <action-id> --result done --recheck "<what to watch>"   (WORK on a user-feedback task: closes it and records the recheck text)',
   "  baton done <action-id> --result filled --file <json>   (ASK: the gate template parts)",
   "  baton done <action-id> --result rule|no_rule [--file <json>]   (RULE_REVIEW)",
   "  baton other-handled <turn> --session <name>   (mark a pending `other` turn handled by hand)",
@@ -286,6 +287,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         "claude-dir": { type: "string" },
         file: { type: "string" },
         answer: { type: "string" },
+        recheck: { type: "string" },
         criteria: { type: "string" },
         due: { type: "string" },
         telemetry: { type: "string" },
@@ -361,6 +363,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         criteria: values.criteria,
         due: values.due,
         answer: values.answer,
+        recheck: values.recheck,
       });
     }
     case "other-handled": {
@@ -2684,9 +2687,14 @@ async function cmdDone(
   id: string,
   result: string,
   file: string | undefined,
-  inline: { criteria?: string; due?: string; answer?: string } = {},
+  inline: { criteria?: string; due?: string; answer?: string; recheck?: string } = {},
 ): Promise<number> {
   const log = logFor(ctx, dirs);
+  const recheck = inline.recheck?.trim();
+  if (inline.recheck !== undefined && !recheck) {
+    ctx.err("baton: --recheck needs the text of what to watch");
+    return 2;
+  }
   const a = (await log.actions()).get(id);
   if (!a) {
     ctx.err(`baton: unknown action id ${id}`);
@@ -2727,6 +2735,10 @@ async function cmdDone(
       "baton: --file is for RECEIVE new_request, ASK, RULE_REVIEW and PLAN; " +
         "--criteria/--due/--answer are only for RECEIVE",
     );
+    return 2;
+  }
+  if (recheck !== undefined && (a.kind !== "WORK" || result !== "done")) {
+    ctx.err("baton: --recheck is only for a WORK action reported done");
     return 2;
   }
   let notifyOrchestratorsToo = false;
@@ -2890,11 +2902,14 @@ async function cmdDone(
       const out = result === "done"
         ? await store.apply(task, {
           name: "close",
-          params: { actor: "AgentA", holder_gone: false, recheck: false },
+          params: { actor: "AgentA", holder_gone: false, recheck: recheck !== undefined },
         })
         : await store.apply(task, { name: "block", params: { actor: "AgentA" } }, { blocker });
       if (!out.ok) {
-        ctx.err(`baton: refused: ${out.reason}; the action stays open`);
+        const hint = out.reason.includes("needs a recheck")
+          ? `; report it with --recheck "<what to watch>"`
+          : "";
+        ctx.err(`baton: refused: ${out.reason}${hint}; the action stays open`);
         return 1;
       }
     }
@@ -2903,7 +2918,11 @@ async function cmdDone(
       session: a.session,
       command: result === "done" ? `close ${task}` : `block ${task} by ${blocker}`,
       ok: true,
-      detail: already ? "recovered: the store already reflected the result" : undefined,
+      detail: already
+        ? "recovered: the store already reflected the result"
+        : recheck !== undefined
+        ? `recheck: ${recheck}`
+        : undefined,
     });
     // A close or block changes what the orchestrator (and an EPIC owner) sees. A recovery
     // re-log applied nothing, so it notifies nothing.
