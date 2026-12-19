@@ -19,13 +19,18 @@ CAT = os.environ.get("LCCAT", ".scratch/fsl-opus/mut/catalog.json")
 PY = sys.executable
 # (init name, workers, depth)
 VARIANTS = [("run", 1, 6), ("run", 1, 8), ("e3w", 1, 8), ("e5", 1, 8), ("off", 1, 8), ("s6", 1, 8),
-            ("away", 1, 8), ("e2", 2, 6), ("s6b", 2, 6), ("run", 2, 6)]
+            ("away", 1, 8), ("e2", 2, 6), ("s6b", 2, 6), ("run", 2, 6),
+            # round 10 (bt-yjg): the pause (E3, E7) and the resume (from Paused)
+            ("e3p", 1, 8), ("pse", 1, 6), ("pau", 1, 10)]
 STAGES = {"A": [("run", 1, 8)], "B": [v for v in VARIANTS if v[1] == 1 and v[0] != "run"],
           "C": [("e2", 2, 6), ("s6b", 2, 6)], "A2": [("run", 1, 8)], "R": [("run", 1, 8), ("e3w", 1, 8), ("s6", 1, 8), ("away", 1, 8)],
           "J": [v for v in VARIANTS if v[1] == 1 and v[2] == 8], "K": [v for v in VARIANTS if v[1] == 1 and v[2] == 8], "L": [("off", 1, 8), ("s6", 1, 8)],
           "M": [v for v in VARIANTS if v[1] == 1 and v != ("run", 1, 6)], "N": [("run", 1, 6)], "O": [v for v in VARIANTS if v[1] == 1 and v != ("run", 1, 8)],
           "P": [("run", 1, 6), ("e5", 1, 8), ("off", 1, 8), ("s6", 1, 8), ("away", 1, 8)],
           # round 9: every one-worker variant (cheap ones first)
+          # round 10: the changed and new actions only (ids file), on the pause variants and run
+          "T": [("pse", 1, 6), ("e3p", 1, 8), ("pau", 1, 10), ("run", 1, 8)],
+          "U": [("e5", 1, 8), ("off", 1, 8), ("away", 1, 8), ("s6", 1, 8)],
           "S": [("away", 1, 8), ("s6", 1, 8), ("off", 1, 8), ("e5", 1, 8), ("run", 1, 6), ("run", 1, 8), ("e3w", 1, 8)]}
 JOBS = int(os.environ.get("LCJOBS", "2"))  # load limit: at most 2 fslc processes at once
 SHARD = 25

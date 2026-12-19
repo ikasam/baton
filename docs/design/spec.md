@@ -196,7 +196,7 @@ B sk-wrmn, C sk-w6pc, D lr-mwwtf7u4z0cd, E sk-2izp, G sk-3lo7).
 | 6b | bd_status wrapper code | rebuild | `core/task.ts` transition function with replay conformance in CI | bd_status.ts: 63 of 85 commits are fixes; conform.ts is manual |
 | 7 | bd_ask / gate / precedent / ledger | rebuild (minimal) | gate from a fixed template; baton's decision rule store (§3.1) with exact-key lookup; the current ledger read-only (O3) | bd_ask.ts 5,883 + test 10,143 lines; easy asking overflows approvals (sk-hr8); gap A ○ D ○ |
 | 8 | approval judge | discard | nothing; approvals never go to a classifier | withdrawn after 2 false allows; A forbids restarting sk-yqaf.12.17 |
-| 9 | day start / away / day end | rebuild | step machines (§3.2, Appendix A) | gap A B D ○; sk-wrmn, sk-xrpa, sk-baau, sk-t0pb, sk-kned; day-start-end.md 124 commits |
+| 9 | day start / away / pause / day end | rebuild | step machines (§3.2, Appendix A) | gap A B D ○; sk-wrmn, sk-xrpa, sk-baau, sk-t0pb, sk-kned; day-start-end.md 124 commits |
 | 10 | orchestrator rollover + measurement | rebuild | `ROLLOVER` under a policy flag (§3.2); structured handoff | sk-wrmn (agent judged the hold), sk-ief1 (free-text handoff dropped a request); gap A B D G ○ |
 | 11 | worker rollover | rebuild | exact predicate in `decide()` (§3.2) | prose "genuinely no actionable work" (survey §6) |
 | 12 | retire + retrospective fork | rebuild retire | `RETIRE` = adapter `stop` + L6 update; the retrospective skill is called at one hook point | 10 retire bugs; retrospective is a separate skill |
@@ -344,7 +344,8 @@ Worker `decide()` order (it also carries the rollover predicate):
 4. otherwise `WAIT <wake source>`. Threshold evidence missing → UNKNOWN →
    never step 2.
 
-**Orchestrator**: `off → day_start → running ⇄ away → day_end → off`, with
+**Orchestrator**: `off → day_start → running ⇄ away → day_end → off` (and `running ⇄ paused`:
+a pause stops everything without a day boundary, see Appendix A), with
 `rolling_over` reachable from `running` only when policy flag
 `orchestrator_midday_rollover` is `allowed`. The flag is `prohibited` now
 (sk-3lo7.5.8, human). While prohibited and the threshold is reached mid-day,
@@ -371,13 +372,13 @@ fixed follow-up. `done --result` is cross-checked by `audit` (e.g. `done` on
 | `WRITE <template>` | fill the free-text fields (comment, report) | file | baton posts it |
 | `ASK <gate>` | fill the gate template parts from the printed facts | file | baton creates the gate (human) |
 | `RULE_REVIEW <decision>` | fill rule/no-rule + condition, scope, reason | file | baton posts it on the decision's task (R5) |
-| `RECEIVE <user turn>` | classify the user turn into {new_request, away, return, day_end, answer:<gate>, comment:<task>, other}; for new_request fill criteria and due | token + file | baton creates/updates the record; `other` → `ASK` |
+| `RECEIVE <user turn>` | classify the user turn into {new_request, away, return, pause, resume, day_end, answer:<gate>, comment:<task>, other}; for new_request fill criteria and due | token + file | baton creates/updates the record; `other` → `ASK` |
 | `DISPATCH <task>` | run the printed adapter/beads lines | ok / failed | `done` |
 | `MERGE <pr>` | run the printed merge line (issued only when review converged and checks passed) | ok / failed | `done` |
 | `REPORT <task>` | fill the printed report template | file | baton posts it |
 | `WAIT <source>` | end the turn | none | woken by `notify` |
 | `ROLLOVER` / `RETIRE` | run the printed lines, then end the turn | ok / failed | successor or nothing |
-| `STOP <reason>` | end the turn | none | reason ∈ {epic_done, gate, pr_merge, quota, day_end, away} |
+| `STOP <reason>` | end the turn | none | reason ∈ {epic_done, gate, pr_merge, quota, day_end, away} (a pause stops the workers with `away`) |
 
 `RECEIVE` is how user chat reaches the machine: the hook point is the first
 `next` after a human turn that no action references. Its classification is a
@@ -541,6 +542,51 @@ implementation where Appendix A left it open:
   and `tick` retries the step; the marker is cleared when the machine advances. The
   report (R5, R10(b)) leaves the day-step `RUN`s out of "the next issued action" and of
   the actions issued while a review is pending, since a day step outranks RULE_REVIEW.
+
+**Implementation notes (pause and resume, bt-yjg).** A pause is an away that also switches
+the trigger and the collector off, and a resume is a return that switches them on again. It
+is not a day boundary: no handoff, no usage record, no day end report, no orchestrator
+rollover.
+
+- RECEIVE `pause` begins the machine like `away` (`begin_pause`, only from `running`, mode
+  `KPause` in `day.json`). E1 writes the `away` record: the workers (and the orchestrator
+  itself) get `STOP away`, so a worker cannot tell a pause from an away and nothing in
+  `decide()` or R11(4) changed. Only the machine knows (`mode`).
+- E1-E4 are the away steps. Where E3 / E4 would end in `away`, a pause goes to E7 (the
+  trigger and collector are disabled, `hooks.json` `trigger_disable` /
+  `collector_stop` run as at a day end) and ends in the phase `Paused`. E5, E6 and E8 are
+  refused in pause mode. E7 of a pause writes one short checkpoint, `REPORT pause <record>`
+  (when, and the workers not confirmed absent).
+- RECEIVE `resume` is accepted in `Paused` only; anywhere else it is refused visibly (an
+  `away` ends with `return`). `return`, `away`, `pause` and `day_end` are refused while the
+  phase is `Paused` (a resume first): `return` would otherwise release the `away` record
+  outside the machine and leave the trigger off. The day end from a pause is therefore a
+  resume, then a day end.
+- On the day the pause began, `resume` is `begin_resume` (`Paused -> S2`, `ret`): S2 releases
+  the record, S3-S6 are the return's steps, S9 enables the trigger and the collector
+  (`trigger_enable` / `collector_start`), S10 reports (`REPORT resume_done`), then `running`.
+  S1, S7 and S8 are skipped (the handoff is not read; no rollover). The same S3-S5 as a
+  return run (audit catch-up, wake-due listing, usage reading): they only read, and a resume
+  after an OS restart needs them as much as a return does.
+- On another day a resume is a day start: `start` from `Paused` (`Paused -> S1`, not `ret`).
+  The whole day start runs (S1-S10), so the orchestrator rollover (S7) and the daily steps
+  are not missed. Its entry is the day start's own: the first writing `next` of a NEW
+  orchestrator session (the session that ran the pause was stopped by it and would be its own
+  successor). RECEIVE `resume` on another day is therefore refused, naming that entry. On the day
+  of the pause a new session does not start the day (`resume` ends the pause). S1 finds no
+  handoff (a pause writes none) and reports it missing, as for any day start with no predecessor
+  handoff.
+- "Another day" is the LOCAL calendar date of the machine's time zone (`TZ`): the date of the
+  time the pause began (`begun_at`) against the date of the RECEIVE. baton had no other
+  definition of "the day" (the day start and end are commands, not clock times); a missing
+  or unreadable `begun_at` counts as another day, so nothing a day start does is lost.
+- The orchestrator is not woken in `Paused` (the machine is not "in progress" and the
+  trigger is off). After an OS restart the entry is the orchestrator's own session
+  restoration, then the user's `resume`.
+- The joint stop with the work orchestrator (a control kind for pause that makes the work
+  side skip its day boundary) is outside this repository: baton exposes the machine's phase
+  (`baton day status`, `day.json` `mode`) and the `away` record; the change on the work side is
+  stated in the bt-yjg task.
 
 **Implementation notes (day start, return, handoff, rollover flag; child 7 PR B).**
 
@@ -849,3 +895,11 @@ Away mode = E1–E4 with `<k>` = `away`; where E3 or E4 would go to E5, away
 mode goes to state `away` instead (E5–E8 are skipped, the periodic trigger
 stays enabled). Return = S2 (releases the `away` record) then S3–S6, then state
 `running` (S7–S10 are skipped).
+
+Pause mode (bt-yjg) = E1–E4 with `<k>` = `away` (the workers get `STOP away`); where E3
+or E4 would go to E5, pause mode goes to E7 instead (E5, E6 and E8 are skipped: no usage
+record, handoff or day end report), and E7 ends in state `paused` instead of E8. Resume =
+S2 (releases the `away` record), S3–S6, then S9 (enable the trigger and the collector) and
+S10, then state `running` (S1, S7 and S8 are skipped). A resume on another day than the
+pause began is a day start from `paused`: S1–S10 (S1 finds no handoff). `paused` is left only
+by these two; a day end, away or return never starts from it.

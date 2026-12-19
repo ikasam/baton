@@ -120,17 +120,18 @@ again with `baton request plan` and the new work (`rejected -> planned`).
 active (for the orchestrator `RECEIVE` precedes the stop, so the user's `return` can be received;
 the worker order is unchanged). The agent classifies the turn and reports
 `baton done <id> --result <token>`: `new_request --criteria <text> --due <RFC 3339 with zone>`
-creates the request (inline, no file; `--file <json>` still works); `away` / `day_end` BEGIN the day
-machine (next section; its E1 step writes the lifecycle record, which holds several independent stop
-reasons: `away` is refused while `day_end` is active) and `return` BEGINS the return machine while
-the phase is `away` (S2-S6, then `running`; see Day start and return below; it is refused while a
-shutdown is at E1-E4 or a day start runs, and in any other phase it keeps its legacy effect of
-removing an `away` record that sits outside the machine); `answer:<gate>` / `comment:<task>` only
-record a reference (`answer:<gate>` also closes the gate, see below); `other` is recorded
-(`receive_other`) and settled by the next orchestrator `next` through the precedent lookup, or an
-`ASK` (next section); `baton other-handled <turn> --session <name>` resolves a pending `other` turn
-by hand. A turn the orchestrator has already handled itself (a skill command such as pause or
-resume, a question answered in the chat) is reported as `other` and then marked with `other-handled`
+creates the request (inline, no file; `--file <json>` still works); `away` / `pause` / `day_end`
+BEGIN the day machine (next section; its E1 step writes the lifecycle record, which holds several
+independent stop reasons: `away` is refused while `day_end` is active) and `return` BEGINS the
+return machine while the phase is `away` (S2-S6, then `running`; see Day start and return below; it
+is refused while a shutdown is at E1-E4 or a day start runs, and in any other phase it keeps its
+legacy effect of removing an `away` record that sits outside the machine); `answer:<gate>` /
+`comment:<task>` only record a reference (`answer:<gate>` also closes the gate, see below); `other`
+is recorded (`receive_other`) and settled by the next orchestrator `next` through the precedent
+lookup, or an `ASK` (next section); `baton other-handled <turn> --session <name>` resolves a pending
+`other` turn by hand. `pause` and `resume` are the pause and resume machine (see Pause and resume
+below). A turn the orchestrator has already handled itself (a skill command that is none of these
+tokens, a question answered in the chat) is reported as `other` and then marked with `other-handled`
 before the next `baton next`, so no ASK is issued; the RECEIVE text says so. A repeated skill
 command can also be settled by a rule: list the command in `handledCommands` of
 `<state-dir>/dispatch-policy.json` (for example `["/herdr-tab-orchestration"]`) and `baton audit`
@@ -375,6 +376,28 @@ or rolls over. When it is reached (the writing `next`, phase `running`, no stop)
 `rpend` once and the orchestrator keeps issuing work (S7 starts the successor at the next day
 start); `allowed` issues a `ROLLOVER` whose line `baton day rollover --record <id>` retires the
 session's L6 record and returns to `running` (R12 spacing and limits do not apply, O2).
+
+## Pause and resume (bt-yjg)
+
+A pause stops everything without a day boundary (a network loss on the move, an OS restart): no
+handoff, usage record, day end report or orchestrator rollover. RECEIVE `pause` begins the machine
+like `away` (only from `running`): E1 writes the `away` record, so the workers get `STOP away`,
+E2-E4 are the away steps, and where E3 / E4 would end in `away` the pause runs E7 (the trigger and
+the collector are disabled; the `hooks.json` hooks `trigger_disable` / `collector_stop` run, which
+is where a cron or a patrol outside baton is stopped) and ends in the phase `Paused`. E5, E6 and E8
+are refused. E7 leaves one short checkpoint, `REPORT pause <record>`.
+
+RECEIVE `resume` is accepted in `Paused` only. On the day the pause began it begins the resume: S2
+releases the record, S3-S6 are the return's steps, S9 enables the trigger and the collector
+(`trigger_enable` / `collector_start` hooks, which is where the cron and the patrol are created
+again), S10 reports (`REPORT resume_done`), then `running`; S1, S7 and S8 are skipped. On another
+day (the LOCAL calendar date of the machine's `TZ`, the pause's `begun_at` against the RECEIVE) a
+resume is a day start, and a day start is begun by a NEW orchestrator session, so RECEIVE `resume`
+is refused (naming that) and the first writing `next` of a new orchestrator session begins it:
+`Paused -> S1` and the whole S1-S10 runs. On the day of the pause a new session does not start the
+day. While `Paused`, `return`, `away`, `pause` and `day_end` are refused (a resume first), and the
+orchestrator is not woken: after an OS restart the entry is the orchestrator's own session
+restoration, then the user's `resume`.
 
 ## Worker rollover, RETIRE and the retrospective hook
 

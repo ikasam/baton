@@ -54,15 +54,15 @@ export function decideReceive(view: ReceiveView): Action | null {
 }
 
 export type ReceiveToken =
-  | { kind: "new_request" | "away" | "return" | "day_end" | "other" }
+  | { kind: "new_request" | "away" | "return" | "pause" | "resume" | "day_end" | "other" }
   | { kind: "answer"; gate: string }
   | { kind: "comment"; task: string };
 
 /** Parse a result token of RECEIVE; undefined when it is none of the closed set. */
 export function parseReceiveToken(result: string): ReceiveToken | undefined {
   if (
-    result === "new_request" || result === "away" || result === "return" || result === "day_end" ||
-    result === "other"
+    result === "new_request" || result === "away" || result === "return" || result === "pause" ||
+    result === "resume" || result === "day_end" || result === "other"
   ) return { kind: result };
   const m = /^(answer|comment):(.+)$/.exec(result);
   if (!m) return undefined;

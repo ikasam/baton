@@ -68,6 +68,8 @@ export const RECEIVE_ACCEPTS = [
   "new_request",
   "away",
   "return",
+  "pause",
+  "resume",
   "day_end",
   "answer:<gate>",
   "comment:<task>",

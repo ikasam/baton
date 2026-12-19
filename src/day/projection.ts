@@ -174,7 +174,9 @@ type AllOp = "e2_done" | "e3_complete" | "s6_done";
 type PhaseOp =
   | "begin_day_end"
   | "begin_away"
+  | "begin_pause"
   | "begin_return"
+  | "begin_resume"
   | "start"
   | "e1"
   | "e4"
