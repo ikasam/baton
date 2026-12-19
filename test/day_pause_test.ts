@@ -7,6 +7,7 @@ import { daySetup } from "./day_support.ts";
 import type { D } from "./day_support.ts";
 import { nextAs, runToRunning } from "./day_start_support.ts";
 import { sameLocalDay } from "../src/day/start.ts";
+import { AuditStore } from "../src/audit/audit.ts";
 
 /** A pause with one idle worker `w1`: RECEIVE, E1, E2, the worker's STOP, E3 (tick), E7. */
 async function pauseOne(d: D, turn = "turn-pause", minute = 1) {
@@ -197,9 +198,58 @@ Deno.test("pause and resume are refused in the wrong phase, visibly; return does
     ) {
       const out = await d.receive(tok, key, min);
       assert(out.lines.join("\n").includes("refused"), `${tok}: ${out.lines.join("\n")}`);
+      // the refusal says what to do: end the pause with the user's resume turn
+      assert(out.lines.join("\n").includes("--result resume"), `${tok}: ${out.lines.join("\n")}`);
       assertEquals((await d.day()).phase, "Paused", tok);
       assertEquals((await d.lifecycle()).kinds, ["away"], tok);
     }
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("a `/herdr-tab-orchestration 中断` turn listed in handledCommands is still received: it is reported as pause, then resume (not other)", async () => {
+  const d = await daySetup();
+  try {
+    d.useClock();
+    await Deno.writeTextFile(
+      `${d.stateDir}/dispatch-policy.json`,
+      '{"handledCommands":["/herdr-tab-orchestration"]}',
+    );
+    await d.addWorker("w1", "idle");
+    // the audit record of a slash-command turn carries the precedent key (command, arg), nothing more
+    const slash = async (key: string, minute: number, arg: string) => {
+      await new AuditStore(d.stateDir).append([{
+        type: "human_turn",
+        key,
+        session: "o1",
+        at: new Date(Date.UTC(2026, 11, 1, 0, minute)).toISOString(),
+        text_hash: `hash-${key}`,
+        source: "user",
+        request: null,
+        command: "/herdr-tab-orchestration",
+        arg,
+      }]);
+      const r = await d.next();
+      assert(r.head.startsWith(`ACTION RECEIVE ${key}`), r.head);
+      assert(r.p.accepts.includes("pause") && r.p.accepts.includes("resume"), r.head);
+      return r;
+    };
+    const r1 = await slash("turn-slash-pause", 1, "中断");
+    assertEquals((await d.done(r1.p.id, "pause")).code, 0);
+    assertEquals((await d.day()).mode, "KPause");
+    assertEquals((await d.day()).phase, "E1");
+    await d.runStepNext("e1");
+    await d.runStepNext("e2");
+    await d.workerNext("w1");
+    await d.tick();
+    await d.runStepNext("e7");
+    assertEquals((await d.day()).phase, "Paused");
+    const r2 = await slash("turn-slash-resume", 5, "再開");
+    assertEquals((await d.done(r2.p.id, "resume")).code, 0);
+    assertEquals((await d.day()).phase, "S2");
+    // no `other` was reported for either turn
+    assertEquals((await d.execs("receive_other")).length, 0);
   } finally {
     await d.cleanup();
   }

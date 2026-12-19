@@ -203,7 +203,9 @@ export async function handleReceiveDone(
         (day.mode === "KPause" && day.ret && /^S(10|[1-9])$/.test(day.phase))
       ) {
         const why =
-          "the day is paused (or being resumed): a pause ends with `resume`, not `return`";
+          "the day is paused (or being resumed): a pause ends with `resume`, not `return` " +
+          "(for the user's turn to resume the day, report `baton done <the RECEIVE action id> " +
+          "--result resume`)";
         await log.exec({
           id: a.id,
           session: a.session,

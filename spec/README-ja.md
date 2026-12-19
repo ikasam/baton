@@ -178,7 +178,7 @@ ranking つき leadsTo)。**bounded N** = 深さ N まで違反なし (BMC。lea
 | P_s6_absent_again_counts: ok で resume した後に再び absent になった session は失敗 1 回に数え、3 回目の失敗までは再び resume できる | 付録 A S6 (D5) | proved |
 | L_stop_reached: worker は STOP <k> に達する (または消える / レコード解放 / off) | 付録 A E2 | bounded 12 (main)、10 (E3 開始、worker 2) |
 | L_e3_completes: E3 は timeout なしで終わる | 付録 A E3 | bounded 12 (main)、10 (E3 開始、worker 2) |
-| L_day_end: E1 から off、away、paused のどれかに達する | 付録 A | bounded 12 (main)、12 (away 開始、worker 1。中断を足す前の実行) |
+| L_day_end: E1 から off、away、paused のどれかに達する | 付録 A | bounded 12 (main)、12 (away 開始、worker 1。中断を足したあとに再実行) |
 | L_day_start: S1 / S2 から running に達する | 付録 A S1-S10、return | bounded 12 (main: S2 からの return の経路)、14 (off 開始、worker 1: S1 から)、12 (away 開始、worker 1) |
 | L_r6_woken: 作業の CAN を持つ idle の worker は tick に起こされる | R6 | bounded 12 (main) と各 variant |
 | L_rpend_at_day_start | 3.2 Orchestrator、S7 | bounded 14 (off 開始、worker 1) |
@@ -496,12 +496,16 @@ variant での判定と照らし直した。根拠を 2 つ直した: `s1` は�
   S10。`start` は Paused からも合法で、別の日の再開がこれにあたる)。worker は away の記録
   を使うので、`decide()` と停止の種別は変わらない。check、induction (全 invariant と `trans`
   を unbounded で proved)、深さ 32 (verified。新しい証跡 3 つに到達) と、main の liveness
-  (深さ 12、`results/lifecycle-live-running-d12.txt`) を再実行した。再実行していないもの:
-  `results/variants/` の worker 1 つの liveness variant (中断と新しい性質より前のもの)
-  と mutation (catalog を作り直していないので、新しい 2 つの操作と、変えた定義 `edge`、
-  `stepok`、`e1`、`e3_complete`、`e4`、`e7`、`start`、`s6_done` は mutation で判定して
-  いない。上の 89.9 % は中断を足す前のモデルの数字)。適合性のフィクスチャ (深さ 1) と
-  witness のフィクスチャは作り直した。
+  (深さ 12、`results/lifecycle-live-running-d12.txt`) を再実行した。
+  `results/variants/` の worker 1 つの liveness variant は現在のモデルから作り直して
+  再実行した (`lifecycle-live-away-w1-d12.txt`、`lifecycle-live-off-w1-d14.txt`、
+  `lifecycle-live-e3w-w2-d10.txt`。すべて verified、bounded)。mutation の round 10
+  (`results/mutation/round10-pause.txt`): catalog を作り直し (1101 個)、`begin_pause`、
+  `begin_resume`、`e1`、`e3_complete`、`e4`、`e7`、`start`、`s6_done` の 214 個を、中断用
+  の variant と従来の variant で判定した。205 個を kill、9 個が生存し、すべて分類した
+  (`fair` の除去 5、`chg` の ghost 書き込み 2、`start` の subset 1、同値の
+  `ret = false` 1)。ほかの action の mutant は以前の判定のままなので、上の 89.9 % は
+  計算し直していない。適合性のフィクスチャ (深さ 1) と witness のフィクスチャは作り直した。
 
 mutation の判定の既知の穴 (この回の残作業ではない): lifecycle の mutant は worker
 1 つの variant でだけ判定した (worker 2 つの variant は時間の予算内で実行しなかった)。

@@ -179,7 +179,7 @@ runs for leadsTo); **witnessed @N** = reachable at step N. Raw files:
 | P_s6_absent_again_counts: a session resumed with ok and absent again counts as a failed attempt and stays eligible for another resume until the third failure | Appendix A S6 (D5) | proved |
 | L_stop_reached: a worker reaches STOP <k> (or is gone / record released / off) | Appendix A E2 | bounded 12 (main), 10 (E3 start, 2 workers) |
 | L_e3_completes: E3 finishes without the timeout | Appendix A E3 | bounded 12 (main), 10 (E3 start, 2 workers) |
-| L_day_end: E1 reaches off, away or paused | Appendix A | bounded 12 (main), 12 (away start, 1 worker; run before pause was added) |
+| L_day_end: E1 reaches off, away or paused | Appendix A | bounded 12 (main), 12 (away start, 1 worker; re-run with the pause) |
 | L_day_start: S1 / S2 reach running | Appendix A S1-S10, return | bounded 12 (main: the return path from S2), 14 (off start, 1 worker: from S1), 12 (away start, 1 worker) |
 | L_r6_woken: an idle worker with a work CAN is woken by tick | R6 | bounded 12 (main) and in each variant |
 | L_rpend_at_day_start | 3.2 Orchestrator, S7 | bounded 14 (off start, 1 worker) |
@@ -548,12 +548,17 @@ reach a step the spec forbids. It is complete; nothing from it remains open.
   another day). The workers use the away record, so `decide()` and the stop kinds are
   unchanged. check, induction (all invariants and `trans` properties proved, unbounded) and
   depth 32 (verified; the three new witnesses reachable) were re-run, and the main liveness
-  run at depth 12 (`results/lifecycle-live-running-d12.txt`). NOT re-run: the one-worker
-  liveness variants in `results/variants/` (they predate the pause and the new properties)
-  and the mutation (the catalog was not regenerated, so the two new operations and the
-  changed definitions `edge`, `stepok`, `e1`, `e3_complete`, `e4`, `e7`, `start`, `s6_done`
-  are not mutation-judged; the 89.9 % figure above is for the model before the pause).
-  The conformance fixture (depth 1) and the witness fixture were regenerated.
+  run at depth 12 (`results/lifecycle-live-running-d12.txt`). The one-worker liveness
+  variants in `results/variants/` were regenerated from the current model and re-run:
+  `lifecycle-live-away-w1-d12.txt`, `lifecycle-live-off-w1-d14.txt` and
+  `lifecycle-live-e3w-w2-d10.txt` (all verified, bounded). Mutation round 10
+  (`results/mutation/round10-pause.txt`): the catalog was regenerated (1101 mutants) and the 214
+  mutants of `begin_pause`, `begin_resume`, `e1`, `e3_complete`, `e4`, `e7`, `start` and
+  `s6_done` were judged on the pause variants and the older variants: 205 killed, 9 survived,
+  all classified (5 `fair` removals, 2 ghost writes of `chg`, 1 subset in `start`, 1
+  equivalent `ret = false`). The mutants of the other actions keep their earlier judgments, so
+  the 89.9 % figure above is not recomputed. The conformance fixture (depth 1) and the
+  witness fixture were regenerated.
 
 Known gaps of the mutation judgments (not open work of this round): the
 lifecycle mutants were judged on one-worker variants only (the two-worker

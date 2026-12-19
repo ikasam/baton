@@ -467,7 +467,10 @@ export async function beginDay(
             ? " (the day is off: the next orchestrator session's first `next` starts " +
               "the day)"
             : "") +
-          (p === "Paused" ? " (the day is paused: report `resume` first)" : ""),
+          (p === "Paused"
+            ? " (the day is paused: first end the pause by reporting the user's resume turn: " +
+              "`baton done <the RECEIVE action id> --result resume`)"
+            : ""),
       };
     }
     if (kind === "pause" && p === "Away") {
