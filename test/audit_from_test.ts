@@ -1,7 +1,6 @@
 // `--audit-from` (bt-rcq.54): a session never audited before starts at a given time.
-import { assertEquals } from "jsr:@std/assert@1";
-import { runAudit } from "../src/audit/audit.ts";
-import { AuditStore } from "../src/audit/audit.ts";
+import { assertEquals } from "./deps.ts";
+import { AuditStore, runAudit } from "../src/audit/audit.ts";
 import { offsetAtTime } from "../src/audit/transcript.ts";
 
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
