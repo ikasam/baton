@@ -167,6 +167,8 @@ export interface CliContext {
   makeJevPort?(): JevPort;
   /** Reads a file the agent wrote (`--file`, `--supplied`); defaults to the filesystem. */
   readFile?(path: string): Promise<string>;
+  /** `--audit-from`: a session never audited before starts reading at its first line at/after this time. */
+  auditFrom?: string;
   /** The audit runner (tick, audit and the orchestrator's `next` refresh); defaults to `runAudit`. */
   runAudit?(deps: AuditDeps): Promise<AuditSummary>;
   /** A fresh UUID for the Claude session id of a dispatched worker; default `crypto.randomUUID`. */
@@ -215,7 +217,7 @@ const USAGE = [
   "  baton done <action-id> --result <value> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
-  "  baton audit [--state-dir <dir>] [--claude-dir <dir>]",
+  "  baton audit [--state-dir <dir>] [--claude-dir <dir>] [--audit-from <RFC3339>]",
   "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...] [--gate-wait <gate-id>,<start>[,<end>] ...]",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
@@ -290,6 +292,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         supplied: { type: "string" },
         "l3-events": { type: "string" },
         since: { type: "string" },
+        "audit-from": { type: "string" },
         "manual-session": { type: "string", multiple: true },
         "gate-wait": { type: "string", multiple: true },
         "user-actor": { type: "string", multiple: true },
@@ -313,6 +316,13 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
   // Session names are printed into command lines the agent runs: only shell-safe characters.
   if (values.session !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(values.session)) {
     throw new UsageError("--session may contain only letters, digits, '.', '_' and '-'");
+  }
+  if (values["audit-from"] !== undefined) {
+    const t = values["audit-from"];
+    if (!/^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(t) || Number.isNaN(Date.parse(t))) {
+      throw new UsageError("--audit-from needs an RFC 3339 date-time with an explicit zone");
+    }
+    ctx = { ...ctx, auditFrom: t };
   }
   const dirs = {
     stateDir: values["state-dir"] ?? defaultStateDir(ctx.env),
@@ -513,6 +523,7 @@ async function auditDeps(ctx: CliContext, dirs: Dirs, claude: string | undefined
     events: () => log.events(),
     actions: () => log.actions(),
     handledCommands: await readPolicyHandledCommands(dirs.stateDir, ctx.readFile),
+    from: ctx.auditFrom,
   };
 }
 

@@ -262,3 +262,30 @@ export function transcriptPathFor(
 export function claudeTranscriptPath(configDir: string, cwd: string, id: string): string {
   return `${configDir}/projects/${cwd.replace(/[^A-Za-z0-9]/g, "-")}/${id}.jsonl`;
 }
+
+/**
+ * Byte offset of the first line whose `timestamp` is at or after `from` (the file's end when none
+ * is): where a session's first audit starts when `--audit-from` is given (bt-rcq.54).
+ */
+export async function offsetAtTime(path: string, from: string): Promise<number> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await Deno.readFile(path);
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return 0;
+    throw e;
+  }
+  const limit = Date.parse(from);
+  const dec = new TextDecoder();
+  let at = 0;
+  while (at < bytes.length) {
+    let end = bytes.indexOf(0x0a, at);
+    if (end < 0) end = bytes.length;
+    try {
+      const o = JSON.parse(dec.decode(bytes.subarray(at, end)));
+      if (typeof o?.timestamp === "string" && Date.parse(o.timestamp) >= limit) return at;
+    } catch { /* a line without a time never starts the read */ }
+    at = end + 1;
+  }
+  return bytes.length;
+}

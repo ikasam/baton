@@ -9,7 +9,7 @@ import type { ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/action
 import { writeAll } from "../log/write_all.ts";
 import { analyzeCommand, type Category, normalizePrinted } from "./classify.ts";
 import { textHash } from "./hash.ts";
-import { readTranscript, type ToolUse, type UserTurn } from "./transcript.ts";
+import { offsetAtTime, readTranscript, type ToolUse, type UserTurn } from "./transcript.ts";
 
 // ---- records -----------------------------------------------------------------
 
@@ -419,6 +419,11 @@ export interface AuditDeps {
   match?: MatchOptions;
   /** Slash commands whose `<command> <word>` turns carry `command` / `arg` (bt-rcq.53). */
   handledCommands?: readonly string[];
+  /**
+   * A session with no cursor yet starts at its first transcript line at or after this time, so
+   * input from before baton was adopted is not classified (bt-rcq.54). Ignored once a cursor exists.
+   */
+  from?: string;
 }
 
 export interface AuditSummary {
@@ -509,7 +514,9 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     }
     // Cursors are keyed by a hash of the path, so no path is written to the state files either.
     const cursorKey = await textHash(s.transcript);
-    const start = cursors[cursorKey] ?? 0;
+    const known = cursors[cursorKey];
+    const start = known ??
+      (deps.from !== undefined ? await offsetAtTime(s.transcript, deps.from) : 0);
     const r = await readTranscript(s.transcript, start);
     if (!r) {
       summary.missing.push(s.id);
