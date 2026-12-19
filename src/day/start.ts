@@ -795,7 +795,8 @@ async function s6Finish(
 ): Promise<StepOutcome> {
   const legal = legalAll(facts, "s6_done");
   if (!legal.ok) return fail(`S6 cannot finish: ${legal.reason}`);
-  const it = await intent(deps, who, "s6.end", record, undefined, day.ret ? "return" : "day_start");
+  const what = !day.ret ? "day_start" : day.mode === "KPause" ? "resume" : "return";
+  const it = await intent(deps, who, "s6.end", record, undefined, what);
   if (typeof it === "object") return fail(it.conflict);
   const lines: string[] = [];
   if (day.ret) {
@@ -823,7 +824,7 @@ async function s6Finish(
     deps.stateDir,
     advance(day, legal.state.phase, { ret_done: legal.state.ret_done || day.ret_done }),
   );
-  await done(deps, who, "s6", record, day.ret ? "return" : "day_start");
+  await done(deps, who, "s6", record, what);
   lines.push(`S6 done (now ${legal.state.phase})`);
   return { ok: true, phase: legal.state.phase, lines };
 }
