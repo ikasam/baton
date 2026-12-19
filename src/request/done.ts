@@ -256,12 +256,12 @@ export async function handleReceiveDone(
         break;
       }
       if (
-        /^E[1-4]$/.test(day.phase) || /^S(10|[1-9])$/.test(day.phase) ||
+        /^E[1-8]$/.test(day.phase) || /^S(10|[1-9])$/.test(day.phase) ||
         day.phase === "RollingOver"
       ) {
-        const why = /^E[1-4]$/.test(day.phase)
-          ? `a shutdown is at ${day.phase}: return is refused until it is in the away ` +
-            "phase (the E1-E4 steps run first)"
+        const why = /^E[1-8]$/.test(day.phase)
+          ? `a shutdown or pause is at ${day.phase}: return is refused until it has ended ` +
+            "(the E steps run first)"
           : `the machine is at ${day.phase}: return is refused while a day start or rollover runs`;
         await log.exec({
           id: a.id,

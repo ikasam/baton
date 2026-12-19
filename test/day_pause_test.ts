@@ -57,6 +57,28 @@ Deno.test("pause: E1-E4, E7, then Paused: trigger and collector off, no day end 
   }
 });
 
+Deno.test("return while a pause waits at E7 is refused: the away record stays in force (Codex review)", async () => {
+  const d = await daySetup();
+  try {
+    await d.addWorker("w1", "idle");
+    await d.receive("pause", "turn-pause", 1);
+    await d.runStepNext("e1");
+    await d.runStepNext("e2");
+    await d.workerNext("w1");
+    await d.tick();
+    assertEquals((await d.day()).phase, "E7");
+    const out = await d.receive("return", "turn-ret", 2);
+    assert(out.lines.join("\n").includes("refused"), out.lines.join("\n"));
+    assertEquals((await d.lifecycle()).kinds, ["away"]);
+    // the pause still finishes
+    await d.runStepNext("e7");
+    assertEquals((await d.day()).phase, "Paused");
+    assertEquals((await d.lifecycle()).kinds, ["away"]);
+  } finally {
+    await d.cleanup();
+  }
+});
+
 Deno.test("resume on the day of the pause: S2-S6, S9, S10, then running (no S1, S7, S8, no day start work)", async () => {
   const d = await daySetup();
   try {
