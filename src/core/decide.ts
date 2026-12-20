@@ -24,6 +24,11 @@ export interface TaskView {
   /** The beads issue type (`task`, `epic`, ...); absent = not known (never an EPIC). */
   type?: string;
   /**
+   * The number of comments on the task, when the store knows it. A new comment is a change the
+   * worker has not seen, so `baton tick` notifies an idle worker again (bt-1up).
+   */
+  commentCount?: number;
+  /**
    * The owner's facts about this task when it is an EPIC that is started and held (src/epic/facts.ts
    * `attachEpicFacts`): its children and their PRs. `null` = they could not be read; absent on an
    * EPIC = never read. Both are unknown: the EPIC is then held, never planned or closed.

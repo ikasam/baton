@@ -53,6 +53,8 @@ export interface BeadsIssue {
   parent?: string;
   /** The issue's `external_ref` (a child's PR URL, for example), when it has one. */
   externalRef?: string;
+  /** The number of comments (`comment_count`), when bd says; a new one is a change on the task. */
+  commentCount?: number;
 }
 
 /** Names that stand for the people-ish roles; every other assignee is a worker. */
@@ -163,6 +165,9 @@ export function parseShow(text: string): BeadsIssue[] {
         ? { externalRef: o.external_ref }
         : {}),
       dependencies,
+      ...(typeof o.comment_count === "number" && Number.isInteger(o.comment_count)
+        ? { commentCount: o.comment_count }
+        : {}),
     };
   });
 }

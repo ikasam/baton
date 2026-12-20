@@ -198,6 +198,8 @@ export function snapshot(session: string, view: WorkerView): unknown {
       status: t.state.status,
       assignee: t.state.assignee,
       open_blockers: t.openBlockers,
+      // a new comment is a changed input (R14); the key exists only when the store counts them
+      ...(t.commentCount !== undefined ? { comments: t.commentCount } : {}),
       // an EPIC is not plain work: R11(1) reads whether a PLAN or a CLOSE_EPIC was due (`plan`,
       // `close`, `none`, or `unknown` when its children could not be read)
       ...(t.type === "epic"
@@ -322,6 +324,16 @@ interface Ctx {
   result: TickResult;
 }
 
+/**
+ * The comment counts of the held tasks as a key suffix; empty when no store reported one, so a
+ * store without counts keeps the keys it had.
+ */
+export function commentsKey(tasks: WorkerView["tasks"]): string {
+  const counted = tasks.filter((t) => t.commentCount !== undefined)
+    .map((t) => `${t.id}:${t.commentCount}`).sort();
+  return counted.length === 0 ? "" : `|comments=${counted.join(",")}`;
+}
+
 async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<SessionTick> {
   const session = rec.id;
   const listed = c.stop ? [] : await deps.makeStore(session).listSessionTasks();
@@ -418,7 +430,8 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
 
   // One notify per distinct pending decision; any completed action changes the key.
   const done = mine.filter((a) => a.done_at).length;
-  const key = await textHash(`${d.fingerprint}|done=${done}`);
+  // A new comment on a held task changes the key too (bt-1up): the idle worker is told once more.
+  const key = await textHash(`${d.fingerprint}|done=${done}${commentsKey(view.tasks)}`);
   const last = lastNotify(c.events, session);
   let retry = 0;
   if (last?.decision_key === key) {

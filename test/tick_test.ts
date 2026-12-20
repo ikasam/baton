@@ -7,6 +7,7 @@ import type { TaskStore } from "../src/store/port.ts";
 import { textHash } from "../src/audit/hash.ts";
 import { MemoryTickState } from "../src/tick/state.ts";
 import {
+  commentsKey,
   type Notifier,
   NOTIFY_TEXT,
   type NotifyResult,
@@ -122,6 +123,40 @@ Deno.test("tick notifies an idle session once per pending decision, with a deliv
   } finally {
     await r.clean();
   }
+});
+
+Deno.test("a new comment on a held task notifies the idle worker once more (bt-1up)", async () => {
+  const r = await rig();
+  try {
+    r.set.tasks = [{ ...task("t-1", "Hooked"), commentCount: 3 }];
+    assertEquals((await runTick(r.deps)).notified, ["w1"]);
+    // nothing changed: still one notify
+    r.set.now += 60_000;
+    assertEquals((await runTick(r.deps)).sessions[0].outcome, "already_notified");
+    // a comment arrives on the task: the next tick notifies once, and only once
+    r.set.tasks = [{ ...task("t-1", "Hooked"), commentCount: 4 }];
+    r.set.now += 60_000;
+    assertEquals((await runTick(r.deps)).notified, ["w1"]);
+    r.set.now += 60_000;
+    assertEquals((await runTick(r.deps)).sessions[0].outcome, "already_notified");
+    assertEquals((await deliveries(r.log)).length, 2);
+    // the snapshot of the second delivery carries the count (R14 sees the input change)
+    const [first, second] = await deliveries(r.log);
+    assert(JSON.stringify(first.input) !== JSON.stringify(second.input));
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("a store that reports no comment counts keeps its notify keys (bt-1up)", () => {
+  assertEquals(commentsKey([task("t-1", "Hooked")]), "");
+  assertEquals(
+    commentsKey([
+      { ...task("t-2", "Hooked"), commentCount: 1 },
+      { ...task("t-1", "Hooked"), commentCount: 0 },
+    ]),
+    "|comments=t-1:0,t-2:1",
+  );
 });
 
 Deno.test("a completed action changes the decision key, so the next decision notifies again", async () => {
