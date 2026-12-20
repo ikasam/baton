@@ -160,6 +160,11 @@ export async function readPolicy(
   return p;
 }
 
+/** True when the session holds work and every task it holds is Blocked (bt-0nv). */
+export function holdsOnlyBlocked(held: readonly { state: { status: string } }[]): boolean {
+  return held.length > 0 && held.every((t) => t.state.status === "Blocked");
+}
+
 /**
  * The dispatch view, or undefined when the store cannot list the queue (a store that only serves
  * the worker flow): the orchestrator then has nothing to dispatch.
@@ -194,12 +199,21 @@ export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | u
       }
     }
     let activeTasks: number;
+    let blockedOnly = false;
     try {
-      activeTasks = (await deps.makeStore(r.id).listSessionTasks()).length;
+      const held = await deps.makeStore(r.id).listSessionTasks();
+      activeTasks = held.length;
+      blockedOnly = holdsOnlyBlocked(held);
     } catch {
       activeTasks = 1; // unreadable: treat the session as busy, never as free
     }
-    workers.push({ id: r.id, runtime, activeTasks, promptPending: r.state === "planned" });
+    workers.push({
+      id: r.id,
+      runtime,
+      activeTasks,
+      blockedOnly,
+      promptPending: r.state === "planned",
+    });
   }
   const policy = await readPolicy(deps.stateDir, deps.read);
   if (policy.cwd === undefined && deps.cwd) policy.cwd = deps.cwd;
@@ -253,7 +267,8 @@ export function dispatchInput(view: DispatchView | undefined): unknown {
       .filter((t) => ineligibleReason(t, view.policy.scopeLabel) === undefined)
       .map((t) => t.id)
       .sort(),
-    workers: view.workers.map((w) => [w.id, w.runtime, w.activeTasks]).sort(),
+    workers: view.workers.map((w) => [w.id, w.runtime, w.activeTasks, w.blockedOnly === true])
+      .sort(),
     usage: view.usage.known ? "known" : "unknown",
     // The throttle verdict per eligible task, not the raw shares: a reading that crosses a
     // threshold changes the decision (so a wake is not empty), while a drift inside the same
