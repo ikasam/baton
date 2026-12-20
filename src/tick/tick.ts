@@ -174,6 +174,8 @@ interface Decision {
   kind: string;
   label: string;
   fingerprint: string;
+  /** The task the decision is about, if any: only its comments make a notify due again (bt-1up). */
+  task?: string;
   /** The action open in L1 that `next` would print again, if that is the source. */
   open?: ActionRecord;
 }
@@ -325,11 +327,11 @@ interface Ctx {
 }
 
 /**
- * The comment counts of the held tasks as a key suffix; empty when no store reported one, so a
- * store without counts keeps the keys it had.
+ * The comment counts of the given tasks as a key suffix; empty when no store reported one or every
+ * count is 0, so a task nobody commented on keeps the key it had (no duplicate notify at upgrade).
  */
 export function commentsKey(tasks: WorkerView["tasks"]): string {
-  const counted = tasks.filter((t) => t.commentCount !== undefined)
+  const counted = tasks.filter((t) => (t.commentCount ?? 0) > 0)
     .map((t) => `${t.id}:${t.commentCount}`).sort();
   return counted.length === 0 ? "" : `|comments=${counted.join(",")}`;
 }
@@ -370,6 +372,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     d = {
       kind: open.kind,
       label: open.task ? `${open.kind} ${open.task}` : open.kind,
+      task: open.task ?? undefined,
       fingerprint: JSON.stringify([
         open.kind,
         open.task ?? null,
@@ -385,6 +388,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     d = {
       kind: a.kind,
       label: [a.kind, task ?? detail].filter(Boolean).join(" "),
+      task: task ?? undefined,
       fingerprint: JSON.stringify([a.kind, task ?? null, detail ?? null, a.commands]),
     };
   }
@@ -430,8 +434,11 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
 
   // One notify per distinct pending decision; any completed action changes the key.
   const done = mine.filter((a) => a.done_at).length;
-  // A new comment on a held task changes the key too (bt-1up): the idle worker is told once more.
-  const key = await textHash(`${d.fingerprint}|done=${done}${commentsKey(view.tasks)}`);
+  // A new comment on the decision's task changes the key too (bt-1up): the idle worker is told
+  // once more. A comment on another held task is not news for this decision.
+  const key = await textHash(
+    `${d.fingerprint}|done=${done}${commentsKey(view.tasks.filter((t) => t.id === d.task))}`,
+  );
   const last = lastNotify(c.events, session);
   let retry = 0;
   if (last?.decision_key === key) {

@@ -150,13 +150,36 @@ Deno.test("a new comment on a held task notifies the idle worker once more (bt-1
 
 Deno.test("a store that reports no comment counts keeps its notify keys (bt-1up)", () => {
   assertEquals(commentsKey([task("t-1", "Hooked")]), "");
+  // a task nobody commented on keeps its old key (no duplicate notify at upgrade)
+  assertEquals(commentsKey([{ ...task("t-1", "Hooked"), commentCount: 0 }]), "");
   assertEquals(
     commentsKey([
       { ...task("t-2", "Hooked"), commentCount: 1 },
-      { ...task("t-1", "Hooked"), commentCount: 0 },
+      { ...task("t-1", "Hooked"), commentCount: 2 },
     ]),
-    "|comments=t-1:0,t-2:1",
+    "|comments=t-1:2,t-2:1",
   );
+});
+
+Deno.test("a comment on another held task does not notify again (bt-1up)", async () => {
+  const r = await rig();
+  try {
+    // the pending decision is RUN t-2; t-1 is another held task
+    const two = (other: number) => [
+      { ...task("t-1", "Hooked"), commentCount: other },
+      { ...task("t-2", "Blocked"), commentCount: 3 },
+    ];
+    r.set.tasks = two(0);
+    const first = await runTick(r.deps);
+    assertEquals(first.notified, ["w1"], JSON.stringify(first.sessions));
+    r.set.tasks = two(5);
+    r.set.now += 60_000;
+    const second = await runTick(r.deps);
+    assertEquals(second.sessions[0].outcome, "already_notified", JSON.stringify(second.sessions));
+    assertEquals((await deliveries(r.log)).length, 1);
+  } finally {
+    await r.clean();
+  }
 });
 
 Deno.test("a completed action changes the decision key, so the next decision notifies again", async () => {
