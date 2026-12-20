@@ -283,7 +283,7 @@ export function dispatchInput(view: DispatchView | undefined): unknown {
     epics: view.epicDispatches,
     // The policy verdicts (not the raw limits): a lowered cap or EPIC limit changes the decision,
     // so a wake that follows it is not empty; an unchanged verdict leaves the snapshot alone.
-    noCapacity: view.workers.filter((w) => isLiveRuntime(w.runtime)).length >=
+    noCapacity: view.workers.filter((w) => isLiveRuntime(w.runtime) && !w.blockedOnly).length >=
       view.policy.maxWorkers,
     epicHeld: Object.entries(view.epicDispatches)
       .filter(([, n]) => n >= view.policy.epicLimit)

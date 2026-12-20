@@ -14,11 +14,11 @@ import {
   dispatchCommand,
   epicDetail,
   epicDispatchWindow,
+  holdsOnlyBlocked,
   readDispatchTask,
   readPolicy,
 } from "./view.ts";
 import { readUsage, throttle } from "./usage.ts";
-import { holdsOnlyBlocked } from "./view.ts";
 import type { StopReason } from "../core/actions.ts";
 
 export interface RunDispatchDeps extends NotifyDeps {

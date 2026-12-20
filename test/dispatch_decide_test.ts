@@ -4,7 +4,7 @@ import { assert, assertEquals } from "./deps.ts";
 import { decideOrchestrator } from "../src/core/decide.ts";
 import { decideDispatch, epicOf, ineligibleReason } from "../src/dispatch/decide.ts";
 import { parseUsage, readUsage, throttle } from "../src/dispatch/usage.ts";
-import { holdsOnlyBlocked } from "../src/dispatch/view.ts";
+import { dispatchInput, holdsOnlyBlocked } from "../src/dispatch/view.ts";
 import {
   type AncestorInfo,
   DEFAULT_DISPATCH_POLICY,
@@ -146,6 +146,17 @@ Deno.test("dispatch: a worker holding only Blocked work does not count against m
     waitOf(view({ queue: q, workers: [blocked, worker("w-6", "working", 1)], policy: one })),
     "no_capacity",
   );
+});
+
+Deno.test("dispatch: the snapshot's noCapacity applies the blocked-only exemption (bt-0nv)", () => {
+  const blocked: WorkerSlot = { ...worker("w-5", "idle", 1), blockedOnly: true };
+  const workers = [blocked, worker("w-6", "working", 1)];
+  const at = (maxWorkers: number) =>
+    (dispatchInput(view({ workers, policy: { ...DEFAULT_DISPATCH_POLICY, maxWorkers } })) as {
+      noCapacity: boolean;
+    }).noCapacity;
+  // two live workers, one blocked-only: a cap of 2 leaves a slot, a cap of 1 does not
+  assertEquals([at(2), at(1)], [false, true]);
 });
 
 Deno.test("dispatch: holdsOnlyBlocked is true only for a non-empty, all-Blocked holding", () => {
