@@ -160,6 +160,7 @@ export class BeadsStore implements TaskStore {
       openBlockers: openBlockers(issue),
       allBlockers: allBlockers(issue),
       ...(issue.type ? { type: issue.type } : {}),
+      ...(issue.commentCount !== undefined ? { commentCount: issue.commentCount } : {}),
     };
   }
 

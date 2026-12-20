@@ -174,6 +174,8 @@ interface Decision {
   kind: string;
   label: string;
   fingerprint: string;
+  /** The task the decision is about, if any: only its comments make a notify due again (bt-1up). */
+  task?: string;
   /** The action open in L1 that `next` would print again, if that is the source. */
   open?: ActionRecord;
 }
@@ -198,6 +200,8 @@ export function snapshot(session: string, view: WorkerView): unknown {
       status: t.state.status,
       assignee: t.state.assignee,
       open_blockers: t.openBlockers,
+      // a new comment is a changed input (R14); the key exists only when the store counts them
+      ...(t.commentCount !== undefined ? { comments: t.commentCount } : {}),
       // an EPIC is not plain work: R11(1) reads whether a PLAN or a CLOSE_EPIC was due (`plan`,
       // `close`, `none`, or `unknown` when its children could not be read)
       ...(t.type === "epic"
@@ -322,6 +326,16 @@ interface Ctx {
   result: TickResult;
 }
 
+/**
+ * The comment counts of the given tasks as a key suffix; empty when no store reported one or every
+ * count is 0, so a task nobody commented on keeps the key it had (no duplicate notify at upgrade).
+ */
+export function commentsKey(tasks: WorkerView["tasks"]): string {
+  const counted = tasks.filter((t) => (t.commentCount ?? 0) > 0)
+    .map((t) => `${t.id}:${t.commentCount}`).sort();
+  return counted.length === 0 ? "" : `|comments=${counted.join(",")}`;
+}
+
 async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<SessionTick> {
   const session = rec.id;
   const listed = c.stop ? [] : await deps.makeStore(session).listSessionTasks();
@@ -358,6 +372,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     d = {
       kind: open.kind,
       label: open.task ? `${open.kind} ${open.task}` : open.kind,
+      task: open.task ?? undefined,
       fingerprint: JSON.stringify([
         open.kind,
         open.task ?? null,
@@ -373,6 +388,7 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
     d = {
       kind: a.kind,
       label: [a.kind, task ?? detail].filter(Boolean).join(" "),
+      task: task ?? undefined,
       fingerprint: JSON.stringify([a.kind, task ?? null, detail ?? null, a.commands]),
     };
   }
@@ -418,7 +434,11 @@ async function tickSession(deps: TickDeps, rec: SessionRecord, c: Ctx): Promise<
 
   // One notify per distinct pending decision; any completed action changes the key.
   const done = mine.filter((a) => a.done_at).length;
-  const key = await textHash(`${d.fingerprint}|done=${done}`);
+  // A new comment on the decision's task changes the key too (bt-1up): the idle worker is told
+  // once more. A comment on another held task is not news for this decision.
+  const key = await textHash(
+    `${d.fingerprint}|done=${done}${commentsKey(view.tasks.filter((t) => t.id === d.task))}`,
+  );
   const last = lastNotify(c.events, session);
   let retry = 0;
   if (last?.decision_key === key) {

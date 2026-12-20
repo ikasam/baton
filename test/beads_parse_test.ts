@@ -30,6 +30,14 @@ Deno.test("hooked task with a needs-reply label", async () => {
   );
 });
 
+Deno.test("comment_count is read when bd gives an integer, left out otherwise (bt-1up)", () => {
+  const row = (extra: Record<string, unknown>) =>
+    parseShow(JSON.stringify([{ id: "t-1", status: "open", ...extra }]))[0];
+  assertEquals(row({ comment_count: 3 }).commentCount, 3);
+  assertEquals(row({}).commentCount, undefined);
+  assertEquals(row({ comment_count: "3" }).commentCount, undefined);
+});
+
 Deno.test("open blocker is a non-closed blocks dependency; a closed one does not count", async () => {
   const [open] = await load("show_hooked_open_blocker");
   assertEquals(openBlockers(open).length, 1);
