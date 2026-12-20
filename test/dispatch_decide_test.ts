@@ -4,6 +4,7 @@ import { assert, assertEquals } from "./deps.ts";
 import { decideOrchestrator } from "../src/core/decide.ts";
 import { decideDispatch, epicOf, ineligibleReason } from "../src/dispatch/decide.ts";
 import { parseUsage, readUsage, throttle } from "../src/dispatch/usage.ts";
+import { dispatchInput, holdsOnlyBlocked } from "../src/dispatch/view.ts";
 import {
   type AncestorInfo,
   DEFAULT_DISPATCH_POLICY,
@@ -128,6 +129,41 @@ Deno.test("dispatch: capacity counts live sessions only; the cap is the policy's
     waitOf(view({ queue: q, workers: [worker("w-1", "unknown"), worker("w-2", "unknown")] })),
     "no_capacity",
   );
+});
+
+Deno.test("dispatch: a worker holding only Blocked work does not count against maxWorkers (bt-0nv)", () => {
+  const q = [task("t-5vb")];
+  const one = { ...DEFAULT_DISPATCH_POLICY, cwd: "/work", maxWorkers: 1 };
+  const blocked: WorkerSlot = { ...worker("w-5", "idle", 1), blockedOnly: true };
+  // the deadlock: w-5 holds bt-yjg, blocked on the task that needs a new worker
+  assertEquals(
+    waitOf(view({ queue: q, workers: [worker("w-5", "idle", 1)], policy: one })),
+    "no_capacity",
+  );
+  assertEquals(dispatchOf(view({ queue: q, workers: [blocked], policy: one })).to, "w-6");
+  // a worker that also holds unblocked work still counts
+  assertEquals(
+    waitOf(view({ queue: q, workers: [blocked, worker("w-6", "working", 1)], policy: one })),
+    "no_capacity",
+  );
+});
+
+Deno.test("dispatch: the snapshot's noCapacity applies the blocked-only exemption (bt-0nv)", () => {
+  const blocked: WorkerSlot = { ...worker("w-5", "idle", 1), blockedOnly: true };
+  const workers = [blocked, worker("w-6", "working", 1)];
+  const at = (maxWorkers: number) =>
+    (dispatchInput(view({ workers, policy: { ...DEFAULT_DISPATCH_POLICY, maxWorkers } })) as {
+      noCapacity: boolean;
+    }).noCapacity;
+  // two live workers, one blocked-only: a cap of 2 leaves a slot, a cap of 1 does not
+  assertEquals([at(2), at(1)], [false, true]);
+});
+
+Deno.test("dispatch: holdsOnlyBlocked is true only for a non-empty, all-Blocked holding", () => {
+  const t = (status: string) => ({ state: { status } });
+  assertEquals(holdsOnlyBlocked([]), false);
+  assertEquals(holdsOnlyBlocked([t("Blocked")]), true);
+  assertEquals(holdsOnlyBlocked([t("Blocked"), t("Hooked")]), false);
 });
 
 Deno.test("dispatch: the model comes from the label table, first sorted label wins, else default", () => {

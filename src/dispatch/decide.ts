@@ -178,7 +178,8 @@ export function decideDispatch(view: DispatchView): Action | null {
       accepts: ["ok", "failed"],
     };
   }
-  const live = view.workers.filter((w) => LIVE.has(w.runtime)).length;
+  // A worker holding only Blocked work is waiting on a blocker that may need this very slot.
+  const live = view.workers.filter((w) => LIVE.has(w.runtime) && !w.blockedOnly).length;
   // No slot for a new session. A planned child of an EPIC a worker holds waits here without a
   // dispatch: its owner takes it through its own `next` (`baton task take`, bt-rcq.42), so it is
   // not an orchestrator action counted against the EPIC (R11 (3)).

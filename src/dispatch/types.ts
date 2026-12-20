@@ -63,6 +63,12 @@ export interface WorkerSlot {
   /** Tasks assigned to the session that are not closed. */
   activeTasks: number;
   /**
+   * True when the session holds work and every task it holds is `Blocked` (bt-0nv): it is waiting
+   * on a blocker, so it does not count against `maxWorkers`. Otherwise a blocker that needs a new
+   * worker could never be dispatched under `maxWorkers` 1. Never true for an unreadable session.
+   */
+  blockedOnly?: boolean;
+  /**
    * True when L6 says the session is `planned`: it was created but its bootstrap prompt was not
    * delivered. It is reused only through the `--create` line, which re-delivers the prompt.
    */

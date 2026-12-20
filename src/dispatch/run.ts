@@ -14,6 +14,7 @@ import {
   dispatchCommand,
   epicDetail,
   epicDispatchWindow,
+  holdsOnlyBlocked,
   readDispatchTask,
   readPolicy,
 } from "./view.ts";
@@ -263,7 +264,15 @@ async function runDispatchLocked(
             r.role !== "worker" || r.id === a.to ||
             (isTerminalState(r.state) && !isLeavingState(r.state))
           ) continue;
-          if (isLiveRuntime(await currentRuntime(deps, r))) live++;
+          if (!isLiveRuntime(await currentRuntime(deps, r))) continue;
+          // a worker holding only Blocked work does not count (bt-0nv); a leaving or unreadable
+          // one still does
+          if (!isLeavingState(r.state)) {
+            try {
+              if (holdsOnlyBlocked(await deps.makeStore(r.id).listSessionTasks())) continue;
+            } catch { /* unreadable: counts as live */ }
+          }
+          live++;
         }
       } catch (e) {
         return fail(`dispatch: the live workers could not be counted (${msg(e)}); nothing written`);
