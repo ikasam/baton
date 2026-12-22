@@ -356,6 +356,22 @@ Deno.test("dispatch cli: without a runtime, tick refuses and dispatch --create i
   }
 });
 
+Deno.test("dispatch cli: a DISPATCH call that fails still leaves its started line (bt-rcq.55 L1)", async () => {
+  const s = await setup({ runtime: false });
+  try {
+    s.store.add({ id: "t-1" });
+    const n = await s.next();
+    assertEquals(n.action.kind, "DISPATCH");
+    const r = await s.h.exec(n.action.commands[0]);
+    assertEquals(r.code, 1);
+    const rec = (await s.log.actions()).get(n.action.id);
+    assert(rec?.started_at, "the failed call began, so a started line exists");
+    assertEquals(rec.done_at, undefined);
+  } finally {
+    await s.dispose();
+  }
+});
+
 Deno.test("dispatch cli: the policy workspace reaches the created session; none leaves it unset", async () => {
   for (const workspace of ["baton", undefined]) {
     const s = await setup();
