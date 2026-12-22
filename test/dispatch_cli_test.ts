@@ -416,6 +416,30 @@ Deno.test("dispatch cli: a first `next --as orchestrator` registers the session 
   }
 });
 
+Deno.test("dispatch cli: a self-registered orchestrator's L4 state is read from its own Herdr pane (bt-rcq.55 L4)", async () => {
+  const s = await setup();
+  try {
+    const orchStates = async () => {
+      const out: string[] = [];
+      for (const e of await s.log.events()) {
+        if (e.type === "runtime" && e.session === "orch") out.push(e.state);
+      }
+      return out;
+    };
+    await s.next();
+    assertEquals((await orchStates()).at(-1), "not_read");
+    const env0 = s.h.ctx.env;
+    s.h.ctx.env = (n) => n === "HERDR_PANE_ID" ? "p-orch" : env0(n);
+    s.runtime.states.set("p-orch", "working");
+    await s.next();
+    assertEquals((await orchStates()).at(-1), "working");
+    // read only: the pane is not stored as a handle, so a notify to it stays skipped
+    assertEquals((await s.registry.get("orch"))?.handle, "");
+  } finally {
+    await s.dispose();
+  }
+});
+
 Deno.test("dispatch cli: `next --as orchestrator` on a name registered as a worker warns and still answers", async () => {
   const s = await setup();
   try {
