@@ -1128,8 +1128,19 @@ async function cmdNextHeld(
   // gone. The read is bounded; best effort, it never fails `next`.
   try {
     const rec = await new SessionRegistry(`${dirs.stateDir}/sessions.json`).get(session);
+    // A self-registered orchestrator has no handle in L6 (a notify to it stays skipped), but it
+    // runs in a Herdr pane its own process env names: read that pane for L4, read-only, without
+    // storing it as a handle (bt-rcq.55 L4: the orchestrator's state was `not_read`).
+    const ownPane = role === "orchestrator" && rec && !rec.handle
+      ? ctx.env("HERDR_PANE_ID")
+      : undefined;
     const reading = rec
-      ? await readSessionState(rec, runtimeFor(ctx, dirs), ctx.clock, NEXT_STATE_READ_TIMEOUT_MS)
+      ? await readSessionState(
+        ownPane ? { ...rec, handle: ownPane } : rec,
+        runtimeFor(ctx, dirs),
+        ctx.clock,
+        NEXT_STATE_READ_TIMEOUT_MS,
+      )
       : { state: "not_read", reason: "session not registered", at: ctx.clock().toISOString() };
     await log.runtime({
       session,
