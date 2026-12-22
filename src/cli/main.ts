@@ -1128,8 +1128,19 @@ async function cmdNextHeld(
   // gone. The read is bounded; best effort, it never fails `next`.
   try {
     const rec = await new SessionRegistry(`${dirs.stateDir}/sessions.json`).get(session);
+    // A self-registered orchestrator has no handle in L6 (a notify to it stays skipped), but it
+    // runs in a Herdr pane its own process env names: read that pane for L4, read-only, without
+    // storing it as a handle (bt-rcq.55 L4: the orchestrator's state was `not_read`).
+    const ownPane = role === "orchestrator" && rec && !rec.handle
+      ? ctx.env("HERDR_PANE_ID")
+      : undefined;
     const reading = rec
-      ? await readSessionState(rec, runtimeFor(ctx, dirs), ctx.clock, NEXT_STATE_READ_TIMEOUT_MS)
+      ? await readSessionState(
+        ownPane ? { ...rec, handle: ownPane } : rec,
+        runtimeFor(ctx, dirs),
+        ctx.clock,
+        NEXT_STATE_READ_TIMEOUT_MS,
+      )
       : { state: "not_read", reason: "session not registered", at: ctx.clock().toISOString() };
     await log.runtime({
       session,
@@ -2929,6 +2940,19 @@ async function cmdDone(
     // re-log applied nothing, so it notifies nothing.
     if (!already) notifyTask = task;
   }
+  // A WORK has no command of its own, so its `started` line is inferred from the first L2 event
+  // after the issue (spec §3.1). `tick` may not have seen it yet when the worker reports; write the
+  // line before `done` so the log keeps issued < started < done (bt-rcq.55 L1).
+  if (a.kind === "WORK" && !a.started_at) {
+    try {
+      const rec = (await new SessionRegistry(`${dirs.stateDir}/sessions.json`).list())
+        .find((r) => r.id === a.session);
+      const s = rec
+        ? await firstActivityAfter(transcriptPathFor(rec, claudeDir(ctx, undefined)), a.issued_at)
+        : null;
+      if (s && Date.parse(s) <= ctx.clock().getTime()) await log.started(id, s);
+    } catch { /* best effort: the next tick records what it can; reporting must not fail */ }
+  }
   // RUN: the command already applied itself (`baton task ...`); WAIT/STOP: nothing to apply.
   await log.done(id, result);
   ctx.out(`recorded: ${id} = ${result}`);
@@ -3071,16 +3095,22 @@ async function cmdDispatch(
   flags: { create?: boolean; model?: string; cwd?: string },
   claude: string | undefined,
 ): Promise<number> {
-  const beadsDir = requireBeadsDir(dirs);
   const log = logFor(ctx, dirs);
   const registry = new SessionRegistry(`${dirs.stateDir}/sessions.json`);
-  // The open DISPATCH action this call executes, if any: it is marked started like a RUN.
+  // The open DISPATCH action this call executes, if any: it is marked started like a RUN. The
+  // line is written first: a call that then fails or throws still began, and the orchestrator's
+  // `done failed` must not be the only record of it (bt-rcq.55 L1).
   let under: { id: string; started: boolean } | undefined;
   for (const a of (await log.actions()).values()) {
     if (a.kind === "DISPATCH" && !a.done_at && a.task === task && a.detail === to) {
       under = { id: a.id, started: !!a.started_at };
     }
   }
+  if (under && !under.started) {
+    await log.started(under.id);
+    under.started = true;
+  }
+  const beadsDir = requireBeadsDir(dirs);
   const write = ctx.writeFile ?? (async (p: string, t: string) => {
     await Deno.mkdir(p.slice(0, p.lastIndexOf("/")), { recursive: true });
     await Deno.writeTextFile(p, t);
@@ -3106,7 +3136,6 @@ async function cmdDispatch(
       bootstrap: withDirs(`baton next --as worker --session ${to}`, dirs),
     },
   );
-  if (under && !under.started) await log.started(under.id);
   for (const l of res.out) ctx.out(l);
   for (const l of res.err) ctx.err(l);
   return res.code;

@@ -1076,6 +1076,11 @@ Deno.test("audit: a find -exec payload that is not read-only is unclassified, no
     assertEquals([res.matched, res.offTable.length, res.unclassified], [0, 0, 1], cmd);
     assertEquals(res.consumed, [], cmd);
   }
+  // bt-rcq.55 L2: the occurrence names what it could not read (program only, no arguments)
+  const named = auditCommand(tu(20, "find . -exec git push origin main \\;"), actions);
+  assertEquals(named.unclassifiedSegs.length, 1);
+  assertEquals(named.unclassifiedSegs[0].program, "git");
+  assertEquals(JSON.stringify(named.unclassifiedSegs).includes("origin"), false);
   const ro = auditCommand(tu(21, "find . -exec echo {} \\;"), actions);
   assertEquals([ro.unclassified, ro.offTable.length], [0, 0]);
   const del = auditCommand(tu(22, "find . -delete"), actions);

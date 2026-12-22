@@ -356,6 +356,22 @@ Deno.test("dispatch cli: without a runtime, tick refuses and dispatch --create i
   }
 });
 
+Deno.test("dispatch cli: a DISPATCH call that fails still leaves its started line (bt-rcq.55 L1)", async () => {
+  const s = await setup({ runtime: false });
+  try {
+    s.store.add({ id: "t-1" });
+    const n = await s.next();
+    assertEquals(n.action.kind, "DISPATCH");
+    const r = await s.h.exec(n.action.commands[0]);
+    assertEquals(r.code, 1);
+    const rec = (await s.log.actions()).get(n.action.id);
+    assert(rec?.started_at, "the failed call began, so a started line exists");
+    assertEquals(rec.done_at, undefined);
+  } finally {
+    await s.dispose();
+  }
+});
+
 Deno.test("dispatch cli: the policy workspace reaches the created session; none leaves it unset", async () => {
   for (const workspace of ["baton", undefined]) {
     const s = await setup();
@@ -395,6 +411,30 @@ Deno.test("dispatch cli: a first `next --as orchestrator` registers the session 
     assertEquals((await s.registry.get("orch"))?.handle, "h-orch");
     // the registered orchestrator is not a worker: it does not take a worker slot
     assertEquals((await s.registry.list()).filter((r) => r.role === "worker").length, 0);
+  } finally {
+    await s.dispose();
+  }
+});
+
+Deno.test("dispatch cli: a self-registered orchestrator's L4 state is read from its own Herdr pane (bt-rcq.55 L4)", async () => {
+  const s = await setup();
+  try {
+    const orchStates = async () => {
+      const out: string[] = [];
+      for (const e of await s.log.events()) {
+        if (e.type === "runtime" && e.session === "orch") out.push(e.state);
+      }
+      return out;
+    };
+    await s.next();
+    assertEquals((await orchStates()).at(-1), "not_read");
+    const env0 = s.h.ctx.env;
+    s.h.ctx.env = (n) => n === "HERDR_PANE_ID" ? "p-orch" : env0(n);
+    s.runtime.states.set("p-orch", "working");
+    await s.next();
+    assertEquals((await orchStates()).at(-1), "working");
+    // read only: the pane is not stored as a handle, so a notify to it stays skipped
+    assertEquals((await s.registry.get("orch"))?.handle, "");
   } finally {
     await s.dispose();
   }
