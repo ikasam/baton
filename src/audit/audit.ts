@@ -52,6 +52,8 @@ export type AuditRecord =
     session: string;
     at: string;
     count: number;
+    /** What they were (category, program, short sub); absent in records written before bt-rcq.55. */
+    what?: { category: Category; program: string; sub?: string }[];
   }
   | {
     /** A printed command line consumed by one run command (at most once per action line). */
@@ -161,10 +163,19 @@ export interface MatchOptions {
   used?: Map<string, number>;
 }
 
+/** One command the classifier could not read: enough to see why, never the arguments (bt-rcq.55 L2). */
+export interface UnclassifiedSeg {
+  category: Category;
+  program: string;
+  sub?: string;
+}
+
 export interface CommandAudit {
   offTable: OffTable[];
   matched: number;
   unclassified: number;
+  /** What each unclassified one was (category, program, short sub; no argument text). */
+  unclassifiedSegs: UnclassifiedSeg[];
   /** Printed lines this call consumed (`line` is `lineKey` of the normalized words). */
   consumed: { action: string; line: string }[];
 }
@@ -193,7 +204,13 @@ export function auditCommand(
   actions: ActionRecord[],
   opts: MatchOptions = {},
 ): CommandAudit {
-  const res: CommandAudit = { offTable: [], matched: 0, unclassified: 0, consumed: [] };
+  const res: CommandAudit = {
+    offTable: [],
+    matched: 0,
+    unclassified: 0,
+    unclassifiedSegs: [],
+    consumed: [],
+  };
   if (tu.command === undefined) return res;
   const at = Date.parse(tu.at);
   const skew = opts.skewMs ?? 0;
@@ -205,14 +222,24 @@ export function auditCommand(
     .sort((a, b) => Date.parse(b.issued_at) - Date.parse(a.issued_at));
   for (const seg of analyzeCommand(tu.command)) {
     const { cls } = seg;
-    if (cls.kind === "unclassified") res.unclassified++;
+    if (cls.kind === "unclassified") {
+      res.unclassified++;
+      res.unclassifiedSegs.push({
+        category: cls.category,
+        program: cls.program,
+        sub: storableSub(cls.sub),
+      });
+    }
     if (cls.kind !== "state_changing") continue;
     // A redirection the command adds is never covered by the authorization of its base command:
     // it is audited as a write of its own.
     const redirected = () => {
       if (seg.redirect === "state_changing") {
         res.offTable.push({ category: "other", program: "<redirect>", normalized: "<redirect>" });
-      } else if (seg.redirect === "unclassified") res.unclassified++;
+      } else if (seg.redirect === "unclassified") {
+        res.unclassified++;
+        res.unclassifiedSegs.push({ category: "other", program: "<redirect>" });
+      }
     };
     if (cls.selfMatched) {
       res.matched++;
@@ -600,6 +627,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           session: s.id,
           at: tu.at,
           count: c.unclassified,
+          what: c.unclassifiedSegs,
         });
       }
       // The completion marker goes last, after all of the occurrence's evidence.
