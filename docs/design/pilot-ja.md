@@ -47,7 +47,7 @@ R/bin/baton day status --state-dir <使い捨てのディレクトリ>
    `release.ts status` と `<root>/bin/baton day status --state-dir <state dir>` で確かめる。
    試験運用の 2 つ目の release は tag `pilot-2`（commit `2f7505e`、ゲート bt-8lm）。
 2. 方針ファイル `<state dir>/dispatch-policy.json`:
-   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>","workspace":"baton"}`。
+   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>","workspace":"baton","userActors":["<ユーザーの bd actor 名>"]}`。
    `maxWorkers: 1` が試験運用の worker 1 本。`scopeLabel` が無いと baton はすべての task を配車してしまう。
    `workspace` は新しい worker を作る Herdr workspace の label（司令塔は別の workspace で動くため、
    無いと worker は司令塔の隣に起動する）。その label の workspace がちょうど 1 つでなければ、
@@ -66,6 +66,31 @@ R/bin/baton day status --state-dir <使い捨てのディレクトリ>
 7. 業務終了: 出力される `baton day e1..e8` の段に従う。次の日は新しい名前で始める（項目 6）。
 8. 毎日 bt-rcq.9 に記録する: label `baton` の task への sweep・patrol の警告の件数（O7）、人間の手が要った事、
    `baton report` の出力。
+
+## 最初の受入から得た運用規則（bt-rcq.55）
+
+bt-yjg の実配車の独立受入で L1〜L5 に不足が見つかった。コードの修正は別 PR（L1 の started 行、L2 の
+unclassified の根拠、L4 の orchestrator の pane）。下は運用で塞ぐ分。すでに書かれた記録は書き換えない。
+
+- **L5 usage（標本が 36 分前だった。限度は 15 分）。** baton は usage を自分では集めない（baton の外の
+  スクリプトを呼ぶことになる）。不明な読みは配車を止めない（spec §1、変えない）。そこで
+  `baton next --as orchestrator`、DISPATCH を出し得る session の `baton next --as worker`、`baton tick` の
+  どれも、直前に集め直してから走らせる: `<usage_gate.ts> --json | baton usage collect --file /dev/stdin
+  --state-dir <state dir>`。cron でも手動の tick でも同じ包みで走らせる。collect が 1 で終わると古い
+  `usage.json` が古びて `unknown` になる。その旨を task に書き、推測の数字は書かない。受入は L5 の
+  `unknown` を不足と読むので、新しい collect の無い配車は受入の証拠にならない。
+- **L3 request の帰属（R3 / R15）。** 毎回ユーザーの bd actor を名指しする: `dispatch-policy.json` に
+  `"userActors":["<ユーザーの bd actor 名>"]` を置く。手で作った試験運用の task には `request_ref` が無く、
+  その上のユーザーのイベントは R3 で unmatched のまま残る。配車の窓ごとに `baton report --beads-dir <live
+  db> --since <観測開始>` を走らせ、unmatched に出たユーザーのイベントそれぞれに `baton event-disposed
+  <journal-id> <request id | none> --session <name>` を走らせ、何だったか（gate の回答、コメント）を書く。
+  `none` は何にも帰属させないので、数が下がることは無い。task が request から来たなら request id を渡す。
+- **L4 orchestrator の状態。** orchestrator を Herdr の中で起動し、環境に `HERDR_PANE_ID` が入るようにする。
+  `next --as orchestrator` がその pane の状態を記録する（読むだけ。baton は orchestrator を起こせないまま、
+  手順 4）。Herdr の外では `not_read` のまま。
+- **L1 / L2。** 印字された行は包まずそのまま走らせる。`baton dispatch` は `started` 行を最初に書き、WORK の
+  `started` 行は `baton done` が書く。修正 PR が入った tag を install すれば規則は要らない。classifier が読めな
+  かった tool 使用は `audit.jsonl` に program 単位で載る（`what`）。受入で判断し、隠さない。
 
 ## 試験運用中に見るもの（これまで実物では試していない）
 

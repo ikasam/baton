@@ -54,7 +54,7 @@ The gate states, for each: what it changes, how to undo it (below), and the reco
    `release.ts status` and `<root>/bin/baton day status --state-dir <state dir>`. The second pilot
    release is the tag `pilot-2` (commit `2f7505e`, gate bt-8lm).
 2. Policy file `<state dir>/dispatch-policy.json`:
-   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>","workspace":"baton"}`.
+   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>","workspace":"baton","userActors":["<the user's bd actor names>"]}`.
    `maxWorkers: 1` is the pilot's one worker; without `scopeLabel` baton would dispatch every task.
    `workspace` is the Herdr workspace label a new worker is created in (the orchestrator runs in
    another one, so without it the worker would start beside the orchestrator). Exactly one workspace
@@ -74,6 +74,36 @@ The gate states, for each: what it changes, how to undo it (below), and the reco
 7. Day end: follow the printed `baton day e1..e8` steps; the next day starts with a new name (item 6).
 8. Daily, on bt-rcq.9: the number of sweep/patrol alerts on label-`baton` tasks (O7), anything that
    needed a human, and `baton report` output.
+
+## Operating rules from the first acceptance (bt-rcq.55)
+
+The independent acceptance of the real dispatch of bt-yjg found gaps in L1–L5. Code fixes are
+separate PRs (L1 started lines, L2 unclassified evidence, L4 orchestrator pane); these gaps are
+operation, and the rules below close them. Records already written are not rewritten.
+
+- **L5 usage (the sample was 36 min old; the limit is 15 min).** baton does not collect usage by
+  itself (it would call a script outside baton), and an unknown reading never throttles or blocks
+  dispatch (spec §1, kept). So every `baton next --as orchestrator`, every `baton next --as
+  worker` of a session that may print a DISPATCH, and every `baton tick` is run right after a
+  fresh collect: `<usage_gate.ts> --json | baton usage collect --file /dev/stdin --state-dir
+  <state dir>`. The same wrapper runs for a cron or hand-run tick. If the collect exits 1 the old
+  `usage.json` goes stale and reads `unknown`: write that on the task, never a guessed figure.
+  Acceptance reads `unknown` in L5 as a gap, so a dispatch without a fresh collect is not
+  accepted evidence.
+- **L3 request attribution (R3 / R15).** Name the user's bd actors for every run: put
+  `"userActors":["<the user's bd actor names>"]` in `dispatch-policy.json`. A pilot task made by
+  hand has no `request_ref`, so a user event on it stays unmatched in R3. After each dispatch
+  window, run `baton report --beads-dir <live db> --since <observation start>`; for every user
+  event listed unmatched, run `baton event-disposed <journal-id> <request id | none> --session
+  <name>` and say what it was (a gate answer, a comment). `none` attributes nothing, so a count is
+  never lowered by it. Give the request id when the task came from a request.
+- **L4 orchestrator state.** Start the orchestrator inside Herdr so `HERDR_PANE_ID` is in its
+  environment; `next --as orchestrator` then records the pane's state (read only; the orchestrator
+  stays unwakeable by baton, step 4). Outside Herdr the record stays `not_read`.
+- **L1 / L2.** Run printed lines as printed, with no wrapper: a `baton dispatch` call writes its
+  `started` line first and a WORK's `started` line is written by `baton done`, so these need no
+  rule once the fix PRs are in the installed tag. A tool use the classifier cannot read is listed
+  by program in `audit.jsonl` (`what`); judge those in the acceptance, do not hide them.
 
 ## Watch during the pilot (not exercised for real before)
 
