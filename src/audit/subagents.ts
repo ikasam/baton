@@ -10,7 +10,7 @@
 // then-existing files are not read, and the instant is recorded as `unread_before`.
 
 import { textHash } from "./hash.ts";
-import { lastLineEnd, readTranscript, type ToolUse } from "./transcript.ts";
+import { lastLineEnd, offsetAtTime, readTranscript, type ToolUse } from "./transcript.ts";
 
 /** Since when a session's sub-agents are audited; kept beside the cursors. */
 export interface SubagentMark {
@@ -119,12 +119,14 @@ export async function readSubagents(o: {
     for (const f of files) {
       const key = await textHash(f.path);
       seen.add(key);
-      const start = o.cursors[key] ?? 0;
-      cursors[key] = start;
+      let start = o.cursors[key];
+      if (start !== undefined) cursors[key] = start;
       // a file with a part still to be read that shrank to the cursor or under it lost that part
-      if (mark.behind?.includes(key) && f.size <= start) lost = true;
+      if (start !== undefined && mark.behind?.includes(key) && f.size <= start) lost = true;
       if (start === f.size) continue;
       try {
+        // a file not read yet starts where the session does, like the parent transcript
+        start ??= mark.since === null ? 0 : await offsetAtTime(f.path, mark.since);
         const r = await readTranscript(f.path, start, { subagent: true });
         if (!r) throw new Deno.errors.NotFound(f.path);
         cursors[key] = r.offset;

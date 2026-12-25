@@ -300,3 +300,18 @@ Deno.test("sub-agent: a directory that could not be listed leaves a gap after it
     await r.clean();
   }
 });
+
+Deno.test("sub-agent: a broken line before --audit-from is not counted", async () => {
+  const r = await rig();
+  try {
+    await r.write(
+      "agent-1.jsonl",
+      lines(bash(1, "t0", "git status"), "{broken", bash(30, "t1", "ls")),
+    );
+    const s = await r.audit({ from: at(20) });
+    assertEquals(s.sessions[0].malformed, 0);
+    assertEquals(s.sessions[0].subagents?.tool_uses, 1);
+  } finally {
+    await r.clean();
+  }
+});
