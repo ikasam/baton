@@ -40,12 +40,19 @@ export interface StartedEvent {
   started_at: string;
 }
 
+export type DoneBy = "agent" | "baton";
+
 export interface DoneEvent {
   type: "done";
   id: string;
   done_at: string;
   /** Agent-supplied value. */
   result: string;
+  /**
+   * Who closed it: the session with `baton done` (`agent`), or baton itself (superseded, a rule
+   * settled it, ...). Absent on records written before this field existed.
+   */
+  by?: DoneBy;
 }
 
 /** A state-changing command baton itself executed on behalf of an action. */
@@ -375,6 +382,7 @@ export interface ActionRecord extends Omit<IssuedEvent, "type"> {
   started_at?: string;
   done_at?: string;
   result?: string;
+  done_by?: DoneBy;
 }
 
 export class ActionLog {
@@ -435,8 +443,9 @@ export class ActionLog {
     await this.#append({ type: "started", id, started_at: at ?? this.now() });
   }
 
-  async done(id: string, result: string): Promise<void> {
-    await this.#append({ type: "done", id, done_at: this.now(), result });
+  /** `by` defaults to `baton`: only the `done` command and the judgment it carries are `agent`. */
+  async done(id: string, result: string, by: DoneBy = "baton"): Promise<void> {
+    await this.#append({ type: "done", id, done_at: this.now(), result, by });
   }
 
   async exec(e: Omit<ExecEvent, "type" | "at">): Promise<void> {
@@ -589,6 +598,7 @@ export class ActionLog {
         if (a && !a.done_at) {
           a.done_at = ev.done_at;
           a.result = ev.result;
+          if (ev.by !== undefined) a.done_by = ev.by;
         }
       }
     }

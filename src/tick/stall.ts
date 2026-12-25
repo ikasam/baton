@@ -6,12 +6,45 @@
 // first instant the state itself allowed it; a stall that began and ended between two
 // observations is not seen.
 
+import { acceptsResult } from "../core/actions.ts";
 import type { ActionLog, ActionRecord, LogEvent, StallEvent } from "../log/actions.ts";
 
 export const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
 /** Decisions that are not a CAN action: no stall exists for them. */
 export const CAN_NOT = new Set(["WAIT", "STOP", "ROLLOVER", "RETIRE"]);
 const ms = (iso: string) => Date.parse(iso);
+
+/** Results baton itself writes into `done`. They are no report of the session. */
+const BATON_RESULTS = new Set(["superseded", "precedent_hit"]);
+
+/**
+ * Whether the session itself reported this action done. A record written before `done_by`
+ * existed counts only when baton could not have written that result: an ASK `filled` and every
+ * result of a `WORK judge` are also written by baton, so they stay undecided (no evidence).
+ */
+export function reportedByAgent(a: ActionRecord): boolean {
+  if (!a.done_at || a.result === undefined) return false;
+  if (a.done_by !== undefined) return a.done_by === "agent";
+  if (BATON_RESULTS.has(a.result) || !acceptsResult(a, a.result)) return false;
+  if (a.kind === "ASK" && a.result === "filled") return false;
+  return !(a.kind === "WORK" && a.detail === "judge");
+}
+
+/**
+ * When the action is evidenced to have started, without a `started` line. `activity` is the first
+ * L2 tool call after its issue, which is not necessarily this action's own (a sub-agent may have
+ * run it). An action the session reported done had started by its done_at, so that bounds the
+ * answer. One reported `failed` may never have started: only activity up to its done_at counts.
+ */
+function evidencedStart(a: ActionRecord, activity: string | null): string | null {
+  if (!reportedByAgent(a)) return activity;
+  const done = a.done_at!;
+  // a judge's `failed` is one of its scene's answers, not a report that nothing ran
+  if (a.result === "failed" && !(a.kind === "WORK" && a.detail === "judge")) {
+    return activity && ms(activity) <= ms(done) ? activity : null;
+  }
+  return activity && ms(activity) < ms(done) ? activity : done;
+}
 
 export interface StallDeps {
   log: ActionLog;
@@ -48,8 +81,8 @@ export function closedAsStarted(events: LogEvent[], session: string, action: str
 }
 
 /**
- * Close an open stall that an action has resolved (its `started_at`, or the first transcript
- * event after its issue) or, when `can` is false and no action resolved it, that went away on
+ * Close an open stall that an action has resolved (its `started_at`, or else the first transcript
+ * event after its issue, no later than the done_at the session reported) or, when `can` is false and no action resolved it, that went away on
  * its own. Returns whether `open` (the action now pending) is already executing.
  */
 export async function closeStalls(
@@ -66,26 +99,49 @@ export async function closeStalls(
     // closure that recorded it is the memory, so the action never reads as unstarted again.
     return openIsStarted || (!!open && closedAsStarted(c.events, session, open.id));
   }
+  const from = ms(cur.since);
+  // An action issued before the stall began (preempted, left open) resolves it only with evidence
+  // of its own inside it: a `started` line, or the done the session reported.
+  const resumed = (a: ActionRecord) =>
+    (!!a.started_at && ms(a.started_at) >= from) ||
+    (!a.started_at && reportedByAgent(a) && ms(a.done_at!) >= from);
+  // an action that already closed a stall resolves no later one with the same start
+  const spent = new Set(
+    c.events.flatMap((e) =>
+      e.type === "stall" && e.session === session && e.resolved === "started" && e.action
+        ? [e.action]
+        : []
+    ),
+  );
   const eligible = c.mine
     // A superseded action never ran: it cannot be what resolved the stall.
     .filter((a) =>
-      !isTurnEndKind(a.kind) && a.result !== "superseded" && ms(a.issued_at) >= ms(cur.since)
+      !isTurnEndKind(a.kind) && a.result !== "superseded" && !spent.has(a.id) &&
+      (ms(a.issued_at) >= from || resumed(a))
     )
     .sort((a, b) => ms(a.issued_at) - ms(b.issued_at));
-  // The FIRST EVIDENCED start: an earlier action that never started (it failed with no start)
-  // must not mask a later action that did, or the stall would stay open for R6 to age.
+  // The EARLIEST EVIDENCED start, whatever the issue order: an earlier action that never started
+  // (it failed with no start) or that was preempted must not mask a later one that did run.
   let cand: ActionRecord | undefined;
   let started: string | null = null;
   for (const a of eligible) {
-    const s = a.started_at ?? await deps.activityAfter(session, a.issued_at);
-    if (s) {
+    // no action starts before its issue, so none issued from here on can be earlier
+    if (started && ms(started) <= ms(a.issued_at)) break;
+    const after = ms(a.issued_at) >= from ? a.issued_at : cur.since;
+    const s = a.started_at ?? evidencedStart(a, await deps.activityAfter(session, after));
+    if (!s) continue;
+    if (open && a.id === open.id) openIsStarted = true;
+    if (!started || ms(s) < ms(started)) {
       cand = a;
       started = s;
-      break;
     }
   }
   if (cand && started) {
-    await recordStarted(deps, cand, started);
+    // A start that is only the done_at bound is no L2 event, and activity found after the origin
+    // is not the first one of an action issued before it: neither writes a `started` line.
+    if (started !== cand.done_at && ms(cand.issued_at) >= from) {
+      await recordStarted(deps, cand, started);
+    }
     await deps.log.stall({
       session,
       phase: "close",
@@ -95,8 +151,6 @@ export async function closeStalls(
       resolved: "started",
     });
     c.closed?.push(session);
-    // The action that resolved it is the one still open: it is executing, not a new stall.
-    if (open && cand.id === open.id) openIsStarted = true;
     c.events.push({
       type: "stall",
       session,
@@ -135,7 +189,13 @@ export async function openStallIfNeeded(
   open: ActionRecord | undefined,
 ): Promise<void> {
   if (!can || openStall(c.events, session) || openIsStarted) return;
-  const since = open && ms(open.issued_at) < ms(c.at) ? open.issued_at : c.at;
+  let since = open && ms(open.issued_at) < ms(c.at) ? open.issued_at : c.at;
+  // The session was progressing at the start that closed an earlier stall: a new one cannot reach
+  // back over it (an action preempted by another is still older than that start).
+  for (const e of c.events) {
+    if (e.type !== "stall" || e.session !== session || e.resolved !== "started") continue;
+    if (e.started_at && ms(e.started_at) > ms(since)) since = e.started_at;
+  }
   await deps.log.stall({ session, phase: "open", since });
   c.opened?.push(session);
   c.events.push({ type: "stall", session, phase: "open", at: c.at, since });

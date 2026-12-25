@@ -2978,7 +2978,7 @@ async function cmdDone(
     } catch { /* best effort: the next tick records what it can; reporting must not fail */ }
   }
   // RUN: the command already applied itself (`baton task ...`); WAIT/STOP: nothing to apply.
-  await log.done(id, result);
+  await log.done(id, result, "agent");
   ctx.out(`recorded: ${id} = ${result}`);
   // the epic's close changes what the orchestrators and the epic's ancestors see, like a task close
   if (a.kind === "CLOSE_EPIC" && result === "ok" && a.task) notifyTask = a.task;

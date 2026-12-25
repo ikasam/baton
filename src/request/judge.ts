@@ -145,7 +145,7 @@ async function judgeDone(
     });
   }
   if (!inSet) {
-    await closeOnce(deps.log, a.id, NONE_OF_THESE);
+    await closeOnce(deps.log, a.id, NONE_OF_THESE, "agent");
     return {
       ok: true,
       closeAs: NONE_OF_THESE,
@@ -159,7 +159,7 @@ async function judgeDone(
     outcome: result,
     action: a.id,
   });
-  await closeOnce(deps.log, a.id, result);
+  await closeOnce(deps.log, a.id, result, "agent");
   return {
     ok: true,
     closeAs: result,
