@@ -55,7 +55,8 @@ export function normalizeWords(words: string[]): string[] {
       continue;
     }
     if (/^--(state-dir|beads-dir)=/.test(w)) continue;
-    out.push(w);
+    // an installed release prints its wrapper's absolute path: the same program as `baton`
+    out.push(out.length === 0 && w.endsWith("/baton") ? "baton" : w);
   }
   return out;
 }

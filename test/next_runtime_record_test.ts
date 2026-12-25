@@ -101,7 +101,10 @@ Deno.test("L4: a state read that throws is recorded unknown with a reason and do
     const recs = await runtimeRecords(stateDir, "w-1");
     assertEquals(recs.length, 1);
     assertEquals((recs[0] as { state: string }).state, "unknown");
-    assertEquals((recs[0] as { reason?: string }).reason, "the adapter state read failed");
+    assertEquals(
+      (recs[0] as { reason?: string }).reason,
+      "the adapter state read failed: pane unreachable",
+    );
   } finally {
     await Deno.remove(stateDir, { recursive: true });
   }

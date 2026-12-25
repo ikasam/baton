@@ -247,22 +247,25 @@ export class HerdrAdapter implements RuntimeAdapter {
 
   // --- port --------------------------------------------------------------------
 
-  async state(handle: string): Promise<RuntimeState> {
+  async state(handle: string, onUnknown?: (why: string) => void): Promise<RuntimeState> {
     try {
       const pane = await this.#pane(handle);
       if (pane === null) return "absent";
-      if (pane.agent) return await this.#agentState(pane);
+      if (pane.agent) return await this.#agentState(pane, onUnknown);
       // No agent in the pane. Only a session created as a plain shell may sit at a shell
       // prompt; for an agent session (or a handle with no record) the agent has gone and
       // the prompt must never be fed to the shell.
-      if ((await this.#recordFor(handle))?.launch === "shell") return await this.#shellState(pane);
+      if ((await this.#recordFor(handle))?.launch === "shell") {
+        return await this.#shellState(pane, onUnknown);
+      }
       return "exited";
-    } catch {
+    } catch (e) {
+      onUnknown?.(e instanceof Error ? e.message : String(e));
       return "unknown";
     }
   }
 
-  async #agentState(pane: PaneInfo): Promise<RuntimeState> {
+  async #agentState(pane: PaneInfo, onUnknown?: (why: string) => void): Promise<RuntimeState> {
     if (pane.interactive_ready === false) return "starting";
     switch (pane.agent_status) {
       case "working":
@@ -274,21 +277,27 @@ export class HerdrAdapter implements RuntimeAdapter {
       case "unknown": {
         // Herdr may not recognise a dialog it has not seen before: the screen has the last word.
         if (dialogLines(await this.#screen(pane.pane_id)).length) return "dialog";
-        return pane.agent_status === "unknown" ? "unknown" : "idle";
+        if (pane.agent_status !== "unknown") return "idle";
+        onUnknown?.('herdr reports agent_status "unknown"');
+        return "unknown";
       }
       default:
+        onUnknown?.(`unrecognized agent_status ${JSON.stringify(pane.agent_status ?? null)}`);
         return "unknown";
     }
   }
 
   /** A pane with no agent: idle when only its shell runs in the foreground. */
-  async #shellState(pane: PaneInfo): Promise<RuntimeState> {
+  async #shellState(pane: PaneInfo, onUnknown?: (why: string) => void): Promise<RuntimeState> {
     const res = await this.#json(["pane", "process-info", "--pane", pane.pane_id]);
     const info = res.process_info as
       | { shell_pid?: number; foreground_processes?: { pid: number }[] }
       | undefined;
     const fg = info?.foreground_processes ?? [];
-    if (!info || info.shell_pid === undefined) return "unknown";
+    if (!info || info.shell_pid === undefined) {
+      onUnknown?.("herdr process-info gave no shell_pid");
+      return "unknown";
+    }
     if (fg.length !== 1 || fg[0].pid !== info.shell_pid) return "working";
     return (await this.#screen(pane.pane_id)).trim() ? "idle" : "starting";
   }

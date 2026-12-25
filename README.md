@@ -73,8 +73,13 @@ read bounded) at the start of that tick. A session with no reading gets `state: 
 is `unknown` with a reason, so a missing reading is visible and never silent. The tick reads the
 state of every session with a handle, also for a `WAIT` decision (it used to skip that read).
 
-Every `next` writes the same record for its own session (a bounded 5 s read; an orchestrator has no
-adapter handle, so its record is `not_read` with that reason).
+Every `next` writes the same record for its own session (a bounded 5 s read). A self-registered
+orchestrator has no adapter handle: when the caller of `next` or `tick` is that session itself, the
+pane named by `HERDR_PANE_ID` is read (not stored); any other record without a handle is `not_read`.
+An `unknown` reason ends with why the read failed when the adapter gives it.
+
+An installed release (`scripts/release.ts`) prints its `<root>/bin/baton` by absolute path in the
+bootstrap prompt and every printed line, so a session does not need `baton` on PATH.
 
 `baton audit` reads each session's Claude Code transcript from a cursor (`audit-cursor.json`) and
 appends to `audit.jsonl` in the state dir: human turns (a user turn that is neither a harness

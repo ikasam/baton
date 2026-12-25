@@ -40,7 +40,7 @@ export type RuntimeState =
 /** The two runtime-adapter operations tick uses; structurally the adapter port's. */
 export interface Notifier {
   notify(handle: string): Promise<NotifyResult>;
-  state(handle: string): Promise<RuntimeState>;
+  state(handle: string, onUnknown?: (why: string) => void): Promise<RuntimeState>;
   /** The text `notify` delivers, when the adapter knows it; else NOTIFY_TEXT is hashed. */
   readonly notifyText?: string;
 }
@@ -52,12 +52,21 @@ export interface SessionStateReading {
   at: string;
 }
 
+/** Bound of the failure detail kept in an L4 reason. */
+const REASON_DETAIL_MAX = 200;
+
+/** One line, bounded, without home directory paths (a herdr message may name its socket). */
+function reasonDetail(why: string): string {
+  return why.replace(/\s+/g, " ").trim().replace(/\/(Users|home)\/[^\s'")]*/g, "<path>")
+    .slice(0, REASON_DETAIL_MAX);
+}
+
 /**
  * Reads one session's adapter state for the L4 record (spec §3.1), shared by `tick` (every
  * registered session) and `next` (its own session). A gone session or one with no adapter handle
  * is `not_read` with the reason; a read that fails, times out, or answers `unknown` is `unknown`
- * with a reason, so a state is never recorded without evidence. The read is bounded, so one hung
- * pane cannot hold the caller.
+ * with a reason (and the adapter's detail when it gives one), so a state is never recorded
+ * without evidence. The read is bounded, so one hung pane cannot hold the caller.
  */
 export async function readSessionState(
   rec: Pick<SessionRecord, "state" | "handle">,
@@ -75,9 +84,11 @@ export async function readSessionState(
     return { state: "not_read", reason: "no runtime adapter", at: clock().toISOString() };
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let detail: string | undefined;
+  const withDetail = (reason: string) => detail ? `${reason}: ${reasonDetail(detail)}` : reason;
   try {
     const state = await Promise.race([
-      notifier.state(rec.handle),
+      notifier.state(rec.handle, (why) => detail = why),
       new Promise<never>((_, rej) => {
         timer = setTimeout(() => rej(new Error("timeout")), timeoutMs ?? STATE_READ_TIMEOUT_MS);
       }),
@@ -86,15 +97,33 @@ export async function readSessionState(
     // recorded with a reason too, so an unknown state is never without evidence.
     return {
       state: state as string,
-      reason: state === "unknown" ? "the adapter could not read the pane state" : undefined,
+      reason: state === "unknown"
+        ? withDetail("the adapter could not read the pane state")
+        : undefined,
       at: clock().toISOString(),
     };
   } catch (e) {
-    const why = e instanceof Error && e.message === "timeout" ? "timed out" : "failed";
-    return { state: "unknown", reason: `the adapter state read ${why}`, at: clock().toISOString() };
+    const message = e instanceof Error ? e.message : String(e);
+    const timedOut = message === "timeout";
+    if (!timedOut) detail = message;
+    const reason = withDetail(`the adapter state read ${timedOut ? "timed out" : "failed"}`);
+    return { state: "unknown", reason, at: clock().toISOString() };
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
+}
+
+/**
+ * The pane of the caller's own orchestrator session: a self-registered one has no handle in L6 but
+ * runs in the pane its process env names (`HERDR_PANE_ID`). `own` says whether the record is the
+ * caller's; any other record without a handle gets no pane.
+ */
+export function ownPaneOf(
+  rec: Pick<SessionRecord, "role" | "handle">,
+  own: boolean,
+  paneEnv: string | undefined,
+): string | undefined {
+  return own && rec.role === "orchestrator" && !rec.handle ? paneEnv || undefined : undefined;
 }
 
 export interface TickDeps {
@@ -130,6 +159,11 @@ export interface TickDeps {
    * `maxNotifyRetries` (default 3) per decision, so a session that never answers is not spammed.
    */
   notifyRetryMs?: number;
+  /**
+   * The pane to read for the L4 record of a session that has no handle: the caller's own session
+   * only (`ownPaneOf`); omitted or undefined = `not_read`. Read only, never stored or notified.
+   */
+  ownPane?(rec: SessionRecord): string | undefined;
   /** Bound of one L4 state read (default STATE_READ_TIMEOUT_MS). */
   stateReadTimeoutMs?: number;
   maxNotifyRetries?: number;
@@ -262,9 +296,15 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
   // bounded, so one hung pane cannot hold the tick. This reading is the record only: the decision
   // to notify reads the state again right before it (below), so it is never decided on a stale one.
   const readings = await Promise.all(
-    registered.map((rec) =>
-      readSessionState(rec, deps.notifier, deps.clock, deps.stateReadTimeoutMs)
-    ),
+    registered.map((rec) => {
+      const pane = rec.handle ? undefined : deps.ownPane?.(rec);
+      return readSessionState(
+        pane ? { ...rec, handle: pane } : rec,
+        deps.notifier,
+        deps.clock,
+        deps.stateReadTimeoutMs,
+      );
+    }),
   );
   for (let i = 0; i < registered.length; i++) {
     const { state, reason, at: readAt } = readings[i];
