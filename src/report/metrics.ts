@@ -943,6 +943,11 @@ export interface UserInput {
    * is checked against the owner's very next action.
    */
   task?: string;
+  /**
+   * The sessions that adopted the owner's work, each with the time it did (`session_adopt`): from
+   * then on their actions are the owner's `next` too.
+   */
+  heirs?: ReadonlyMap<string, string>;
 }
 
 export interface ActionRefs {
@@ -974,7 +979,9 @@ export function r15UserInputSeen(
   for (const i of inputs) {
     const next = actions
       .filter((a) =>
-        a.session === i.owner && ms(a.issued_at) > ms(i.at) &&
+        // (no heir entry: ms("") is NaN, so the comparison is false)
+        (a.session === i.owner || ms(a.issued_at) >= ms(i.heirs?.get(a.session) ?? "")) &&
+        ms(a.issued_at) > ms(i.at) &&
         (i.task === undefined || a.task === i.task)
       )
       .sort((a, b) => ms(a.issued_at) - ms(b.issued_at))[0];

@@ -437,6 +437,13 @@ retrospective hook、adapter の stop、L6 `retired` の順で、再実行は止
 なし・120 秒で実行）。無ければ「not configured」と記録し、失敗した hook も記録するだけで retire は
 止めない。baton 自身は `/retrospective` を実行しない。
 
+`baton session retire <id>` は、1 日の終了をせずに終わった orchestrator
+の記録を閉じるのにも使う（手で実行する。 hook も stop も無い）。今の orchestrator
+がその作業を引き継ぎ、L6 は `retired` になり、開いた stall は `cleared` で閉じる。`<id>` の最後の
+action より後に、生きている別の orchestrator が action を受け取っていなければ 拒否する。R15
+は引き継いだ時点以降の引き継ぎ先の action を、持ち主の action として読む。stall がそれまでに
+続いた時間は R6 に残る。
+
 ## EPIC の担当: PLAN と CLOSE_EPIC（child 8、PR B）
 
 自分のタスクに `epic` 型のタスクを持つ worker が、その epic の担当になる。

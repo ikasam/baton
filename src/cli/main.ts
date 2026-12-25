@@ -244,7 +244,7 @@ const USAGE = [
   "  baton day status [--state-dir <dir>]   (the day machine: phase, mode, record)",
   "  baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>] [--beads-dir <dir>] [--state-dir <dir>]   (the line a DISPATCH action prints)",
   "  baton worker rollover --session <name> --reason <1|2> [--beads-dir <dir>] [--state-dir <dir>]   (the line a worker's ROLLOVER action prints)",
-  "  baton session retire <id> [--beads-dir <dir>] [--state-dir <dir>]   (the line a RETIRE action prints)",
+  "  baton session retire <id> [--beads-dir <dir>] [--state-dir <dir>]   (a RETIRE action's line; by hand for an ended orchestrator)",
   "  baton epic close <epic> --session <name> [--beads-dir <dir>] [--state-dir <dir>]   (the line a CLOSE_EPIC action prints)",
   "  baton done <action-id> --result filled --file <json>   (PLAN: the child-task list)",
 ].join("\n");
