@@ -440,9 +440,10 @@ retrospective hook、adapter の stop、L6 `retired` の順で、再実行は止
 `baton session retire <id>` は、1 日の終了をせずに終わった orchestrator
 の記録を閉じるのにも使う（手で実行する。 hook も stop も無い）。今の orchestrator
 がその作業を引き継ぎ、L6 は `retired` になり、開いた stall は `cleared` で閉じる。`<id>` の最後の
-action より後に、生きている別の orchestrator が action を受け取っていなければ 拒否する。R15
-は引き継いだ時点以降の引き継ぎ先の action を、持ち主の action として読む。stall がそれまでに
-続いた時間は R6 に残る。
+action より後に、生きている別の orchestrator が action を受け取っていなければ拒否する（action
+を一度も 受け取っていない `<id>` も拒否する）。`<id>` が始めた 1
+日の開始・終了の手順が途中のあいだも拒否する。R15 は引き継いだ時点以降の引き継ぎ先の action
+を、持ち主の action として読む。stall がそれまでに 続いた時間は R6 に残る。
 
 ## EPIC の担当: PLAN と CLOSE_EPIC（child 8、PR B）
 

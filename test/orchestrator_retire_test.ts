@@ -9,6 +9,7 @@ import { nextAs } from "./day_start_support.ts";
 import { addTurn } from "./gate_flow_support.ts";
 import { AuditStore } from "../src/audit/audit.ts";
 import { ensureOrchestrator } from "../src/day/start.ts";
+import { writeDay } from "../src/day/state.ts";
 import { r15UserInputSeen } from "../src/report/metrics.ts";
 import { openStall } from "../src/tick/stall.ts";
 
@@ -81,6 +82,45 @@ Deno.test("session retire: the orchestrator nobody has succeeded is refused, not
     assert(r.errs.some((e) => e.includes("may be the current orchestrator")), r.errs.join("\n"));
     assertEquals(await d.sessionState("o1"), "working");
     assertEquals((await d.events()).length, before);
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("session retire: a rerun after the adoption event alone still closes the open action", async () => {
+  const d = await daySetup();
+  try {
+    await endedOrchestrator(d);
+    await nextAs(d, "o2");
+    // an interrupted run: `session_adopt` written, the `superseded` close not
+    await d.deps().log.adopt({ from: "o1", to: "o2", record: "r" });
+    const r = await retire(d, "o1");
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assertEquals((await nextAs(d, "o2")).head, "ACTION RECEIVE t-left");
+  } finally {
+    await d.cleanup();
+  }
+});
+
+Deno.test("session retire: refuses a stopped successor, a session with no action, a day step in progress", async () => {
+  const d = await daySetup();
+  try {
+    await endedOrchestrator(d);
+    await nextAs(d, "o2");
+    await ensureOrchestrator({ registry: d.registry }, "o3");
+    assertEquals((await retire(d, "o3")).code, 1, "o3 was never issued an action");
+
+    await ensureOrchestrator({ registry: d.registry }, "o2");
+    const o2 = (await d.registry.get("o2"))!;
+    await d.registry.upsert({ ...o2, state: "stopped" });
+    assertEquals((await retire(d, "o1")).code, 1, "the only successor is stopped");
+
+    await d.registry.upsert({ ...o2, state: "working" });
+    await writeDay(d.stateDir, { ...(await d.day()), phase: "S3", record: "r", orch: "o1" });
+    const r = await retire(d, "o1");
+    assertEquals(r.code, 1);
+    assert(r.errs.some((e) => e.includes("finish it first")), r.errs.join("\n"));
+    assertEquals(await d.sessionState("o1"), "working");
   } finally {
     await d.cleanup();
   }

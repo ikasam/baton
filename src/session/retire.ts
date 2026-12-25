@@ -32,7 +32,8 @@ import {
 import { isParked, type TaskView } from "../core/decide.ts";
 import { adoptSession, planHandover } from "../day/adoption.ts";
 import { readDay } from "../day/state.ts";
-import { isAdoptedAway } from "../log/adopt.ts";
+import { adopterSince, isAdoptedAway } from "../log/adopt.ts";
+import { isGoneState } from "../log/sessions.ts";
 import { openStall } from "../tick/stall.ts";
 
 export const RETRO_HOOK_KEY = "retrospective_hook";
@@ -327,11 +328,10 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
         const at = Date.parse(a.issued_at);
         if (at > (lastIssued.get(a.session) ?? -Infinity)) lastIssued.set(a.session, at);
       }
-      const mine = lastIssued.get(id) ?? -Infinity;
+      // with no action of its own there is nothing to say it came before anyone
+      const mine = lastIssued.get(id) ?? Infinity;
       const gone = new Set(
-        (await deps.registry.list())
-          .filter((r) => r.state === "retired" || r.state === "retiring")
-          .map((r) => r.id),
+        (await deps.registry.list()).filter((r) => isGoneState(r.state)).map((r) => r.id),
       );
       const successor = [...lastIssued]
         .filter(([s, at]) => s !== id && at > mine && !gone.has(s) && !isAdoptedAway(events, s))
@@ -342,19 +342,24 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
             "action since its last one (run `baton next` as the current orchestrator first)",
         );
       }
-      // adopted here (a no-op for one the day start already handed over): the later `next` path
-      // needs a day record, which a machine that never started a day does not have
-      if (!isAdoptedAway(events, id)) {
-        let plan;
-        try {
-          plan = planHandover(events, actions, id);
-        } catch (e) {
-          return refuse(msg(e));
-        }
-        const record = (await readDay(deps.stateDir)).record ?? "session-retire";
-        await adoptSession(deps.log, id, successor, record, plan);
-        out.push(`adopted: ${successor} takes the work of ${id} over`);
+      // S8 adopts every other orchestrator INTO day.orch: retired mid-transition it would get all
+      // the work back
+      const day = await readDay(deps.stateDir);
+      if (day.orch === id && !["Running", "Off", "Paused", "Away"].includes(day.phase)) {
+        return refuse(`${id} began the day step now at ${day.phase}: finish it first`);
       }
+      // Adopted here: the later `next` path needs a day record, which a machine that never started
+      // a day does not have. One already handed over (by S8, or by an interrupted run of this) goes
+      // to the SAME adopter again, which writes only the closes still missing.
+      const adopter = [...adopterSince(events, id).keys()].at(-1);
+      let plan;
+      try {
+        plan = planHandover(events, actions, id);
+      } catch (e) {
+        return refuse(msg(e));
+      }
+      await adoptSession(deps.log, id, adopter ?? successor, day.record ?? "session-retire", plan);
+      out.push(`adopted: ${adopter ?? successor} has the work of ${id}`);
       await deps.registry.upsert({ ...rec, state: "retired" });
       await exec(retireCommand(id, "retired"), true, "an ended orchestrator");
       out.push(`ok: ${id} is retired`);
