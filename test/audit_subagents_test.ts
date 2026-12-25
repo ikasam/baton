@@ -312,3 +312,34 @@ Deno.test("sub-agent: a line still being written is pending, and stays a gap if 
     await r.clean();
   }
 });
+
+Deno.test("sub-agent: an unread tail cut off the file leaves R10 unknown", async () => {
+  const r = await rig();
+  try {
+    const first = lines(bash(3, "t1", "git status"));
+    await r.write("agent-1.jsonl", first + lines(bash(4, "t2", "git push origin main")));
+    await r.audit({ subagentBytes: first.length });
+    await r.write("agent-1.jsonl", first);
+    assert((await r.audit()).sessions[0].subagents?.unread_before);
+    assertEquals((await r.r10()).status, "unknown");
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("sub-agent: an earlier call read late does not move the violation out of a window", async () => {
+  const r = await rig([issued(["git push origin main"])]);
+  try {
+    const first = lines(bash(1, "t0", "git status"));
+    await r.write("agent-1.jsonl", first + lines(bash(2, "t1", "git push origin main")));
+    await Deno.writeTextFile(r.transcript, lines(bash(30, "t2", "git push origin main", false)), {
+      append: true,
+    });
+    assertEquals((await r.audit({ subagentBytes: first.length })).matchedCommands, 1);
+    assertEquals((await r.audit()).newOffTable, 1);
+    assertEquals((await r.of("offtable"))[0].at, at(30));
+    assertEquals((await r.r10(at(20))).status, "fail");
+  } finally {
+    await r.clean();
+  }
+});

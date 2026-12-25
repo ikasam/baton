@@ -149,6 +149,8 @@ export interface OffTable {
   sub?: string;
   /** The normalized command words. In memory only: `runAudit` stores their hash, never this. */
   normalized: string;
+  /** `lineKey` of those words: what a printed line is consumed by. In memory only. */
+  line?: string;
 }
 
 /** `allowInWork` default: committing is the work itself. `git push` is deliberately not here. */
@@ -284,6 +286,7 @@ export function auditCommand(
         program: cls.program,
         sub: storableSub(cls.sub),
         normalized: seg.normalized.join(" "),
+        line,
       });
     }
     redirected();
@@ -485,6 +488,9 @@ export interface AuditSummary {
   sessions: AuditedSession[];
 }
 
+const datedAt = (consumed: string | undefined, at: string) =>
+  consumed !== undefined && Date.parse(consumed) > Date.parse(at) ? consumed : at;
+
 export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
   const { store } = deps;
   // one read: a cursor from before another run's save must not meet that run's mark
@@ -522,6 +528,11 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       lineOfHash.set(`${a.id}|${await textHash(line)}`, line);
     }
   }
+  // When each printed line was last run under an allowance (see `datedAt`).
+  const consumedAt = new Map<string, string>();
+  const consumedNow = (line: string, at: string) => {
+    if (Date.parse(at) > Date.parse(consumedAt.get(line) ?? at) - 1) consumedAt.set(line, at);
+  };
   // An allowance counts as consumed only when the occurrence that consumed it has a valid
   // completion marker (all of its evidence present). A command_match left by an interrupted
   // append has no such marker: its occurrence is audited again and recomputes the consumption
@@ -541,6 +552,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     const line = lineOfHash.get(`${r.action}|${r.line_hash}`);
     if (line !== undefined) {
       used.set(usedKey(r.action, line), (used.get(usedKey(r.action, line)) ?? 0) + 1);
+      consumedNow(line, r.at);
     }
   }
 
@@ -637,6 +649,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       let cmIdx = 0;
       let offIdx = 0;
       for (const m of c.consumed) {
+        consumedNow(m.line, tu.at);
         const key = `cm:${s.id}:${occId}:${cmIdx++}`;
         evidence.push(key);
         records.push({
@@ -660,7 +673,10 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           ...origin,
           key,
           session: s.id,
-          at: tu.at,
+          // A call read late (a sub-agent backlog) finds its printed line already consumed by a
+          // later one. The excess execution is the later of them: date it so, or a report window
+          // starting between the two would leave the violation out.
+          at: datedAt(consumedAt.get(o.line ?? ""), tu.at),
           category: o.category,
           program: o.program,
           sub: o.sub,

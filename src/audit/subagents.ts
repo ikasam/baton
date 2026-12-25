@@ -120,11 +120,14 @@ export async function readSubagents(o: {
     const cut = mark.since === null ? undefined : Date.parse(mark.since);
     const seen = new Set<string>();
     const behind: string[] = [];
+    let lost = false;
     for (const f of files) {
       const key = await textHash(f.path);
       seen.add(key);
       const start = o.cursors[key] ?? 0;
       cursors[key] = start;
+      // a file with a part still to be read that shrank to the cursor or under it lost that part
+      if (mark.behind?.includes(key) && f.size <= start) lost = true;
       if (start === f.size) continue;
       // a shorter file was rewritten: all of it is to be read
       const left = start > f.size ? f.size : f.size - start;
@@ -157,7 +160,7 @@ export async function readSubagents(o: {
     if (!listed) behind.push(...gone);
     mark = {
       since: mark.since,
-      ...(gone.length && listed
+      ...(lost || (gone.length && listed)
         ? { unread_before: o.clock().toISOString() }
         : mark.unread_before !== undefined
         ? { unread_before: mark.unread_before }
