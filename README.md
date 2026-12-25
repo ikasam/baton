@@ -11,8 +11,11 @@ classifier, or a human gate) instead of leaving it to the agent.
 The session runtime is pluggable: the core does not assume a particular terminal multiplexer. Herdr
 is one runtime adapter among others.
 
-Status: design phase. The design spec lives under `docs/design/`; child 1 (core, task store, action
-log, `next`/`done`) is implemented.
+Status: pilot. The design spec lives under `docs/design/`. The core, task store, action log,
+`next`/`done`, dispatch, `tick`, `audit`, `report`, requests, gates, day start and day end, pause
+and resume, worker rollover and the EPIC owner flow are implemented. Tagged releases (`pilot-N`,
+built by `scripts/release.ts`) drive one real worker on baton's own tasks; the runbook is
+`docs/design/pilot.md`.
 
 ## Build and test
 
@@ -283,8 +286,9 @@ the `precedent` and `exec gate open` events: a gate opened while its lookup had 
 active rule for its key already existed, fails; a gate with no logged lookup, or an unreadable rule
 store, is `unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done
 with `rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report
-takes the rule list as `ReportInput.rules`; the `baton report` command does not pass it yet, so R4
-with a gate is `unknown` there (and R10(b) with a judgment) until the CLI reads `rules.json`.
+takes the rule list as `ReportInput.rules`; `baton report` reads `<state dir>/rules.json` and passes
+it (a missing file is an empty store). Only a rule file that cannot be read or is malformed makes R4
+with a gate (and R10(b) with a judgment) `unknown`.
 
 ## Day end and away (child 7, PR A)
 
