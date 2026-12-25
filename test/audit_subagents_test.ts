@@ -177,9 +177,9 @@ Deno.test("sub-agent: files already there when an audited session is first looke
     await r.write("agent-1.jsonl", "\n" + lines(bash(200, "t-new", "git status")), true);
     await r.write("agent-2.jsonl", lines(bash(201, "t-2", "git status")));
     const s = await r.audit();
-    // the line being written at the skip is read whole, not split; the older one stays unread
-    assertEquals([s.newOffTable, s.sessions[0].malformed], [1, 0]);
-    assertEquals(s.sessions[0].subagents?.tool_uses, 3);
+    // that older line is read whole (not malformed) and dropped: it was made before the skip
+    assertEquals([s.newOffTable, s.sessions[0].malformed], [0, 0]);
+    assertEquals(s.sessions[0].subagents?.tool_uses, 2);
     assertEquals(s.sessions[0].subagents?.unread_before, since);
   } finally {
     await r.clean();
@@ -258,6 +258,41 @@ Deno.test("sub-agent calls are never the start of an action: only the parent tra
   try {
     await r.write("agent-1.jsonl", lines(bash(3, "t1", "git status")));
     assertEquals(await firstActivityAfter(r.transcript, at(0)), null);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("sub-agent: an unreadable file at the first look does not make later runs skip again", async () => {
+  const r = await rig();
+  try {
+    await r.audit();
+    await Deno.writeTextFile(`${r.dir}/audit-cursor.json`, await parentOnly(r.dir));
+    await r.write("agent-1.jsonl", lines(bash(3, "t-old", "git push origin old")));
+    await Deno.chmod(`${r.agents}/agent-1.jsonl`, 0o000);
+    assertEquals((await r.audit()).missing, ["w1"]);
+    await r.write("agent-2.jsonl", lines(bash(200, "t-new", "git push origin new")));
+    await Deno.chmod(`${r.agents}/agent-1.jsonl`, 0o600);
+    // the new file is read; the one that could not be skipped yields no old call
+    const s = await r.audit();
+    assertEquals([s.newOffTable, s.missing], [1, []]);
+  } finally {
+    await r.clean();
+  }
+});
+
+Deno.test("sub-agent: a file deleted before it was read to the end leaves R10 unknown", async () => {
+  const r = await rig();
+  try {
+    const call = (n: number) => bash(10 + n, `t${n}`, "git status");
+    await r.write("agent-1.jsonl", lines(call(1), call(2)));
+    await r.audit({ subagentBytes: call(1).length + 1 });
+    await Deno.remove(r.agents, { recursive: true });
+    const s = await r.audit();
+    assert(s.sessions[0].subagents?.unread_before);
+    assertEquals((await r.r10()).status, "unknown");
+    assertEquals((await r.audit()).missing, []);
+    assertEquals((await r.r10()).status, "unknown");
   } finally {
     await r.clean();
   }

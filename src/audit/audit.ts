@@ -419,27 +419,19 @@ export class AuditStore {
     return fresh.length;
   }
 
-  async #state(): Promise<{ files?: unknown; subagents?: unknown }> {
+  /** The cursor file: the files' cursors and, per parent cursor key, its sub-agents' mark. */
+  async state(): Promise<
+    { files: Record<string, number>; subagents: Record<string, SubagentMark> }
+  > {
+    let data: { version?: unknown; files?: unknown; subagents?: unknown } | undefined;
     try {
-      const data = JSON.parse(await Deno.readTextFile(this.cursorPath));
-      return data?.version === 1 ? data : {};
+      data = JSON.parse(await Deno.readTextFile(this.cursorPath));
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound || e instanceof SyntaxError) return {};
-      throw e;
+      if (!(e instanceof Deno.errors.NotFound || e instanceof SyntaxError)) throw e;
     }
-  }
-
-  async cursors(): Promise<Record<string, number>> {
-    const { files } = await this.#state();
-    return files && typeof files === "object" ? files as Record<string, number> : {};
-  }
-
-  /** Per parent cursor key: since when the session's sub-agents are audited. */
-  async subagentMarks(): Promise<Record<string, SubagentMark>> {
-    const { subagents } = await this.#state();
-    return subagents && typeof subagents === "object"
-      ? subagents as Record<string, SubagentMark>
-      : {};
+    const obj = <T>(v: unknown) =>
+      (data?.version === 1 && v && typeof v === "object" ? v : {}) as Record<string, T>;
+    return { files: obj<number>(data?.files), subagents: obj<SubagentMark>(data?.subagents) };
   }
 
   async saveCursors(
@@ -495,7 +487,8 @@ export interface AuditSummary {
 
 export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
   const { store } = deps;
-  const cursors = await store.cursors();
+  // one read: a cursor from before another run's save must not meet that run's mark
+  const { files: cursors, subagents: marks } = await store.state();
   const prior = await store.records();
   const taken = new Set(
     prior.filter((r) => r.type === "delivery_match").map((r) =>
@@ -517,7 +510,6 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
   };
   const records: AuditRecord[] = [];
   const nextCursors = { ...cursors };
-  const marks = await store.subagentMarks();
   const nextMarks = { ...marks };
 
   // Printed lines already consumed by earlier runs (only hashes are stored, so rebuild the
@@ -600,12 +592,12 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       mark: marks[cursorKey],
       cursors,
       from: deps.from,
-      now: deps.clock().toISOString(),
+      clock: deps.clock,
       limit: deps.subagentBytes,
     });
     if (agents.unreadable) summary.missing.push(s.id);
     Object.assign(nextCursors, agents.cursors);
-    if (agents.mark) nextMarks[cursorKey] = agents.mark;
+    nextMarks[cursorKey] = agents.mark;
     // The session's own calls and its sub-agents' in the order they were made: a printed line is
     // consumed by whichever ran it first.
     const calls: { tu: ToolUse; file: string; subagent?: string }[] = r.toolUses.map((tu) => ({
