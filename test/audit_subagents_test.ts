@@ -42,7 +42,7 @@ async function rig(actions: ActionRecord[] = []) {
   await Deno.writeTextFile(transcript, lines(user(1, "hello")));
   const store = new AuditStore(dir);
   let clock = 100;
-  const audit = (over: { from?: string; subagentBytes?: number } = {}) =>
+  const audit = (over: { from?: string } = {}) =>
     runAudit({
       clock: () => new Date(at(clock++)),
       store,
@@ -149,7 +149,9 @@ Deno.test("sub-agent: an unreadable file is missing and a broken line malformed;
     assertEquals((await r.r10()).status, "unknown");
     await Deno.chmod(`${r.agents}/agent-1.jsonl`, 0o600);
     assertEquals((await r.audit()).missing, []);
-    assertEquals((await r.r10()).status, "pass");
+    // read late: its calls were not judged in order, so that time stays a gap
+    assertEquals((await r.r10()).status, "unknown");
+    assertEquals((await r.r10(at(200))).status, "pass");
     await r.write("agent-2.jsonl", lines("{broken"));
     assertEquals((await r.audit()).sessions[0].malformed, 1);
     assertEquals((await r.r10()).status, "unknown");
@@ -208,35 +210,6 @@ async function parentOnly(dir: string): Promise<string> {
   return JSON.stringify({ version: 1, files: state.files });
 }
 
-Deno.test("sub-agent: a run stops at its byte budget, keeps its place, and does not pass until the end", async () => {
-  const r = await rig();
-  try {
-    const call = (n: number) => bash(10 + n, `t${n}`, `git push origin b${n}`);
-    await r.write("agent-1.jsonl", lines(call(1), call(2), call(3)));
-    const limit = call(1).length + 1;
-    let off = 0;
-    const first = await r.audit({ subagentBytes: limit });
-    off += first.newOffTable;
-    assert(first.sessions[0].subagents!.pending_bytes > 0);
-    assert((await r.r10()).subagents[0].pendingBytes);
-    for (let i = 0; i < 4; i++) off += (await r.audit({ subagentBytes: limit })).newOffTable;
-    assertEquals(off, 3);
-    assertEquals((await r.r10()).subagents[0].pendingBytes, undefined);
-  } finally {
-    await r.clean();
-  }
-});
-
-Deno.test("sub-agent: a line longer than the budget is still read whole", async () => {
-  const r = await rig();
-  try {
-    await r.write("agent-1.jsonl", lines(bash(3, "t1", "git push origin main")));
-    assertEquals((await r.audit({ subagentBytes: 8 })).newOffTable, 1);
-  } finally {
-    await r.clean();
-  }
-});
-
 Deno.test("sub-agent: --audit-from starts a new session's sub-agents where it starts the parent", async () => {
   const r = await rig();
   try {
@@ -281,23 +254,6 @@ Deno.test("sub-agent: an unreadable file at the first look does not make later r
   }
 });
 
-Deno.test("sub-agent: a file deleted before it was read to the end leaves R10 unknown", async () => {
-  const r = await rig();
-  try {
-    const call = (n: number) => bash(10 + n, `t${n}`, "git status");
-    await r.write("agent-1.jsonl", lines(call(1), call(2)));
-    await r.audit({ subagentBytes: call(1).length + 1 });
-    await Deno.remove(r.agents, { recursive: true });
-    const s = await r.audit();
-    assert(s.sessions[0].subagents?.unread_before);
-    assertEquals((await r.r10()).status, "unknown");
-    assertEquals((await r.audit()).missing, []);
-    assertEquals((await r.r10()).status, "unknown");
-  } finally {
-    await r.clean();
-  }
-});
-
 Deno.test("sub-agent: a line still being written is pending, and stays a gap if the file goes", async () => {
   const r = await rig();
   try {
@@ -317,70 +273,11 @@ Deno.test("sub-agent: an unread tail cut off the file leaves R10 unknown", async
   const r = await rig();
   try {
     const first = lines(bash(3, "t1", "git status"));
-    await r.write("agent-1.jsonl", first + lines(bash(4, "t2", "git push origin main")));
-    await r.audit({ subagentBytes: first.length });
+    await r.write("agent-1.jsonl", first + bash(4, "t2", "git push origin main").slice(0, 40));
+    await r.audit();
     await r.write("agent-1.jsonl", first);
     assert((await r.audit()).sessions[0].subagents?.unread_before);
     assertEquals((await r.r10()).status, "unknown");
-  } finally {
-    await r.clean();
-  }
-});
-
-Deno.test("sub-agent: an earlier call read late does not move the violation out of a window", async () => {
-  const r = await rig([issued(["git push origin main"])]);
-  try {
-    const first = lines(bash(1, "t0", "git status"));
-    await r.write("agent-1.jsonl", first + lines(bash(2, "t1", "git push origin main")));
-    await Deno.writeTextFile(r.transcript, lines(bash(30, "t2", "git push origin main", false)), {
-      append: true,
-    });
-    assertEquals((await r.audit({ subagentBytes: first.length })).matchedCommands, 1);
-    assertEquals((await r.audit()).newOffTable, 1);
-    assertEquals((await r.of("offtable"))[0].at, at(30));
-    assertEquals((await r.r10(at(20))).status, "fail");
-  } finally {
-    await r.clean();
-  }
-});
-
-Deno.test("audit: the time a line was consumed is not borrowed from another session", async () => {
-  const dir = await tempDir();
-  try {
-    const sessions = [{ id: "w1", transcript: `${dir}/a.jsonl` }, {
-      id: "w2",
-      transcript: `${dir}/b.jsonl`,
-    }];
-    const push = (s: number, id: string) => lines(bash(s, id, "git push origin main", false));
-    await Deno.writeTextFile(sessions[0].transcript, push(30, "t1"));
-    await Deno.writeTextFile(sessions[1].transcript, push(1, "t2"));
-    const action = issued(["git push origin main"]);
-    const store = new AuditStore(dir);
-    await runAudit({
-      clock: () => new Date(at(100)),
-      store,
-      sessions,
-      events: () => Promise.resolve([]),
-      actions: () => Promise.resolve(new Map([[action.id, action]])),
-    });
-    const off = (await store.records()).filter((r) => r.type === "offtable");
-    assertEquals(off.map((r) => [r.session, r.at]), [["w2", at(1)]]);
-  } finally {
-    await Deno.remove(dir, { recursive: true });
-  }
-});
-
-Deno.test("audit: an allowance issued after an earlier call does not move that call", async () => {
-  const r = await rig([{ ...issued(["git push origin main"]), issued_at: at(20) }]);
-  try {
-    const first = lines(bash(1, "t0", "git status"));
-    await r.write("agent-1.jsonl", first + lines(bash(10, "t1", "git push origin main")));
-    await Deno.writeTextFile(r.transcript, lines(bash(30, "t2", "git push origin main", false)), {
-      append: true,
-    });
-    await r.audit({ subagentBytes: first.length });
-    await r.audit();
-    assertEquals((await r.of("offtable")).map((x) => x.at), [at(10)]);
   } finally {
     await r.clean();
   }

@@ -219,53 +219,8 @@ export interface ReadResult extends ParsedLines {
   offset: number;
   /** The file got shorter than the cursor, so it was read again from the start. */
   restarted: boolean;
-  /** `limit` stopped the read before the end of the file. */
-  truncated: boolean;
-}
-
-export interface ReadOptions extends ParseOptions {
-  /** Read about this many bytes (always at least one whole line). Default: to the end. */
-  limit?: number;
-}
-
-/** The bytes from `offset`, at least one line of them, and whether the file goes on. */
-async function readFrom(
-  path: string,
-  offset: number,
-  limit: number | undefined,
-): Promise<{ tail: Uint8Array; offset: number; restarted: boolean; truncated: boolean }> {
-  if (limit === undefined) {
-    const bytes = await Deno.readFile(path);
-    const restarted = offset > bytes.length;
-    const at = restarted ? 0 : offset;
-    return { tail: bytes.subarray(at), offset: at, restarted, truncated: false };
-  }
-  const f = await Deno.open(path, { read: true });
-  try {
-    const size = (await f.stat()).size;
-    const restarted = offset > size;
-    const at = restarted ? 0 : offset;
-    await f.seek(at, Deno.SeekMode.Start);
-    let want = Math.max(Math.min(limit, size - at), 0);
-    let buf = new Uint8Array(want);
-    let got = 0;
-    for (;;) {
-      while (got < want) {
-        const n = await f.read(buf.subarray(got, want));
-        if (n === null) break;
-        got += n;
-      }
-      // a line longer than the limit is read whole, or the cursor would never move past it
-      if (got < want || at + got >= size || buf.subarray(0, got).includes(0x0a)) break;
-      want = Math.min(want * 2 + 1, size - at);
-      const more = new Uint8Array(want);
-      more.set(buf);
-      buf = more;
-    }
-    return { tail: buf.subarray(0, got), offset: at, restarted, truncated: at + got < size };
-  } finally {
-    f.close();
-  }
+  /** Bytes after `offset` left unread: a line still being written. */
+  unread: number;
 }
 
 /**
@@ -275,22 +230,26 @@ async function readFrom(
 export async function readTranscript(
   path: string,
   offset: number,
-  opts: ReadOptions = {},
+  opts: ParseOptions = {},
 ): Promise<ReadResult | null> {
-  let read;
+  let bytes: Uint8Array;
   try {
-    read = await readFrom(path, offset, opts.limit);
+    bytes = await Deno.readFile(path);
   } catch (e) {
     if (e instanceof Deno.errors.NotFound) return null;
     throw e;
   }
-  const { tail, restarted, truncated } = read;
-  offset = read.offset;
+  let restarted = false;
+  if (offset > bytes.length) {
+    offset = 0;
+    restarted = true;
+  }
   const dec = new TextDecoder();
+  const tail = bytes.subarray(offset);
   const lastNl = tail.lastIndexOf(0x0a);
   let consumed = lastNl + 1;
   const lines = lastNl >= 0 ? dec.decode(tail.subarray(0, lastNl)).split("\n") : [];
-  const frag = truncated ? "" : dec.decode(tail.subarray(consumed));
+  const frag = dec.decode(tail.subarray(consumed));
   if (frag.trim() !== "") {
     try {
       if (isObj(JSON.parse(frag))) {
@@ -310,7 +269,7 @@ export async function readTranscript(
     ...parseLines(lines, lineOffsets, opts),
     offset: offset + consumed,
     restarted,
-    truncated,
+    unread: tail.length - consumed,
   };
 }
 

@@ -149,8 +149,6 @@ export interface OffTable {
   sub?: string;
   /** The normalized command words. In memory only: `runAudit` stores their hash, never this. */
   normalized: string;
-  /** `lineKey` of those words: what a printed line is consumed by. In memory only. */
-  line?: string;
 }
 
 /** `allowInWork` default: committing is the work itself. `git push` is deliberately not here. */
@@ -286,7 +284,6 @@ export function auditCommand(
         program: cls.program,
         sub: storableSub(cls.sub),
         normalized: seg.normalized.join(" "),
-        line,
       });
     }
     redirected();
@@ -474,8 +471,6 @@ export interface AuditDeps {
    * input from before baton was adopted is not classified (bt-rcq.54). Ignored once a cursor exists.
    */
   from?: string;
-  /** Bytes of sub-agent files read per session and run (default SUBAGENT_BYTES_PER_RUN). */
-  subagentBytes?: number;
 }
 
 export interface AuditSummary {
@@ -486,22 +481,6 @@ export interface AuditSummary {
   deliveriesMatched: number;
   missing: string[];
   sessions: AuditedSession[];
-}
-
-interface Consumption {
-  at: string;
-  /** When the action that printed the line was issued. */
-  issued: string;
-}
-
-/** `at`, or the later use of an allowance that the call at `at` could have taken itself. */
-function datedAt(consumed: Consumption[], at: string): string {
-  let dated = at;
-  for (const c of consumed) {
-    if (Date.parse(c.issued) > Date.parse(at)) continue;
-    if (Date.parse(c.at) > Date.parse(dated)) dated = c.at;
-  }
-  return dated;
 }
 
 export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
@@ -541,15 +520,6 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       lineOfHash.set(`${a.id}|${await textHash(line)}`, line);
     }
   }
-  // When each session last ran each printed line under an allowance (see `datedAt`).
-  const consumedAt = new Map<string, Consumption[]>();
-  const issuedAt = new Map(actions.map((a) => [a.id, a.issued_at]));
-  const consumedNow = (session: string, action: string, line: string, at: string) => {
-    const issued = issuedAt.get(action);
-    if (issued === undefined) return;
-    const k = usedKey(session, line);
-    consumedAt.set(k, [...consumedAt.get(k) ?? [], { at, issued }]);
-  };
   // An allowance counts as consumed only when the occurrence that consumed it has a valid
   // completion marker (all of its evidence present). A command_match left by an interrupted
   // append has no such marker: its occurrence is audited again and recomputes the consumption
@@ -569,7 +539,6 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     const line = lineOfHash.get(`${r.action}|${r.line_hash}`);
     if (line !== undefined) {
       used.set(usedKey(r.action, line), (used.get(usedKey(r.action, line)) ?? 0) + 1);
-      consumedNow(r.session, r.action, line, r.at);
     }
   }
 
@@ -622,7 +591,6 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       cursors,
       from: deps.from,
       clock: deps.clock,
-      limit: deps.subagentBytes,
     });
     if (agents.unreadable) summary.missing.push(s.id);
     Object.assign(nextCursors, agents.cursors);
@@ -666,7 +634,6 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       let cmIdx = 0;
       let offIdx = 0;
       for (const m of c.consumed) {
-        consumedNow(s.id, m.action, m.line, tu.at);
         const key = `cm:${s.id}:${occId}:${cmIdx++}`;
         evidence.push(key);
         records.push({
@@ -690,10 +657,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           ...origin,
           key,
           session: s.id,
-          // A call read late (a sub-agent backlog) finds its printed line already consumed by a
-          // later one. The excess execution is the later of them: date it so, or a report window
-          // starting between the two would leave the violation out.
-          at: datedAt(consumedAt.get(usedKey(s.id, o.line ?? "")) ?? [], tu.at),
+          at: tu.at,
           category: o.category,
           program: o.program,
           sub: o.sub,

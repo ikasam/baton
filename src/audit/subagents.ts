@@ -12,9 +12,6 @@
 import { textHash } from "./hash.ts";
 import { lastLineEnd, readTranscript, type ToolUse } from "./transcript.ts";
 
-/** Bytes of sub-agent files one run reads per session; the rest is read by the next runs. */
-export const SUBAGENT_BYTES_PER_RUN = 64 * 1024 * 1024;
-
 /** Since when a session's sub-agents are audited; kept beside the cursors. */
 export interface SubagentMark {
   /** Calls made before this instant are dropped; null: audited from the start of the session. */
@@ -30,7 +27,7 @@ export interface SubagentSummary {
   files: number;
   since: string | null;
   unread_before?: string;
-  /** Bytes left for the next run; while non-zero the calls in them are not audited. */
+  /** Bytes of lines still being written; while non-zero the calls in them are not audited. */
   pending_bytes: number;
   tool_uses: number;
 }
@@ -89,7 +86,6 @@ export async function readSubagents(o: {
   cursors: Record<string, number>;
   from: string | undefined;
   clock: () => Date;
-  limit?: number;
 }): Promise<SubagentRead> {
   const files: { path: string; size: number }[] = [];
   let unreadable = !await listFiles(subagentDirFor(o.transcript), true, files);
@@ -116,7 +112,6 @@ export async function readSubagents(o: {
     mark = { since: now, ...(skipped ? { unread_before: now } : {}) };
   } else {
     mark = o.mark ?? { since: o.from ?? null };
-    let budget = o.limit ?? SUBAGENT_BYTES_PER_RUN;
     const cut = mark.since === null ? undefined : Date.parse(mark.since);
     const seen = new Set<string>();
     const behind: string[] = [];
@@ -129,22 +124,12 @@ export async function readSubagents(o: {
       // a file with a part still to be read that shrank to the cursor or under it lost that part
       if (mark.behind?.includes(key) && f.size <= start) lost = true;
       if (start === f.size) continue;
-      // a shorter file was rewritten: all of it is to be read
-      const left = start > f.size ? f.size : f.size - start;
-      if (budget <= 0) {
-        pending += left;
-        behind.push(key);
-        continue;
-      }
       try {
-        const r = await readTranscript(f.path, start, { subagent: true, limit: budget });
+        const r = await readTranscript(f.path, start, { subagent: true });
         if (!r) throw new Deno.errors.NotFound(f.path);
         cursors[key] = r.offset;
-        budget -= r.offset - (r.restarted ? 0 : start);
-        // the budget's cut or a line still being written: either way not yet audited
-        // `truncated` also covers a file that grew after it was listed
-        if (r.truncated || f.size > r.offset) {
-          pending += Math.max(f.size - r.offset, 1);
+        if (r.unread > 0) {
+          pending += r.unread;
           behind.push(key);
         }
         malformed += r.malformed;
@@ -152,7 +137,8 @@ export async function readSubagents(o: {
           if (cut === undefined || Date.parse(tu.at) >= cut) toolUses.push({ tu, file: key });
         }
       } catch {
-        unreadable = true;
+        // read in a later run it would be judged after calls made after it: a gap stays
+        unreadable = lost = true;
         behind.push(key);
       }
     }
