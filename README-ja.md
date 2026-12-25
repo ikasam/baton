@@ -10,8 +10,11 @@ yes/no 判定器、人のゲート）へ回す。
 セッションの実行環境は差し替えられる: 中核は特定のターミナルマルチプレクサを前提にしない。Herdr
 は実行環境アダプタの 1 つ。
 
-状態: 設計中。設計書は `docs/design/` にある。子タスク
-1（中核、タスクストア、アクションログ、`next`/`done`）は実装済み。
+状態: 試験運用中。設計書は `docs/design/`
+にある。中核、タスクストア、アクションログ、`next`/`done`、
+dispatch、`tick`、`audit`、`report`、request、gate、業務開始と業務終了、一時停止と再開、worker の
+rollover、EPIC owner のフローは実装済み。タグ付きリリース（`pilot-N`。`scripts/release.ts`
+が作る）が、baton 自身の task で実際の worker を 1 つ動かしている。手順書は `docs/design/pilot.md`。
 
 ## ビルドとテスト
 
@@ -290,9 +293,9 @@ flag を渡さなくなる。`--gate-wait <gate-id>,<start>[,<end>]`（繰り返
 gate、またはそのキーの有効なルールが既にあったのに開いた gate は `fail`。検索の記録が無い gate
 や、読めないルールストアは `unknown`。R5 は `gate_closed` と回答の参照を読み、それぞれに `rule` か
 `no_rule` で done になった RULE_REVIEW を求める（まだ done でなければ `unknown`、飛ばされていれば
-`fail`）。report はルール一覧を `ReportInput.rules` で受け取る。`baton report`
-コマンドはまだこれを渡さないので、CLI が `rules.json` を読むまで、gate がある R4（と判断がある
-R10(b)）は `unknown` になる。
+`fail`）。report はルール一覧を `ReportInput.rules` で受け取る。`baton report` は
+`<state dir>/rules.json` を読んで渡す（ファイルが無ければ空のストア）。ルールファイルが読めない
+か壊れているときだけ、gate がある R4（と判断がある R10(b)）は `unknown` になる。
 
 ## 業務終了と離席（child 7、PR A）
 
