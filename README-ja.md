@@ -88,9 +88,11 @@ install した release（`scripts/release.ts`）は、bootstrap prompt と印字
 `baton audit` は各セッションの Claude Code
 のトランスクリプトをカーソル（`audit-cursor.json`）から読み、状態ディレクトリの `audit.jsonl`
 に追記する。記録するのは、人のターン（ハーネスの挿入でも、配信記録とテキストのハッシュで一致するものでもない
-user
-ターン）と、発行済みアクションのどれにも一致しない状態変更コマンド（R10a）。そのセッションの sub-agent のファイル（`<.jsonl を除いた transcript のパス>/subagents/`）にあるツール呼び出しもセッションのものとして数え、読めなかった部分があれば R10 は `unknown` になる。検出するだけで、何もブロックしない。`src/report/metrics.ts`
-に R3、R6、R10、R13、R14、R15 の純粋な計算がある。記録が足りないときは `unknown`
+user ターン）と、発行済みアクションのどれにも一致しない状態変更コマンド（R10a）。そのセッションの
+sub-agent
+のファイル（`<.jsonl を除いた transcript のパス>/subagents/`）にあるツール呼び出しもセッションのものとして数え、読めなかった部分があれば
+R10 は `unknown` になる。検出するだけで、何もブロックしない。`src/report/metrics.ts` に
+R3、R6、R10、R13、R14、R15 の純粋な計算がある。記録が足りないときは `unknown`
 を返し、合格とは数えない。
 
 **脅威モデル。** audit が検出するのは、通常の agent の作業での誤りである。agent
