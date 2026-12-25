@@ -25,6 +25,7 @@ const auditedSession = (session: string, malformed = 0) => ({
   matched_commands: 0,
   unclassified: 0,
   malformed,
+  subagents: { files: 0, since: null, pending_bytes: 0, tool_uses: 0 },
 });
 
 const issued = (id: string, over: Partial<IssuedEvent>): LogEvent => ({
