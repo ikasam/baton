@@ -39,7 +39,10 @@ export function reportedByAgent(a: ActionRecord): boolean {
 function evidencedStart(a: ActionRecord, activity: string | null): string | null {
   if (!reportedByAgent(a)) return activity;
   const done = a.done_at!;
-  if (a.result === "failed") return activity && ms(activity) <= ms(done) ? activity : null;
+  // a judge's `failed` is one of its scene's answers, not a report that nothing ran
+  if (a.result === "failed" && !(a.kind === "WORK" && a.detail === "judge")) {
+    return activity && ms(activity) <= ms(done) ? activity : null;
+  }
   return activity && ms(activity) < ms(done) ? activity : done;
 }
 

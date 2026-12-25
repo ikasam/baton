@@ -994,6 +994,9 @@ Deno.test("stall end: a failed report counts only with a tool call up to its don
   assertEquals(await stallClose({ done: failed, activity: null }), undefined);
   assertEquals(await stallClose({ done: failed }), undefined);
   assertEquals(await stallClose({ done: failed, activity: 10_000 }), iso(10_000));
+  // a judgment answered `failed` did run
+  const judged = { done: failed, detail: "judge", accepts: ["ok", "failed"], activity: null };
+  assertEquals(await stallClose(judged), iso(20_000));
 });
 
 Deno.test("stall end: a done without `by` counts only if baton could not have written it", async () => {
