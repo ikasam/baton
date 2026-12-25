@@ -138,7 +138,8 @@ export async function readSubagents(o: {
         if (!r) throw new Deno.errors.NotFound(f.path);
         cursors[key] = r.offset;
         budget -= r.offset - (r.restarted ? 0 : start);
-        if (r.truncated && f.size > r.offset) {
+        // the budget's cut or a line still being written: either way not yet audited
+        if (f.size > r.offset) {
           pending += f.size - r.offset;
           behind.push(key);
         }

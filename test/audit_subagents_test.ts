@@ -297,3 +297,18 @@ Deno.test("sub-agent: a file deleted before it was read to the end leaves R10 un
     await r.clean();
   }
 });
+
+Deno.test("sub-agent: a line still being written is pending, and stays a gap if the file goes", async () => {
+  const r = await rig();
+  try {
+    const torn = bash(4, "t2", "git push origin torn").slice(0, 40);
+    await r.write("agent-1.jsonl", lines(bash(3, "t1", "git status")) + torn);
+    assertEquals((await r.audit()).sessions[0].subagents?.pending_bytes, torn.length);
+    assertEquals((await r.r10()).status, "unknown");
+    await Deno.remove(r.agents, { recursive: true });
+    await r.audit();
+    assertEquals((await r.r10()).status, "unknown");
+  } finally {
+    await r.clean();
+  }
+});
