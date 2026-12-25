@@ -157,11 +157,10 @@ export async function readSubagents(o: {
       }
     }
     const gone = (mark.behind ?? []).filter((k) => !seen.has(k));
-    // with a directory that could not be listed, an unlisted file is not known to be gone
-    if (!listed) behind.push(...gone);
     mark = {
       since: mark.since,
-      ...(lost || (gone.length && listed)
+      // what a directory that cannot be listed holds may be gone before it can be read
+      ...(lost || gone.length || !listed
         ? { unread_before: o.clock().toISOString() }
         : mark.unread_before !== undefined
         ? { unread_before: mark.unread_before }

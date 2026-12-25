@@ -385,3 +385,21 @@ Deno.test("audit: an allowance issued after an earlier call does not move that c
     await r.clean();
   }
 });
+
+Deno.test("sub-agent: a directory that could not be listed leaves a gap after it is gone", async () => {
+  const r = await rig();
+  const nested = `${r.agents}/nested`;
+  try {
+    await Deno.mkdir(nested, { recursive: true });
+    await r.write("nested/agent-1.jsonl", lines(bash(3, "t1", "git push origin main")));
+    await Deno.chmod(nested, 0);
+    assertEquals((await r.audit()).missing, ["w1"]);
+    await Deno.chmod(nested, 0o755);
+    await Deno.remove(nested, { recursive: true });
+    assert((await r.audit()).sessions[0].subagents?.unread_before);
+    assertEquals((await r.r10()).status, "unknown");
+  } finally {
+    await Deno.chmod(nested, 0o755).catch(() => {});
+    await r.clean();
+  }
+});
