@@ -7,6 +7,7 @@
 
 import type { AuditRecord } from "../audit/audit.ts";
 import type { IssuedEvent, LogEvent } from "../log/actions.ts";
+import { adopterSince } from "../log/adopt.ts";
 import type { RequestView } from "../request/store.ts";
 import type { Telemetry } from "../telemetry/otel.ts";
 import { pendingOther } from "../request/other.ts";
@@ -868,7 +869,9 @@ export function computeReport(input: ReportInput): ReportRow[] {
   const r15 = r15UserInputSeen(
     [
       ...auditInWindow.flatMap((a) =>
-        a.type === "human_turn" ? [{ id: a.key, owner: a.session, at: a.at }] : []
+        a.type === "human_turn"
+          ? [{ id: a.key, owner: a.session, at: a.at, heirs: adopterSince(events, a.session) }]
+          : []
       ),
       // An L3 event's owner is the session of the first action issued for its task (or request)
       // after it; with none yet, the event is pending.

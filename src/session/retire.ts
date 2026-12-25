@@ -6,6 +6,12 @@
 // continues from the recorded state and fills only what is missing; a hook that was started is
 // never started again.
 //
+// The same line closes the record of an orchestrator that has ENDED (no hook, no stop: nothing is
+// left to run): the current orchestrator adopts its work (the ONE adoption, src/day/adoption.ts),
+// L6 -> retired and its open stall is closed `cleared`. "Ended" and "current" are read from L1:
+// the current one is the live orchestrator that was issued an action most recently, after the last
+// one of the ended session.
+//
 // The retrospective hook point: `<state dir>/policy.json` key `retrospective_hook`, the absolute
 // path of an executable, run as `<path> <session id>` (no shell, 120 s timeout, its output is not
 // captured: only the exit status is recorded). baton does NOT run /retrospective itself; the hook
@@ -24,6 +30,11 @@ import {
   rolloverCancelCommand,
 } from "./worker_rollover.ts";
 import { isParked, type TaskView } from "../core/decide.ts";
+import { adoptSession, planHandover } from "../day/adoption.ts";
+import { readDay } from "../day/state.ts";
+import { adopterSince, isAdoptedAway } from "../log/adopt.ts";
+import { isGoneState } from "../log/sessions.ts";
+import { openStall } from "../tick/stall.ts";
 
 export const RETRO_HOOK_KEY = "retrospective_hook";
 export const RETRO_HOOK_TIMEOUT_MS = 120_000;
@@ -299,13 +310,82 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
     return undefined;
   };
 
+  /**
+   * The record of an ended orchestrator. Under both locks. Every refusal comes before the first
+   * write; a rerun fills only what is missing (S7 retires a predecessor and leaves its stall open).
+   */
+  const retireOrchestrator = async (rec: SessionRecord): Promise<CommandResult> => {
+    const events = await deps.log.events();
+    const stall = openStall(events, id);
+    if (rec.state === "retired" && !stall) {
+      return { code: 0, out: [`ok: ${id} is already retired`], err: [], wrote: false };
+    }
+    if (rec.state !== "retired") {
+      const actions = await deps.log.actions();
+      const lastIssued = new Map<string, number>();
+      for (const a of actions.values()) {
+        if (a.role !== "orchestrator") continue;
+        const at = Date.parse(a.issued_at);
+        if (at > (lastIssued.get(a.session) ?? -Infinity)) lastIssued.set(a.session, at);
+      }
+      // with no action of its own there is nothing to say it came before anyone
+      const mine = lastIssued.get(id) ?? Infinity;
+      const gone = new Set(
+        (await deps.registry.list()).filter((r) => isGoneState(r.state)).map((r) => r.id),
+      );
+      const successor = [...lastIssued]
+        .filter(([s, at]) => s !== id && at > mine && !gone.has(s) && !isAdoptedAway(events, s))
+        .sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (successor === undefined) {
+        return refuse(
+          `${id} may be the current orchestrator: no other live orchestrator has been issued an ` +
+            "action since its last one (run `baton next` as the current orchestrator first)",
+        );
+      }
+      // S8 adopts every other orchestrator INTO day.orch: retired mid-transition it would get all
+      // the work back
+      const day = await readDay(deps.stateDir);
+      if (day.orch === id && !["Running", "Off", "Paused", "Away"].includes(day.phase)) {
+        return refuse(`${id} began the day step now at ${day.phase}: finish it first`);
+      }
+      // Adopted here: the later `next` path needs a day record, which a machine that never started
+      // a day does not have. One already handed over (by S8, or by an interrupted run of this) goes
+      // to the SAME adopter again, which writes only the closes still missing.
+      const adopter = [...adopterSince(events, id).keys()].at(-1);
+      let plan;
+      try {
+        plan = planHandover(events, actions, id);
+      } catch (e) {
+        return refuse(msg(e));
+      }
+      await adoptSession(deps.log, id, adopter ?? successor, day.record ?? "session-retire", plan);
+      out.push(`adopted: ${adopter ?? successor} has the work of ${id}`);
+      await deps.registry.upsert({ ...rec, state: "retired" });
+      await exec(retireCommand(id, "retired"), true, "an ended orchestrator");
+      out.push(`ok: ${id} is retired`);
+    }
+    if (stall) {
+      await deps.log.stall({
+        session: id,
+        phase: "close",
+        since: stall.since,
+        resolved: "cleared",
+      });
+      out.push(`stall: the open stall of ${id} (since ${stall.since}) is closed as cleared`);
+    }
+    return { code: 0, out, err: [], wrote: true };
+  };
+
   try {
     // Phase A, under the locks: checks, L6 -> retiring, and the decision about the hook. The hook
     // itself runs between the phases, outside every lock.
     const a = await underLocks(deps, async (): Promise<PhaseA> => {
       const rec = await deps.registry.get(id);
       if (!rec) return { done: refuse(`no session ${id} is registered`) };
-      if (rec.role !== "worker") return { done: refuse(`${id} is not a worker session`) };
+      if (rec.role === "orchestrator") return { done: await retireOrchestrator(rec) };
+      if (rec.role !== "worker") {
+        return { done: refuse(`${id} is not a worker or orchestrator session`) };
+      }
       if (rec.state === "retired") {
         return { done: { code: 0, out: [`ok: ${id} is already retired`], err: [], wrote: false } };
       }

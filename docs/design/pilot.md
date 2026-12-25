@@ -110,6 +110,12 @@ operation, and the rules below close them. Records already written are not rewri
   `started` line first and a WORK's `started` line is written by `baton done`, so these need no
   rule once the fix PRs are in the installed tag. A tool use the classifier cannot read is listed
   by program in `audit.jsonl` (`what`); judge those in the acceptance, do not hide them.
+- **When the previous orchestrator has ended.** An orchestrator that ended without the day end
+  (step 7) keeps a `working` record, and its open stall keeps growing in R6. The next day start
+  takes its work over but closes neither. Run `baton next --as orchestrator` once as the current
+  orchestrator, then `baton session retire <old session> --beads-dir <live db>`: the current one
+  adopts its work, the record becomes `retired` and the stall is closed. The time it already lasted
+  stays in R6; a report with `--since` after the close leaves it out.
 
 ## Watch during the pilot (not exercised for real before)
 

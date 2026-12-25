@@ -95,6 +95,12 @@ unclassified の根拠、L4 の orchestrator の pane）。下は運用で塞ぐ
 - **L1 / L2。** 印字された行は包まずそのまま走らせる。`baton dispatch` は `started` 行を最初に書き、WORK の
   `started` 行は `baton done` が書く。修正 PR が入った tag を install すれば規則は要らない。classifier が読めな
   かった tool 使用は `audit.jsonl` に program 単位で載る（`what`）。受入で判断し、隠さない。
+- **前の orchestrator が終わっているとき。** 1 日の終了（手順 7）をせずに orchestrator が終わると、その記録は
+  `working` のまま残り、開いた stall は R6 で伸び続ける。次の 1 日の開始は作業を引き継ぐが、記録と stall は
+  閉じない。今の orchestrator で `baton next --as orchestrator` を一度走らせてから、
+  `baton session retire <前の session> --beads-dir <live db>` を実行する。今の orchestrator が作業を引き継ぎ、
+  記録は `retired` になり、stall は閉じる。それまでに続いた時間は R6 に残る。閉じた後を `--since` にした
+  report には入らない。
 
 ## 試験運用中に見るもの（これまで実物では試していない）
 

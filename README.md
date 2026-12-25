@@ -427,6 +427,13 @@ retrospective hook, the adapter stop, L6 `retired`; a rerun continues where it s
 (no shell, 120 s); absent is recorded as "not configured", a failing hook is recorded and does not
 block the retire. baton never runs `/retrospective` itself.
 
+`baton session retire <id>` also closes the record of an orchestrator that ended without a day end
+(run by hand, no hook and no stop): the current orchestrator adopts its work, L6 becomes `retired`
+and its open stall is closed `cleared`. It refuses unless another live orchestrator has been issued
+an action since the last one of `<id>` (an `<id>` that was never issued one is refused too), and
+while a day transition that `<id>` began is still in progress. R15 reads the adopter's actions, from
+the adoption on, as the owner's. The time the stall already lasted stays in R6.
+
 ## EPIC owner: PLAN and CLOSE_EPIC (child 8, PR B)
 
 A worker whose own tasks include an `epic`-type task is that epic's owner.
