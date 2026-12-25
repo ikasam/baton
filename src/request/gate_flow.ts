@@ -10,7 +10,7 @@
 //   receiveAnswer       RECEIVE `answer:<gate> --answer <token>`: the user's answer
 //   handleRuleReviewDone  `baton done <RULE_REVIEW> --result rule|no_rule [--file F]`: post, write rule
 
-import type { ActionLog, ActionRecord, LogEvent } from "../log/actions.ts";
+import type { ActionLog, ActionRecord, DoneBy, LogEvent } from "../log/actions.ts";
 import { lookupLogged } from "../rules/lookup.ts";
 import { blocksNewDecision, pendingReview } from "../core/review.ts";
 import type { GateStore } from "../gate/store.ts";
@@ -218,8 +218,13 @@ async function settleByRule(
 }
 
 /** Close an action unless it is already closed (a retry never closes twice). */
-export async function closeOnce(log: ActionLog, id: string, result: string): Promise<void> {
-  if (!(await log.actions()).get(id)?.done_at) await log.done(id, result);
+export async function closeOnce(
+  log: ActionLog,
+  id: string,
+  result: string,
+  by?: DoneBy,
+): Promise<void> {
+  if (!(await log.actions()).get(id)?.done_at) await log.done(id, result, by);
 }
 
 const byAt = (a: { at: string; turn: string }, b: { at: string; turn: string }) =>

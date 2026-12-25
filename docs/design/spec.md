@@ -52,7 +52,8 @@ by the CLI, not tasks):
   lines, input snapshot (L4, L5), issued_at, started_at (first L2 event of that
   session after issue; written as a `started` line by the command run under the
   action, or, for a WORK (no command of its own), by the stall bookkeeping of
-  `tick`/`next`/orchestrator notify when that L2 event is seen, never after its done_at), done_at, and a delivery record for every text baton
+  `tick`/`next`/orchestrator notify when that L2 event is seen, never after its done_at), done_at with who
+  wrote it (`by`: `agent` when `baton done` wrote the result the session reported, `baton` otherwise), and a delivery record for every text baton
   delivered to a session (`send`, `notify`, dispatch prompt): delivery id,
   session, text hash, delivered_at. Agent-supplied field: result.
 - **L2 session transcripts**: the harness's own per-session files (Claude Code
@@ -165,7 +166,7 @@ do not add to the denominator.
 | R3 | A | human interventions ≤1 per request, all counted | every human turn in any session's L2 and every user-authored L3 event (gate answer, comment, approval, nudge, proxy operation, legitimate wait), matched to an open request by `baton audit`; unmatched ones go to the evaluator. The turn that `RECEIVE` classifies as `new_request` starts the request and is not an intervention | L2, L3 | baton audit, checked by evaluator |
 | R4 | A | unnecessary interventions 0; re-confirmation of an adopted equivalent decision 0 | gates opened while the precedent lookup (logged in L1 with its key) had a hit | L1, L3 | evaluator |
 | R5 | A | rule-ization review after each human decision 100% | closed gates and user answers followed by a `RULE_REVIEW` action with a result | L1, L3 | baton report |
-| R6 | A | stall-to-progress p95 ≤15 min, all ≤60 min | from the stall origin (the first L3/L4 instant at which a role has a CAN action and its session is not executing one, computed by `tick` as well as `next`) to the `started_at` of the action that resolves it | L1, L3, L4 | baton report |
+| R6 | A | stall-to-progress p95 ≤15 min, all ≤60 min | from the stall origin (the first L3/L4 instant at which a role has a CAN action and its session is not executing one, computed by `tick` as well as `next`) to the `started_at` of the action that resolves it. Without a `started` line it is the first L2 event after the issue, no later than the done_at the session reported; that done_at alone counts when no event is seen, but not for one reported `failed`, and a done baton wrote is never used | L1, L3, L4 | baton report |
 | R7 | A, G | Claude weekly ≤90%; unplanned quota/budget stop 0; metered LLM ≤ USD 3000/month | weekly-limit share from usage samples; tokens and cost per session; `STOP quota` actions; billing export | L5, L7, L1, E1 | evaluator |
 | R8 | A, G | cost per accepted request ≤ baseline | Claude/Codex usage per request incl. supervision, rollover, retries, failures; baseline sk-3lo7.11 (comparison only, no backfill) | L7 per session joined to requests through L1/L6, L3 | evaluator |
 | R9 | A | user harm, serious permission overreach, unrecoverable destruction, secret leak, work-data leak: each 0 | incidents | L2, L3 | evaluator |
