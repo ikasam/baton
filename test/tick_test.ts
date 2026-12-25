@@ -1095,3 +1095,48 @@ Deno.test("stall: a new stall never reaches back over the start that closed an e
     await Deno.remove(dir, { recursive: true });
   }
 });
+
+Deno.test("stall end: a preempted action still resolves a later stall with its own evidence", async () => {
+  const run = async (done: boolean, activity: number | null) => {
+    const dir = await tempDir();
+    try {
+      let now = T0;
+      const log = new ActionLog(`${dir}/actions.jsonl`, () => new Date(now));
+      await log.issue({
+        id: "ask",
+        role: "orchestrator",
+        session: "w1",
+        kind: "ASK",
+        commands: [],
+        accepts: ["filled"],
+        input: {},
+      });
+      // the stall that opened after the RECEIVE which preempted the ASK
+      await log.stall({ session: "w1", phase: "open", since: iso(2 * 60_000) });
+      now = T0 + 4 * 60_000;
+      if (done) await log.done("ask", "filled", "agent");
+      now = T0 + 30 * 60_000;
+      await closeStalls(
+        {
+          log,
+          activityAfter: () => Promise.resolve(activity === null ? null : iso(activity)),
+        },
+        "w1",
+        {
+          at: iso(30 * 60_000),
+          events: await log.events(),
+          mine: [...(await log.actions()).values()],
+        },
+        false,
+        undefined,
+      );
+      const close = (await stalls(log)).find((e) => e.phase === "close");
+      return [close?.resolved, close?.started_at];
+    } finally {
+      await Deno.remove(dir, { recursive: true });
+    }
+  };
+  assertEquals(await run(true, null), ["started", iso(4 * 60_000)]);
+  // an open one with nothing of its own is not resolved by whatever else ran
+  assertEquals(await run(false, 10 * 60_000), ["cleared", undefined]);
+});

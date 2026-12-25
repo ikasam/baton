@@ -96,10 +96,17 @@ export async function closeStalls(
     // closure that recorded it is the memory, so the action never reads as unstarted again.
     return openIsStarted || (!!open && closedAsStarted(c.events, session, open.id));
   }
+  const from = ms(cur.since);
+  // An action issued before the stall began (preempted, left open) resolves it only with evidence
+  // of its own inside it: a `started` line, or the done the session reported.
+  const resumed = (a: ActionRecord) =>
+    (!!a.started_at && ms(a.started_at) >= from) ||
+    (!a.started_at && reportedByAgent(a) && ms(a.done_at!) >= from);
   const eligible = c.mine
     // A superseded action never ran: it cannot be what resolved the stall.
     .filter((a) =>
-      !isTurnEndKind(a.kind) && a.result !== "superseded" && ms(a.issued_at) >= ms(cur.since)
+      !isTurnEndKind(a.kind) && a.result !== "superseded" &&
+      (ms(a.issued_at) >= from || resumed(a))
     )
     .sort((a, b) => ms(a.issued_at) - ms(b.issued_at));
   // The EARLIEST EVIDENCED start, whatever the issue order: an earlier action that never started
@@ -109,7 +116,8 @@ export async function closeStalls(
   for (const a of eligible) {
     // no action starts before its issue, so none issued from here on can be earlier
     if (started && ms(started) <= ms(a.issued_at)) break;
-    const s = a.started_at ?? evidencedStart(a, await deps.activityAfter(session, a.issued_at));
+    const after = ms(a.issued_at) >= from ? a.issued_at : cur.since;
+    const s = a.started_at ?? evidencedStart(a, await deps.activityAfter(session, after));
     if (!s) continue;
     if (open && a.id === open.id) openIsStarted = true;
     if (!started || ms(s) < ms(started)) {
@@ -118,9 +126,11 @@ export async function closeStalls(
     }
   }
   if (cand && started) {
-    // A start that is only the done_at bound is no L2 event: it ends the stall, and the action
-    // gets no `started` line.
-    if (started !== cand.done_at) await recordStarted(deps, cand, started);
+    // A start that is only the done_at bound is no L2 event, and activity found after the origin
+    // is not the first one of an action issued before it: neither writes a `started` line.
+    if (started !== cand.done_at && ms(cand.issued_at) >= from) {
+      await recordStarted(deps, cand, started);
+    }
     await deps.log.stall({
       session,
       phase: "close",
