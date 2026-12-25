@@ -785,6 +785,7 @@ export function computeReport(input: ReportInput): ReportRow[] {
       auditedSessions: r10.auditedSessions,
       unclassified: r10.unclassified,
       missing: r10.missing,
+      subagents: r10.subagents,
       judgments: r10.judgments,
       judgmentsWithRule: r10.judgmentsWithRule,
       judgmentsWithoutRuleReview: r10.judgmentsWithoutRuleReview,

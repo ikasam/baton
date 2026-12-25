@@ -173,6 +173,7 @@ const audited = (unclassified = 0) => ({
   matched_commands: 0,
   unclassified,
   malformed: 0,
+  subagents: { files: 0, since: null, pending_bytes: 0, tool_uses: 0 },
 });
 const run = (missing: string[] = [], sessions = [audited()]): AuditRecord => ({
   type: "audit_run",
