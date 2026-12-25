@@ -528,10 +528,11 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       lineOfHash.set(`${a.id}|${await textHash(line)}`, line);
     }
   }
-  // When each printed line was last run under an allowance (see `datedAt`).
+  // When each session last ran each printed line under an allowance (see `datedAt`).
   const consumedAt = new Map<string, string>();
-  const consumedNow = (line: string, at: string) => {
-    if (Date.parse(at) > Date.parse(consumedAt.get(line) ?? at) - 1) consumedAt.set(line, at);
+  const consumedNow = (session: string, line: string, at: string) => {
+    const k = usedKey(session, line);
+    if (Date.parse(at) > Date.parse(consumedAt.get(k) ?? at) - 1) consumedAt.set(k, at);
   };
   // An allowance counts as consumed only when the occurrence that consumed it has a valid
   // completion marker (all of its evidence present). A command_match left by an interrupted
@@ -552,7 +553,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     const line = lineOfHash.get(`${r.action}|${r.line_hash}`);
     if (line !== undefined) {
       used.set(usedKey(r.action, line), (used.get(usedKey(r.action, line)) ?? 0) + 1);
-      consumedNow(line, r.at);
+      consumedNow(r.session, line, r.at);
     }
   }
 
@@ -649,7 +650,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       let cmIdx = 0;
       let offIdx = 0;
       for (const m of c.consumed) {
-        consumedNow(m.line, tu.at);
+        consumedNow(s.id, m.line, tu.at);
         const key = `cm:${s.id}:${occId}:${cmIdx++}`;
         evidence.push(key);
         records.push({
@@ -676,7 +677,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           // A call read late (a sub-agent backlog) finds its printed line already consumed by a
           // later one. The excess execution is the later of them: date it so, or a report window
           // starting between the two would leave the violation out.
-          at: datedAt(consumedAt.get(o.line ?? ""), tu.at),
+          at: datedAt(consumedAt.get(usedKey(s.id, o.line ?? "")), tu.at),
           category: o.category,
           program: o.program,
           sub: o.sub,

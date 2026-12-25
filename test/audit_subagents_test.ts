@@ -343,3 +343,29 @@ Deno.test("sub-agent: an earlier call read late does not move the violation out 
     await r.clean();
   }
 });
+
+Deno.test("audit: the time a line was consumed is not borrowed from another session", async () => {
+  const dir = await tempDir();
+  try {
+    const sessions = [{ id: "w1", transcript: `${dir}/a.jsonl` }, {
+      id: "w2",
+      transcript: `${dir}/b.jsonl`,
+    }];
+    const push = (s: number, id: string) => lines(bash(s, id, "git push origin main", false));
+    await Deno.writeTextFile(sessions[0].transcript, push(30, "t1"));
+    await Deno.writeTextFile(sessions[1].transcript, push(1, "t2"));
+    const action = issued(["git push origin main"]);
+    const store = new AuditStore(dir);
+    await runAudit({
+      clock: () => new Date(at(100)),
+      store,
+      sessions,
+      events: () => Promise.resolve([]),
+      actions: () => Promise.resolve(new Map([[action.id, action]])),
+    });
+    const off = (await store.records()).filter((r) => r.type === "offtable");
+    assertEquals(off.map((r) => [r.session, r.at]), [["w2", at(1)]]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
