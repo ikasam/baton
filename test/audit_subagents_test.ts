@@ -369,3 +369,19 @@ Deno.test("audit: the time a line was consumed is not borrowed from another sess
     await Deno.remove(dir, { recursive: true });
   }
 });
+
+Deno.test("audit: an allowance issued after an earlier call does not move that call", async () => {
+  const r = await rig([{ ...issued(["git push origin main"]), issued_at: at(20) }]);
+  try {
+    const first = lines(bash(1, "t0", "git status"));
+    await r.write("agent-1.jsonl", first + lines(bash(10, "t1", "git push origin main")));
+    await Deno.writeTextFile(r.transcript, lines(bash(30, "t2", "git push origin main", false)), {
+      append: true,
+    });
+    await r.audit({ subagentBytes: first.length });
+    await r.audit();
+    assertEquals((await r.of("offtable")).map((x) => x.at), [at(10)]);
+  } finally {
+    await r.clean();
+  }
+});

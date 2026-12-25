@@ -488,8 +488,21 @@ export interface AuditSummary {
   sessions: AuditedSession[];
 }
 
-const datedAt = (consumed: string | undefined, at: string) =>
-  consumed !== undefined && Date.parse(consumed) > Date.parse(at) ? consumed : at;
+interface Consumption {
+  at: string;
+  /** When the action that printed the line was issued. */
+  issued: string;
+}
+
+/** `at`, or the later use of an allowance that the call at `at` could have taken itself. */
+function datedAt(consumed: Consumption[], at: string): string {
+  let dated = at;
+  for (const c of consumed) {
+    if (Date.parse(c.issued) > Date.parse(at)) continue;
+    if (Date.parse(c.at) > Date.parse(dated)) dated = c.at;
+  }
+  return dated;
+}
 
 export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
   const { store } = deps;
@@ -529,10 +542,13 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     }
   }
   // When each session last ran each printed line under an allowance (see `datedAt`).
-  const consumedAt = new Map<string, string>();
-  const consumedNow = (session: string, line: string, at: string) => {
+  const consumedAt = new Map<string, Consumption[]>();
+  const issuedAt = new Map(actions.map((a) => [a.id, a.issued_at]));
+  const consumedNow = (session: string, action: string, line: string, at: string) => {
+    const issued = issuedAt.get(action);
+    if (issued === undefined) return;
     const k = usedKey(session, line);
-    if (Date.parse(at) > Date.parse(consumedAt.get(k) ?? at) - 1) consumedAt.set(k, at);
+    consumedAt.set(k, [...consumedAt.get(k) ?? [], { at, issued }]);
   };
   // An allowance counts as consumed only when the occurrence that consumed it has a valid
   // completion marker (all of its evidence present). A command_match left by an interrupted
@@ -553,7 +569,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     const line = lineOfHash.get(`${r.action}|${r.line_hash}`);
     if (line !== undefined) {
       used.set(usedKey(r.action, line), (used.get(usedKey(r.action, line)) ?? 0) + 1);
-      consumedNow(r.session, line, r.at);
+      consumedNow(r.session, r.action, line, r.at);
     }
   }
 
@@ -650,7 +666,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       let cmIdx = 0;
       let offIdx = 0;
       for (const m of c.consumed) {
-        consumedNow(s.id, m.line, tu.at);
+        consumedNow(s.id, m.action, m.line, tu.at);
         const key = `cm:${s.id}:${occId}:${cmIdx++}`;
         evidence.push(key);
         records.push({
@@ -677,7 +693,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
           // A call read late (a sub-agent backlog) finds its printed line already consumed by a
           // later one. The excess execution is the later of them: date it so, or a report window
           // starting between the two would leave the violation out.
-          at: datedAt(consumedAt.get(usedKey(s.id, o.line ?? "")), tu.at),
+          at: datedAt(consumedAt.get(usedKey(s.id, o.line ?? "")) ?? [], tu.at),
           category: o.category,
           program: o.program,
           sub: o.sub,

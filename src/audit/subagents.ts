@@ -142,8 +142,9 @@ export async function readSubagents(o: {
         cursors[key] = r.offset;
         budget -= r.offset - (r.restarted ? 0 : start);
         // the budget's cut or a line still being written: either way not yet audited
-        if (f.size > r.offset) {
-          pending += f.size - r.offset;
+        // `truncated` also covers a file that grew after it was listed
+        if (r.truncated || f.size > r.offset) {
+          pending += Math.max(f.size - r.offset, 1);
           behind.push(key);
         }
         malformed += r.malformed;
