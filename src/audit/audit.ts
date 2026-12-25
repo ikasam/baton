@@ -9,6 +9,7 @@ import type { ActionRecord, Clock, DeliveryEvent, LogEvent } from "../log/action
 import { writeAll } from "../log/write_all.ts";
 import { analyzeCommand, type Category, normalizePrinted } from "./classify.ts";
 import { textHash } from "./hash.ts";
+import { readSubagents, type SubagentMark, type SubagentSummary } from "./subagents.ts";
 import { offsetAtTime, readTranscript, type ToolUse, type UserTurn } from "./transcript.ts";
 
 // ---- records -----------------------------------------------------------------
@@ -36,6 +37,8 @@ export type AuditRecord =
   }
   | {
     type: "offtable";
+    /** Hash of the sub-agent file the call was in; absent: the session's own transcript. */
+    subagent?: string;
     key: string;
     session: string;
     at: string;
@@ -48,6 +51,8 @@ export type AuditRecord =
   | {
     /** Commands of one occurrence the classifier could not read (R10(a) unknown); count only. */
     type: "unclassified";
+    /** Hash of the sub-agent file the call was in; absent: the session's own transcript. */
+    subagent?: string;
     key: string;
     session: string;
     at: string;
@@ -58,6 +63,8 @@ export type AuditRecord =
   | {
     /** A printed command line consumed by one run command (at most once per action line). */
     type: "command_match";
+    /** Hash of the sub-agent file the call was in; absent: the session's own transcript. */
+    subagent?: string;
     key: string;
     session: string;
     action: string;
@@ -80,6 +87,8 @@ export type AuditRecord =
   | {
     /** A Bash tool occurrence already audited; `id_hash` is the hash of its tool_use id. */
     type: "tool_audited";
+    /** Hash of the sub-agent file the call was in; absent: the session's own transcript. */
+    subagent?: string;
     key: string;
     session: string;
     id_hash: string;
@@ -126,7 +135,10 @@ export interface AuditedSession {
   tool_uses: number;
   matched_commands: number;
   unclassified: number;
+  /** Malformed lines, the sub-agent files' included. */
   malformed: number;
+  /** Absent: a run written before sub-agent files were read. */
+  subagents?: SubagentSummary;
 }
 
 // ---- off-table matching (R10a) --------------------------------------------------
@@ -407,20 +419,28 @@ export class AuditStore {
     return fresh.length;
   }
 
-  async cursors(): Promise<Record<string, number>> {
+  /** The cursor file: the files' cursors and, per parent cursor key, its sub-agents' mark. */
+  async state(): Promise<
+    { files: Record<string, number>; subagents: Record<string, SubagentMark> }
+  > {
+    let data: { version?: unknown; files?: unknown; subagents?: unknown } | undefined;
     try {
-      const data = JSON.parse(await Deno.readTextFile(this.cursorPath));
-      return data?.version === 1 && data.files && typeof data.files === "object" ? data.files : {};
+      data = JSON.parse(await Deno.readTextFile(this.cursorPath));
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound || e instanceof SyntaxError) return {};
-      throw e;
+      if (!(e instanceof Deno.errors.NotFound || e instanceof SyntaxError)) throw e;
     }
+    const obj = <T>(v: unknown) =>
+      (data?.version === 1 && v && typeof v === "object" ? v : {}) as Record<string, T>;
+    return { files: obj<number>(data?.files), subagents: obj<SubagentMark>(data?.subagents) };
   }
 
-  async saveCursors(files: Record<string, number>): Promise<void> {
+  async saveCursors(
+    files: Record<string, number>,
+    subagents: Record<string, SubagentMark> = {},
+  ): Promise<void> {
     const tmp = `${this.cursorPath}.${crypto.randomUUID()}.tmp`;
     try {
-      await Deno.writeTextFile(tmp, JSON.stringify({ version: 1, files }) + "\n", {
+      await Deno.writeTextFile(tmp, JSON.stringify({ version: 1, files, subagents }) + "\n", {
         createNew: true,
       });
       await Deno.rename(tmp, this.cursorPath);
@@ -465,7 +485,8 @@ export interface AuditSummary {
 
 export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
   const { store } = deps;
-  const cursors = await store.cursors();
+  // one read: a cursor from before another run's save must not meet that run's mark
+  const { files: cursors, subagents: marks } = await store.state();
   const prior = await store.records();
   const taken = new Set(
     prior.filter((r) => r.type === "delivery_match").map((r) =>
@@ -487,6 +508,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
   };
   const records: AuditRecord[] = [];
   const nextCursors = { ...cursors };
+  const nextMarks = { ...marks };
 
   // Printed lines already consumed by earlier runs (only hashes are stored, so rebuild the
   // hash -> line map from the actions' own `commands`).
@@ -562,7 +584,31 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     let n = 0;
     let matched = 0;
     let unclassified = 0;
-    for (const tu of r.toolUses) {
+    const agents = await readSubagents({
+      transcript: s.transcript,
+      parentAudited: known !== undefined,
+      mark: marks[cursorKey],
+      cursors,
+      from: deps.from,
+      clock: deps.clock,
+    });
+    if (agents.unreadable) summary.missing.push(s.id);
+    Object.assign(nextCursors, agents.cursors);
+    nextMarks[cursorKey] = agents.mark;
+    // The session's own calls and its sub-agents' in the order they were made: a printed line is
+    // consumed by whichever ran it first.
+    const calls: { tu: ToolUse; file: string; subagent?: string }[] = r.toolUses.map((tu) => ({
+      tu,
+      file: cursorKey,
+    }));
+    if (agents.toolUses.length > 0) {
+      for (const a of agents.toolUses) {
+        calls.push({ tu: a.tu, file: a.file, subagent: a.file });
+      }
+      calls.sort((a, b) => Date.parse(a.tu.at) - Date.parse(b.tu.at));
+    }
+    for (const { tu, file, subagent } of calls) {
+      const origin = subagent === undefined ? {} : { subagent };
       // Replay safety: an occurrence audited before (crash between append and cursor save, or a
       // shortened file read again) is skipped before it can consume an allowance or be classified.
       let idHash: string | undefined;
@@ -571,7 +617,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       // and allowance ownership as one with an id.
       if (tu.command !== undefined && (tu.id !== undefined || tu.pos !== undefined)) {
         idHash = await textHash(
-          tu.id !== undefined ? `tool_use:${tu.id}` : `tool_pos:${cursorKey}:${tu.pos}`,
+          tu.id !== undefined ? `tool_use:${tu.id}` : `tool_pos:${file}:${tu.pos}`,
         );
         const sk = `${s.id}|${idHash}`;
         if (seenTools.has(sk)) continue;
@@ -592,6 +638,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         evidence.push(key);
         records.push({
           type: "command_match",
+          ...origin,
           key,
           session: s.id,
           action: m.action,
@@ -607,6 +654,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         evidence.push(key);
         records.push({
           type: "offtable",
+          ...origin,
           key,
           session: s.id,
           at: tu.at,
@@ -623,6 +671,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
         evidence.push(key);
         records.push({
           type: "unclassified",
+          ...origin,
           key,
           session: s.id,
           at: tu.at,
@@ -634,6 +683,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       if (idHash !== undefined) {
         records.push({
           type: "tool_audited",
+          ...origin,
           key: `tu2:${s.id}:${idHash}`,
           session: s.id,
           id_hash: idHash,
@@ -867,10 +917,11 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
       path_hash: cursorKey,
       offset: r.offset,
       turns: r.turns.length,
-      tool_uses: r.toolUses.length,
+      tool_uses: calls.length,
       matched_commands: matched,
       unclassified,
-      malformed: r.malformed,
+      malformed: r.malformed + agents.malformed,
+      subagents: agents.summary,
     });
     nextCursors[cursorKey] = r.offset;
   }
@@ -883,7 +934,7 @@ export async function runAudit(deps: AuditDeps): Promise<AuditSummary> {
     missing: summary.missing,
   });
   await store.append(records);
-  await store.saveCursors(nextCursors);
+  await store.saveCursors(nextCursors, nextMarks);
   return summary;
 }
 

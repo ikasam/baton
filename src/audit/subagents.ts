@@ -1,0 +1,173 @@
+// The sub-agents of a session (L2). Claude Code writes each one to its own file,
+// `<transcript without .jsonl>/subagents/**/*.jsonl`. The audit takes their tool calls as the
+// parent session's; their user lines are never a person's turn. They are NOT read for the start of
+// an action (`firstActivityAfter` reads the parent only): an unrelated sub-agent must not end a
+// stall.
+//
+// Each file has its own cursor, keyed by the hash of its path like the parent's. Nothing is read
+// retroactively: calls made before the session's `since` are dropped. A session whose parent already
+// had a cursor when its sub-agents were first looked at gets that instant as `since`, its
+// then-existing files are not read, and the instant is recorded as `unread_before`.
+
+import { textHash } from "./hash.ts";
+import { lastLineEnd, offsetAtTime, readTranscript, type ToolUse } from "./transcript.ts";
+
+/** Since when a session's sub-agents are audited; kept beside the cursors. */
+export interface SubagentMark {
+  /** Calls made before this instant are dropped; null: audited from the start of the session. */
+  since: string | null;
+  /** Calls made before this instant may never have been read. */
+  unread_before?: string;
+  /** Files with a part still to be read: one that disappears leaves that part unread. */
+  behind?: string[];
+}
+
+/** What an `audit_run` keeps about a session's sub-agents. */
+export interface SubagentSummary {
+  files: number;
+  since: string | null;
+  unread_before?: string;
+  /** Bytes of lines still being written; while non-zero the calls in them are not audited. */
+  pending_bytes: number;
+  tool_uses: number;
+}
+
+export interface SubagentRead {
+  /** `file` is the hash of the sub-agent file's path (no path is ever stored). */
+  toolUses: { tu: ToolUse; file: string }[];
+  /** The new cursors of the files looked at. */
+  cursors: Record<string, number>;
+  mark: SubagentMark;
+  summary: SubagentSummary;
+  malformed: number;
+  /** A directory or file could not be read: the session counts as `missing`. */
+  unreadable: boolean;
+}
+
+export function subagentDirFor(transcript: string): string {
+  return `${transcript.replace(/\.jsonl$/, "")}/subagents`;
+}
+
+async function listFiles(
+  dir: string,
+  root: boolean,
+  out: { path: string; size: number }[],
+): Promise<boolean> {
+  let ok = true;
+  try {
+    for await (const e of Deno.readDir(dir)) {
+      const path = `${dir}/${e.name}`;
+      if (e.isDirectory) {
+        ok = await listFiles(path, false, out) && ok;
+        continue;
+      }
+      if (!e.isSymlink && !e.name.endsWith(".jsonl")) continue;
+      try {
+        const st = await Deno.stat(path);
+        // a linked directory is not walked: say so instead of passing over what it holds
+        if (st.isDirectory) ok = false;
+        else if (e.name.endsWith(".jsonl")) out.push({ path, size: st.size });
+      } catch {
+        ok = false;
+      }
+    }
+  } catch (e) {
+    // no `subagents` directory: the session started no sub-agent
+    if (!(root && e instanceof Deno.errors.NotFound)) ok = false;
+  }
+  return ok;
+}
+
+export async function readSubagents(o: {
+  transcript: string;
+  /** The parent transcript already had a cursor before this run. */
+  parentAudited: boolean;
+  mark: SubagentMark | undefined;
+  cursors: Record<string, number>;
+  from: string | undefined;
+  clock: () => Date;
+}): Promise<SubagentRead> {
+  const files: { path: string; size: number }[] = [];
+  let unreadable = !await listFiles(subagentDirFor(o.transcript), true, files);
+  const listed = !unreadable;
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const toolUses: SubagentRead["toolUses"] = [];
+  const cursors: Record<string, number> = {};
+  let malformed = 0;
+  let pending = 0;
+  let mark: SubagentMark;
+  // First look at a session audited before sub-agents were read: skip what exists.
+  if (!o.mark && o.parentAudited) {
+    let skipped = !listed;
+    for (const f of files) {
+      try {
+        cursors[await textHash(f.path)] = await lastLineEnd(f.path);
+      } catch {
+        unreadable = true; // no cursor: read later, its old calls dropped by `since`
+      }
+      skipped ||= f.size > 0;
+    }
+    // taken after the files' ends, so no skipped call is later than it
+    const now = o.clock().toISOString();
+    mark = { since: now, ...(skipped ? { unread_before: now } : {}) };
+  } else {
+    mark = o.mark ?? { since: o.from ?? null };
+    const cut = mark.since === null ? undefined : Date.parse(mark.since);
+    const seen = new Set<string>();
+    const behind: string[] = [];
+    let lost = false;
+    for (const f of files) {
+      const key = await textHash(f.path);
+      seen.add(key);
+      let start = o.cursors[key];
+      if (start !== undefined) cursors[key] = start;
+      // a file with a part still to be read that shrank to the cursor or under it lost that part
+      if (start !== undefined && mark.behind?.includes(key) && f.size <= start) lost = true;
+      if (start === f.size) continue;
+      try {
+        // a file not read yet starts where the session does, like the parent transcript
+        start ??= mark.since === null ? 0 : await offsetAtTime(f.path, mark.since);
+        const r = await readTranscript(f.path, start, { subagent: true });
+        if (!r) throw new Deno.errors.NotFound(f.path);
+        cursors[key] = r.offset;
+        if (r.unread > 0) {
+          pending += r.unread;
+          behind.push(key);
+        }
+        malformed += r.malformed;
+        for (const tu of r.toolUses) {
+          if (cut === undefined || Date.parse(tu.at) >= cut) toolUses.push({ tu, file: key });
+        }
+      } catch {
+        // read in a later run it would be judged after calls made after it: a gap stays
+        unreadable = lost = true;
+        behind.push(key);
+      }
+    }
+    const gone = (mark.behind ?? []).filter((k) => !seen.has(k));
+    mark = {
+      since: mark.since,
+      // what a directory that cannot be listed holds may be gone before it can be read
+      ...(lost || gone.length || !listed
+        ? { unread_before: o.clock().toISOString() }
+        : mark.unread_before !== undefined
+        ? { unread_before: mark.unread_before }
+        : {}),
+      ...(behind.length ? { behind } : {}),
+    };
+  }
+  return {
+    toolUses,
+    cursors,
+    mark,
+    malformed,
+    unreadable,
+    summary: {
+      files: files.length,
+      since: mark.since,
+      ...(mark.unread_before !== undefined ? { unread_before: mark.unread_before } : {}),
+      pending_bytes: pending,
+      tool_uses: toolUses.length,
+    },
+  };
+}

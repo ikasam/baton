@@ -57,7 +57,18 @@ by the CLI, not tasks):
   delivered to a session (`send`, `notify`, dispatch prompt): delivery id,
   session, text hash, delivered_at. Agent-supplied field: result.
 - **L2 session transcripts**: the harness's own per-session files (Claude Code
-  JSONL; Codex session logs). They hold user turns and every tool call. A
+  JSONL; Codex session logs). They hold user turns and every tool call. Claude
+  Code writes each sub-agent to its own file
+  (`<transcript without .jsonl>/subagents/**/*.jsonl`): the audit reads the tool
+  calls in them as the session's own (recorded with a `subagent` field, the hash
+  of that file's path), and never a human turn, since their user lines are written
+  by the parent agent. They are not read for the start of an action. Each file has
+  its own cursor, and a run reads everything appended since. Nothing is read retroactively: a session audited before its
+  sub-agents were read skips the files that exist then and records that instant;
+  a new session starts them where it starts its transcript. A file or directory
+  that could not be read leaves the same kind of record. R10 is `unknown`,
+  never a pass, while an unread part is inside the window, a file is still behind
+  or unreadable, or the last audit run predates this. A
   **human turn** is an L2 user turn that is neither a harness insertion (task
   notifications, sub-agent hand-backs, system reminders, the summary Claude
   Code writes at a compaction: `isCompactSummary`) nor matched to a

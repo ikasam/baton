@@ -132,12 +132,21 @@ export function harnessReason(o: Obj, text: string, onlyToolResults: boolean): s
   return null;
 }
 
-export function parseObject(o: Obj, out: ParsedLines): void {
+export interface ParseOptions {
+  /**
+   * The file is a sub-agent's (`<session>/subagents/*.jsonl`): take its tool calls and nothing
+   * else. Its user lines are what the parent agent wrote, never a person's turn.
+   */
+  subagent?: boolean;
+}
+
+export function parseObject(o: Obj, out: ParsedLines, opts: ParseOptions = {}): void {
   const at = typeof o.timestamp === "string" ? o.timestamp : undefined;
   if (!at) return;
   const message = isObj(o.message) ? o.message : undefined;
   if (o.type === "assistant" && message && Array.isArray(message.content)) {
-    if (o.isSidechain === true) return; // a sub-agent's own file is not this session's turn
+    // a sidechain line is read only from the sub-agent's own file (readTranscript `subagent`)
+    if (o.isSidechain === true && !opts.subagent) return;
     for (const b of message.content) {
       if (!isObj(b) || b.type !== "tool_use" || typeof b.name !== "string") continue;
       const input = isObj(b.input) ? b.input : {};
@@ -146,6 +155,8 @@ export function parseObject(o: Obj, out: ParsedLines): void {
       if (b.name === "Bash" && typeof input.command === "string") tu.command = input.command;
       out.toolUses.push(tu);
     }
+  } else if (opts.subagent) {
+    return;
   } else if (o.type === "user" && message) {
     const { text: raw, onlyToolResults } = contentText(message.content);
     const harness = harnessReason(o, raw, onlyToolResults);
@@ -171,7 +182,11 @@ export function parseObject(o: Obj, out: ParsedLines): void {
 }
 
 /** Parse complete JSONL lines. */
-export function parseLines(lines: string[], lineOffsets?: number[]): ParsedLines {
+export function parseLines(
+  lines: string[],
+  lineOffsets?: number[],
+  opts: ParseOptions = {},
+): ParsedLines {
   const out: ParsedLines = { toolUses: [], turns: [], malformed: 0 };
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
@@ -188,7 +203,7 @@ export function parseLines(lines: string[], lineOffsets?: number[]): ParsedLines
       continue;
     }
     const before = out.toolUses.length;
-    parseObject(o, out);
+    parseObject(o, out, opts);
     const off = lineOffsets?.[li];
     if (off !== undefined) {
       for (let i = before; i < out.toolUses.length; i++) {
@@ -204,13 +219,19 @@ export interface ReadResult extends ParsedLines {
   offset: number;
   /** The file got shorter than the cursor, so it was read again from the start. */
   restarted: boolean;
+  /** Bytes after `offset` left unread: a line still being written. */
+  unread: number;
 }
 
 /**
  * Read the lines after `offset`. A last line without "\n" is a write in progress: it is left for
  * the next call, unless it already parses as a complete JSON object.
  */
-export async function readTranscript(path: string, offset: number): Promise<ReadResult | null> {
+export async function readTranscript(
+  path: string,
+  offset: number,
+  opts: ParseOptions = {},
+): Promise<ReadResult | null> {
   let bytes: Uint8Array;
   try {
     bytes = await Deno.readFile(path);
@@ -244,7 +265,37 @@ export async function readTranscript(path: string, offset: number): Promise<Read
     lineOffsets.push(at);
     at += enc.encode(l).length + 1;
   }
-  return { ...parseLines(lines, lineOffsets), offset: offset + consumed, restarted };
+  return {
+    ...parseLines(lines, lineOffsets, opts),
+    offset: offset + consumed,
+    restarted,
+    unread: tail.length - consumed,
+  };
+}
+
+/** Byte offset after the last "\n" of the file (0 when it has none), read from its end. */
+export async function lastLineEnd(path: string): Promise<number> {
+  const f = await Deno.open(path, { read: true });
+  try {
+    let end = (await f.stat()).size;
+    const buf = new Uint8Array(64 * 1024);
+    while (end > 0) {
+      const start = Math.max(end - buf.length, 0);
+      await f.seek(start, Deno.SeekMode.Start);
+      let got = 0;
+      while (got < end - start) {
+        const n = await f.read(buf.subarray(got, end - start));
+        if (n === null) break;
+        got += n;
+      }
+      const nl = buf.subarray(0, got).lastIndexOf(0x0a);
+      if (nl >= 0) return start + nl + 1;
+      end = start;
+    }
+    return 0;
+  } finally {
+    f.close();
+  }
 }
 
 /**

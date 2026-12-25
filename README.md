@@ -84,7 +84,9 @@ bootstrap prompt and every printed line, so a session does not need `baton` on P
 `baton audit` reads each session's Claude Code transcript from a cursor (`audit-cursor.json`) and
 appends to `audit.jsonl` in the state dir: human turns (a user turn that is neither a harness
 insertion nor matched by text hash to a delivery record) and state-changing commands that match no
-issued action (R10a). It detects only; it blocks nothing. `src/report/metrics.ts` holds the pure
+issued action (R10a). The tool calls in the session's sub-agent files
+(`<transcript without .jsonl>/subagents/`) count as the session's; what could not be read there
+makes R10 `unknown`. It detects only; it blocks nothing. `src/report/metrics.ts` holds the pure
 computations of R3, R6, R10, R13, R14 and R15; missing records give `unknown`, never a pass.
 
 **Threat model.** The audit detects mistakes in ordinary agent work. It does not resist an agent

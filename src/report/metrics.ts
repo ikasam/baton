@@ -524,6 +524,16 @@ export function r6StallToProgress(
  * undefined while that is unknown. Its `RULE_REVIEW` is the next action issued to the same
  * session.
  */
+export interface SubagentCoverage {
+  session: string;
+  /** null: from the start of the session; absent: the run did not read sub-agent files. */
+  since?: string | null;
+  /** Sub-agent calls before this instant were never read. */
+  unreadBefore?: string;
+  /** Bytes the last run left unread. */
+  pendingBytes?: number;
+}
+
 export interface R10Result {
   status: Verdict;
   offTable: number;
@@ -533,6 +543,8 @@ export interface R10Result {
   /** Commands the classifier could not read, summed over all audit runs; any makes (a) unknown. */
   unclassified: number;
   missing: string[];
+  /** Since when each session of the last audit run has its sub-agent calls audited. */
+  subagents: SubagentCoverage[];
   judgments: number;
   judgmentsWithRule: number;
   judgmentsWithoutRuleReview: number;
@@ -600,7 +612,31 @@ export function r10NoJudgment(
       for (const s of r.sessions) malformed += s.malformed ?? 0;
     }
   }
-  const audited = last?.type === "audit_run" ? last.sessions.length : 0;
+  const lastSessions = last?.type === "audit_run" ? last.sessions : [];
+  const audited = lastSessions.length;
+  // What a run did not read stays unread: the latest instant any run recorded counts.
+  const unread = new Map<string, string>();
+  for (const r of allRuns) {
+    if (r.type !== "audit_run") continue;
+    for (const s of r.sessions) {
+      const at = s.subagents?.unread_before;
+      if (at !== undefined && ms(at) > ms(unread.get(s.session) ?? at) - 1) {
+        unread.set(s.session, at);
+      }
+    }
+  }
+  const subagents: SubagentCoverage[] = lastSessions.map((s) => ({
+    session: s.session,
+    ...(s.subagents ? { since: s.subagents.since } : {}),
+    ...(unread.has(s.session) ? { unreadBefore: unread.get(s.session) } : {}),
+    ...(s.subagents?.pending_bytes ? { pendingBytes: s.subagents.pending_bytes } : {}),
+  }));
+  const own = subagents.filter((s) => !isManual(s.session));
+  const notRead = own.filter((s) => s.since === undefined).map((s) => s.session);
+  const behind = own.filter((s) => s.pendingBytes).map((s) => s.session);
+  const gap = own.filter((s) =>
+    s.unreadBefore !== undefined && (sinceMs === undefined || sinceMs < ms(s.unreadBefore))
+  );
   let a: Verdict = "pass";
   if (offTable > 0) {
     a = "fail";
@@ -620,6 +656,19 @@ export function r10NoJudgment(
   } else if (malformed > 0) {
     a = "unknown";
     reasons.push(`${malformed} malformed transcript line(s): a command may have gone unseen`);
+  } else if (notRead.length) {
+    a = "unknown";
+    reasons.push(`sub-agent transcripts not read for: ${notRead.join(", ")}`);
+  } else if (behind.length) {
+    a = "unknown";
+    reasons.push(`sub-agent transcripts not yet read to the end for: ${behind.join(", ")}`);
+  } else if (gap.length) {
+    a = "unknown";
+    reasons.push(
+      `sub-agent calls in the window were not audited: ${
+        gap.map((s) => `${s.session} before ${s.unreadBefore}`).join(", ")
+      }`,
+    );
   }
 
   const issued = events.filter((e): e is IssuedEvent => e.type === "issued");
@@ -661,6 +710,7 @@ export function r10NoJudgment(
     auditedSessions: audited,
     unclassified,
     missing,
+    subagents,
     judgments: judgments.length,
     judgmentsWithRule: withRule,
     judgmentsWithoutRuleReview: noReview,
