@@ -102,16 +102,19 @@ export async function closeStalls(
       !isTurnEndKind(a.kind) && a.result !== "superseded" && ms(a.issued_at) >= ms(cur.since)
     )
     .sort((a, b) => ms(a.issued_at) - ms(b.issued_at));
-  // The FIRST EVIDENCED start: an earlier action that never started (it failed with no start)
-  // must not mask a later action that did, or the stall would stay open for R6 to age.
+  // The EARLIEST EVIDENCED start, whatever the issue order: an earlier action that never started
+  // (it failed with no start) or that was preempted must not mask a later one that did run.
   let cand: ActionRecord | undefined;
   let started: string | null = null;
   for (const a of eligible) {
+    // no action starts before its issue, so none issued from here on can be earlier
+    if (started && ms(started) <= ms(a.issued_at)) break;
     const s = a.started_at ?? evidencedStart(a, await deps.activityAfter(session, a.issued_at));
-    if (s) {
+    if (!s) continue;
+    if (open && a.id === open.id) openIsStarted = true;
+    if (!started || ms(s) < ms(started)) {
       cand = a;
       started = s;
-      break;
     }
   }
   if (cand && started) {
@@ -127,8 +130,6 @@ export async function closeStalls(
       resolved: "started",
     });
     c.closed?.push(session);
-    // The action that resolved it is the one still open: it is executing, not a new stall.
-    if (open && cand.id === open.id) openIsStarted = true;
     c.events.push({
       type: "stall",
       session,
@@ -167,7 +168,13 @@ export async function openStallIfNeeded(
   open: ActionRecord | undefined,
 ): Promise<void> {
   if (!can || openStall(c.events, session) || openIsStarted) return;
-  const since = open && ms(open.issued_at) < ms(c.at) ? open.issued_at : c.at;
+  let since = open && ms(open.issued_at) < ms(c.at) ? open.issued_at : c.at;
+  // The session was progressing at the start that closed an earlier stall: a new one cannot reach
+  // back over it (an action preempted by another is still older than that start).
+  for (const e of c.events) {
+    if (e.type !== "stall" || e.session !== session || e.resolved !== "started") continue;
+    if (e.started_at && ms(e.started_at) > ms(since)) since = e.started_at;
+  }
   await deps.log.stall({ session, phase: "open", since });
   c.opened?.push(session);
   c.events.push({ type: "stall", session, phase: "open", at: c.at, since });
