@@ -17,7 +17,7 @@ import {
 } from "../src/tick/tick.ts";
 import { type CliContext, run } from "../src/cli/main.ts";
 import { openActionHolds } from "../src/tick/premise.ts";
-import { closeStalls, openStallIfNeeded } from "../src/tick/stall.ts";
+import { closeStalls, openStallIfNeeded, updateStall } from "../src/tick/stall.ts";
 import { tempDir } from "./scratch_db.ts";
 
 const T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -1139,4 +1139,56 @@ Deno.test("stall end: a preempted action still resolves a later stall with its o
   assertEquals(await run(true, null), ["started", iso(4 * 60_000)]);
   // an open one with nothing of its own is not resolved by whatever else ran
   assertEquals(await run(false, 10 * 60_000), ["cleared", undefined]);
+});
+
+Deno.test("stall end: the action that closed one stall does not close the next", async () => {
+  const dir = await tempDir();
+  try {
+    let now = T0;
+    const log = new ActionLog(`${dir}/actions.jsonl`, () => new Date(now));
+    const issue = (id: string, kind: "ASK" | "RECEIVE") =>
+      log.issue({
+        id,
+        role: "orchestrator",
+        session: "w1",
+        kind,
+        commands: [],
+        accepts: ["filled", "none"],
+        input: {},
+      });
+    const deps = { log, activityAfter: () => Promise.resolve(null) };
+    const tick = async (open: "ask" | undefined, can: boolean) => {
+      const actions = await log.actions();
+      await updateStall(
+        deps,
+        "w1",
+        {
+          at: new Date(now).toISOString(),
+          events: await log.events(),
+          mine: [...actions.values()],
+        },
+        can,
+        open ? actions.get(open) : undefined,
+      );
+    };
+    await issue("ask", "ASK");
+    await log.stall({ session: "w1", phase: "open", since: iso(0) });
+    now = T0 + 60_000;
+    await issue("receive", "RECEIVE");
+    now = T0 + 2 * 60_000;
+    await log.done("receive", "none", "agent");
+    now = T0 + 3 * 60_000;
+    await tick("ask", true);
+    await tick("ask", true);
+    now = T0 + 20 * 60_000;
+    await log.done("ask", "filled", "agent");
+    await tick(undefined, false);
+    const closes = (await stalls(log)).filter((e) => e.phase === "close");
+    assertEquals(closes.map((e) => [e.action, e.started_at]), [
+      ["receive", iso(2 * 60_000)],
+      ["ask", iso(20 * 60_000)],
+    ]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 });

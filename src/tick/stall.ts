@@ -102,10 +102,18 @@ export async function closeStalls(
   const resumed = (a: ActionRecord) =>
     (!!a.started_at && ms(a.started_at) >= from) ||
     (!a.started_at && reportedByAgent(a) && ms(a.done_at!) >= from);
+  // an action that already closed a stall resolves no later one with the same start
+  const spent = new Set(
+    c.events.flatMap((e) =>
+      e.type === "stall" && e.session === session && e.resolved === "started" && e.action
+        ? [e.action]
+        : []
+    ),
+  );
   const eligible = c.mine
     // A superseded action never ran: it cannot be what resolved the stall.
     .filter((a) =>
-      !isTurnEndKind(a.kind) && a.result !== "superseded" &&
+      !isTurnEndKind(a.kind) && a.result !== "superseded" && !spent.has(a.id) &&
       (ms(a.issued_at) >= from || resumed(a))
     )
     .sort((a, b) => ms(a.issued_at) - ms(b.issued_at));
