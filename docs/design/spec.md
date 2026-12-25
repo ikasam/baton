@@ -119,10 +119,15 @@ by the CLI, not tasks):
   `runtime` record `{session, state, at}` per registered session per tick (`not_read` or
   `unknown` with a `reason` when no reading exists; reads run concurrently, each bounded). A
   `next` writes one `runtime` record for its own session on every call, in the same form and with
-  the same reasons (a self-registered orchestrator has no adapter handle, so it is `not_read` with
-  that reason; a session with no registry record is `not_read` too). Its read is bounded (5 s),
-  and a record that cannot be written never fails the `next`. Calls before this record existed
-  have none, and it is not added afterwards.
+  the same reasons (a session with no registry record is `not_read` too). Its read is bounded
+  (5 s), and a record that cannot be written never fails the `next`. Calls before this record
+  existed have none, and it is not added afterwards. A self-registered orchestrator has no
+  adapter handle: when the caller of `next` or `tick` is that session itself (for `tick`, its
+  Claude session id equals the record's), the pane named by the caller's `HERDR_PANE_ID` is
+  read, and the handle is not stored; every other record without a handle stays `not_read` with
+  that reason. An `unknown` reason ends with why the read failed (the runtime error, or the
+  unrecognized state value) when the adapter gives it, on one line, without home directory
+  paths.
 - **L5 usage**: harness usage figures at each `next` and `tick`. Each call appends one `usage`
   record to `actions.jsonl`: the figures, or `known: false` with the reason, so a missing source is
   visible. R7 reads the highest sampled week share (or the evaluator's supplied figure) and shows

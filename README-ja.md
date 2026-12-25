@@ -77,7 +77,13 @@ retiring、または adapter の handle が無い）を持ち、読み取りに�
 のときも読む（以前はその読み取りを飛ばしていた）。
 
 `next` も呼ばれるたびに、自分の session について同じ記録を書く（読み取りは 5
-秒で区切る。orchestrator は adapter の handle が無いので、その理由付きの `not_read`）。
+秒で区切る）。自分で登録した orchestrator には adapter の handle が無い。`next` や `tick`
+を呼んだのがその session 自身なら `HERDR_PANE_ID` の pane を読み（保存はしない）、それ以外の handle
+の無い記録は `not_read` にする。`unknown` の理由の末尾には、adapter
+が分かるときは読めなかった原因が付く。
+
+install した release（`scripts/release.ts`）は、bootstrap prompt と印字するすべての行で
+`<root>/bin/baton` を絶対パスで示すので、session の PATH に `baton` が無くてもよい。
 
 `baton audit` は各セッションの Claude Code
 のトランスクリプトをカーソル（`audit-cursor.json`）から読み、状態ディレクトリの `audit.jsonl`

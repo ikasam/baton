@@ -99,7 +99,13 @@ operation, and the rules below close them. Records already written are not rewri
   never lowered by it. Give the request id when the task came from a request.
 - **L4 orchestrator state.** Start the orchestrator inside Herdr so `HERDR_PANE_ID` is in its
   environment; `next --as orchestrator` then records the pane's state (read only; the orchestrator
-  stays unwakeable by baton, step 4). Outside Herdr the record stays `not_read`.
+  stays unwakeable by baton, step 4). Outside Herdr the record stays `not_read`. A `tick` run by
+  that same orchestrator session reads the same pane.
+- **L4 worker state.** Workers run the installed release, never `src/cli/main.ts`. An installed
+  release prints `<root>/bin/baton` by its absolute path (in the bootstrap prompt and every
+  printed line), so the worker does not depend on PATH. A worker that ran the source with a narrow
+  `--allow-run` (no `herdr`) recorded its own state as `unknown` (bt-2sh.6); if a reading is
+  `unknown`, its `reason` says why.
 - **L1 / L2.** Run printed lines as printed, with no wrapper: a `baton dispatch` call writes its
   `started` line first and a WORK's `started` line is written by `baton done`, so these need no
   rule once the fix PRs are in the installed tag. A tool use the classifier cannot read is listed

@@ -109,7 +109,8 @@ import { type JevPort, loadJevConfig, unavailableJevPort } from "../classify/jev
 import { FileTickState } from "../tick/state.ts";
 import { openActionHolds } from "../tick/premise.ts";
 import { CAN_NOT, closeStalls, updateStall } from "../tick/stall.ts";
-import { type Notifier, readSessionState, runTick, snapshot } from "../tick/tick.ts";
+import { type Notifier, ownPaneOf, readSessionState, runTick, snapshot } from "../tick/tick.ts";
+import { installedWrapper } from "./installed.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import { type AffectedDeps, notifyAffected, notifyOrchestrators } from "../dispatch/notify.ts";
 import { runDispatch } from "../dispatch/run.ts";
@@ -143,7 +144,7 @@ import { type RetroHook, runRetire, runRetroHook } from "../session/retire.ts";
 export interface CliContext {
   out(line: string): void;
   err(line: string): void;
-  /** Environment lookup; only BATON_HOME, BATON_BEADS_DIR, HOME, CLAUDE_CONFIG_DIR, CLAUDE_SESSION_ID and CLAUDE_CODE_SESSION_ID are ever asked for. */
+  /** Environment lookup; only BATON_HOME, BATON_BEADS_DIR, HOME, CLAUDE_CONFIG_DIR, CLAUDE_SESSION_ID, CLAUDE_CODE_SESSION_ID and HERDR_PANE_ID are ever asked for. */
   env(name: string): string | undefined;
   clock: Clock;
   newId(): string;
@@ -191,6 +192,11 @@ export interface CliContext {
   makeTimedReader?(opts: { beadsDir: string }): (now: Date) => Promise<TimedListing>;
   /** Runs `bd` for the report's journal read (`--user-actor`); default `Deno.Command`. */
   bdRunner?: BdRunner;
+  /**
+   * The absolute path of the installed `<root>/bin/baton` when this is an installed release;
+   * printed lines then name it, so they run also where `baton` is not on PATH.
+   */
+  batonPath?: string;
 }
 
 export function realContext(): CliContext {
@@ -206,6 +212,7 @@ export function realContext(): CliContext {
     runHook: runHookCommand,
     runRetroHook,
     makePrPort: () => ghPrPort(),
+    batonPath: installedWrapper(Deno.execPath()),
   };
 }
 
@@ -329,6 +336,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
   const dirs = {
     stateDir: values["state-dir"] ?? defaultStateDir(ctx.env),
     beadsDir: values["beads-dir"] ?? ctx.env("BATON_BEADS_DIR"),
+    batonPath: ctx.batonPath,
   };
   switch (cmd) {
     case "next": {
@@ -576,7 +584,15 @@ async function cmdTick(ctx: CliContext, dirs: Dirs, claude: string | undefined):
   const sessions = await registry.list();
   const configDir = claudeDir(ctx, claude);
   const paths = new Map(sessions.map((r) => [r.id, transcriptPathFor(r, configDir)]));
+  // The caller of this tick, when it is a Claude session: only its own record may borrow the pane.
+  const caller = withClaudeSessionId(ctx).env("CLAUDE_SESSION_ID");
   const result = await runTick({
+    ownPane: (r) =>
+      ownPaneOf(
+        r,
+        caller !== undefined && r.env["CLAUDE_SESSION_ID"] === caller,
+        ctx.env("HERDR_PANE_ID"),
+      ),
     clock: ctx.clock,
     newId: ctx.newId,
     sessions: registry,
@@ -827,6 +843,8 @@ async function cmdDay(
 }
 
 interface Dirs {
+  /** See `CliContext.batonPath`. */
+  batonPath?: string;
   stateDir: string;
   beadsDir: string | undefined;
 }
@@ -1131,8 +1149,8 @@ async function cmdNextHeld(
     // A self-registered orchestrator has no handle in L6 (a notify to it stays skipped), but it
     // runs in a Herdr pane its own process env names: read that pane for L4, read-only, without
     // storing it as a handle (bt-rcq.55 L4: the orchestrator's state was `not_read`).
-    const ownPane = role === "orchestrator" && rec && !rec.handle
-      ? ctx.env("HERDR_PANE_ID")
+    const ownPane = rec
+      ? ownPaneOf(rec, role === "orchestrator", ctx.env("HERDR_PANE_ID"))
       : undefined;
     const reading = rec
       ? await readSessionState(
@@ -2383,12 +2401,18 @@ function detailOf(a: Action): string | undefined {
 
 const shq = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
-/** Printed `baton ...` lines carry the resolved directories, so they run as shown. */
+/**
+ * Printed `baton ...` lines carry the resolved directories (and, for an installed release, the
+ * path of its wrapper), so they run as shown.
+ */
 function withDirs(cmd: string, dirs: Dirs): string {
   if (!cmd.startsWith("baton ")) return cmd;
   const flags = [`--state-dir ${shq(dirs.stateDir)}`];
   if (dirs.beadsDir) flags.push(`--beads-dir ${shq(dirs.beadsDir)}`);
-  return `${cmd} ${flags.join(" ")}`;
+  const line = `${cmd} ${flags.join(" ")}`;
+  if (!dirs.batonPath) return line;
+  const bin = /^[A-Za-z0-9_.\/-]+$/.test(dirs.batonPath) ? dirs.batonPath : shq(dirs.batonPath);
+  return bin + line.slice("baton".length);
 }
 
 /** The RECEIVE new_request report line with the resolved dirs (a `baton done` call: self-matched). */

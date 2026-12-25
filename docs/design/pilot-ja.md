@@ -87,7 +87,11 @@ unclassified の根拠、L4 の orchestrator の pane）。下は運用で塞ぐ
   `none` は何にも帰属させないので、数が下がることは無い。task が request から来たなら request id を渡す。
 - **L4 orchestrator の状態。** orchestrator を Herdr の中で起動し、環境に `HERDR_PANE_ID` が入るようにする。
   `next --as orchestrator` がその pane の状態を記録する（読むだけ。baton は orchestrator を起こせないまま、
-  手順 4）。Herdr の外では `not_read` のまま。
+  手順 4）。Herdr の外では `not_read` のまま。同じ orchestrator の session が走らせた `tick` も同じ pane を読む。
+- **L4 worker の状態。** worker は install した release を走らせ、`src/cli/main.ts` は走らせない。install した
+  release は `<root>/bin/baton` を絶対パスで印字する（bootstrap prompt と印字するすべての行）ので、worker は
+  PATH に依存しない。`--allow-run` を絞って（`herdr` なしで）ソースを走らせた worker は、自分の状態を
+  `unknown` と記録した（bt-2sh.6）。読み取りが `unknown` なら `reason` に理由が出る。
 - **L1 / L2。** 印字された行は包まずそのまま走らせる。`baton dispatch` は `started` 行を最初に書き、WORK の
   `started` 行は `baton done` が書く。修正 PR が入った tag を install すれば規則は要らない。classifier が読めな
   かった tool 使用は `audit.jsonl` に program 単位で載る（`what`）。受入で判断し、隠さない。

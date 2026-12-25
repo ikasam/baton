@@ -56,7 +56,11 @@ export interface RuntimeAdapter {
   create(spec: SessionSpec): Promise<CreateResult>;
   /** Deliver the text of `file` only when `state` is `idle` confirmed twice. */
   send(handle: string, file: string): Promise<SendResult>;
-  state(handle: string): Promise<RuntimeState>;
+  /**
+   * Never throws: a failed read is `unknown`, and `onUnknown` is then told why (the failure, or
+   * the state value the runtime reported that the adapter does not know).
+   */
+  state(handle: string, onUnknown?: (why: string) => void): Promise<RuntimeState>;
   /**
    * Restart a stopped session with cwd, env, model and agent definition from L6.
    * Returns the L6 record written for the restarted session (its handle may differ).
