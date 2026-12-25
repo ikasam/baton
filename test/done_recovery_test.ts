@@ -135,7 +135,7 @@ Deno.test("done retry after a crash past the close: logs the result, does not re
     assertEquals(await done("done"), 0);
     assertEquals(applied, [], "the store must not be written again");
     const a = (await log.actions()).get("a-1")!;
-    assertEquals([a.done_at !== undefined, a.result], [true, "done"]);
+    assertEquals([a.done_at !== undefined, a.result, a.done_by], [true, "done", "agent"]);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

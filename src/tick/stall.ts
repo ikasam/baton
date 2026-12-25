@@ -6,12 +6,42 @@
 // first instant the state itself allowed it; a stall that began and ended between two
 // observations is not seen.
 
+import { acceptsResult } from "../core/actions.ts";
 import type { ActionLog, ActionRecord, LogEvent, StallEvent } from "../log/actions.ts";
 
 export const isTurnEndKind = (k: string) => k === "WAIT" || k === "STOP";
 /** Decisions that are not a CAN action: no stall exists for them. */
 export const CAN_NOT = new Set(["WAIT", "STOP", "ROLLOVER", "RETIRE"]);
 const ms = (iso: string) => Date.parse(iso);
+
+/** Results baton itself writes into `done`. They are no report of the session. */
+const BATON_RESULTS = new Set(["superseded", "precedent_hit"]);
+
+/**
+ * Whether the session itself reported this action done. A record written before `done_by`
+ * existed counts only when baton could not have written that result: an ASK `filled` and every
+ * result of a `WORK judge` are also written by baton, so they stay undecided (no evidence).
+ */
+export function reportedByAgent(a: ActionRecord): boolean {
+  if (!a.done_at || a.result === undefined) return false;
+  if (a.done_by !== undefined) return a.done_by === "agent";
+  if (BATON_RESULTS.has(a.result) || !acceptsResult(a, a.result)) return false;
+  if (a.kind === "ASK" && a.result === "filled") return false;
+  return !(a.kind === "WORK" && a.detail === "judge");
+}
+
+/**
+ * When the action is evidenced to have started, without a `started` line. `activity` is the first
+ * L2 tool call after its issue, which is not necessarily this action's own (a sub-agent may have
+ * run it). An action the session reported done had started by its done_at, so that bounds the
+ * answer. One reported `failed` may never have started: only activity up to its done_at counts.
+ */
+function evidencedStart(a: ActionRecord, activity: string | null): string | null {
+  if (!reportedByAgent(a)) return activity;
+  const done = a.done_at!;
+  if (a.result === "failed") return activity && ms(activity) <= ms(done) ? activity : null;
+  return activity && ms(activity) < ms(done) ? activity : done;
+}
 
 export interface StallDeps {
   log: ActionLog;
@@ -48,8 +78,8 @@ export function closedAsStarted(events: LogEvent[], session: string, action: str
 }
 
 /**
- * Close an open stall that an action has resolved (its `started_at`, or the first transcript
- * event after its issue) or, when `can` is false and no action resolved it, that went away on
+ * Close an open stall that an action has resolved (its `started_at`, or else the first transcript
+ * event after its issue, no later than the done_at the session reported) or, when `can` is false and no action resolved it, that went away on
  * its own. Returns whether `open` (the action now pending) is already executing.
  */
 export async function closeStalls(
@@ -77,7 +107,7 @@ export async function closeStalls(
   let cand: ActionRecord | undefined;
   let started: string | null = null;
   for (const a of eligible) {
-    const s = a.started_at ?? await deps.activityAfter(session, a.issued_at);
+    const s = a.started_at ?? evidencedStart(a, await deps.activityAfter(session, a.issued_at));
     if (s) {
       cand = a;
       started = s;
@@ -85,7 +115,9 @@ export async function closeStalls(
     }
   }
   if (cand && started) {
-    await recordStarted(deps, cand, started);
+    // A start that is only the done_at bound is no L2 event: it ends the stall, and the action
+    // gets no `started` line.
+    if (started !== cand.done_at) await recordStarted(deps, cand, started);
     await deps.log.stall({
       session,
       phase: "close",

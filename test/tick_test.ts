@@ -17,6 +17,7 @@ import {
 } from "../src/tick/tick.ts";
 import { type CliContext, run } from "../src/cli/main.ts";
 import { openActionHolds } from "../src/tick/premise.ts";
+import { closeStalls } from "../src/tick/stall.ts";
 import { tempDir } from "./scratch_db.ts";
 
 const T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -894,5 +895,120 @@ Deno.test("L4: a hung adapter read is bounded and recorded as unknown with a rea
     );
   } finally {
     await r.clean();
+  }
+});
+
+/** A stall opened at T0, one action closed 20 s later, and a tool call found 20 min later. */
+async function stallClose(o: {
+  kind?: "WORK" | "ASK" | "RUN";
+  detail?: string;
+  accepts?: string[];
+  /** Absent: the action is not done. `by` absent: a record written before the field existed. */
+  done?: { result: string; by?: "agent" | "baton" };
+  activity?: number | null;
+  /** Receives the number of `started` lines written. */
+  onStarted?: (lines: number) => void;
+}): Promise<string | undefined> {
+  const dir = await tempDir();
+  try {
+    let now = T0;
+    const log = new ActionLog(`${dir}/actions.jsonl`, () => new Date(now));
+    await log.issue({
+      id: "a-1",
+      role: "worker",
+      session: "w1",
+      task: "t-1",
+      kind: o.kind ?? "WORK",
+      ...(o.detail ? { detail: o.detail } : {}),
+      commands: [],
+      accepts: o.accepts ?? ["done", "failed", "blocked:<task>"],
+      input: {},
+    });
+    await log.stall({ session: "w1", phase: "open", since: new Date(T0).toISOString() });
+    now = T0 + 20_000;
+    if (o.done?.by) await log.done("a-1", o.done.result, o.done.by);
+    else if (o.done) {
+      const line = { type: "done", id: "a-1", done_at: new Date(now).toISOString() };
+      await Deno.writeTextFile(
+        `${dir}/actions.jsonl`,
+        JSON.stringify({ ...line, result: o.done.result }) + "\n",
+        { append: true },
+      );
+    }
+    now = T0 + 25 * 60_000;
+    const offset = o.activity === undefined ? 20 * 60_000 : o.activity;
+    await closeStalls(
+      {
+        log,
+        activityAfter: () =>
+          Promise.resolve(offset === null ? null : new Date(T0 + offset).toISOString()),
+      },
+      "w1",
+      {
+        at: new Date(now).toISOString(),
+        events: await log.events(),
+        mine: [...(await log.actions()).values()],
+      },
+      true,
+      undefined,
+    );
+    o.onStarted?.((await log.events()).filter((e) => e.type === "started").length);
+    return (await stalls(log)).find((e) => e.phase === "close")?.started_at;
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
+
+const iso = (offset: number) => new Date(T0 + offset).toISOString();
+
+Deno.test("stall end: an action the session reported done had started by its done_at", async () => {
+  const done = { result: "done", by: "agent" as const };
+  assertEquals(await stallClose({ done }), iso(20_000));
+  let lines = -1;
+  const onStarted = (n: number) => lines = n;
+  assertEquals(await stallClose({ done, activity: null, onStarted }), iso(20_000));
+  assertEquals(lines, 0, "the done_at bound is not written as the action start");
+  // an earlier tool call is still the start
+  assertEquals(await stallClose({ done, activity: 10_000 }), iso(10_000));
+  assertEquals(
+    await stallClose({ done: { result: "blocked:t-9", by: "agent" }, activity: null }),
+    iso(20_000),
+  );
+});
+
+Deno.test("stall end: an action with no done keeps the first tool call after its issue", async () => {
+  assertEquals(await stallClose({}), iso(20 * 60_000));
+  assertEquals(await stallClose({ activity: null }), undefined);
+});
+
+Deno.test("stall end: a done baton wrote is no evidence of a start", async () => {
+  const superseded = { result: "superseded", by: "baton" as const };
+  assertEquals(await stallClose({ done: superseded }), undefined);
+  const byBaton = { result: "done", by: "baton" as const };
+  assertEquals(await stallClose({ done: byBaton }), iso(20 * 60_000));
+  assertEquals(await stallClose({ done: byBaton, activity: null }), undefined);
+});
+
+Deno.test("stall end: a failed report counts only with a tool call up to its done_at", async () => {
+  const failed = { result: "failed", by: "agent" as const };
+  assertEquals(await stallClose({ done: failed, activity: null }), undefined);
+  assertEquals(await stallClose({ done: failed }), undefined);
+  assertEquals(await stallClose({ done: failed, activity: 10_000 }), iso(10_000));
+});
+
+Deno.test("stall end: a done without `by` counts only if baton could not have written it", async () => {
+  assertEquals(await stallClose({ done: { result: "done" }, activity: null }), iso(20_000));
+  const undecided = [
+    { done: { result: "precedent_hit" }, kind: "ASK", accepts: ["filled", "precedent_hit"] },
+    { done: { result: "filled" }, kind: "ASK", accepts: ["filled", "precedent_hit"] },
+    { done: { result: "yes" }, kind: "WORK", detail: "judge", accepts: ["yes", "no"] },
+    { done: { result: "other" }, kind: "RUN", accepts: ["ok", "failed"] },
+  ] as const;
+  for (const c of undecided) {
+    assertEquals(
+      await stallClose({ ...c, accepts: [...c.accepts], activity: null }),
+      undefined,
+      c.done.result,
+    );
   }
 });
