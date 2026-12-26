@@ -350,6 +350,12 @@ the recheck).
 **Worker session**: `planned → starting → working ⇄ waiting → rollover_requested
 → retiring → retired`, plus `stopped → resuming → working` (day end, runtime
 restart). `waiting` always names a wake source (task, gate, PR).
+A worker's own `bd` writes are recorded under its session name, with no hook: `dispatch
+--create` puts `BEADS_ACTOR=<session>` in the env of the new tab (kept in L6, so `resume`
+restores it), and every `WORK` print tells the worker to give `--actor <session>` on each
+writing `bd` command, with an example line, which covers a worker created without it. Without
+either, bd records the git user, L3 cannot tell who wrote, and a name listed in `userActors`
+would count the write as the user's (R3).
 Worker `decide()` order (it also carries the rollover predicate):
 0. a lifecycle stop record of kind `<k>` is active → `STOP <k>` (before any
    CAN action);

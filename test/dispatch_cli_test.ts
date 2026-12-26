@@ -393,6 +393,52 @@ Deno.test("dispatch cli: the policy workspace reaches the created session; none 
   }
 });
 
+Deno.test("dispatch cli: a new worker's tab gets BEADS_ACTOR with its session name", async () => {
+  const s = await setup();
+  try {
+    s.store.add({ id: "t-1" });
+    const n = await s.next();
+    const r = await s.h.exec(n.action.commands[0]);
+    assertEquals(r.code, 0, r.errs.join("\n"));
+    assertEquals(s.runtime.created.map((c) => c.env.BEADS_ACTOR), ["w-1"]);
+  } finally {
+    await s.dispose();
+  }
+});
+
+Deno.test("dispatch cli: WORK tells a worker that was created without BEADS_ACTOR to write as itself", async () => {
+  const s = await setup();
+  try {
+    await s.registry.upsert({
+      id: "w-1",
+      runtime: "fake",
+      handle: "h-w-1",
+      cwd: "/w",
+      env: {},
+      model: "sonnet",
+      agent_definition: "",
+      role: "worker",
+      state: "waiting",
+    });
+    s.runtime.states.set("h-w-1", "idle");
+    s.store.add({ id: "t-1", status: "InProgress", assignee: "w-1", holder: "worker" });
+    // the first issue and the re-print of the open WORK both carry it
+    for (let i = 0; i < 2; i++) {
+      const w = await s.h.cli("next", "--as", "worker", "--session", "w-1");
+      assertEquals(w.code, 0, w.errs.join("\n"));
+      assertEquals(lastJson(w.lines).kind, "WORK");
+      assert(
+        w.lines.join("\n").includes(
+          "  bd comments add 't-1' -f COMMENT_FILE --actor 'w-1' --db '/beads-fake'",
+        ),
+        w.lines.join("\n"),
+      );
+    }
+  } finally {
+    await s.dispose();
+  }
+});
+
 Deno.test("dispatch cli: a first `next --as orchestrator` registers the session in L6 (no handle), a later one keeps it", async () => {
   const s = await setup();
   try {

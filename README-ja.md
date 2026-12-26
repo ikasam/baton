@@ -509,6 +509,11 @@ idle になってから実行するとプロンプトを再送する。EPIC あ�
 時間枠の中で 3 回まで（R11(3)、`epicLimit` と `epicWindowHours`）で、超えると `next` は
 `WAIT epic_dispatch_limit` を返し、数えている最古の dispatch が枠から外れる時刻を表示する。
 
+worker は、git のユーザー名ではなく自分の session 名で beads に書く。`--create` は新しい tab
+の環境に `BEADS_ACTOR=<session>` を設定し（`resume` のために L6 に残る）、`WORK`
+の出力は毎回、書き込む `bd` コマンドのすべてに `--actor <session>` を付けるように指示する。
+そのため、この変数なしで作られた worker でも同じになる。hook は使わない。
+
 通知とプル: 他のセッションの入力を変える書き込み（dispatch、worker の `done` による close /
 block、タスクの unblock）は、持ち主のセッションに 1 回だけ、ベストエフォートで、固定の文
 `run baton next` を内容なしで通知する。セッションは `baton next`

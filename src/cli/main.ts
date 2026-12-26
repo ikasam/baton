@@ -2531,6 +2531,16 @@ async function print(
         `Do the work of task ${a.task}. When finished, report one of: ${a.accepts.join(" | ")}`,
       );
       ctx.out(`  (blocked:<task> names the task you are waiting for)`);
+      // Printed on every WORK: a session that was not created with BEADS_ACTOR would otherwise
+      // be recorded by bd under the git user.
+      ctx.out(
+        `Write to beads under your session name: give --actor ${shq(rec.session)} on every bd ` +
+          "command that writes, for example (COMMENT_FILE holds the text):",
+      );
+      ctx.out(
+        `  bd comments add ${shq(a.task!)} -f COMMENT_FILE --actor ${shq(rec.session)}` +
+          (dirs.beadsDir ? ` --db ${shq(dirs.beadsDir)}` : ""),
+      );
       break;
     }
     case "RECEIVE": {

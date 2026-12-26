@@ -496,6 +496,11 @@ idle. At most 3 dispatches per EPIC within a sliding 24 h window are issued (R11
 `epicWindowHours`); past that, `next` returns `WAIT epic_dispatch_limit` and prints when the oldest
 counted dispatch leaves the window.
 
+A worker writes to beads under its session name, not the git user's: `--create` sets
+`BEADS_ACTOR=<session>` in the new tab's env (kept in L6 for `resume`), and every `WORK` print tells
+the worker to give `--actor <session>` on each writing `bd` command, so a worker created without the
+variable does the same. No hook is involved.
+
 Notify and pull: a write that changes another session's input (a dispatch, a worker's `done` close
 or block, a task unblock) notifies the owner session once, best-effort, with the fixed prompt
 `run baton next` and no content; the session pulls with `baton next`. A notify is sent only when the
