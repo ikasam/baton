@@ -286,6 +286,7 @@ Jev と LLM のステップに渡すのは、`next` が出力する事実（短�
 
 **実装メモ（試験運用の範囲。bt-rcq.9 の準備）。**
 - `dispatch-policy.json` の `scopeLabel`（§6 の 3、O7）: その label を持つ task だけが配車の queue に入る。判定の場所は `ineligibleReason(task, scopeLabel)` の 1 か所で、`next`、`baton dispatch`（`out of scope` で拒否し、何も書かない）、tick、notify、R14 の snapshot がすべてこれを使うので、範囲外の task のための wake-up は出ない。未指定なら範囲なし（今までの動き）。plain な label でない値や、あるのに読めない・壊れた方針ファイルは fail closed（何も範囲内にならない）。ファイルが無ければ範囲なし。label は task 自身に付ける。epic から子には継がれない（PLAN の子には plan ファイルで付ける）。
+- 配車の順序（bt-2sh.10）: `DISPATCH` は、適格な task のうち優先度の高いもの（beads の優先度の数字が小さいもの）から選び、同じ優先度なら id の順にする。優先度が読めない task は、beads の既定の P2 として扱う。EPIC の上限や使用量のスロットリングで止まった task は飛ばし、同じ順で次を選ぶ。
 - PLAN の実際の作り（上の PR B のメモの修正）: 子はまず pending の印（`baton_plan_pending`）付きで作られ、まだ配車できない。すべての子が作られ、すべての依存が書かれた後の commit 段階で `baton_plan`（これで `planned` の子になる）を付け、その後に done の記録を書く。途中で止まった plan の子は配車の対象にならず、同じファイルをもう一度送ると完成する。
 
 ## 4. 検証方針

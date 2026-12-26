@@ -463,18 +463,21 @@ A worker whose own tasks include an `epic`-type task is that epic's owner.
 
 The orchestrator order is RECEIVE, then the day-machine step, then a lifecycle stop, then
 `RULE_REVIEW`, then `ASK`, then `DISPATCH`, then `WAIT`. `src/dispatch/decide.ts` (pure) issues at
-most one `DISPATCH` per `next`: the oldest eligible task by id. Eligible means an unassigned open
-task that is not a gate, a request, labeled `needs-reply`, blocked, or a child of an EPIC a worker
-holds or that its owner parked (assignee cleared, `wake_to` set). The target is an idle worker with
-no active task, else a new `w-<n>` session (up to 2 live workers by default) with a model from a
-label table (`model:opus` and so on, default `sonnet`). Context size is never an input. Optional
-overrides are read from `dispatch-policy.json` in the state dir (`maxWorkers`, `epicLimit`,
-`defaultModel`, `modelByLabel`, `cwd`, `epicWindowHours`, `fiveHourLimit`, `scopeLabel`). The pilot
-scope `scopeLabel` (spec §6 step 3) limits baton to the tasks that carry that label: any other task
-is out of range (`out of scope (no label <x>)`) for `next`, `baton dispatch`, tick and notify alike,
-and the R14 snapshot lists only the tasks in range. It is unset by default (every task is in range);
-a value that is not a plain label (letters, digits, `.`, `_`, `:`, `-`, at most 64), or a policy
-file that exists but cannot be read or parsed, puts every task out of range rather than none.
+most one `DISPATCH` per `next`: the eligible task with the highest priority (the smallest number, P0
+first), and among equal priorities the first by id; a task whose priority cannot be read counts as
+P2, the beads default. A task held back by the EPIC limit or by throttling is skipped for the next
+one in that order. Eligible means an unassigned open task that is not a gate, a request, labeled
+`needs-reply`, blocked, or a child of an EPIC a worker holds or that its owner parked (assignee
+cleared, `wake_to` set). The target is an idle worker with no active task, else a new `w-<n>`
+session (up to 2 live workers by default) with a model from a label table (`model:opus` and so on,
+default `sonnet`). Context size is never an input. Optional overrides are read from
+`dispatch-policy.json` in the state dir (`maxWorkers`, `epicLimit`, `defaultModel`, `modelByLabel`,
+`cwd`, `epicWindowHours`, `fiveHourLimit`, `scopeLabel`). The pilot scope `scopeLabel` (spec §6
+step 3) limits baton to the tasks that carry that label: any other task is out of range
+(`out of scope (no label <x>)`) for `next`, `baton dispatch`, tick and notify alike, and the R14
+snapshot lists only the tasks in range. It is unset by default (every task is in range); a value
+that is not a plain label (letters, digits, `.`, `_`, `:`, `-`, at most 64), or a policy file that
+exists but cannot be read or parsed, puts every task out of range rather than none.
 
 The printed line is `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`. It
 checks that the task is still in the queue (otherwise exit 1, nothing written), then creates the

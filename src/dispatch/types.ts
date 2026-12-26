@@ -34,6 +34,11 @@ export interface DispatchTask {
   /** The raw assignee name ("" when unassigned). */
   assignee: string;
   labels: string[];
+  /**
+   * The beads priority (0 = highest ... 4), which orders the dispatch queue. Absent when it could
+   * not be read: the decision then counts it as beads' default, 2.
+   */
+  priority?: number;
   /** Ids of blockers that are not closed. */
   openBlockers: string[];
   /** Parent first, then its parent, and so on. */

@@ -88,7 +88,50 @@ Deno.test("dispatch: eligibility exclusions", () => {
   assertEquals(ineligibleReason(task("t-ok", { chain: [epic("t-e")] })), undefined);
 });
 
-Deno.test("dispatch: the oldest eligible task by id, one DISPATCH per decision", () => {
+Deno.test("dispatch: the higher priority (smaller number) goes first, whatever its id", () => {
+  const q = [
+    task("t-a", { priority: 3 }),
+    task("t-b", { priority: 2 }),
+    task("t-c", { priority: 0 }),
+  ];
+  assertEquals(dispatchOf(view({ queue: q })).target, "t-c");
+  // within one priority, the id order
+  const same = [task("t-b", { priority: 1 }), task("t-a", { priority: 1 }), task("t-0")];
+  assertEquals(dispatchOf(view({ queue: same })).target, "t-a");
+});
+
+Deno.test("dispatch: a task with no readable priority counts as P2", () => {
+  const after = [task("t-a"), task("t-b", { priority: 1 })];
+  assertEquals(dispatchOf(view({ queue: after })).target, "t-b");
+  const before = [task("t-a", { priority: 3 }), task("t-b")];
+  assertEquals(dispatchOf(view({ queue: before })).target, "t-b");
+  const tie = [task("t-b", { priority: 2 }), task("t-a")];
+  assertEquals(dispatchOf(view({ queue: tie })).target, "t-a");
+});
+
+Deno.test("dispatch: after a task held back by the EPIC limit, the next one by priority", () => {
+  const q = [
+    task("t-a", { priority: 3 }),
+    task("t-b", { priority: 0, chain: [epic("t-e")] }),
+    task("t-c", { priority: 1 }),
+  ];
+  const v = view({ queue: q, epicDispatches: { "t-e": DEFAULT_DISPATCH_POLICY.epicLimit } });
+  assertEquals(dispatchOf(v).target, "t-c");
+});
+
+Deno.test("dispatch: after a throttled task, the next one by priority", () => {
+  // usage throttles everything but direct user requests: the P0 and P1 tasks are skipped
+  const usage: UsageReading = { ...KNOWN, weekShare: 0.95 };
+  const q = [
+    task("t-a", { priority: 3, requestLinked: true }),
+    task("t-b", { priority: 0 }),
+    task("t-c", { priority: 1 }),
+    task("t-d", { priority: 2, requestLinked: true }),
+  ];
+  assertEquals(dispatchOf(view({ queue: q, usage })).target, "t-d");
+});
+
+Deno.test("dispatch: at one priority the oldest eligible task by id, one DISPATCH per decision", () => {
   const a = dispatchOf(
     view({ queue: [task("t-c"), task("t-gate", { type: "gate" }), task("t-a"), task("t-b")] }),
   );

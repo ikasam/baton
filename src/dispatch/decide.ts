@@ -20,6 +20,13 @@ export const LABEL_NEEDS_REPLY = "needs-reply";
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** beads' default priority (P2), for a task whose priority could not be read. */
+const DEFAULT_PRIORITY = 2;
+
+/** Dispatch order: the higher priority (smaller number) first, then the id. */
+const byPriorityThenId = (a: DispatchTask, b: DispatchTask) =>
+  (a.priority ?? DEFAULT_PRIORITY) - (b.priority ?? DEFAULT_PRIORITY) || byId(a, b);
+
 /** A session or task id that may appear on a printed command line: letters, digits, `.`, `_`, `-`. */
 export const SAFE_ID = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
 export const validId = (s: string): boolean => SAFE_ID.test(s);
@@ -123,15 +130,15 @@ const wait = (source: string): Action => ({
 });
 
 /**
- * At most ONE DISPATCH: the oldest eligible task (id order) that is neither held back by the EPIC
- * limit nor throttled, to an idle worker with no active task, else to a new `w-<n>` session
- * within the worker cap. Returns a WAIT with the reason when work exists but is held back (never a
+ * At most ONE DISPATCH: the first eligible task (by priority, then id) that is neither held back
+ * by the EPIC limit nor throttled, to an idle worker with no active task, else to a new `w-<n>`
+ * session within the worker cap. Returns a WAIT with the reason when work exists but is held back (never a
  * silent drop), and null when the queue has nothing eligible.
  */
 export function decideDispatch(view: DispatchView): Action | null {
   const eligible = view.queue
     .filter((t) => ineligibleReason(t, view.policy.scopeLabel) === undefined)
-    .sort(byId);
+    .sort(byPriorityThenId);
   if (eligible.length === 0) return null;
 
   let held: string | undefined;
