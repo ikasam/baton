@@ -150,6 +150,7 @@ periodic trigger ──▶ baton tick (script only) ──notify only when actio
 **タスク**（beads の status を維持する）: `open → hooked → in_progress ⇄ blocked → closed`。`deferred` は、日付つきの待機（例: usage 待ち、日付つきの保留）または人間が保留する待機にだけ使う。別のタスクを待つ場合には使わない（それは `blocked` である）。現行の `status_rules.fsl` の不変条件 I1–I10（I5 は未使用）が成り立つ（例: I1 は hooked/in_progress ならエージェントが assignee であること。I4 は未解決の blocker があれば blocked であること）。現行の skill に対して、2 つのルールを厳しくする。worker が defer / undefer できるのは、自分が保持するタスクだけである。エージェントが user-feedback ラベルのタスクを close または drop するには、記録された再確認が必要である（R15）。ユーザー本人は直接 close してよい（それが再確認にあたる）。
 
 **worker セッション**: `planned → starting → working ⇄ waiting → rollover_requested → retiring → retired`。これに加えて `stopped → resuming → working`（日次終了、ランタイム再起動）がある。`waiting` は、必ず起こす元（タスク、ゲート、PR）を名指しする。
+worker 自身の `bd` の書き込みは、hook を使わずに、その session 名で記録する。`dispatch --create` は新しい tab の環境に `BEADS_ACTOR=<session>` を入れる（L6 に残るので `resume` でも戻る）。さらに `WORK` の出力は毎回、書き込む `bd` コマンドのすべてに `--actor <session>` を付けるように指示し、コマンドの例を印字する。これで、`BEADS_ACTOR` なしで作られた worker も対象になる。どちらも無いと bd は git のユーザーを記録し、L3 では誰が書いたかをたどれず、その名前が `userActors` にあると書き込みがユーザーの操作として数えられる（R3）。
 worker の `decide()` は次の順に評価する（ロールオーバー述語もこの中にある）。
 0. 種類 `<k>` のライフサイクルの停止記録が有効なら `STOP <k>`（どの CAN アクションよりも先）。
 1. CAN アクションがあれば、それを発行する（ロールオーバーはしない）。

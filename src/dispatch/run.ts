@@ -310,6 +310,8 @@ async function runDispatchLocked(
           BATON_HOME: deps.stateDir,
           BATON_BEADS_DIR: deps.beadsDir,
           CLAUDE_SESSION_ID: claudeId,
+          // The writer of the worker's own `bd` writes; without it bd records the git user.
+          BEADS_ACTOR: a.to,
         },
         model: a.model!,
         agent_definition: "",
