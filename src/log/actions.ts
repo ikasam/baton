@@ -8,6 +8,7 @@ import type { ActionKind } from "../core/actions.ts";
 import { type GateClosedEvent, JUDGE_NO_ANSWER } from "../core/review.ts";
 import { forbiddenReason } from "../core/sanitize.ts";
 import type { UsageReading } from "../dispatch/types.ts";
+import { acquireDirLock } from "./lock.ts";
 import { writeAll } from "./write_all.ts";
 
 export type Clock = () => Date;
@@ -456,8 +457,32 @@ export class ActionLog {
     await this.#append({ type: "delivery", ...d });
   }
 
-  async stall(s: Omit<StallEvent, "type" | "at">): Promise<void> {
-    await this.#append({ type: "stall", ...s, at: this.now() });
+  /**
+   * `tick` and `next` can run at once, each deciding from events it read earlier, so the log is
+   * read again under a lock of its own (nothing else is taken while it is held). Returns false,
+   * writing nothing, when the decision no longer holds: a close whose stall is not the open one,
+   * or an open while one is open or that reaches back over a start recorded meanwhile.
+   */
+  async stall(s: Omit<StallEvent, "type" | "at">): Promise<boolean> {
+    const release = await acquireDirLock({ dir: `${this.#path}.stall.lock`, what: "stall log" });
+    try {
+      const mine = (await this.events()).filter((e): e is StallEvent =>
+        e.type === "stall" && e.session === s.session
+      );
+      const last = mine.at(-1);
+      const open = last?.phase === "open" ? last : undefined;
+      const stale = s.phase === "close"
+        ? open?.since !== s.since
+        : !!open || mine.some((e) =>
+          e.resolved === "started" && !!e.started_at &&
+          Date.parse(e.started_at) > Date.parse(s.since)
+        );
+      if (stale) return false;
+      await this.#append({ type: "stall", ...s, at: this.now() });
+      return true;
+    } finally {
+      await release();
+    }
   }
 
   /** `at` is the instant of the reading; default: now. */

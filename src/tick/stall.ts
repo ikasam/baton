@@ -142,7 +142,7 @@ export async function closeStalls(
     if (started !== cand.done_at && ms(cand.issued_at) >= from) {
       await recordStarted(deps, cand, started);
     }
-    await deps.log.stall({
+    const wrote = await deps.log.stall({
       session,
       phase: "close",
       since: cur.since,
@@ -150,7 +150,7 @@ export async function closeStalls(
       started_at: started,
       resolved: "started",
     });
-    c.closed?.push(session);
+    if (wrote) c.closed?.push(session);
     c.events.push({
       type: "stall",
       session,
@@ -165,8 +165,13 @@ export async function closeStalls(
     // The CAN action went away (a WAIT, or a lifecycle STOP) and no start was found, even if an
     // issued-but-unstarted candidate exists: shutdown time is not stalled work, so the stall
     // closes here as `cleared` (never as `started`) instead of staying open for R6 to age.
-    await deps.log.stall({ session, phase: "close", since: cur.since, resolved: "cleared" });
-    c.closed?.push(session);
+    const wrote = await deps.log.stall({
+      session,
+      phase: "close",
+      since: cur.since,
+      resolved: "cleared",
+    });
+    if (wrote) c.closed?.push(session);
     c.events.push({
       type: "stall",
       session,
@@ -196,8 +201,7 @@ export async function openStallIfNeeded(
     if (e.type !== "stall" || e.session !== session || e.resolved !== "started") continue;
     if (e.started_at && ms(e.started_at) > ms(since)) since = e.started_at;
   }
-  await deps.log.stall({ session, phase: "open", since });
-  c.opened?.push(session);
+  if (await deps.log.stall({ session, phase: "open", since })) c.opened?.push(session);
   c.events.push({ type: "stall", session, phase: "open", at: c.at, since });
 }
 
@@ -221,7 +225,7 @@ export async function updateStall(
       // a stall still open for this session is resolved by this start too
       const cur = openStall(c.events, session);
       if (cur) {
-        await deps.log.stall({
+        const wrote = await deps.log.stall({
           session,
           phase: "close",
           since: cur.since,
@@ -229,7 +233,7 @@ export async function updateStall(
           started_at: s,
           resolved: "started",
         });
-        c.closed?.push(session);
+        if (wrote) c.closed?.push(session);
         c.events.push({
           type: "stall",
           session,

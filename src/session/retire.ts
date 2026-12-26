@@ -365,13 +365,15 @@ export async function runRetire(deps: RetireDeps, id: string): Promise<CommandRe
       out.push(`ok: ${id} is retired`);
     }
     if (stall) {
-      await deps.log.stall({
+      const wrote = await deps.log.stall({
         session: id,
         phase: "close",
         since: stall.since,
         resolved: "cleared",
       });
-      out.push(`stall: the open stall of ${id} (since ${stall.since}) is closed as cleared`);
+      if (wrote) {
+        out.push(`stall: the open stall of ${id} (since ${stall.since}) is closed as cleared`);
+      }
     }
     return { code: 0, out, err: [], wrote: true };
   };

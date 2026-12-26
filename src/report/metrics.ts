@@ -435,10 +435,16 @@ export function r6StallToProgress(
   const durations: number[] = [];
   let cleared = 0;
   const openBy = new Map<string, StallEvent>();
+  // The `since` of each session's last close: the log can hold one close twice (bt-2sh.16), and it
+  // is never rewritten, so the repeat is skipped here. An open in between makes it a new stall.
+  const closedBy = new Map<string, string>();
   for (const s of stalls) {
     if (s.phase === "open") {
       openBy.set(s.session, s);
+      closedBy.delete(s.session);
     } else {
+      if (closedBy.get(s.session) === s.since) continue;
+      closedBy.set(s.session, s.since);
       openBy.delete(s.session);
       // A stall resolved before the observation start is outside it (no backfill); one that was
       // open at the start and resolves after it stays charged.
