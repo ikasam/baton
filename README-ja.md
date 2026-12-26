@@ -473,7 +473,11 @@ action より後に、生きている別の orchestrator が action を受け取
 
 orchestrator の順序は、RECEIVE、day machine のステップ、lifecycle
 の停止、`RULE_REVIEW`、`ASK`、`DISPATCH`、`WAIT` の順。`src/dispatch/decide.ts` （純関数）は `next`
-1 回につき `DISPATCH` を最大 1 つ出す。対象は id 順で最も古い適格なタスク。適格とは、 担当者のいない
+1 回につき `DISPATCH` を最大 1
+つ出す。対象は、適格なタスクのうち優先度が最も高い（数字が最も小さい。P0
+が先頭）もので、同じ優先度なら id 順で最初のもの。優先度が読めないタスクは、beads の既定の P2
+として扱う。EPIC
+の上限やスロットリングで止まったタスクは飛ばし、この順で次のタスクを選ぶ。適格とは、 担当者のいない
 open のタスクで、gate・request・`needs-reply` ラベル付き・blocker 付き・worker が 持っている EPIC
 または持ち主が保留にした EPIC（担当者を外し `wake_to`
 を設定済み）の子、のいずれでもないもの。宛先は、実行中のタスクが無い idle の worker。なければ新しい

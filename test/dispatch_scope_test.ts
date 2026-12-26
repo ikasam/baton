@@ -39,10 +39,10 @@ const targetOf = (v: DispatchView) => {
 
 Deno.test("scope: an unlabeled task is never chosen; without a scopeLabel nothing changes", () => {
   const q = [task("t-1"), task("t-2", ["baton"]), task("t-3", ["other"])];
-  // no scope = today's behaviour: the oldest eligible task by id, labeled or not
+  // no scope: at one priority the first eligible task by id, labeled or not
   assertEquals(targetOf(view(q)), "t-1");
   assertEquals(targetOf(view([task("t-1", ["baton"])])), "t-1");
-  // a scope: the oldest task WITH the label, the others are not chosen
+  // a scope: the first task WITH the label, the others are not chosen
   assertEquals(targetOf(view(q, "baton")), "t-2");
   assertEquals(decideDispatch(view([task("t-1"), task("t-3", ["other"])], "baton")), null);
   // the reason names the scope; a task in range is judged by the usual rules

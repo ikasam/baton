@@ -738,6 +738,10 @@ rollover.
   is not a plain label, or a policy file that is present but unreadable or corrupt, fails closed
   (nothing is in range); a missing file is no scope. The label must be on the task itself; a child
   does not inherit it from its epic (a PLAN's children need it in the plan file).
+- Dispatch order (bt-2sh.10): among the eligible tasks `DISPATCH` takes the highest priority first
+  (the smallest beads priority number), then the id order. A task whose priority cannot be read
+  counts as P2, the beads default. A task held back by the EPIC limit or by usage throttling is
+  skipped for the next one in the same order.
 - PLAN as built (fix of the PR B note above): a child is first created with a pending mark
   (`baton_plan_pending`), not yet dispatchable; once every child exists and every dependency is
   persisted a commit phase sets `baton_plan` (what makes it a `planned` child), and only then is the

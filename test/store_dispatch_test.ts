@@ -20,6 +20,7 @@ Deno.test({
       const held = await createIssue(db, "held");
       await bd(db, "update", held, "-s", "hooked", "-a", "w-9");
       const reply = await createIssue(db, "reply", "-l", "needs-reply");
+      const urgent = await createIssue(db, "urgent", "-p", "0");
 
       const orch = new BeadsStore({ beadsDir: db.beadsDir, session: "orch" });
       const list = await orch.listUnassignedOpen!();
@@ -31,6 +32,8 @@ Deno.test({
       assertEquals([c.type, c.labels, c.holder, c.assignee], ["task", ["model:opus"], "none", ""]);
       assertEquals(c.chain.map((a) => [a.id, a.type, a.holder]), [[epic, "epic", "none"]]);
       assertEquals(list.find((t) => t.id === reply)!.labels, ["needs-reply"]);
+      // the priority comes through, P0 included (the default is bd's P2)
+      assertEquals([list.find((t) => t.id === urgent)!.priority, c.priority], [0, 2]);
 
       // a held EPIC shows as held by a worker in its child's chain
       await bd(db, "update", epic, "-s", "hooked", "-a", "w-9");

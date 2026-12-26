@@ -253,6 +253,7 @@ export class BeadsStore implements TaskStore {
       holder: this.#holder(issue.assignee),
       assignee: issue.assignee,
       labels: issue.labels,
+      ...(issue.priority !== undefined ? { priority: issue.priority } : {}),
       openBlockers: openBlockers(issue),
       chain: await this.#chain(issue, known),
       // a child a PLAN action made: dispatched even under an EPIC a worker holds (its owner's plan)

@@ -38,6 +38,8 @@ export interface BeadsIssue {
   status: string;
   assignee: string;
   labels: string[];
+  /** The priority (0 = highest ... 4), when bd says. */
+  priority?: number;
   metadata: Record<string, unknown>;
   deferUntil?: string;
   dependencies: BeadsDependency[];
@@ -157,6 +159,10 @@ export function parseShow(text: string): BeadsIssue[] {
       labels: Array.isArray(o.labels)
         ? o.labels.filter((l): l is string => typeof l === "string")
         : [],
+      ...(typeof o.priority === "number" && Number.isInteger(o.priority) && o.priority >= 0 &&
+          o.priority <= 4
+        ? { priority: o.priority }
+        : {}),
       metadata: typeof o.metadata === "object" && o.metadata !== null && !Array.isArray(o.metadata)
         ? o.metadata as Record<string, unknown>
         : {},
