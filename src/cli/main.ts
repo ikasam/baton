@@ -2537,9 +2537,10 @@ async function print(
         `Write to beads under your session name: give --actor ${shq(rec.session)} on every bd ` +
           "command that writes, for example (COMMENT_FILE holds the text):",
       );
+      // BEADS_DIR, as baton's own runner selects the store: `--db` is a database path.
       ctx.out(
-        `  bd comments add ${shq(a.task!)} -f COMMENT_FILE --actor ${shq(rec.session)}` +
-          (dirs.beadsDir ? ` --db ${shq(dirs.beadsDir)}` : ""),
+        `  ${dirs.beadsDir ? `BEADS_DIR=${shq(dirs.beadsDir)} ` : ""}bd comments add ` +
+          `${shq(a.task!)} -f COMMENT_FILE --actor ${shq(rec.session)}`,
       );
       break;
     }

@@ -429,7 +429,7 @@ Deno.test("dispatch cli: WORK tells a worker that was created without BEADS_ACTO
       assertEquals(lastJson(w.lines).kind, "WORK");
       assert(
         w.lines.join("\n").includes(
-          "  bd comments add 't-1' -f COMMENT_FILE --actor 'w-1' --db '/beads-fake'",
+          "  BEADS_DIR='/beads-fake' bd comments add 't-1' -f COMMENT_FILE --actor 'w-1'",
         ),
         w.lines.join("\n"),
       );
