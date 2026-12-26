@@ -131,7 +131,7 @@ Deno.test("dispatch: after a throttled task, the next one by priority", () => {
   assertEquals(dispatchOf(view({ queue: q, usage })).target, "t-d");
 });
 
-Deno.test("dispatch: at one priority the oldest eligible task by id, one DISPATCH per decision", () => {
+Deno.test("dispatch: at one priority the first eligible task by id, one DISPATCH per decision", () => {
   const a = dispatchOf(
     view({ queue: [task("t-c"), task("t-gate", { type: "gate" }), task("t-a"), task("t-b")] }),
   );
