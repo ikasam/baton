@@ -218,6 +218,17 @@ Deno.test("support: a later dispatch does not take in a change the new worker al
   assertEquals(r.value, "fail");
 });
 
+Deno.test("support: a creation moved out in its own second still counts where it first was", () => {
+  const rows: Row[] = [
+    ...base,
+    ...create("t9", "E", 20, "orchestrator"),
+    { op: "dep_remove", task: "t9", min: 20, actor: "orchestrator", parent: "E" },
+  ];
+  const r = count(rows);
+  assertEquals(kinds(r), ["dispatch", "creation"]);
+  assertEquals(r.epics.E.recorded, 2);
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);

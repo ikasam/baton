@@ -331,8 +331,9 @@ export function computeSupport(input: SupportInput) {
   for (const c of beads) {
     if (c.op !== "create") continue;
     const changes = parents.get(c.task) ?? [];
-    // the create and the parent links written with it, then each later move
-    const first = changes.findLast((p) => p.at === c.at)?.seq ?? c.seq;
+    // the create with the first parent written in its second, then every later parent change in
+    // order (also within that second): the first one that puts it in a held subtree
+    const first = changes.find((p) => p.at === c.at)?.seq ?? c.seq;
     const links = [first, ...changes.filter((p) => p.seq > first).map((p) => p.seq)];
     const link = links.find((seq) => chainAtSeq(c.task, seq).some((id) => since.has(id)));
     if (link === undefined) continue;
