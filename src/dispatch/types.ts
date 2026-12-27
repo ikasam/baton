@@ -92,10 +92,15 @@ export interface DispatchPolicy {
   defaultModel: string;
   /** Task label -> model. The first label (sorted) found in the table wins. */
   modelByLabel: Record<string, string>;
-  /** R11(3): dispatch actions per EPIC within `epicWindowMs`. */
+  /** R11(3): dispatch actions per EPIC, over its whole life (a container EPIC: per window). */
   epicLimit: number;
-  /** The sliding window (ms) over which the EPIC dispatches are counted. */
+  /** The sliding window (ms) over which a container EPIC's dispatches are counted. */
   epicWindowMs: number;
+  /**
+   * EPICs that are only bins for tasks, not given to a worker: they are limited per window instead
+   * of over their life. One a worker ever held is treated as not listed. Unset = none.
+   */
+  containerEpics?: string[];
   /**
    * Five-hour usage share at or above which non-user dispatch is withheld. This is a baton
    * setting, NOT a number from the spec (the spec fixes only the weekly 90%, R7); override it in
@@ -139,10 +144,17 @@ export interface DispatchView {
   workers: WorkerSlot[];
   usage: UsageReading;
   policy: DispatchPolicy;
-  /** Dispatches recorded in L1 within the policy window, per EPIC id (R11(3)). */
+  /**
+   * Dispatches recorded in L1 that count against the limit, per EPIC id (R11(3)): over the EPIC's
+   * whole life, or within the policy window for one in `containerEpics`.
+   */
   epicDispatches: Record<string, number>;
-  /** When the oldest counted dispatch of an EPIC leaves the window (ISO), per EPIC id. */
+  /** When the oldest counted dispatch of a container EPIC leaves the window (ISO), per EPIC id. */
   epicResetAt?: Record<string, string>;
+  /** Dispatches over the whole life, per EPIC id. Absent = same as `epicDispatches`. */
+  epicLifetime?: Record<string, number>;
+  /** The policy's container EPICs that no worker ever held. */
+  containerEpics?: string[];
 }
 
 /** The WAIT sources dispatch can return; each is a reason, never a silent drop. */

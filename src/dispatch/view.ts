@@ -5,7 +5,8 @@ import type { ActionLog, Clock, LogEvent } from "../log/actions.ts";
 import { isGoneState, isLeavingState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { TaskStore } from "../store/port.ts";
-import { ineligibleReason, isLiveRuntime } from "./decide.ts";
+import { ineligibleReason, isLiveRuntime, validId } from "./decide.ts";
+import { workerHeldEpics } from "./held.ts";
 import { readUsage, throttle } from "./usage.ts";
 import {
   DEFAULT_DISPATCH_POLICY,
@@ -65,8 +66,32 @@ export function epicDispatchWindow(
     oldest[m[1]] = Math.min(oldest[m[1]] ?? at, at);
   }
   const resetAt: Record<string, string> = {};
-  for (const [k, v] of Object.entries(oldest)) resetAt[k] = new Date(v + windowMs).toISOString();
+  if (Number.isFinite(windowMs)) {
+    for (const [k, v] of Object.entries(oldest)) resetAt[k] = new Date(v + windowMs).toISOString();
+  }
   return { counts, resetAt };
+}
+
+/**
+ * The counts the EPIC limit applies to (R11(3)). An EPIC is limited over its whole life, except a
+ * container EPIC (policy `containerEpics`, a bin for tasks that no worker ever held), which is
+ * limited within the sliding window. `resetAt` has container EPICs only.
+ */
+export function epicBudget(events: LogEvent[], now: Date, policy: DispatchPolicy) {
+  const lifetime = epicDispatchWindow(events, now, Infinity).counts;
+  const held = workerHeldEpics(events);
+  const containers = (policy.containerEpics ?? []).filter((e) => !held.has(e));
+  const win = epicDispatchWindow(events, now, policy.epicWindowMs);
+  const counts = { ...lifetime };
+  const resetAt: Record<string, string> = {};
+  for (const e of containers) {
+    if (win.counts[e] === undefined) delete counts[e];
+    else {
+      counts[e] = win.counts[e];
+      resetAt[e] = win.resetAt[e];
+    }
+  }
+  return { counts, resetAt, lifetime, containers };
 }
 
 /**
@@ -140,6 +165,11 @@ export async function readPolicy(
   if (typeof o.epicWindowHours === "number" && o.epicWindowHours > 0) {
     p.epicWindowMs = o.epicWindowHours * 3_600_000;
   }
+  // any other shape lists nothing: every EPIC then has the lifetime limit (the strict side)
+  if (
+    Array.isArray(o.containerEpics) &&
+    o.containerEpics.every((e) => typeof e === "string" && validId(e))
+  ) p.containerEpics = o.containerEpics as string[];
   if (typeof o.fiveHourLimit === "number" && o.fiveHourLimit > 0 && o.fiveHourLimit <= 1) {
     p.fiveHourLimit = o.fiveHourLimit;
   }
@@ -217,14 +247,17 @@ export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | u
   }
   const policy = await readPolicy(deps.stateDir, deps.read);
   if (policy.cwd === undefined && deps.cwd) policy.cwd = deps.cwd;
-  const win = epicDispatchWindow(await deps.log.events(), deps.clock(), policy.epicWindowMs);
+  const budget = epicBudget(await deps.log.events(), deps.clock(), policy);
   return {
-    queue,
+    // a container EPIC is a bin that nobody holds: it is never dispatched by `next` itself
+    queue: queue.filter((t) => !budget.containers.includes(t.id)),
     workers,
     usage: await readUsage(deps.stateDir, deps.clock(), deps.read),
     policy,
-    epicDispatches: win.counts,
-    epicResetAt: win.resetAt,
+    epicDispatches: budget.counts,
+    epicResetAt: budget.resetAt,
+    epicLifetime: budget.lifetime,
+    containerEpics: budget.containers,
   };
 }
 

@@ -363,24 +363,33 @@ Deno.test("fix37 (3): the EPIC count slides with a window and says when it can c
   assertEquals(w.resetAt, { e: "2026-12-02T20:00:00.000Z" });
 });
 
-Deno.test("fix37 (3): CLI: the EPIC limit prints its reset time and an old dispatch no longer counts", async () => {
+/** An EPIC `t-e` in the queue's chain of `t-e.1`, with three dispatches recorded for it. */
+async function epicAtLimit(s: Awaited<ReturnType<typeof setup>>) {
+  const epic = { id: "t-e", type: "epic", status: "InProgress" as const };
+  s.store.add(epic);
+  s.store.add({
+    id: "t-e.1",
+    chain: [{ ...epic, holder: "none" as const, assignee: "", labels: [] }],
+  });
+  for (let i = 0; i < 3; i++) {
+    await s.log.exec({
+      id: null,
+      session: `w-${i}`,
+      command: `dispatch t-x${i} --to w-${i}`,
+      ok: true,
+      detail: "epic=t-e",
+    });
+  }
+}
+
+const writePolicy = (stateDir: string, policy: unknown) =>
+  Deno.writeTextFile(`${stateDir}/dispatch-policy.json`, JSON.stringify(policy));
+
+Deno.test("fix37 (3): CLI: a container EPIC's limit prints its reset time and an old dispatch no longer counts", async () => {
   const s = await setup();
   try {
-    const epic = { id: "t-e", type: "epic", status: "InProgress" as const };
-    s.store.add(epic);
-    s.store.add({
-      id: "t-e.1",
-      chain: [{ ...epic, holder: "none" as const, assignee: "", labels: [] }],
-    });
-    for (let i = 0; i < 3; i++) {
-      await s.log.exec({
-        id: null,
-        session: `w-${i}`,
-        command: `dispatch t-x${i} --to w-${i}`,
-        ok: true,
-        detail: "epic=t-e",
-      });
-    }
+    await epicAtLimit(s);
+    await writePolicy(s.stateDir, { containerEpics: ["t-e"] });
     const w = await s.next();
     assertEquals([w.action.kind, w.action.detail], ["WAIT", "epic_dispatch_limit"]);
     assert(
@@ -388,12 +397,63 @@ Deno.test("fix37 (3): CLI: the EPIC limit prints its reset time and an old dispa
       w.lines.join("\n"),
     );
     // a window shorter than the clock step: the three dispatches are already outside it
-    await Deno.writeTextFile(
-      `${s.stateDir}/dispatch-policy.json`,
-      JSON.stringify({ epicWindowHours: 0.0001 }),
-    );
+    await writePolicy(s.stateDir, { containerEpics: ["t-e"], epicWindowHours: 0.0001 });
     const d = await s.next();
     assertEquals([d.action.kind, d.action.task], ["DISPATCH", "t-e.1"]);
+  } finally {
+    await s.dispose();
+  }
+});
+
+Deno.test("R11(3): CLI: an unlisted, worker-held or badly listed EPIC is limited for life, with no reset time", async () => {
+  const s = await setup();
+  try {
+    await epicAtLimit(s);
+    // the window is far shorter than the clock step: only a container EPIC would be freed
+    const window = { epicWindowHours: 0.0001 };
+    const strict: [string, unknown][] = [
+      ["not listed", window],
+      ["not an array", { ...window, containerEpics: "t-e" }],
+      ["a bad id in the list", { ...window, containerEpics: ["t-e", "a b"] }],
+      ["a non-string in the list", { ...window, containerEpics: ["t-e", 1] }],
+    ];
+    const refused = async (why: string) => {
+      const w = await s.next();
+      assertEquals([w.action.kind, w.action.detail], ["WAIT", "epic_dispatch_limit"], why);
+      const text = w.lines.join("\n");
+      assert(text.includes("EPIC t-e has 3 dispatch/PLAN actions over its whole life"), text);
+      assert(!text.includes("leaves the window"), text);
+      assert(!text.includes("You will be woken"), text);
+      const r = await s.h.cli("dispatch", "t-e.1", "--to", "w-9", "--create");
+      assertEquals(r.code, 1, why);
+      assert(r.errs.join("\n").includes("over its whole life"), r.errs.join("\n"));
+    };
+    for (const [why, policy] of strict) {
+      await writePolicy(s.stateDir, policy);
+      await refused(why);
+    }
+    // listed, but a worker planned it once: treated as not listed
+    await writePolicy(s.stateDir, { ...window, containerEpics: ["t-e"] });
+    await s.log.exec({ id: null, session: "w-0", command: "plan t-e intent", ok: true });
+    const w = await s.next();
+    assertEquals([w.action.kind, w.action.detail], ["WAIT", "epic_dispatch_limit"]);
+    assert(w.lines.join("\n").includes("EPIC t-e has 4 dispatch/PLAN actions"));
+    assert(w.lines.join("\n").includes("so it is not a container"), w.lines.join("\n"));
+  } finally {
+    await s.dispose();
+  }
+});
+
+Deno.test("R11(3): CLI: next never dispatches a listed container EPIC itself", async () => {
+  const s = await setup();
+  try {
+    s.store.add({ id: "t-e", type: "epic" });
+    await writePolicy(s.stateDir, { containerEpics: ["t-e"] });
+    const w = await s.next();
+    assertEquals(w.action.kind, "WAIT");
+    await writePolicy(s.stateDir, {});
+    const d = await s.next();
+    assertEquals([d.action.kind, d.action.task], ["DISPATCH", "t-e"]);
   } finally {
     await s.dispose();
   }
