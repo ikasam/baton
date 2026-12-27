@@ -240,6 +240,20 @@ export function computeSupport(input: SupportInput) {
   ) => {
     dispatched.add(task);
     const links = epic ? epicChain(epic, at) : chainAtTime(task, at);
+    // beads times are whole seconds: a parent removed in the handoff's own second may have been
+    // there when it was made, so which EPIC it counts against cannot be told
+    const above = new Set([
+      ...links,
+      task,
+      ...chainAtTime(epic || task, second(at) - 1),
+    ]);
+    const unordered = beads.find((b) =>
+      b.op === "dep_remove" && b.dep?.kind === "parent-child" && b.at === second(at) &&
+      above.has(b.task)
+    );
+    if (unordered) {
+      problems.push(`the parent of ${unordered.task} was removed in the second of a dispatch`);
+    }
     const key = countingEpic(links, since);
     if (key === undefined) {
       noEpic++;

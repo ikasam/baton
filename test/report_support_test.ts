@@ -251,6 +251,17 @@ Deno.test("support: a later handoff's start does not take in words of a dispatch
   assertEquals(r.value, "fail");
 });
 
+Deno.test("support: a parent removed in the second of a dispatch is unknown, never a pass", () => {
+  const rows: Row[] = [
+    ...base,
+    ...create("E2", "E", 20, "w-1"),
+    { op: "dep_remove", task: "E2", min: 30, actor: "orchestrator", parent: "E" },
+  ];
+  const events = [...first, ...dispatch("E2", "w-2", "E2", 30)];
+  const r = count(rows, events, { declared: new Map([["E", 0]]) });
+  assertEquals([r.value, r.beadsEvents.complete], ["unknown", false]);
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);

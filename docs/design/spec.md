@@ -767,7 +767,9 @@ rollover.
   starts it; a takeback, the change of worker and the successor's dispatch (but a dispatch that
   comes after a start or another change of worker counts apart). A comment after a
   dispatch whose start the events never show is not folded. A start counts for a dispatch only
-  before the holder loses the task and before the task's next dispatch. Every unit lists its source records
+  before the holder loses the task and before the task's next dispatch. A parent link removed in
+  the same second as a dispatch above its task cannot be ordered, so it makes R11(3) unknown. Every
+  unit lists its source records
   (`L1:<id>`, `beads:<seq>`), so a wrong fold can be found.
 - R11 (3), what cannot be told is listed under `unattributed`, never dropped: a comment or create on a
   held subtree by an actor that is none of the orchestrator, a session L1 shows as a worker, or the
