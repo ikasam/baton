@@ -514,6 +514,42 @@ export function computeSupport(input: SupportInput) {
   if (beads.length > 0 && lastEvent < lastWrite - EXPORT_TOLERANCE_MS) {
     problems.push("the latest event is older than the latest write recorded in L1");
   }
+  // an EPIC held by a worker, or above or below one, whose type or own parent changed after the
+  // hold: what counted against it at each time is not relied on, so R11(3) is unknown (a count of
+  // 4 or more still fails)
+  const aboveEver = (id: string): Set<string> => {
+    const seen = new Set<string>();
+    const todo = [id];
+    for (let x = todo.pop(); x !== undefined; x = todo.pop()) {
+      for (const { parent } of parents.get(x) ?? []) {
+        if (parent !== undefined && !seen.has(parent)) {
+          seen.add(parent);
+          todo.push(parent);
+        }
+      }
+    }
+    return seen;
+  };
+  const heldEpics = [...since.keys()].filter((id) => types.get(id) === "epic");
+  for (const [id, rows] of byTask) {
+    if (types.get(id) !== "epic") continue;
+    const above = aboveEver(id);
+    const heldAt = Math.min(
+      ...heldEpics.filter((h) => h === id || above.has(h) || aboveEver(h).has(id))
+        .map((h) => since.get(h)!),
+    );
+    const retyped = rows.filter((e, i) => i > 0 && e.type !== rows[i - 1].type);
+    // the parent written in the second of the create is where it started, not a change
+    const links = parents.get(id) ?? [];
+    const moved = links.filter((p, i) => p.parent !== links[i - 1]?.parent && p.at > rows[0].at);
+    const changed = [...retyped, ...moved].filter((c) => c.at >= second(heldAt))
+      .sort((a, b) => a.seq - b.seq)[0];
+    if (changed) {
+      problems.push(
+        `EPIC ${id}: issue_type or parent changed after it was held (seq ${changed.seq})`,
+      );
+    }
+  }
   const complete = problems.length === 0;
   const live = units.filter((u) => !u.into);
   const keys = new Set([

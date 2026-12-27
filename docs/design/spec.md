@@ -769,8 +769,10 @@ rollover.
   dispatch whose start the events never show is not folded. A start counts for a dispatch only
   before the holder loses the task and before the task's next dispatch. A parent added or
   removed in the same second as a dispatch cannot be ordered; if that changes which EPIC the
-  dispatch counts against, the dispatch is counted against none and R11(3) is unknown. Every unit
-  lists its source records
+  dispatch counts against, the dispatch is counted against none and R11(3) is unknown. So does an
+  EPIC (held, or above or below a held one) whose `issue_type` or own parent changed after the hold;
+  `beadsEvents.problems` names the EPIC and seq, and a count of 4 or more still fails. Other orders
+  within one whole second are not resolved. Every unit lists its source records
   (`L1:<id>`, `beads:<seq>`), so a wrong fold can be found.
 - R11 (3), what cannot be told is listed under `unattributed`, never dropped: a comment or create on a
   held subtree by an actor that is none of the orchestrator, a session L1 shows as a worker, or the

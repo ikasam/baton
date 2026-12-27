@@ -279,6 +279,10 @@ Deno.test("support: a later change of type does not drop an EPIC's support", () 
   const changed: Row = { ...state("E", 30, "w-1", "in_progress"), type: "task" };
   const r = count([...rows, changed]);
   assertEquals(kinds(r), ["dispatch", "words"]);
+  assertEquals([r.value, r.beadsEvents.problems], [
+    "unknown",
+    ["EPIC E: issue_type or parent changed after it was held (seq 7)"],
+  ]);
 });
 
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
@@ -313,6 +317,8 @@ Deno.test("support: a creation after the hold is one with its dispatch, comments
   const r = count(rows, events);
   assertEquals(kinds(r), ["dispatch", "creation"]);
   assertEquals(r.epics.E.units[1].sources.length, 6);
+  // a child created under the held EPIC with its parent is not a change of parent
+  assertEquals(r.beadsEvents.complete, true);
   assertEquals(r.unattributed, []);
   // after the holder started, a comment is a unit of its own, and so is a later dispatch
   const later = count(
