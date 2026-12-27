@@ -270,6 +270,88 @@ Deno.test("dispatch cli: the EPIC limit and throttling answer with a WAIT reason
   }
 });
 
+/** EPIC t-e, with one child, at its lifetime dispatch limit (3 recorded dispatches). */
+async function epicAtLifetimeLimit(s: Awaited<ReturnType<typeof setup>>) {
+  const epic = { id: "t-e", type: "epic", status: "Open" as const };
+  s.store.add(epic);
+  s.store.add({
+    id: "t-e.1",
+    chain: [{ ...epic, holder: "none" as const, assignee: "", labels: [] }],
+  });
+  for (let i = 0; i < 3; i++) {
+    await s.log.exec({
+      id: null,
+      session: `w-${i}`,
+      command: `dispatch t-x${i} --to w-${i}`,
+      ok: true,
+      detail: "epic=t-e",
+    });
+  }
+}
+
+Deno.test("dispatch cli: a WAIT for another reason still names the EPIC at its lifetime limit", async () => {
+  const s = await setup();
+  try {
+    await epicAtLifetimeLimit(s);
+    // t-a comes first in the dispatch order and is held by the usage throttle
+    s.store.add({ id: "t-a" });
+    await Deno.writeTextFile(
+      `${s.stateDir}/usage.json`,
+      JSON.stringify({
+        week_share: 0.95,
+        five_hour_share: 0.1,
+        observed_at: "2026-12-02T10:00:00Z",
+      }),
+    );
+    const w = await s.next();
+    assertEquals([w.action.kind, w.action.detail], ["WAIT", "usage_throttled"]);
+    const out = w.lines.join("\n");
+    assert(out.includes("EPIC t-e has 3 "), out);
+    assert(!out.includes("You will be woken when that changes"), out);
+    assert(out.includes("Dispatch is held back: usage_throttled. You may be woken when"), out);
+    assert(out.includes("no wake-up will come for the EPICs over their lifetime limit"), out);
+  } finally {
+    await s.dispose();
+  }
+});
+
+Deno.test("dispatch cli: while only the lifetime EPIC limit holds work, tick never notifies the orchestrator", async () => {
+  const s = await setup();
+  try {
+    await s.registry.upsert({
+      id: "orch",
+      runtime: "fake",
+      handle: "h-orch",
+      cwd: "/w",
+      env: {},
+      model: "m",
+      agent_definition: "",
+      role: "orchestrator",
+      state: "waiting",
+    });
+    s.runtime.states.set("h-orch", "idle");
+    await epicAtLifetimeLimit(s);
+    let skew = 0;
+    const clock = s.h.ctx.clock;
+    s.h.ctx.clock = () => new Date(clock().getTime() + skew);
+    const tick = async () => {
+      const r = await s.h.cli("tick", "--claude-dir", `${s.stateDir}/claude`);
+      assertEquals(r.code, 0, r.errs.join("\n"));
+    };
+    await tick();
+    skew = 11 * 60_000;
+    await tick();
+    assertEquals(s.runtime.notifies, []);
+    assertEquals((await deliveries(s.log, "notify")).length, 0);
+    // control: the same tick does wake this orchestrator once a task can be dispatched
+    s.store.add({ id: "t-free" });
+    await tick();
+    assertEquals(s.runtime.notifies, ["h-orch"]);
+  } finally {
+    await s.dispose();
+  }
+});
+
 Deno.test("dispatch cli: a worker's close notifies the orchestrator only when it has a DISPATCH to pull", async () => {
   const s = await setup();
   try {

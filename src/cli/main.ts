@@ -1315,7 +1315,8 @@ async function cmdNextHeld(
       usageNote = describeUsage(d.view.usage);
       // Each held-back EPIC is named with its count. Only a container EPIC has a time when the
       // count can drop; a lifetime limit never resets, so it prints none.
-      if (action.kind === "WAIT" && action.source === WAIT_EPIC_LIMIT) {
+      // Whatever reason the WAIT carries (the first held task in dispatch order decides it).
+      if (action.kind === "WAIT" && DISPATCH_WAIT_REASONS.includes(action.source)) {
         const limit = d.view.policy.epicLimit;
         for (const h of epicHolds(d.view)) {
           lifetimeHeld ||= h.lifetime;
@@ -2736,9 +2737,14 @@ async function print(
         break;
       }
       if (lifetimeHeld) {
+        // Another reason can clear and wake the orchestrator; a lifetime limit never does.
         ctx.out(
-          `Dispatch is held back: ${a.detail}. Do not expect a wake-up for the EPICs over their ` +
-            "lifetime limit named above: judge what to do about them, then end your turn.",
+          `Dispatch is held back: ${a.detail}. ` +
+            (a.detail === WAIT_EPIC_LIMIT
+              ? "Do not expect a wake-up"
+              : "You may be woken when that changes, but no wake-up will come") +
+            " for the EPICs over their lifetime limit named above: judge what to do about them, " +
+            "then end your turn.",
         );
         break;
       }

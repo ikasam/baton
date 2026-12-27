@@ -677,7 +677,10 @@ rollover.
   `usage_throttled`, `no_capacity`, `no_worker_cwd`): `baton report` builds the delays from them
   itself and lists the holds by reason. A hold for a known reason other than context size is not
   what R13 forbids; `dispatch_unavailable` (the reason is not known) keeps it `unknown`. `decide()`
-  never takes context size as an input, so a context-size hold does not occur.
+  never takes context size as an input, so a context-size hold does not occur. An EPIC stopped by
+  its dispatch limit is named on every dispatch WAIT: when the first held task in dispatch order is
+  held for another reason, the WAIT keeps that reason, says a wake-up may follow when it changes,
+  and that none will come for the EPICs over their lifetime limit.
 - `baton worker rollover` recomputes the premise under the gate lock (`decide()` is ROLLOVER, and
   reason 1 holds no open task / reason 2 has near evidence), then writes L6 `rollover_requested`
   and an L1 exec. Same reason again: nothing written; another reason: refused naming the
