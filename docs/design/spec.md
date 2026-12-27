@@ -757,6 +757,9 @@ rollover.
   of valid ids lists nothing. At a lifetime limit `next` returns `WAIT epic_dispatch_limit`, names
   each such EPIC with its count, prints no reset time and promises no wake-up: the orchestrator
   judges it. A container EPIC at its limit prints when the oldest counted dispatch leaves the window.
+  The EPICs are named on every dispatch WAIT: when the first held task in dispatch order is held for
+  another reason, the WAIT keeps that reason, says a wake-up may follow when it changes, and that
+  none will come for the EPICs over their lifetime limit.
 
 **Implementation notes (pilot scope; bt-rcq.9 preparation).**
 - `dispatch-policy.json` `scopeLabel` (§6 step 3, O7): only tasks carrying the label are in the
