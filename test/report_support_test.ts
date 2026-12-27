@@ -82,7 +82,7 @@ const ndjson = (rows: Row[]) =>
       op: r.op,
       issue_id: r.task,
       actor: r.actor,
-      issue: {
+      issue: r.op === "delete" ? null : {
         assignee: r.assignee,
         status: r.status ?? "open",
         issue_type: r.type ?? (r.task.startsWith("E") ? "epic" : "task"),
@@ -431,6 +431,55 @@ Deno.test("support: a held id the export does not have makes it partial", () => 
   const plan = issued("p", "PLAN", "E9", "E9", 5);
   const r = count(base, [...first, plan], { declared: new Map([["E", 0]]) });
   assertEquals([r.value, r.beadsEvents.complete], ["unknown", false]);
+});
+
+Deno.test("support: a delete is a valid record and takes nothing from the count", () => {
+  const rows: Row[] = [
+    ...base,
+    ...create("E.3", "E", 3, "w-1"),
+    state("E.3", 20, "w-1", "in_progress"),
+    comment("E.3", 21, "orchestrator", "w-1"),
+  ];
+  const gone = (task: string): Row => ({ op: "delete", task, min: 30, actor: "orchestrator" });
+  for (const task of ["E.3", "E"]) {
+    const r = count([...rows, gone(task)]);
+    assertEquals(r.beadsEvents, { complete: true, problems: [] }, task);
+    assertEquals(kinds(r), ["dispatch", "words"], task);
+    // the delete itself is an orchestrator write no unit takes
+    assertEquals(r.unattributed.map((u) => u.task), [task]);
+  }
+  // a delete is not a start: the comment before it stays a unit of its own
+  const unstarted = count([
+    ...base,
+    ...create("E.3", "E", 3, "w-1"),
+    state("E.3", 4, "w-1", "in_progress"),
+    state("E.3", 20, "w-1", "hooked"),
+    comment("E.3", 22, "orchestrator", "w-1", "hand-over", "hooked"),
+    gone("E.3"),
+  ], [...first, ...dispatch("E.3", "w-1", "E", 21)]);
+  assertEquals(kinds(unstarted), ["dispatch", "dispatch", "words"]);
+  // only a delete may come without the state
+  const bad = ndjson(base) +
+    JSON.stringify({ seq: 6, ts: at(30), op: "update", issue_id: "E", issue: null }) + "\n";
+  assertEquals(computeSupport({ events: first, beadsEvents: bad }).beadsEvents.complete, false);
+});
+
+Deno.test("support: each EPIC shows its list counts and why it is unknown", () => {
+  const rows = [
+    ...base,
+    comment("E", 20, "ikasam", "w-1"),
+    comment("E", 21, "orchestrator", "w-1", "merge_deploy: OK"),
+  ];
+  const none = count(rows).epics.E;
+  assertEquals([none.unattributed, none.excludedAutomatic], [1, 1]);
+  assertEquals(
+    none.unknownBecause,
+    "unknown: no --unrecorded-support declaration for this held EPIC",
+  );
+  const partial = computeSupport({ events: first }).epics;
+  assertEquals(partial.E.unknownBecause?.includes("the beads events are incomplete"), true);
+  const passed = count(rows, first, { declared: new Map([["E", 0]]) }).epics.E;
+  assertEquals([passed.value, passed.unknownBecause], ["pass", undefined]);
 });
 
 Deno.test("support: report takes --beads-events and --unrecorded-support and refuses bad ones", async () => {

@@ -778,7 +778,10 @@ rollover.
   event more than 60 s older than the latest successful L1 exec that writes the store: unknown,
   never 0. The export must therefore be taken after the last record. A cut-off that drops only
   comments (nothing L1 records) cannot be detected. Automatic comments are not counted but listed
-  under `excludedAutomatic` (`ref`, `epic`, `task`), so the evaluator can declare any that was
+  under `excludedAutomatic` (`ref`, `epic`, `task`; each `epics.<id>` also shows how many items of
+  this list and of `unattributed` are its own, and when its value is unknown, `unknownBecause`
+  names the reasons). A `delete` row (`issue` null) is valid: the deleted task keeps its last
+  recorded state, so a delete lowers no count. The evaluator can declare any that was
   support.
   `--unrecorded-support <epic>=<n>` (repeatable) is the declaration of support the records do not
   count (chat, SendMessage, herdr text, and unattributed items judged to be support). ONLY the

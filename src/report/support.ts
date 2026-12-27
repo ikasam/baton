@@ -54,16 +54,18 @@ export function parseBeadsEvents(
       r = undefined;
     }
     const at = obj(r) && str(r.ts) ? Date.parse(r.ts) : NaN;
+    // a delete leaves no state: its issue is null, and it is filled in below
+    const gone = obj(r) && r.op === "delete" && r.issue === null;
     if (
       !obj(r) || !Number.isInteger(r.seq) || Number.isNaN(at) || !str(r.op) || !str(r.issue_id) ||
-      !obj(r.issue) || !str(r.issue.status) || !str(r.issue.issue_type) ||
+      (!gone && (!obj(r.issue) || !str(r.issue.status) || !str(r.issue.issue_type))) ||
       (r.op === "comment" && !(obj(r.comment) && typeof r.comment.text === "string")) ||
       (r.op.startsWith("dep_") && !(obj(r.dep) && str(r.dep.kind) && str(r.dep.target)))
     ) {
       problems.push(`line ${i + 1}: malformed or a required field is missing`);
       return;
     }
-    const issue = r.issue as Record<string, unknown>;
+    const issue = (gone ? { status: "", issue_type: "" } : r.issue) as Record<string, unknown>;
     events.push({
       seq: r.seq as number,
       at,
@@ -78,6 +80,16 @@ export function parseBeadsEvents(
     });
   });
   events.sort((a, b) => a.seq - b.seq);
+  // a deleted task keeps the last state it had, so the delete takes nothing from earlier records
+  const last = new Map<string, BeadsEvent>();
+  for (const e of events) {
+    const before = last.get(e.task);
+    if (e.op === "delete" && e.type === "" && before) {
+      const { assignee, status, type } = before;
+      Object.assign(e, { assignee, status, type });
+    }
+    last.set(e.task, e);
+  }
   const gap = events.findIndex((e, i) => e.seq !== i + 1);
   if (events.length === 0) problems.push("the file has no events");
   else if (gap >= 0) problems.push(`the sequence is not complete at seq ${events[gap].seq}`);
@@ -107,6 +119,11 @@ export interface EpicSupport {
   units: SupportUnit[];
   plan: number;
   notify: number;
+  /** How many items of the two lists are this EPIC's. */
+  unattributed: number;
+  excludedAutomatic: number;
+  /** Why the value is unknown; only then. */
+  unknownBecause?: string;
 }
 
 export interface SupportInput {
@@ -296,7 +313,7 @@ export function computeSupport(input: SupportInput) {
   /** The first event after `from` that shows the task started by `to` (by any worker if unknown). */
   const startOf = (task: string, from: number, to?: string) =>
     byTask.get(task)?.find((e) =>
-      e.at >= second(from) && e.status === "in_progress" &&
+      e.op !== "delete" && e.at >= second(from) && e.status === "in_progress" &&
       (to ? e.assignee === to : isWorker(e.assignee))
     );
 
@@ -473,19 +490,26 @@ export function computeSupport(input: SupportInput) {
     const held = since.has(epic);
     const declared = input.declared?.get(epic);
     const total = own.length + (declared ?? 0);
+    const reasons = [
+      ...(held && declared === undefined
+        ? ["no --unrecorded-support declaration for this held EPIC"]
+        : []),
+      ...(complete ? [] : ["the beads events are incomplete"]),
+    ];
+    const unknown = total <= SUPPORT_LIMIT && reasons.length > 0;
+    const mine = (list: { epic: string }[]) => list.filter((u) => u.epic === epic).length;
     epics[epic] = {
       held,
       recorded: own.length,
       declared: declared ?? "not declared",
       total,
-      value: total > SUPPORT_LIMIT
-        ? "fail"
-        : !complete || (held && declared === undefined)
-        ? "unknown"
-        : "pass",
+      value: total > SUPPORT_LIMIT ? "fail" : unknown ? "unknown" : "pass",
       units: own.map(({ kind, task, sources }) => ({ kind, task, sources })),
       plan: plan.get(epic) ?? 0,
       notify: notify.get(epic) ?? 0,
+      unattributed: mine(unattributed),
+      excludedAutomatic: mine(excludedAutomatic),
+      ...(unknown ? { unknownBecause: "unknown: " + reasons.join("; ") } : {}),
     };
   }
   const all = Object.values(epics);
