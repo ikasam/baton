@@ -180,7 +180,9 @@ export function computeSupport(input: SupportInput) {
     e.actor !== null && (workers.has(e.actor) || e.actor === e.assignee);
 
   // ---- the tree and the tasks, from the beads events --------------------------------------
+  // once an EPIC, always one here: a later change of type must not drop the support it had
   const types = new Map(beads.map((e) => [e.task, e.type]));
+  for (const e of beads) if (e.type === "epic") types.set(e.task, "epic");
   const byTask = new Map<string, BeadsEvent[]>();
   const parents = new Map<string, { seq: number; at: number; parent?: string }[]>();
   for (const e of beads) {

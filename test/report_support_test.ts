@@ -274,6 +274,13 @@ Deno.test("support: a parent added in the second of a dispatch is unknown, not a
   assertEquals([r.value, r.epics.E.total, r.beadsEvents.complete], ["unknown", 3, false]);
 });
 
+Deno.test("support: a later change of type does not drop an EPIC's support", () => {
+  const rows: Row[] = [...base, comment("E", 20, "orchestrator", "w-1")];
+  const changed: Row = { ...state("E", 30, "w-1", "in_progress"), type: "task" };
+  const r = count([...rows, changed]);
+  assertEquals(kinds(r), ["dispatch", "words"]);
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);
