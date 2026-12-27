@@ -170,6 +170,13 @@ Deno.test("support: in the dispatch's own second the event order tells before fr
   assertEquals(r.epics.E.units.map((u) => u.task), ["E.2", "E"]);
 });
 
+Deno.test("support: a reassignment counted as a change of worker is not listed as unattributed", () => {
+  const r = count([...base, state("E", 30, "w-2", "in_progress", "orchestrator")]);
+  assertEquals(kinds(r), ["dispatch", "worker_change"]);
+  assertEquals(r.epics.E.units[1].sources, ["beads:6"]);
+  assertEquals([r.unattributed, r.epics.E.unattributed], [[], 0]);
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);

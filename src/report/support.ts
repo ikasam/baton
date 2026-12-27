@@ -302,6 +302,8 @@ export function computeSupport(input: SupportInput) {
       };
       units.push(unit);
     }
+    // the write that shows the change is already a source of the unit, not an unattributed one
+    if (e.op !== "comment") takebacks.set(e.seq, unit);
     // the takeback: the writes that took the task from the previous worker
     for (const w of byTask.get(e.task)!) {
       if (w.seq > last.seq && w.seq < e.seq && w.assignee !== last.assignee && w.op !== "comment") {
@@ -379,7 +381,8 @@ export function computeSupport(input: SupportInput) {
     }
     const taken = takebacks.get(e.seq);
     if (taken && e.op !== "comment") {
-      find(taken).sources.push(`beads:${e.seq}`);
+      const { sources } = find(taken);
+      if (!sources.includes(`beads:${e.seq}`)) sources.push(`beads:${e.seq}`);
       continue;
     }
     const handover = handovers.findLast((h) => {
