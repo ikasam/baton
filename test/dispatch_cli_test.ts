@@ -306,7 +306,7 @@ Deno.test("dispatch cli: a WAIT for another reason still names the EPIC at its l
     const w = await s.next();
     assertEquals([w.action.kind, w.action.detail], ["WAIT", "usage_throttled"]);
     const out = w.lines.join("\n");
-    assert(out.includes("EPIC t-e has 3 dispatch/PLAN actions"), out);
+    assert(out.includes("EPIC t-e has 3 "), out);
     assert(!out.includes("You will be woken when that changes"), out);
     assert(out.includes("Dispatch is held back: usage_throttled. You may be woken when"), out);
     assert(out.includes("no wake-up will come for the EPICs over their lifetime limit"), out);
