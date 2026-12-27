@@ -203,6 +203,21 @@ Deno.test("support: a held EPIC moved under another keeps its records and declar
   assertEquals(none.value, "pass");
 });
 
+Deno.test("support: a later dispatch does not take in a change the new worker already acted on", () => {
+  const rows: Row[] = [
+    ...base,
+    state("E", 20, "w-2", "hooked", "orchestrator"),
+    state("E", 21, "w-2", "in_progress"),
+    state("E", 23, "", "open", "orchestrator"),
+    state("E", 25, "w-2", "hooked", "orchestrator"),
+    state("E", 26, "w-2", "in_progress"),
+    comment("E", 30, "orchestrator", "w-2"),
+  ];
+  const r = count(rows, [...first, ...dispatch("E", "w-2", "E", 25)]);
+  assertEquals(kinds(r), ["dispatch", "worker_change", "dispatch", "words"]);
+  assertEquals(r.value, "fail");
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);

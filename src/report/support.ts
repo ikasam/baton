@@ -281,10 +281,17 @@ export function computeSupport(input: SupportInput) {
     if (!last || last.assignee === e.assignee || e.status === "closed") continue;
     const key = countingEpic(chainAtSeq(e.task, e.seq), since);
     if (key === undefined || !since.has(key)) continue;
+    // a dispatch later than the change is its handoff only if nothing happened in between: once
+    // the new worker started, or the holder changed again, that dispatch is a support of its own
+    const movedOnBefore = (at: number) =>
+      byTask.get(e.task)!.some((w) =>
+        w.seq > e.seq && w.at < second(at) &&
+        (w.status === "in_progress" || w.assignee !== e.assignee)
+      );
     const next = handovers
       .filter((h) =>
         h.task === e.task && h.to === e.assignee && !h.changed && h.at >= second(last.at) &&
-        h.at <= e.at + HANDOFF_MS
+        h.at <= e.at + HANDOFF_MS && !movedOnBefore(h.at)
       )
       .sort((a, b) => Math.abs(a.at - e.at) - Math.abs(b.at - e.at))[0];
     let unit: Unit;

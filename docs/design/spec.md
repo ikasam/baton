@@ -764,7 +764,8 @@ rollover.
   never-held EPIC has no holder, so only its dispatches count.
 - R11 (3), counted once: a dispatch with its handoff writes, comments until the holder's observed
   start, prompt and notify; a created task with its first dispatch and its comments until the holder
-  starts it; a takeback, the change of worker and the successor's dispatch. A comment after a
+  starts it; a takeback, the change of worker and the successor's dispatch (but a dispatch that
+  comes after a start or another change of worker counts apart). A comment after a
   dispatch whose start the events never show is not folded. Every unit lists its source records
   (`L1:<id>`, `beads:<seq>`), so a wrong fold can be found.
 - R11 (3), what cannot be told is listed under `unattributed`, never dropped: a comment or create on a
