@@ -262,6 +262,18 @@ Deno.test("support: a parent removed in the second of a dispatch is unknown, nev
   assertEquals([r.value, r.beadsEvents.complete], ["unknown", false]);
 });
 
+Deno.test("support: a parent added in the second of a dispatch is unknown, not a fail", () => {
+  const rows: Row[] = [
+    ...base,
+    ...create("E2", undefined, 20, "w-1"),
+    { op: "dep_add", task: "E2", min: 30, actor: "orchestrator", parent: "E" },
+  ];
+  const events = [...first, ...dispatch("E2", "w-2", "E2", 30)];
+  // E has 1 recorded unit and 2 declared: charging the dispatch to E would make 4
+  const r = count(rows, events, { declared: new Map([["E", 2]]) });
+  assertEquals([r.value, r.epics.E.total, r.beadsEvents.complete], ["unknown", 3, false]);
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);
