@@ -92,7 +92,7 @@ export interface DispatchPolicy {
   defaultModel: string;
   /** Task label -> model. The first label (sorted) found in the table wins. */
   modelByLabel: Record<string, string>;
-  /** R11(3): dispatch actions per EPIC, over its whole life (a container EPIC: per window). */
+  /** R11(3): dispatches per counting EPIC, over its whole life (a container EPIC: per window). */
   epicLimit: number;
   /** The sliding window (ms) over which a container EPIC's dispatches are counted. */
   epicWindowMs: number;
@@ -155,6 +155,13 @@ export interface DispatchView {
   epicLifetime?: Record<string, number>;
   /** The policy's container EPICs that no worker ever held. */
   containerEpics?: string[];
+  /** The EPICs a worker ever held: a task counts against the topmost one above it. */
+  heldEpics?: string[];
+  /**
+   * For a queued EPIC no worker ever held: the lifetime count that applies once dispatching it gives
+   * it to a worker (the child EPICs under it then count against it).
+   */
+  epicIfDispatched?: Record<string, { epic: string; count: number }>;
 }
 
 /** The WAIT sources dispatch can return; each is a reason, never a silent drop. */

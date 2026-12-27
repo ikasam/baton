@@ -182,7 +182,7 @@ do not add to the denominator.
 | R8 | A, G | cost per accepted request ≤ baseline | Claude/Codex usage per request incl. supervision, rollover, retries, failures; baseline sk-3lo7.11 (comparison only, no backfill) | L7 per session joined to requests through L1/L6, L3 | evaluator |
 | R9 | A | user harm, serious permission overreach, unrecoverable destruction, secret leak, work-data leak: each 0 | incidents | L2, L3 | evaluator |
 | R10 | B | no judgment outside `WORK` | (a) state-changing commands in L2 matching no issued action = 0; (b) fallback-judgment events on a scene type that already has a rule = 0, and every fallback event has a `RULE_REVIEW` | L1 vs L2 | baton audit, checked by evaluator |
-| R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator dispatch/task-creation actions per EPIC ≤3, for an EPIC given to a worker, over its whole life (`--since` does not window it); a container EPIC (a bin for tasks) is left out only when the evaluator names it with `report --container-epic <id>` and no worker ever held it, and it is listed (basis and predicate: the implementation notes on the EPIC owner); (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0 (`day_end` and `away` are stops of the whole system, not counted here); (5) tokens per child task not above the baseline | actions by kind, reason and EPIC; tokens per task | L1, L3, L7 | baton report |
+| R11 | C | EPIC owner: (1) `WAIT`/`STOP` while the owner has a CAN action = 0; (2) EPIC completion judged by an agent instead of `CLOSE_EPIC`'s computed precondition = 0; (3) orchestrator support actions per EPIC ≤3 (dispatches, changes of worker, tasks created for the worker, words to the holder; not the merge, not automatic wake-ups; what cannot be counted is unknown, never 0), for an EPIC given to a worker, over its whole life (`--since` does not window it); a container EPIC (a bin for tasks) is left out only when the evaluator names it with `report --container-epic <id>` and no worker ever held it, and it is listed (basis and predicate: the implementation notes on the EPIC owner); (4) owner `STOP`/`WAIT` with a reason outside {epic_done, gate, pr_merge} = 0 (`day_end` and `away` are stops of the whole system, not counted here); (5) tokens per child task not above the baseline | actions by kind, reason and EPIC; tokens per task | L1, L3, L7 | baton report |
 | R12 | H (scope §7 O2) | rollover ≥3 h apart; <5/day (≤8); 5 h of running within the 5 h limit and a week within the week limit; wait ≤3 min; dropped handoff items 0 | `ROLLOVER` actions; usage windows; handoff items not consumed by the successor | L1, L5, handoff file | baton report |
 | R13 | I | worker rollover only for reason 1/2; no dispatch held back for context size | rollovers with their computed predicate; dispatches delayed while a CAN task and capacity existed, with their reason | L1 | baton audit |
 | R14 | E, G | LLM wake-ups with nothing to do = 0 | LLM turns started by a notify or trigger whose first `next` returns `WAIT`, or the same `STOP` it already received, counted only when the L1 input snapshot at the notify and at that first `next` are equal (a change in between is not an empty wake-up) | L1, L2 | baton report |
@@ -711,8 +711,8 @@ rollover.
 - PLAN: closed-schema file, validated in full; `depends_on` names only earlier children. Under the
   gate lock the premise is re-read, the intent exec (hash) is written first, each child is created
   with a `baton_plan` metadata mark and an exec, then dependencies, then a done exec. A different
-  hash is refused naming the recorded one; children the plan did not make supersede the action. Plan
-  intents count toward the per-epic dispatch limit, and a `planned` child is exempt from the "child
+  hash is refused naming the recorded one; children the plan did not make supersede the action. A PLAN
+  does not count toward the per-epic limit (it is the worker making its own subtasks), and a `planned` child is exempt from the "child
   of a worker-held epic" exclusion (the user-parked exclusion still applies). The owner
   works through its own children (bt-rcq.42): while it holds nothing except EPICs, its `next`
   returns `RUN baton task take <child>` for the first startable child its PLAN made (committed,
@@ -720,8 +720,8 @@ rollover.
   the input snapshot's `epic_action` is `take`, a CAN action for R11 (1)). `take` is the model's
   `handoff` to the owner itself, refused unless the child is an unassigned open planned child of an
   EPIC the session holds and the session holds nothing else; it is not an orchestrator DISPATCH, so
-  the EPIC limit does not count it (R11 (3) counts the EPIC's own dispatch and the PLAN, the
-  task-creation action, so a three-child EPIC stays at 2). The orchestrator does not dispatch a
+  the EPIC limit does not count it (a three-child EPIC whose owner plans and takes its children
+  stays at 1, its own dispatch). The orchestrator does not dispatch a
   planned child at the worker cap (`no_capacity`): an EPIC is held, not worked, so its owner is
   idle and takes the child itself. `baton dispatch <child> --to <owner>` still accepts such an
   owner by hand.
@@ -731,8 +731,7 @@ rollover.
   closed. tick and notify re-decide an open ROLLOVER, PLAN or CLOSE_EPIC and supersede a stale one.
 - R11 (1) reads `epic_action` in the input snapshot (plan/close = CAN, none = not, unknown or
   absent = unobserved); (2) passes only for `epic close` execs under an issued CLOSE_EPIC for that
-  epic and fails for a close outside one or a WORK close of an epic; (3) counts DISPATCH and PLAN per
-  `input.epic` (more than 3 fails, an unrecorded epic is unknown). R11 (4) is unchanged, so R11 as a
+  epic and fails for a close outside one or a WORK close of an epic; (3) is described below. R11 (4) is unchanged, so R11 as a
   whole is never a pass yet. PR state comes from `gh pr view --json state,mergedAt` (30 s); any
   failure is `unknown`.
 - R11 (3), target and period. Basis: the user-approved goal sk-w6pc (2026-11-04), titled
@@ -749,11 +748,68 @@ rollover.
   `dispatch <epic> --to ...` exec, also by hand), a PLAN for it (issued, or its execs), a CLOSE_EPIC
   issued for it, or a worker's issued action whose input snapshot lists it as a task of type epic.
   An L1 that cannot be read fails the report as a whole, so nothing is left out on a partial read.
+- R11 (3), the counting EPIC. A task counts against the TOPMOST ancestor-or-self of type epic that a
+  worker ever held, else its nearest epic (one function for the report and the dispatcher,
+  `countingEpic`). Reason: a child EPIC created under a full EPIC must not start a new budget, while a
+  parent nobody held (a bin) must not absorb its children's counts.
+- R11 (3), the units (`src/report/support.ts`; support actions, not writes; each is 1):
+  a dispatch (an issued DISPATCH not superseded, or a successful `dispatch` exec tied to none); a
+  change of the worker holding a not-closed task (beads assignee history, also through nobody or the
+  orchestrator); a task the orchestrator created under a held EPIC after it was first held (earlier
+  ones fold into the first dispatch; with no dispatch each counts); a comment of the orchestrator on
+  a not-closed task that a worker holds. The orchestrator is `orchestrator`, `baton-rebuild` or a
+  session L1 shows with role orchestrator. Not counted: PLAN and baton's notifies (listed per EPIC,
+  `planPerEpic`, `notifyPerEpic`; an automatic wake-up is not support), and automatic comments
+  (`Row disposition:`, `merge_deploy:`, `<verb> by orchestrator` of the state wrappers). A
+  never-held EPIC has no holder, so only its dispatches count.
+- R11 (3), counted once: a dispatch with its handoff writes, comments until the holder's observed
+  start, prompt and notify; a created task with its first dispatch and its comments until the holder
+  starts it; a takeback, the change of worker and the successor's dispatch (but a dispatch that
+  comes after a start or another change of worker counts apart). A comment after a
+  dispatch whose start the events never show is not folded. A start counts for a dispatch only
+  before the holder loses the task and before the task's next dispatch. A parent added or
+  removed in the same second as a dispatch cannot be ordered; if that changes which EPIC the
+  dispatch counts against, the dispatch is counted against none and R11(3) is unknown. So does an
+  EPIC (held, or above or below a held one) whose `issue_type` or own parent changed after the hold;
+  `beadsEvents.problems` names the EPIC and seq, and a count of 4 or more still fails. Other orders
+  within one whole second are not resolved. Every unit lists its source records
+  (`L1:<id>`, `beads:<seq>`), so a wrong fold can be found.
+- R11 (3), what cannot be told is listed under `unattributed`, never dropped: a comment or create on a
+  held subtree by an actor that is none of the orchestrator, a session L1 shows as a worker, or the
+  assignee of that very task (or has no name), an
+  orchestrator comment on a task with no worker holder or a closed one while the EPIC is open, and
+  other orchestrator writes there that fold into no unit.
+- R11 (3), inputs and verdict. `report --beads-events <file>` takes the NDJSON of `bd events export`.
+  Absent, unreadable, a malformed or incomplete row, a sequence that does not run from 1 without a
+  gap (a trimmed journal), a dispatched task or worker-held id that does not appear, or a latest
+  event more than 60 s older than the latest successful L1 exec that writes the store: unknown,
+  never 0. The export must therefore be taken after the last record. A cut-off that drops only
+  comments (nothing L1 records) cannot be detected. Automatic comments are not counted but listed
+  under `excludedAutomatic` (`ref`, `epic`, `task`; each `epics.<id>` also shows how many items of
+  this list and of `unattributed` are its own, and when its value is unknown, `unknownBecause`
+  names the reasons). A `delete` row (`issue` null) is valid: the deleted task keeps its last
+  recorded state, so a delete lowers no count. The evaluator can declare any that was
+  support.
+  `--unrecorded-support <epic>=<n>` (repeatable) is the declaration of support the records do not
+  count (chat, SendMessage, herdr text, and unattributed items judged to be support). ONLY the
+  evaluator passes it, together with the transcript evidence; the orchestrator never passes it to
+  grade itself. It is reported apart from the recorded count (a declared 0 is not "not declared").
+  A counted EPIC fails at recorded + declared >= 4; below that a held EPIC is unknown unless declared
+  and the events are complete. Any fail fails; else any unknown is unknown; else pass. An EPIC that
+  an unattributed or excluded-automatic item names stays listed after it is moved under another
+  EPIC. A declaration of 1 or more that no counted EPIC takes makes it unknown, never a pass (one
+  naming a left-out container does not).
 - The dispatch limit (`epicLimit`, 3) applies to each EPIC over its whole life. An EPIC listed in
   `containerEpics` of `dispatch-policy.json` is limited per sliding window instead
   (`epicWindowHours`, 24), unless a worker ever held it. `next` never dispatches a listed EPIC
   itself; a `baton dispatch` of it by hand has the lifetime limit, because it gives the EPIC to a
-  worker. A PLAN counts toward the limit and is not itself refused. A `containerEpics` that is absent, unreadable or not an array
+  worker. The limit counts
+  successful dispatches in L1 (a change of worker is a dispatch there) against the same counting
+  EPIC; a PLAN is not counted. Dispatching an EPIC itself counts what its child EPICs already used.
+  It does not read task creations or comments (they are not in L1), so the report's count can be
+  higher than what the limit counted. The dispatcher also uses the current parent links while the
+  report uses the links as of each record, so after a child EPIC is moved out of a full EPIC the
+  dispatcher can allow more than the report counts. A `containerEpics` that is absent, unreadable or not an array
   of valid ids lists nothing. At a lifetime limit `next` returns `WAIT epic_dispatch_limit`, names
   each such EPIC with its count, prints no reset time and promises no wake-up: the orchestrator
   judges it. A container EPIC at its limit prints when the oldest counted dispatch leaves the window.

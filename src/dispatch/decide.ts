@@ -3,6 +3,7 @@
 // never an input (spec I).
 
 import type { Action } from "../core/actions.ts";
+import { countingEpic } from "./held.ts";
 import { throttle } from "./usage.ts";
 import {
   type DispatchPolicy,
@@ -36,6 +37,12 @@ export function epicOf(t: DispatchTask): string | undefined {
   if (t.type === "epic") return t.id;
   return t.chain.find((a) => a.type === "epic")?.id;
 }
+
+/** The epic ancestors-or-self of a task, nearest first (closed ones too). */
+export const taskEpicChain = (t: Pick<DispatchTask, "id" | "type" | "chain">): string[] => [
+  ...(t.type === "epic" ? [t.id] : []),
+  ...t.chain.filter((a) => a.type === "epic").map((a) => a.id),
+];
 
 /**
  * Why a task is not in the dispatch queue, or undefined when it is. Gates, requests (the unit
@@ -141,7 +148,11 @@ export interface EpicHold {
 
 /** The EPIC limit's verdict on one task: the hold, or undefined when the limit allows it. */
 function epicHold(view: DispatchView, t: DispatchTask): EpicHold | undefined {
-  const epic = epicOf(t);
+  const given = view.epicIfDispatched?.[t.id];
+  if (given && given.count >= view.policy.epicLimit) {
+    return { epic: given.epic, count: given.count, lifetime: true };
+  }
+  const epic = countingEpic(taskEpicChain(t), new Set(view.heldEpics));
   if (epic === undefined) return undefined;
   const container = (view.containerEpics ?? []).includes(epic);
   const count = (container ? view.epicDispatches[epic] : view.epicLifetime?.[epic]) ??

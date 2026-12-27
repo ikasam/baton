@@ -225,7 +225,7 @@ const USAGE = [
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>] [--audit-from <RFC3339>]",
-  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...] [--gate-wait <gate-id>,<start>[,<end>] ...] [--container-epic <id> ...]   (R11(3): leave out an EPIC that is only a bin for tasks, unless a worker ever held it)",
+  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...] [--gate-wait <gate-id>,<start>[,<end>] ...] [--container-epic <id> ...] [--beads-events <file>] [--unrecorded-support <epic>=<n> ...]   (R11(3): leave out an EPIC that is only a bin for tasks, unless a worker ever held it; the beads events export; support the records miss, declared by the evaluator only)",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
@@ -300,6 +300,8 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         telemetry: { type: "string" },
         supplied: { type: "string" },
         "l3-events": { type: "string" },
+        "beads-events": { type: "string" },
+        "unrecorded-support": { type: "string", multiple: true },
         since: { type: "string" },
         "audit-from": { type: "string" },
         "manual-session": { type: "string", multiple: true },
@@ -403,6 +405,8 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         manualSessions: values["manual-session"],
         gateWaits: values["gate-wait"],
         containerEpics: values["container-epic"],
+        beadsEvents: values["beads-events"],
+        unrecordedSupport: values["unrecorded-support"],
       });
     case "request": {
       const op = rest[0];
@@ -904,8 +908,23 @@ async function cmdReport(
     manualSessions?: string[];
     gateWaits?: string[];
     containerEpics?: string[];
+    beadsEvents?: string;
+    unrecordedSupport?: string[];
   },
 ): Promise<number> {
+  const declared = new Map<string, number>();
+  for (const raw of opts.unrecordedSupport ?? []) {
+    const m = /^([^=]+)=(\d{1,6})$/.exec(raw);
+    if (!m || !validId(m[1])) {
+      throw new UsageError(
+        `report: --unrecorded-support needs <epic>=<n> with n a non-negative integer: ${raw}`,
+      );
+    }
+    if (declared.has(m[1])) {
+      throw new UsageError(`report: --unrecorded-support names ${m[1]} twice`);
+    }
+    declared.set(m[1], Number(m[2]));
+  }
   if (opts.containerEpics?.some((e) => !validId(e))) {
     throw new UsageError("report: --container-epic needs a task id");
   }
@@ -1003,6 +1022,18 @@ async function cmdReport(
     const p = JSON.parse(await read(`${dirs.stateDir}/policy.json`));
     if (typeof p === "object" && p !== null && !Array.isArray(p)) policy = p as Policy;
   } catch { /* absent */ }
+  // R11 (3): an unreadable export is passed as null (unknown), never as no events.
+  let beadsEvents: string | null | undefined;
+  if (opts.beadsEvents !== undefined) {
+    try {
+      beadsEvents = await read(opts.beadsEvents);
+    } catch {
+      beadsEvents = null;
+    }
+  }
+  const userActors = opts.userActors?.length
+    ? opts.userActors
+    : await readPolicyUserActors(dirs.stateDir, ctx.readFile);
   const ticksObserved = events.filter((e) => e.type === "stall").length;
   // The rule store as it is (a missing file is an empty store); an unreadable or malformed one is
   // `undefined`, which makes the rows that need it `unknown`, never a pass.
@@ -1030,6 +1061,9 @@ async function cmdReport(
     manualSessions: opts.manualSessions,
     gateWaits,
     containerEpics: opts.containerEpics,
+    beadsEvents,
+    unrecordedSupport: declared,
+    userActors,
   });
   ctx.out(JSON.stringify({ generated_at: ctx.clock().toISOString(), rows }));
   ctx.out("");
@@ -1286,7 +1320,7 @@ async function cmdNextHeld(
         for (const h of epicHolds(d.view)) {
           lifetimeHeld ||= h.lifetime;
           usageNote += h.lifetime
-            ? `\nepic dispatch limit: EPIC ${h.epic} has ${h.count} dispatch/PLAN actions over ` +
+            ? `\nepic dispatch limit: EPIC ${h.epic} has ${h.count} dispatches over ` +
               `its whole life (limit ${limit}); this limit does not reset` +
               (d.view.policy.containerEpics?.includes(h.epic)
                 ? " (listed in containerEpics, but a worker held it, so it is not a container)"
