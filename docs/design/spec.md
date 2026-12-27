@@ -788,7 +788,10 @@ rollover.
   evaluator passes it, together with the transcript evidence; the orchestrator never passes it to
   grade itself. It is reported apart from the recorded count (a declared 0 is not "not declared").
   A counted EPIC fails at recorded + declared >= 4; below that a held EPIC is unknown unless declared
-  and the events are complete. Any fail fails; else any unknown is unknown; else pass.
+  and the events are complete. Any fail fails; else any unknown is unknown; else pass. An EPIC that
+  an unattributed or excluded-automatic item names stays listed after it is moved under another
+  EPIC. A declaration of 1 or more that no counted EPIC takes makes it unknown, never a pass (one
+  naming a left-out container does not).
 - The dispatch limit (`epicLimit`, 3) applies to each EPIC over its whole life. An EPIC listed in
   `containerEpics` of `dispatch-policy.json` is limited per sliding window instead
   (`epicWindowHours`, 24), unless a worker ever held it. `next` never dispatches a listed EPIC

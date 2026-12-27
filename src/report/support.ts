@@ -473,6 +473,9 @@ export function computeSupport(input: SupportInput) {
   const live = units.filter((u) => !u.into);
   const keys = new Set([
     ...live.map((u) => u.epic),
+    // an EPIC later moved under another still owns what was recorded against it then
+    ...unattributed.map((u) => u.epic),
+    ...excludedAutomatic.map((u) => u.epic),
     ...[...since.keys()].filter((id) => types.get(id) === "epic").map((id) =>
       countingEpic(epicChain(id, Infinity), since)!
     ),
@@ -521,9 +524,15 @@ export function computeSupport(input: SupportInput) {
   }
   const all = Object.values(epics);
   const over = Object.keys(epics).filter((k) => epics[k].value === "fail");
+  const ignored = [...(input.declared?.keys() ?? [])].filter((k) => !keys.has(k));
+  // declared support that no counted EPIC takes (a left-out container is excluded on purpose)
+  const lost = ignored.some((k) =>
+    input.declared!.get(k)! > 0 && !leftOut.some((l) => l.epic === k)
+  );
   const value: "pass" | "fail" | "unknown" = over.length > 0
     ? "fail"
-    : !complete || unrecorded.length > 0 || all.length === 0 || all.some((e) => e.value !== "pass")
+    : !complete || lost || unrecorded.length > 0 || all.length === 0 ||
+        all.some((e) => e.value !== "pass")
     ? "unknown"
     : "pass";
   return {
@@ -536,7 +545,7 @@ export function computeSupport(input: SupportInput) {
     namedButHeld,
     unattributed: unattributed.filter((u) => keys.has(u.epic)),
     excludedAutomatic: excludedAutomatic.filter((u) => keys.has(u.epic)),
-    ignoredDeclarations: [...(input.declared?.keys() ?? [])].filter((k) => !keys.has(k)),
+    ignoredDeclarations: ignored,
     planPerEpic: Object.fromEntries(plan),
     notifyPerEpic: Object.fromEntries(notify),
     notifyWithoutEpic,

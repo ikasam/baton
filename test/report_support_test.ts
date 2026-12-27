@@ -177,6 +177,32 @@ Deno.test("support: a reassignment counted as a change of worker is not listed a
   assertEquals([r.unattributed, r.epics.E.unattributed], [[], 0]);
 });
 
+Deno.test("support: a held EPIC moved under another keeps its records and declaration", () => {
+  const rows: Row[] = [
+    ...base,
+    // made by a worker, so E1 has no counted unit of its own
+    ...create("E1", undefined, 20, "w-1"),
+    comment("E1", 21, "someone", "", "a note", "open"),
+    { op: "dep_add", task: "E1", min: 30, actor: "orchestrator", parent: "E" },
+  ];
+  const events = [...first, issued("p", "PLAN", "E1", "E1", 20)];
+  const declared = (e: number, e1: number) =>
+    count(rows, events, { declared: new Map([["E", e], ["E1", e1]]) });
+  const over = declared(0, 4);
+  // the comment stays listed under E1 (the move itself is listed under E)
+  assertEquals(over.unattributed.map((u) => u.epic), ["E1", "E"]);
+  assertEquals([over.value, over.epics.E1.value], ["fail", "fail"]);
+  // a declaration that no counted EPIC takes is support left out: never a pass
+  const lost = count(base, first, { declared: new Map([["E", 0], ["E9", 1]]) });
+  assertEquals([lost.value, lost.epics.E.value, lost.ignoredDeclarations], [
+    "unknown",
+    "pass",
+    ["E9"],
+  ]);
+  const none = count(base, first, { declared: new Map([["E", 0], ["E9", 0]]) });
+  assertEquals(none.value, "pass");
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);
@@ -375,7 +401,8 @@ Deno.test("support: the evaluator's declaration decides a held EPIC; 0 differs f
   const none = count(base);
   assertEquals([none.value, none.epics.E.declared], ["unknown", "not declared"]);
   const zero = count(base, first, { declared: new Map([["E", 0], ["nope", 2]]) });
-  assertEquals([zero.value, zero.epics.E.declared], ["pass", 0]);
+  // the EPIC itself passes, but support declared for an id nothing counts is not dropped
+  assertEquals([zero.value, zero.epics.E.value, zero.epics.E.declared], ["unknown", "pass", 0]);
   assertEquals(zero.ignoredDeclarations, ["nope"]);
   const two = count(base, first, { declared: new Map([["E", 2]]) });
   assertEquals([two.value, two.epics.E.recorded, two.epics.E.total], ["pass", 1, 3]);
