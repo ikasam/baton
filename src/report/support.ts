@@ -326,6 +326,26 @@ export function computeSupport(input: SupportInput) {
       (to ? e.assignee === to : isWorker(e.assignee))
     );
 
+  /**
+   * How far after `from` a write can still belong to one handoff of `task`: up to the start by `to`
+   * (by its first holder if unknown). Without a start in between, it ends where that holder loses
+   * the task, or at the dispatch at `next`: a later start is that of another handoff.
+   */
+  const windowOf = (task: string, from: number, to?: string, next = Infinity) => {
+    let holder: string | undefined;
+    for (const e of byTask.get(task) ?? []) {
+      if (e.op === "delete" || e.at < second(from)) continue;
+      if (e.at >= second(next)) return { end: e.seq };
+      if (to ? e.assignee === to : isWorker(e.assignee) && (holder ?? e.assignee) === e.assignee) {
+        if (e.status === "in_progress") return { start: e };
+        holder = e.assignee;
+      } else if (holder !== undefined) return { end: e.seq };
+    }
+    return {};
+  };
+  const dispatchesOf = (task: string, from: number) =>
+    handovers.filter((h) => h.task === task && h.at >= from);
+
   // ---- (c) tasks the orchestrator created ------------------------------------------------
   const creations = new Map<string, { seq: number; unit: Unit }>();
   for (const c of beads) {
@@ -395,7 +415,9 @@ export function computeSupport(input: SupportInput) {
     }
     const handover = handovers.findLast((h) => {
       if (h.task !== e.task) return false;
-      const start = startOf(h.task, h.at, h.to);
+      const next = dispatchesOf(h.task, h.at).find((n) => n.at > h.at)?.at;
+      const { start, end } = windowOf(h.task, h.at, h.to, next);
+      if (end !== undefined && e.seq >= end) return false;
       // a comment is folded only between the dispatch and a start the records show, and only
       // while the task is held by the dispatch's target or by nobody
       if (e.op === "comment") {
@@ -414,8 +436,10 @@ export function computeSupport(input: SupportInput) {
     }
     const creation = creations.get(e.task);
     if (creation && e.seq > creation.seq) {
-      const start = startOf(e.task, byTask.get(e.task)![0].at);
-      const open = !isWorker(e.assignee) &&
+      // a creation takes in its first dispatch, so its window ends at the second one at the latest
+      const from = byTask.get(e.task)![0].at;
+      const { start, end } = windowOf(e.task, from, undefined, dispatchesOf(e.task, from)[1]?.at);
+      const open = !(end !== undefined && e.seq >= end) && !isWorker(e.assignee) &&
         (e.op === "comment" || e.at <= creation.unit.at + HANDOFF_MS);
       if (start ? e.seq < start.seq : open) {
         find(creation.unit).sources.push(`beads:${e.seq}`);

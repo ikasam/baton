@@ -229,6 +229,28 @@ Deno.test("support: a creation moved out in its own second still counts where it
   assertEquals(r.epics.E.recorded, 2);
 });
 
+Deno.test("support: a later handoff's start does not take in words of a dispatch never started", () => {
+  const rows: Row[] = [
+    ...create("E", undefined, 1, "orchestrator"),
+    state("E", 11, "w-1", "hooked"),
+    comment("E", 15, "orchestrator", "w-1", "start please", "hooked"),
+    state("E", 18, "", "open", "orchestrator"),
+    state("E", 20, "w-2", "hooked"),
+    state("E", 21, "w-2", "in_progress"),
+    state("E", 29, "", "open", "orchestrator"),
+    state("E", 30, "w-1", "hooked"),
+    state("E", 31, "w-1", "in_progress"),
+  ];
+  const events = [
+    ...dispatch("E", "w-1", "E", 10),
+    ...dispatch("E", "w-2", "E", 20),
+    ...dispatch("E", "w-1", "E", 30),
+  ];
+  const r = count(rows, events);
+  assertEquals(kinds(r), ["dispatch", "words", "dispatch", "dispatch"]);
+  assertEquals(r.value, "fail");
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);
