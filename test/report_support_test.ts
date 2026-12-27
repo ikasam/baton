@@ -235,6 +235,15 @@ Deno.test("support: what cannot be told is listed as unattributed, never dropped
   assertEquals(kinds(r), ["dispatch"]);
 });
 
+Deno.test("support: moving a task out of a held EPIC is listed", () => {
+  const moved = count([
+    ...base,
+    ...create("E.3", "E", 3, "w-1"),
+    { op: "dep_remove", task: "E.3", min: 30, actor: "orchestrator", parent: "E" },
+  ]);
+  assertEquals(moved.unattributed.map((u) => [u.task, u.epic]), [["E.3", "E"]]);
+});
+
 Deno.test("support: a change of worker is one, with the takeback and the successor's dispatch", () => {
   const change: Row[] = [
     ...base,

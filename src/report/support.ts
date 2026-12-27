@@ -331,8 +331,11 @@ export function computeSupport(input: SupportInput) {
   // ---- (d) words, and every other write of the orchestrator -------------------------------
   for (const e of beads) {
     if (e.op === "create") continue;
-    const epic = countingEpic(chainAtSeq(e.task, e.seq), since);
-    if (epic === undefined || !since.has(epic)) continue;
+    // the write that moves a task out of a held subtree is still a write on that subtree
+    const epic = [e.seq, e.seq - 1]
+      .map((seq) => countingEpic(chainAtSeq(e.task, seq), since))
+      .find((id) => id !== undefined && since.has(id));
+    if (epic === undefined) continue;
     if (e.op === "comment" && AUTOMATIC.test(e.comment!)) continue;
     const list = () =>
       unattributed.push({ ref: `beads:${e.seq}`, epic, task: e.task, actor: e.actor });
