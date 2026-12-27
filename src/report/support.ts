@@ -1,0 +1,473 @@
+// R11 (3): the orchestrator's support actions per EPIC given to a worker (goal sk-w6pc (3)).
+// Counted as support actions, not writes; what cannot be counted is unknown, never 0. Pure: the CLI
+// reads the files and passes their content in.
+
+import { countingEpic, supersededWithoutRun, workerHeldSince } from "../dispatch/held.ts";
+import type { LogEvent } from "../log/actions.ts";
+
+export const SUPPORT_LIMIT = 3;
+
+/** Actors that are the orchestrator, besides every session L1 shows with role orchestrator. */
+const ORCHESTRATOR_ACTORS = ["orchestrator", "baton-rebuild"];
+
+/** A comment a wrapper wrote for a state change or a merge: a record, not words to the holder. */
+const AUTOMATIC =
+  /^(Row disposition:|merge_deploy:|(block|unblock|handoff|takeback|release|close|defer|undefer|start) by orchestrator(:|\n|$))/;
+
+/** One row of the beads events export (`bd events export`). */
+export interface BeadsEvent {
+  seq: number;
+  at: number;
+  op: string;
+  task: string;
+  /** null = the row names no actor. */
+  actor: string | null;
+  /** "" = nobody. The state after the write, as are `status` and `type`. */
+  assignee: string;
+  status: string;
+  type: string;
+  comment?: string;
+  dep?: { kind: string; target: string };
+}
+
+/**
+ * Parses the NDJSON export. Every readable row is returned (so a failure seen in part of the file
+ * still fails); any problem means the set is not complete. The sequence must run from 1 without a
+ * gap: a trimmed journal is a partial one.
+ */
+export function parseBeadsEvents(
+  text: string | null | undefined,
+): { events: BeadsEvent[]; problems: string[] } {
+  if (text === undefined) return { events: [], problems: ["not supplied (--beads-events)"] };
+  if (text === null) return { events: [], problems: ["the file could not be read"] };
+  const events: BeadsEvent[] = [];
+  const problems: string[] = [];
+  const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+  const obj = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  text.split("\n").forEach((line, i) => {
+    if (line.trim() === "") return;
+    let r: unknown;
+    try {
+      r = JSON.parse(line);
+    } catch {
+      r = undefined;
+    }
+    const at = obj(r) && str(r.ts) ? Date.parse(r.ts) : NaN;
+    if (
+      !obj(r) || !Number.isInteger(r.seq) || Number.isNaN(at) || !str(r.op) || !str(r.issue_id) ||
+      !obj(r.issue) || !str(r.issue.status) || !str(r.issue.issue_type) ||
+      (r.op === "comment" && !(obj(r.comment) && typeof r.comment.text === "string")) ||
+      (r.op.startsWith("dep_") && !(obj(r.dep) && str(r.dep.kind) && str(r.dep.target)))
+    ) {
+      problems.push(`line ${i + 1}: malformed or a required field is missing`);
+      return;
+    }
+    const issue = r.issue as Record<string, unknown>;
+    events.push({
+      seq: r.seq as number,
+      at,
+      op: r.op,
+      task: r.issue_id,
+      actor: str(r.actor) ? r.actor : null,
+      assignee: str(issue.assignee) ? issue.assignee : "",
+      status: issue.status as string,
+      type: issue.issue_type as string,
+      ...(r.op === "comment" ? { comment: (r.comment as { text: string }).text } : {}),
+      ...(r.op.startsWith("dep_") ? { dep: r.dep as { kind: string; target: string } } : {}),
+    });
+  });
+  events.sort((a, b) => a.seq - b.seq);
+  const gap = events.findIndex((e, i) => e.seq !== i + 1);
+  if (events.length === 0) problems.push("the file has no events");
+  else if (gap >= 0) problems.push(`the sequence is not complete at seq ${events[gap].seq}`);
+  return { events, problems };
+}
+
+export interface SupportUnit {
+  kind: "dispatch" | "worker_change" | "creation" | "words";
+  task: string;
+  /** The records behind the unit, the folded ones too: `L1:<id>` and `beads:<seq>`. */
+  sources: string[];
+}
+
+export interface EpicSupport {
+  /** A worker held this EPIC: support other than dispatches counts, and a pass needs a declaration. */
+  held: boolean;
+  recorded: number;
+  declared: number | "not declared";
+  total: number;
+  value: "pass" | "fail" | "unknown";
+  units: SupportUnit[];
+  plan: number;
+  notify: number;
+}
+
+export interface SupportInput {
+  events: LogEvent[];
+  /** The content of `--beads-events`; undefined = not supplied, null = unreadable. */
+  beadsEvents?: string | null;
+  /** Names that are the user, so never a worker holder. */
+  userActors?: readonly string[];
+  /** The evaluator's `--unrecorded-support`. */
+  declared?: ReadonlyMap<string, number>;
+  containerEpics?: readonly string[];
+}
+
+interface Unit extends SupportUnit {
+  epic: string;
+  at: number;
+  into?: Unit;
+}
+
+/** A dispatch of `task`: what a later write or comment may be folded into. */
+interface Handover {
+  task: string;
+  to?: string;
+  at: number;
+  unit: Unit;
+  changed?: boolean;
+}
+
+const find = (u: Unit): Unit => u.into ? find(u.into) : u;
+const absorb = (into: Unit, u: Unit) => {
+  const from = find(u);
+  const to = find(into);
+  if (from === to) return;
+  to.sources.push(...from.sources);
+  from.into = to;
+};
+const second = (ms: number) => Math.floor(ms / 1000) * 1000;
+/** A handoff write may come this much before the exec that records a hand dispatch. */
+const HANDOFF_MS = 10 * 60_000;
+
+export function computeSupport(input: SupportInput) {
+  const { events } = input;
+  const { events: beads, problems } = parseBeadsEvents(input.beadsEvents);
+  const since = workerHeldSince(events);
+  const users = new Set(["user", ...(input.userActors ?? [])]);
+  const orch = new Set(ORCHESTRATOR_ACTORS);
+  const workers = new Set<string>();
+  for (const e of events) {
+    if (e.type === "issued") (e.role === "orchestrator" ? orch : workers).add(e.session);
+  }
+  const isWorker = (a: string) => a !== "" && !orch.has(a) && !users.has(a);
+  for (const e of beads) if (isWorker(e.assignee)) workers.add(e.assignee);
+
+  // ---- the tree and the tasks, from the beads events --------------------------------------
+  const types = new Map(beads.map((e) => [e.task, e.type]));
+  const byTask = new Map<string, BeadsEvent[]>();
+  const parents = new Map<string, { seq: number; at: number; parent?: string }[]>();
+  for (const e of beads) {
+    byTask.set(e.task, [...(byTask.get(e.task) ?? []), e]);
+    if (e.dep?.kind === "parent-child" && (e.op === "dep_add" || e.op === "dep_remove")) {
+      const list = parents.get(e.task) ?? [];
+      const current = list.at(-1)?.parent;
+      const parent = e.op === "dep_add"
+        ? e.dep.target
+        : current === e.dep.target
+        ? undefined
+        : current;
+      parents.set(e.task, [...list, { seq: e.seq, at: e.at, parent }]);
+    }
+  }
+  /** The epic ancestors-or-self of `task`, nearest first, with the parent links `upTo` accepts. */
+  const chain = (task: string, upTo: (c: { seq: number; at: number }) => boolean): string[] => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    let id: string | undefined = task;
+    while (id !== undefined && !seen.has(id)) {
+      seen.add(id);
+      if (types.get(id) === "epic") out.push(id);
+      id = parents.get(id)?.findLast(upTo)?.parent;
+    }
+    return out;
+  };
+  const chainAtSeq = (task: string, seq: number) => chain(task, (c) => c.seq <= seq);
+  const chainAtTime = (task: string, at: number) => chain(task, (c) => c.at <= at);
+  /** The epic chain above a recorded EPIC id (itself first, also when the events do not know it). */
+  const epicChain = (epic: string, at: number) => [
+    epic,
+    ...chainAtTime(epic, at).filter((e) => e !== epic),
+  ];
+  const statusAt = (task: string, seq: number) =>
+    byTask.get(task)?.findLast((e) => e.seq <= seq)?.status;
+
+  // ---- (a) dispatches, from L1 ------------------------------------------------------------
+  const never = supersededWithoutRun(events);
+  const execs = events.flatMap((e) => {
+    const m = e.type === "exec" && e.ok ? /^dispatch (\S+) --to (\S+)$/.exec(e.command) : null;
+    return m && e.type === "exec"
+      ? [{ task: m[1], to: m[2], id: e.id, at: e.at, detail: e.detail, command: e.command }]
+      : [];
+  });
+  const units: Unit[] = [];
+  const handovers: Handover[] = [];
+  const unrecorded: string[] = [];
+  const dispatched = new Set<string>();
+  let noEpic = 0;
+  const dispatch = (
+    task: string,
+    epic: string | null | undefined,
+    at: number,
+    to: string | undefined,
+    source: string,
+  ) => {
+    dispatched.add(task);
+    const links = epic ? epicChain(epic, at) : chainAtTime(task, at);
+    const key = countingEpic(links, since);
+    if (key === undefined) {
+      noEpic++;
+      return;
+    }
+    const unit: Unit = { kind: "dispatch", epic: key, task, at, sources: [source] };
+    units.push(unit);
+    handovers.push({ task, to, at, unit });
+  };
+  const tied = new Set<(typeof execs)[number]>();
+  for (const e of events) {
+    if (e.type !== "issued" || e.kind !== "DISPATCH" || never.has(e.id)) continue;
+    const own = execs.filter((x) => x.id === e.id && x.task === e.task);
+    const to = own[0]?.to ?? e.commands.join("\n").match(/ --to (\S+)/)?.[1];
+    for (const x of own) if (x.to === own[0].to) tied.add(x);
+    const epic = (e.input as { epic?: unknown } | null)?.epic;
+    if (epic !== null && (typeof epic !== "string" || !epic)) {
+      unrecorded.push(e.id);
+      if (e.task) dispatched.add(e.task);
+      continue;
+    }
+    dispatch(e.task ?? "", epic as string | null, Date.parse(e.issued_at), to, `L1:${e.id}`);
+  }
+  for (const x of execs) {
+    if (tied.has(x)) continue;
+    const epic = /^epic=(\S+)$/.exec(x.detail ?? "")?.[1];
+    dispatch(x.task, epic, Date.parse(x.at), x.to, `L1:exec ${x.command} @${x.at}`);
+  }
+  handovers.sort((a, b) => a.at - b.at);
+
+  // ---- (b) changes of worker --------------------------------------------------------------
+  const unattributed: { ref: string; epic: string; task: string; actor: string | null }[] = [];
+  const takebacks = new Map<number, Unit>();
+  const holders = new Map<string, BeadsEvent>();
+  for (const e of beads) {
+    if (!isWorker(e.assignee)) continue;
+    const last = holders.get(e.task);
+    holders.set(e.task, e);
+    if (!last || last.assignee === e.assignee || e.status === "closed") continue;
+    const key = countingEpic(chainAtSeq(e.task, e.seq), since);
+    if (key === undefined || !since.has(key)) continue;
+    const next = handovers
+      .filter((h) =>
+        h.task === e.task && h.to === e.assignee && !h.changed && h.at >= second(last.at) &&
+        h.at <= e.at + HANDOFF_MS
+      )
+      .sort((a, b) => Math.abs(a.at - e.at) - Math.abs(b.at - e.at))[0];
+    let unit: Unit;
+    if (next) {
+      next.changed = true;
+      unit = next.unit;
+      unit.sources.push(`beads:${e.seq}`);
+    } else {
+      unit = {
+        kind: "worker_change",
+        epic: key,
+        task: e.task,
+        at: e.at,
+        sources: [`beads:${e.seq}`],
+      };
+      units.push(unit);
+    }
+    // the takeback: the writes that took the task from the previous worker
+    for (const w of byTask.get(e.task)!) {
+      if (w.seq > last.seq && w.seq < e.seq && w.assignee !== last.assignee && w.op !== "comment") {
+        takebacks.set(w.seq, unit);
+      }
+    }
+  }
+
+  /** The first event after `from` that shows the task started by `to` (by any worker if unknown). */
+  const startOf = (task: string, from: number, to?: string) =>
+    byTask.get(task)?.find((e) =>
+      e.at >= second(from) && e.status === "in_progress" &&
+      (to ? e.assignee === to : isWorker(e.assignee))
+    );
+
+  // ---- (c) tasks the orchestrator created ------------------------------------------------
+  const creations = new Map<string, { seq: number; unit: Unit }>();
+  for (const c of beads) {
+    if (c.op !== "create") continue;
+    const changes = parents.get(c.task) ?? [];
+    // the create and the parent links written with it, then each later move
+    const first = changes.findLast((p) => p.at === c.at)?.seq ?? c.seq;
+    const links = [first, ...changes.filter((p) => p.seq > first).map((p) => p.seq)];
+    const link = links.find((seq) => chainAtSeq(c.task, seq).some((id) => since.has(id)));
+    if (link === undefined) continue;
+    const ids = chainAtSeq(c.task, link);
+    const epic = countingEpic(ids, since)!;
+    const at = Math.max(c.at, changes.find((p) => p.seq === link)?.at ?? c.at);
+    if (c.actor === null || !orch.has(c.actor)) {
+      if (c.actor === null || !workers.has(c.actor)) {
+        unattributed.push({ ref: `beads:${c.seq}`, epic, task: c.task, actor: c.actor });
+      }
+      continue;
+    }
+    const unit: Unit = { kind: "creation", epic, task: c.task, at, sources: [`beads:${c.seq}`] };
+    units.push(unit);
+    creations.set(c.task, { seq: c.seq, unit });
+    const heldFrom = Math.min(...ids.flatMap((id) => since.get(id) ?? []));
+    if (at < second(heldFrom)) {
+      // before the EPIC was first held: part of its first dispatch (none: it counts itself)
+      const lead = handovers.find((h) => find(h.unit).epic === epic);
+      if (lead) absorb(lead.unit, unit);
+      continue;
+    }
+    const lead = handovers.find((h) =>
+      h.task === c.task && h.at >= second(c.at) && find(h.unit).epic === epic
+    );
+    const start = startOf(c.task, c.at);
+    if (lead && (!start || start.at >= second(lead.at))) absorb(unit, lead.unit);
+  }
+
+  // ---- (d) words, and every other write of the orchestrator -------------------------------
+  for (const e of beads) {
+    if (e.op === "create") continue;
+    const epic = countingEpic(chainAtSeq(e.task, e.seq), since);
+    if (epic === undefined || !since.has(epic)) continue;
+    if (e.op === "comment" && AUTOMATIC.test(e.comment!)) continue;
+    const list = () =>
+      unattributed.push({ ref: `beads:${e.seq}`, epic, task: e.task, actor: e.actor });
+    if (e.actor === null || !orch.has(e.actor)) {
+      // a worker's write is not support; who wrote an unnamed comment cannot be told
+      if (e.op === "comment" && (e.actor === null || !workers.has(e.actor))) list();
+      continue;
+    }
+    const taken = takebacks.get(e.seq);
+    if (taken && e.op !== "comment") {
+      find(taken).sources.push(`beads:${e.seq}`);
+      continue;
+    }
+    const handover = handovers.findLast((h) => {
+      if (h.task !== e.task) return false;
+      const start = startOf(h.task, h.at, h.to);
+      // a comment is folded only between the dispatch and a start the records show
+      if (e.op === "comment") return e.at >= second(h.at) && !!start && e.seq < start.seq;
+      if (start && e.seq >= start.seq) return false;
+      return (!!start && e.at >= second(h.at)) ||
+        (e.assignee === h.to && e.at >= h.at - HANDOFF_MS);
+    });
+    if (handover) {
+      find(handover.unit).sources.push(`beads:${e.seq}`);
+      continue;
+    }
+    const creation = creations.get(e.task);
+    if (creation && e.seq > creation.seq) {
+      const start = startOf(e.task, byTask.get(e.task)![0].at);
+      if (start ? e.seq < start.seq : !isWorker(e.assignee)) {
+        find(creation.unit).sources.push(`beads:${e.seq}`);
+        continue;
+      }
+    }
+    if (e.op !== "comment") list();
+    else if (isWorker(e.assignee) && e.status !== "closed") {
+      units.push({
+        kind: "words",
+        epic,
+        task: e.task,
+        at: e.at,
+        sources: [`beads:${e.seq}`],
+      });
+    } else if (statusAt(epic, e.seq) !== "closed") list();
+  }
+
+  // ---- PLAN and automatic notifies: listed per EPIC, not counted --------------------------
+  const plan = new Map<string, number>();
+  const notify = new Map<string, number>();
+  let notifyWithoutEpic = 0;
+  const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const e of events) {
+    if (e.type === "issued" && e.kind === "PLAN" && !never.has(e.id)) {
+      const epic = (e.input as { epic?: unknown } | null)?.epic;
+      if (typeof epic === "string" && epic) {
+        bump(plan, countingEpic(epicChain(epic, Date.parse(e.issued_at)), since)!);
+      }
+    } else if (e.type === "delivery" && e.channel === "notify") {
+      const task = e.decision?.split(" ")[1];
+      const at = Date.parse(e.delivered_at);
+      const key = task ? countingEpic(chainAtTime(task, at), since) : undefined;
+      if (key) bump(notify, key);
+      else notifyWithoutEpic++;
+    }
+  }
+
+  // ---- totals -----------------------------------------------------------------------------
+  for (const t of dispatched) {
+    if (beads.length > 0 && !byTask.has(t)) {
+      problems.push(`the dispatched task ${t} does not appear`);
+    }
+  }
+  const complete = problems.length === 0;
+  const live = units.filter((u) => !u.into);
+  const keys = new Set([
+    ...live.map((u) => u.epic),
+    ...[...since.keys()].filter((id) => types.get(id) === "epic").map((id) =>
+      countingEpic(epicChain(id, Infinity), since)!
+    ),
+  ]);
+  const leftOut: { epic: string; count: number; reason: string }[] = [];
+  const namedButHeld: string[] = [];
+  for (const epic of new Set(input.containerEpics ?? [])) {
+    if (since.has(epic)) {
+      namedButHeld.push(epic);
+      continue;
+    }
+    leftOut.push({
+      epic,
+      count: live.filter((u) => u.epic === epic).length,
+      reason: "named with --container-epic and never held by a worker",
+    });
+    keys.delete(epic);
+  }
+  const epics: Record<string, EpicSupport> = {};
+  for (const epic of [...keys].sort()) {
+    const own = live.filter((u) => u.epic === epic).sort((a, b) => a.at - b.at);
+    const held = since.has(epic);
+    const declared = input.declared?.get(epic);
+    const total = own.length + (declared ?? 0);
+    epics[epic] = {
+      held,
+      recorded: own.length,
+      declared: declared ?? "not declared",
+      total,
+      value: total > SUPPORT_LIMIT
+        ? "fail"
+        : !complete || (held && declared === undefined)
+        ? "unknown"
+        : "pass",
+      units: own.map(({ kind, task, sources }) => ({ kind, task, sources })),
+      plan: plan.get(epic) ?? 0,
+      notify: notify.get(epic) ?? 0,
+    };
+  }
+  const all = Object.values(epics);
+  const over = Object.keys(epics).filter((k) => epics[k].value === "fail");
+  const value: "pass" | "fail" | "unknown" = over.length > 0
+    ? "fail"
+    : !complete || unrecorded.length > 0 || all.length === 0 || all.some((e) => e.value !== "pass")
+    ? "unknown"
+    : "pass";
+  return {
+    value,
+    epics,
+    over,
+    unrecorded,
+    noEpic,
+    leftOut,
+    namedButHeld,
+    unattributed: unattributed.filter((u) => keys.has(u.epic)),
+    ignoredDeclarations: [...(input.declared?.keys() ?? [])].filter((k) => !keys.has(k)),
+    planPerEpic: Object.fromEntries(plan),
+    notifyPerEpic: Object.fromEntries(notify),
+    notifyWithoutEpic,
+    beadsEvents: { complete, problems: problems.slice(0, 20) },
+  };
+}

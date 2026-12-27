@@ -242,7 +242,8 @@ for. No producer other than the tick's screen labeling exists in this build.
 ## Report
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]
-[--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>] [--container-epic <id> ...]`
+[--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>] [--container-epic <id> ...]
+[--beads-events <file>] [--unrecorded-support <epic>=<n> ...]`
 prints R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge:
 it prints values and evidence, the evaluator decides. Anything unobserved or not supplied is
 `unknown` (never a pass). R2, R3 and R15 need the user-authored L3 events themselves (`--l3-events`:
@@ -284,14 +285,20 @@ is unchanged, and R10 (b) is unchanged); after cutover the flag is no longer pas
 `--gate-wait <gate-id>,<start>[,<end>]` (repeatable, named by the evaluator, no default; no `end` =
 the gate is still open) takes a wait for a human gate out of the R6 stalls and lists it by gate id
 and time taken out under `excludedHumanGateWaits`; a wait for a usage hold is never named and stays
-counted. R11 (3) allows at most 3 dispatch/PLAN actions per EPIC over the EPIC's whole life
-(`--since` does not window it). `--container-epic <id>` (repeatable) names an EPIC that is only a
-bin for tasks: it is left out, and listed with its count, only if no worker ever held it (goal
-sk-w6pc is about an EPIC given to a worker; spec, implementation notes). Invalid `--supplied`
-values, request tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request`
-events, and partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json`
-says `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads
-the file a local OpenTelemetry collector wrote (L7; example configuration in
+counted. R11 (3) allows at most 3 orchestrator support actions per EPIC over the EPIC's whole life
+(`--since` does not window it): dispatches, changes of worker, tasks created for the worker and
+comments to the holder; PLAN and baton's notifies are listed, not counted (spec, implementation
+notes). A task counts against the topmost EPIC above it that a worker ever held. `--beads-events`
+takes the NDJSON of `bd events export`; without a complete one R11 (3) is `unknown`.
+`--unrecorded-support <epic>=<n>` declares support the records miss. Only the evaluator passes it,
+with the transcript evidence, never the orchestrator grading itself; without it a held EPIC below
+the limit stays `unknown`. `--container-epic <id>` (repeatable) names an EPIC that is only a bin for
+tasks: it is left out, and listed with its count, only if no worker ever held it (goal sk-w6pc is
+about an EPIC given to a worker; spec, implementation notes). Invalid `--supplied` values, request
+tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request` events, and
+partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json` says
+`{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads the
+file a local OpenTelemetry collector wrote (L7; example configuration in
 `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`
 and `exec gate open` events: a gate opened while its lookup had a hit, or while an active rule for
 its key already existed, fails; a gate with no logged lookup, or an unreadable rule store, is
@@ -496,14 +503,15 @@ worker learns its session name and dirs only from the bootstrap prompt, so the c
 honoured: if that prompt is not delivered (`busy_timeout`, `dialog`, `gone`) the command prints the
 failure, exits 1, leaves the task unassigned and keeps the session registered as `planned`; the next
 decision prints the `--create` line for it again, which re-delivers the prompt once the session is
-idle. An EPIC takes no further dispatch once 3 dispatch/PLAN actions are recorded for it over its
-whole life (R11(3), `epicLimit`; a PLAN counts but is never refused); past that, `next` returns
-`WAIT epic_dispatch_limit`, names each such EPIC with its count, and prints no reset time: nothing
-frees it, the orchestrator judges it. An EPIC listed in `containerEpics` (an array of ids: a bin for
-tasks that no worker holds) is limited within a sliding window instead (`epicWindowHours`, 24 h),
-and `next` then prints when the oldest counted dispatch leaves the window. `next` never dispatches a
-listed EPIC itself. A listed EPIC that a worker ever held, a `baton dispatch` of a listed EPIC
-itself by hand, and a `containerEpics` that is not an array of valid ids all get the lifetime limit.
+idle. An EPIC takes no further dispatch once 3 dispatches are recorded for it over its whole life
+(R11(3), `epicLimit`; a PLAN is not counted; dispatches under a child EPIC count against the topmost
+EPIC a worker ever held); past that, `next` returns `WAIT epic_dispatch_limit`, names each such EPIC
+with its count, and prints no reset time: nothing frees it, the orchestrator judges it. An EPIC
+listed in `containerEpics` (an array of ids: a bin for tasks that no worker holds) is limited within
+a sliding window instead (`epicWindowHours`, 24 h), and `next` then prints when the oldest counted
+dispatch leaves the window. `next` never dispatches a listed EPIC itself. A listed EPIC that a
+worker ever held, a `baton dispatch` of a listed EPIC itself by hand, and a `containerEpics` that is
+not an array of valid ids all get the lifetime limit.
 
 A worker writes to beads under its session name, not the git user's: `--create` sets
 `BEADS_ACTOR=<session>` in the new tab's env (kept in L6 for `resume`), and every `WORK` print tells

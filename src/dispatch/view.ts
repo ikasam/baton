@@ -5,8 +5,8 @@ import type { ActionLog, Clock, LogEvent } from "../log/actions.ts";
 import { isGoneState, isLeavingState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { TaskStore } from "../store/port.ts";
-import { ineligibleReason, isLiveRuntime, validId } from "./decide.ts";
-import { workerHeldEpics } from "./held.ts";
+import { ineligibleReason, isLiveRuntime, taskEpicChain, validId } from "./decide.ts";
+import { countingEpic, workerHeldEpics } from "./held.ts";
 import { readUsage, throttle } from "./usage.ts";
 import {
   DEFAULT_DISPATCH_POLICY,
@@ -38,32 +38,51 @@ export interface ViewDeps {
 export const dispatchCommand = (task: string, to: string) => `dispatch ${task} --to ${to}`;
 export const epicDetail = (epic: string) => `epic=${epic}`;
 
+const EPIC_DETAIL = /^epic=(\S+)$/;
+
 /**
- * Dispatches recorded in L1 per EPIC within the sliding window ending at `now`: successful
- * `dispatch` execs whose detail names the EPIC. `resetAt` is when the oldest counted dispatch of
- * each EPIC leaves the window (the earliest moment its count can drop).
+ * The epic chain (itself first) of every EPIC that a recorded dispatch names, read from the store so
+ * that the dispatch is counted against the topmost held one. A store failure propagates (no count,
+ * no dispatch). An EPIC the store does not have stays its own chain.
+ */
+export async function recordedEpicChains(
+  store: TaskStore,
+  events: LogEvent[],
+): Promise<Map<string, string[]>> {
+  const chains = new Map<string, string[]>();
+  for (const e of events) {
+    if (e.type !== "exec" || !e.ok || !e.command.startsWith("dispatch ")) continue;
+    const epic = EPIC_DETAIL.exec(e.detail ?? "")?.[1];
+    if (!epic || chains.has(epic)) continue;
+    const t = await store.getDispatchTask?.(epic);
+    chains.set(epic, [epic, ...(t ? taskEpicChain(t).filter((a) => a !== epic) : [])]);
+  }
+  return chains;
+}
+
+/**
+ * Dispatches recorded in L1 per counting EPIC (countingEpic) within the sliding window ending at
+ * `now`: successful `dispatch` execs whose detail names an EPIC. A PLAN is the worker creating its
+ * own subtasks, so it is not counted. `resetAt` is when the oldest counted dispatch of each EPIC
+ * leaves the window (the earliest moment its count can drop).
  */
 export function epicDispatchWindow(
   events: LogEvent[],
   now: Date,
   windowMs: number,
+  keyOf: (epic: string) => string = (e) => e,
 ): { counts: Record<string, number>; resetAt: Record<string, string> } {
   const counts: Record<string, number> = {};
   const oldest: Record<string, number> = {};
   for (const e of events) {
-    if (e.type !== "exec" || !e.ok) continue;
-    // a PLAN (task creation) counts like a dispatch against its EPIC (R11(3)): its intent exec
-    const plan = /^plan (\S+) intent$/.exec(e.command);
-    const m = plan
-      ? [e.command, plan[1]]
-      : e.command.startsWith("dispatch ")
-      ? /^epic=(\S+)$/.exec(e.detail ?? "")
-      : null;
+    if (e.type !== "exec" || !e.ok || !e.command.startsWith("dispatch ")) continue;
+    const m = EPIC_DETAIL.exec(e.detail ?? "");
     if (!m) continue;
     const at = Date.parse(e.at);
     if (Number.isNaN(at) || now.getTime() - at >= windowMs) continue;
-    counts[m[1]] = (counts[m[1]] ?? 0) + 1;
-    oldest[m[1]] = Math.min(oldest[m[1]] ?? at, at);
+    const key = keyOf(m[1]);
+    counts[key] = (counts[key] ?? 0) + 1;
+    oldest[key] = Math.min(oldest[key] ?? at, at);
   }
   const resetAt: Record<string, string> = {};
   if (Number.isFinite(windowMs)) {
@@ -75,13 +94,22 @@ export function epicDispatchWindow(
 /**
  * The counts the EPIC limit applies to (R11(3)). An EPIC is limited over its whole life, except a
  * container EPIC (policy `containerEpics`, a bin for tasks that no worker ever held), which is
- * limited within the sliding window. `resetAt` has container EPICs only.
+ * limited within the sliding window. `resetAt` has container EPICs only. `chains` comes from
+ * recordedEpicChains; `aboutToBeHeld` names an EPIC the dispatch being judged gives to a worker.
  */
-export function epicBudget(events: LogEvent[], now: Date, policy: DispatchPolicy) {
-  const lifetime = epicDispatchWindow(events, now, Infinity).counts;
+export function epicBudget(
+  events: LogEvent[],
+  now: Date,
+  policy: DispatchPolicy,
+  chains: ReadonlyMap<string, string[]> = new Map(),
+  aboutToBeHeld?: string,
+) {
   const held = workerHeldEpics(events);
+  if (aboutToBeHeld !== undefined) held.add(aboutToBeHeld);
+  const keyOf = (e: string) => countingEpic(chains.get(e) ?? [e], held)!;
+  const lifetime = epicDispatchWindow(events, now, Infinity, keyOf).counts;
   const containers = (policy.containerEpics ?? []).filter((e) => !held.has(e));
-  const win = epicDispatchWindow(events, now, policy.epicWindowMs);
+  const win = epicDispatchWindow(events, now, policy.epicWindowMs, keyOf);
   const counts = { ...lifetime };
   const resetAt: Record<string, string> = {};
   for (const e of containers) {
@@ -91,7 +119,7 @@ export function epicBudget(events: LogEvent[], now: Date, policy: DispatchPolicy
       resetAt[e] = win.resetAt[e];
     }
   }
-  return { counts, resetAt, lifetime, containers };
+  return { counts, resetAt, lifetime, containers, held };
 }
 
 /**
@@ -247,7 +275,17 @@ export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | u
   }
   const policy = await readPolicy(deps.stateDir, deps.read);
   if (policy.cwd === undefined && deps.cwd) policy.cwd = deps.cwd;
-  const budget = epicBudget(await deps.log.events(), deps.clock(), policy);
+  const events = await deps.log.events();
+  const chains = await recordedEpicChains(store, events);
+  const budget = epicBudget(events, deps.clock(), policy, chains);
+  // dispatching an EPIC gives it to a worker, so what its child EPICs used then counts against it
+  const epicIfDispatched: Record<string, { epic: string; count: number }> = {};
+  for (const t of queue) {
+    if (t.type !== "epic" || budget.held.has(t.id)) continue;
+    const b = epicBudget(events, deps.clock(), policy, chains, t.id);
+    const epic = countingEpic(taskEpicChain(t), b.held)!;
+    epicIfDispatched[t.id] = { epic, count: b.lifetime[epic] ?? 0 };
+  }
   return {
     // a container EPIC is a bin that nobody holds: it is never dispatched by `next` itself
     queue: queue.filter((t) => !budget.containers.includes(t.id)),
@@ -258,6 +296,8 @@ export async function loadDispatchView(deps: ViewDeps): Promise<DispatchView | u
     epicResetAt: budget.resetAt,
     epicLifetime: budget.lifetime,
     containerEpics: budget.containers,
+    heldEpics: [...budget.held],
+    epicIfDispatched,
   };
 }
 

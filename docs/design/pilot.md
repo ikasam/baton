@@ -56,7 +56,7 @@ The gate states, for each: what it changes, how to undo it (below), and the reco
 2. Policy file `<state dir>/dispatch-policy.json`:
    `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<the baton checkout the worker works in>","workspace":"baton","userActors":["<the user's bd actor names>"],"containerEpics":["bt-2sh"]}`.
    `containerEpics` names the pilot's bin EPIC `bt-2sh` (tasks only, no worker holds it). Without it
-   every EPIC is limited to 3 dispatch/PLAN actions over its whole life. Add it to the live file
+   every EPIC is limited to 3 dispatches over its whole life. Add it to the live file
    **before** switching to a build with the lifetime limit, or dispatch under `bt-2sh` stops.
    `maxWorkers: 1` is the pilot's one worker; without `scopeLabel` baton would dispatch every task.
    `workspace` is the Herdr workspace label a new worker is created in (the orchestrator runs in
@@ -132,7 +132,7 @@ operation, and the rules below close them. Records already written are not rewri
 
 The evaluator (codex-audit) is given the state directory records L1–L6 (the action log, the session
 registry and the others named in spec §3.1) and the output of `baton report --state-dir <state dir>
---beads-dir <live db> --container-epic bt-2sh` (the pilot's bin EPIC; R11 (3) lists it as left out,
+--beads-dir <live db> --container-epic bt-2sh --beads-events <bd events export file>` (the pilot's bin EPIC; R11 (3) lists it as left out,
 unless a worker ever held it), and writes the acceptance
 as a comment on bt-rcq.9. It is not written by the worker that built baton. When it says the records
 are acceptable, the time of that comment is the observation start; it is recorded as one line on
