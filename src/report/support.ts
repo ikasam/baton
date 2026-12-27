@@ -84,6 +84,12 @@ export function parseBeadsEvents(
   return { events, problems };
 }
 
+/** The L1 exec commands that are recorded after a write to the store (an intent is before it). */
+const STORE_WRITE =
+  /^(dispatch \S+ --to |close |block |baton task |epic close \S+$|plan \S+ (child |done$))/;
+/** How much older than the latest such exec the latest beads event may be. */
+const EXPORT_TOLERANCE_MS = 60_000;
+
 export interface SupportUnit {
   kind: "dispatch" | "worker_change" | "creation" | "words";
   task: string;
@@ -152,7 +158,9 @@ export function computeSupport(input: SupportInput) {
     if (e.type === "issued") (e.role === "orchestrator" ? orch : workers).add(e.session);
   }
   const isWorker = (a: string) => a !== "" && !orch.has(a) && !users.has(a);
-  for (const e of beads) if (isWorker(e.assignee)) workers.add(e.assignee);
+  /** A worker's write: an L1 worker session, or the assignee of that very task (its own write). */
+  const workersOwn = (e: BeadsEvent) =>
+    e.actor !== null && (workers.has(e.actor) || e.actor === e.assignee);
 
   // ---- the tree and the tasks, from the beads events --------------------------------------
   const types = new Map(beads.map((e) => [e.task, e.type]));
@@ -306,7 +314,7 @@ export function computeSupport(input: SupportInput) {
     const epic = countingEpic(ids, since)!;
     const at = Math.max(c.at, changes.find((p) => p.seq === link)?.at ?? c.at);
     if (c.actor === null || !orch.has(c.actor)) {
-      if (c.actor === null || !workers.has(c.actor)) {
+      if (!workersOwn(c)) {
         unattributed.push({ ref: `beads:${c.seq}`, epic, task: c.task, actor: c.actor });
       }
       continue;
@@ -329,6 +337,7 @@ export function computeSupport(input: SupportInput) {
   }
 
   // ---- (d) words, and every other write of the orchestrator -------------------------------
+  const excludedAutomatic: { ref: string; epic: string; task: string }[] = [];
   for (const e of beads) {
     if (e.op === "create") continue;
     // the write that moves a task out of a held subtree is still a write on that subtree
@@ -336,12 +345,15 @@ export function computeSupport(input: SupportInput) {
       .map((seq) => countingEpic(chainAtSeq(e.task, seq), since))
       .find((id) => id !== undefined && since.has(id));
     if (epic === undefined) continue;
-    if (e.op === "comment" && AUTOMATIC.test(e.comment!)) continue;
+    if (e.op === "comment" && AUTOMATIC.test(e.comment!)) {
+      excludedAutomatic.push({ ref: `beads:${e.seq}`, epic, task: e.task });
+      continue;
+    }
     const list = () =>
       unattributed.push({ ref: `beads:${e.seq}`, epic, task: e.task, actor: e.actor });
     if (e.actor === null || !orch.has(e.actor)) {
       // a worker's write is not support; who wrote an unnamed comment cannot be told
-      if (e.op === "comment" && (e.actor === null || !workers.has(e.actor))) list();
+      if (e.op === "comment" && !workersOwn(e)) list();
       continue;
     }
     const taken = takebacks.get(e.seq);
@@ -352,9 +364,15 @@ export function computeSupport(input: SupportInput) {
     const handover = handovers.findLast((h) => {
       if (h.task !== e.task) return false;
       const start = startOf(h.task, h.at, h.to);
-      // a comment is folded only between the dispatch and a start the records show
-      if (e.op === "comment") return e.at >= second(h.at) && !!start && e.seq < start.seq;
+      // a comment is folded only between the dispatch and a start the records show, and only
+      // while the task is held by the dispatch's target or by nobody
+      if (e.op === "comment") {
+        return e.at >= second(h.at) && !!start && e.seq < start.seq &&
+          (e.assignee === "" || e.assignee === h.to);
+      }
       if (start && e.seq >= start.seq) return false;
+      // with no start seen, a write is part of the dispatch only for a short time
+      if (!start && e.at > h.at + HANDOFF_MS) return false;
       return (!!start && e.at >= second(h.at)) ||
         (e.assignee === h.to && e.at >= h.at - HANDOFF_MS);
     });
@@ -365,7 +383,9 @@ export function computeSupport(input: SupportInput) {
     const creation = creations.get(e.task);
     if (creation && e.seq > creation.seq) {
       const start = startOf(e.task, byTask.get(e.task)![0].at);
-      if (start ? e.seq < start.seq : !isWorker(e.assignee)) {
+      const open = !isWorker(e.assignee) &&
+        (e.op === "comment" || e.at <= creation.unit.at + HANDOFF_MS);
+      if (start ? e.seq < start.seq : open) {
         find(creation.unit).sources.push(`beads:${e.seq}`);
         continue;
       }
@@ -407,6 +427,23 @@ export function computeSupport(input: SupportInput) {
     if (beads.length > 0 && !byTask.has(t)) {
       problems.push(`the dispatched task ${t} does not appear`);
     }
+  }
+  for (const id of since.keys()) {
+    if (beads.length > 0 && !byTask.has(id) && !dispatched.has(id)) {
+      problems.push(`the worker-held id ${id} does not appear`);
+    }
+  }
+  // an export taken before the last recorded write (or cut off at its end) is partial
+  const lastWrite = events.reduce(
+    (max, e) =>
+      e.type === "exec" && e.ok && STORE_WRITE.test(e.command)
+        ? Math.max(max, Date.parse(e.at) || 0)
+        : max,
+    0,
+  );
+  const lastEvent = beads.reduce((max, e) => Math.max(max, e.at), 0);
+  if (beads.length > 0 && lastEvent < lastWrite - EXPORT_TOLERANCE_MS) {
+    problems.push("the latest event is older than the latest write recorded in L1");
   }
   const complete = problems.length === 0;
   const live = units.filter((u) => !u.into);
@@ -467,6 +504,7 @@ export function computeSupport(input: SupportInput) {
     leftOut,
     namedButHeld,
     unattributed: unattributed.filter((u) => keys.has(u.epic)),
+    excludedAutomatic: excludedAutomatic.filter((u) => keys.has(u.epic)),
     ignoredDeclarations: [...(input.declared?.keys() ?? [])].filter((k) => !keys.has(k)),
     planPerEpic: Object.fromEntries(plan),
     notifyPerEpic: Object.fromEntries(notify),

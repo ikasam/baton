@@ -121,7 +121,19 @@ const base: Row[] = [
   state("E", 11, "w-1", "hooked"),
   state("E", 12, "w-1", "in_progress"),
 ];
-const first = dispatch("E", "w-1", "E", 10);
+/** An action issued to a worker: what makes its session a known worker. */
+const session = (id: string): LogEvent => ({
+  type: "issued",
+  id: `s-${id}`,
+  role: "worker",
+  session: id,
+  kind: "WAIT",
+  commands: [],
+  accepts: [],
+  input: { tasks: [] },
+  issued_at: at(0),
+});
+const first = [...dispatch("E", "w-1", "E", 10), session("w-1"), session("w-2")];
 
 const count = (rows: Row[], events: LogEvent[] = first, over: Partial<SupportInput> = {}) =>
   computeSupport({ events, beadsEvents: ndjson(rows), ...over });
@@ -351,6 +363,74 @@ Deno.test("support: a named container EPIC counts dispatches only and is left ou
   assertEquals([kinds(open, "Ebin"), open.value], [["dispatch"], "pass"]);
   const named = count(rows, events, { containerEpics: ["Ebin"] });
   assertEquals([named.epics, named.leftOut[0].count, named.value], [{}, 1, "unknown"]);
+});
+
+Deno.test("support: an export older than the last recorded write is partial", () => {
+  const declared = new Map([["E", 0]]);
+  // the events end at minute 12
+  const writes = ["dispatch E.1 --to w-1", "close E.1", "baton task start E.1 --session w-1"];
+  for (const command of [...writes, "baton task take E.1 --session w-1", "epic close E"]) {
+    const late = (min: number): LogEvent => ({
+      type: "exec",
+      id: null,
+      session: "w-1",
+      command,
+      ok: true,
+      at: at(min),
+    });
+    assertEquals(count(base, [...first, late(14)], { declared }).beadsEvents.complete, false);
+    assertEquals(count(base, [...first, late(13)], { declared }).beadsEvents.complete, true);
+  }
+});
+
+Deno.test("support: only a worker session or the task's own assignee is left unlisted", () => {
+  const r = count([
+    ...base,
+    ...create("E.3", "E", 3, "w-1"),
+    state("E.3", 20, "ikasam", "in_progress"),
+    // ikasam holds E.3, but not E: there its writes cannot be told
+    comment("E", 21, "ikasam", "w-1"),
+    ...create("E.4", "E", 22, "ikasam"),
+    comment("E.3", 23, "ikasam", "ikasam"),
+  ]);
+  assertEquals(r.unattributed.map((u) => `${u.task} ${u.actor}`).sort(), [
+    "E ikasam",
+    "E.4 ikasam",
+  ]);
+});
+
+Deno.test("support: an automatic comment is not counted but its ref is listed", () => {
+  const r = count([...base, comment("E.1", 20, "orchestrator", "w-1", "merge_deploy: OK")]);
+  assertEquals(kinds(r), ["dispatch"]);
+  assertEquals(r.excludedAutomatic, [{ ref: `beads:${base.length + 1}`, epic: "E", task: "E.1" }]);
+});
+
+Deno.test("support: a dispatch never started does not take in comments to another holder", () => {
+  const rows: Row[] = [
+    ...base,
+    ...create("E.2", "E", 3, "w-1"),
+    comment("E.2", 21, "orchestrator", "w-2", "it is yours now", "hooked"),
+    state("E.2", 500, "w-1", "in_progress"),
+  ];
+  const r = count(rows, [...first, ...dispatch("E.2", "w-1", "E", 20)]);
+  assertEquals(kinds(r), ["dispatch", "dispatch", "words", "worker_change"]);
+});
+
+Deno.test("support: a write long after a dispatch with no start is not folded into it", () => {
+  const rows = (min: number): Row[] => [
+    ...base,
+    ...create("E.2", "E", 3, "w-1"),
+    state("E.2", min, "w-1", "blocked", "orchestrator"),
+  ];
+  const events = [...first, ...dispatch("E.2", "w-1", "E", 20)];
+  assertEquals(count(rows(30), events).unattributed, []);
+  assertEquals(count(rows(31), events).unattributed.map((u) => u.task), ["E.2"]);
+});
+
+Deno.test("support: a held id the export does not have makes it partial", () => {
+  const plan = issued("p", "PLAN", "E9", "E9", 5);
+  const r = count(base, [...first, plan], { declared: new Map([["E", 0]]) });
+  assertEquals([r.value, r.beadsEvents.complete], ["unknown", false]);
 });
 
 Deno.test("support: report takes --beads-events and --unrecorded-support and refuses bad ones", async () => {

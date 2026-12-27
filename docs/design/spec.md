@@ -768,12 +768,18 @@ rollover.
   dispatch whose start the events never show is not folded. Every unit lists its source records
   (`L1:<id>`, `beads:<seq>`), so a wrong fold can be found.
 - R11 (3), what cannot be told is listed under `unattributed`, never dropped: a comment or create on a
-  held subtree by an actor that is neither the orchestrator nor a known worker (or has no name), an
+  held subtree by an actor that is none of the orchestrator, a session L1 shows as a worker, or the
+  assignee of that very task (or has no name), an
   orchestrator comment on a task with no worker holder or a closed one while the EPIC is open, and
   other orchestrator writes there that fold into no unit.
 - R11 (3), inputs and verdict. `report --beads-events <file>` takes the NDJSON of `bd events export`.
   Absent, unreadable, a malformed or incomplete row, a sequence that does not run from 1 without a
-  gap (a trimmed journal) or a dispatched task that does not appear: unknown, never 0.
+  gap (a trimmed journal), a dispatched task or worker-held id that does not appear, or a latest
+  event more than 60 s older than the latest successful L1 exec that writes the store: unknown,
+  never 0. The export must therefore be taken after the last record. A cut-off that drops only
+  comments (nothing L1 records) cannot be detected. Automatic comments are not counted but listed
+  under `excludedAutomatic` (`ref`, `epic`, `task`), so the evaluator can declare any that was
+  support.
   `--unrecorded-support <epic>=<n>` (repeatable) is the declaration of support the records do not
   count (chat, SendMessage, herdr text, and unattributed items judged to be support). ONLY the
   evaluator passes it, together with the transcript evidence; the orchestrator never passes it to
@@ -788,7 +794,9 @@ rollover.
   successful dispatches in L1 (a change of worker is a dispatch there) against the same counting
   EPIC; a PLAN is not counted. Dispatching an EPIC itself counts what its child EPICs already used.
   It does not read task creations or comments (they are not in L1), so the report's count can be
-  higher than what the limit counted. A `containerEpics` that is absent, unreadable or not an array
+  higher than what the limit counted. The dispatcher also uses the current parent links while the
+  report uses the links as of each record, so after a child EPIC is moved out of a full EPIC the
+  dispatcher can allow more than the report counts. A `containerEpics` that is absent, unreadable or not an array
   of valid ids lists nothing. At a lifetime limit `next` returns `WAIT epic_dispatch_limit`, names
   each such EPIC with its count, prints no reset time and promises no wake-up: the orchestrator
   judges it. A container EPIC at its limit prints when the oldest counted dispatch leaves the window.

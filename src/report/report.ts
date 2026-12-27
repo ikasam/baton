@@ -1110,6 +1110,7 @@ function r11(input: ReportInput, supplied: Supplied, totalTokens: number | undef
         epics: sup.epics,
         over: sup.over,
         unattributed: sup.unattributed,
+        excludedAutomatic: sup.excludedAutomatic,
         withoutEpicRecorded: sup.unrecorded,
         withNoEpic: sup.noEpic,
         planPerEpic: sup.planPerEpic,
