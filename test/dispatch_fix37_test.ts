@@ -421,7 +421,7 @@ Deno.test("R11(3): CLI: an unlisted, worker-held or badly listed EPIC is limited
       const w = await s.next();
       assertEquals([w.action.kind, w.action.detail], ["WAIT", "epic_dispatch_limit"], why);
       const text = w.lines.join("\n");
-      assert(text.includes("EPIC t-e has 3 dispatch/PLAN actions over its whole life"), text);
+      assert(text.includes("EPIC t-e has 3 dispatches over its whole life"), text);
       assert(!text.includes("leaves the window"), text);
       assert(!text.includes("You will be woken"), text);
       const r = await s.h.cli("dispatch", "t-e.1", "--to", "w-9", "--create");
@@ -437,7 +437,7 @@ Deno.test("R11(3): CLI: an unlisted, worker-held or badly listed EPIC is limited
     await s.log.exec({ id: null, session: "w-0", command: "plan t-e intent", ok: true });
     const w = await s.next();
     assertEquals([w.action.kind, w.action.detail], ["WAIT", "epic_dispatch_limit"]);
-    assert(w.lines.join("\n").includes("EPIC t-e has 4 dispatch/PLAN actions"));
+    assert(w.lines.join("\n").includes("EPIC t-e has 3 dispatches"));
     assert(w.lines.join("\n").includes("so it is not a container"), w.lines.join("\n"));
   } finally {
     await s.dispose();

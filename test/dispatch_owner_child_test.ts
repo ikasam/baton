@@ -197,9 +197,9 @@ Deno.test("EPIC dispatched, PLAN makes 3 chained children: all three reach the o
     d.fake.tasks.get("E.3")!.labels = ["baton", "no-pr"];
     d.h.ctx.makePrPort = () => ({ state: () => Promise.resolve("merged" as const) });
     assertEquals((await d.workerNext("w1")).head, "ACTION CLOSE_EPIC E");
-    // R11 (3): the EPIC window counts the PLAN only; no orchestrator dispatch was made
+    // R11 (3): a PLAN is the worker making its own subtasks, so nothing counts against the EPIC
     const win = epicDispatchWindow(await d.events(), new Date(), 10 * 365 * 24 * 3_600_000);
-    assertEquals(win.counts["E"], 1);
+    assertEquals(win.counts["E"], undefined);
     assertEquals((await d.execs("dispatch ")).length, 0);
   } finally {
     await d.cleanup();

@@ -8,7 +8,15 @@ import { acquireDirLock, type LockOptions } from "../log/lock.ts";
 import { isGoneState, isLeavingState, type SessionRecord } from "../log/sessions.ts";
 import type { RuntimeAdapter } from "../runtime/port.ts";
 import type { DispatchTask, TaskStore } from "../store/port.ts";
-import { epicOf, ineligibleReason, isLiveRuntime, ownerMayTake, validId } from "./decide.ts";
+import {
+  epicOf,
+  ineligibleReason,
+  isLiveRuntime,
+  ownerMayTake,
+  taskEpicChain,
+  validId,
+} from "./decide.ts";
+import { countingEpic } from "./held.ts";
 import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
 import {
   dispatchCommand,
@@ -17,6 +25,7 @@ import {
   holdsOnlyBlocked,
   readDispatchTask,
   readPolicy,
+  recordedEpicChains,
 } from "./view.ts";
 import { readUsage, throttle } from "./usage.ts";
 import type { StopReason } from "../core/actions.ts";
@@ -182,9 +191,17 @@ async function runDispatchLocked(
     }
     // R11(3): the EPIC's dispatch budget is checked again too (another dispatch may have used
     // the last slot since this line was printed); the lock above serializes the consumption.
-    const epic = epicOf(info);
-    if (epic !== undefined) {
-      const budget = epicBudget(await deps.log.events(), deps.clock(), policy);
+    if (epicOf(info) !== undefined) {
+      const events = await deps.log.events();
+      // dispatching an EPIC itself (also by hand) gives it to a worker
+      const budget = epicBudget(
+        events,
+        deps.clock(),
+        policy,
+        await recordedEpicChains(store, events),
+        info.type === "epic" ? a.task : undefined,
+      );
+      const epic = countingEpic(taskEpicChain(info), budget.held)!;
       // dispatching a container EPIC itself (by hand) gives it to a worker: the lifetime limit
       const container = a.task !== epic && budget.containers.includes(epic);
       const n = (container ? budget.counts[epic] : budget.lifetime[epic]) ?? 0;

@@ -235,7 +235,7 @@ Deno.test("dispatch: a planned child is eligible under a worker-held epic; other
   assertEquals(ineligibleReason(parkedUser), "child of an epic parked for the user");
 });
 
-Deno.test("a PLAN counts against the epic like a dispatch (the window the throttle reads)", () => {
+Deno.test("a PLAN is not counted against the epic; a dispatch is (the window the throttle reads)", () => {
   const now = new Date("2026-12-02T10:00:00Z");
   const ev = (command: string, detail: string | undefined, ago: number): LogEvent => ({
     type: "exec",
@@ -256,7 +256,7 @@ Deno.test("a PLAN counts against the epic like a dispatch (the window the thrott
     now,
     3_600_000,
   );
-  assertEquals(w.counts, { E: 2 });
+  assertEquals(w.counts, { E: 1 });
 });
 
 // ---- the plan file ----------------------------------------------------------------------------
@@ -1063,40 +1063,65 @@ Deno.test("R11(2): an epic is closed only under an issued CLOSE_EPIC; an agent's
   assertEquals(part([closeIssued, exec("epic close E intent", "c1")], k), "unknown");
 });
 
-Deno.test("R11(3): dispatch and PLAN actions per epic are at most 3; an unrecorded epic is unknown, never a pass", () => {
-  const k = "3_dispatchActionsPerEpic";
-  const dp = (id: string, kind: "DISPATCH" | "PLAN", epic: unknown) =>
-    iss(id, { kind, input: epic === undefined ? {} : { epic } });
-  const three = [dp("a", "DISPATCH", "E"), dp("b", "DISPATCH", "E"), dp("c", "PLAN", "E")];
-  assertEquals(part(three, k), "pass");
-  assertEquals(part([...three, dp("d", "DISPATCH", "E")], k), "fail");
+/** A beads export that knows `tasks` (no parents: the dispatch records name the EPIC). */
+const beadsOf = (tasks: string[]) =>
+  tasks.map((id, i) =>
+    JSON.stringify({
+      seq: i + 1,
+      ts: at(0),
+      op: "create",
+      issue_id: id,
+      issue: { status: "open", issue_type: "task" },
+    })
+  ).join("\n");
+const tasksOf = (events: LogEvent[]) =>
+  events.flatMap((e) => e.type === "issued" && e.kind === "DISPATCH" && e.task ? [e.task] : []);
+
+Deno.test("R11(3): at most 3 dispatches per epic; PLAN is not counted; an unrecorded epic is unknown, never a pass", () => {
+  const k = "3_supportActionsPerEpic";
+  const dp = (id: string, epic: unknown) =>
+    iss(id, {
+      kind: "DISPATCH",
+      role: "orchestrator",
+      session: "o1",
+      task: `t.${id}`,
+      input: epic === undefined ? {} : { epic },
+    });
+  const value = (events: LogEvent[]) =>
+    (computeReport(base({ events, beadsEvents: beadsOf(tasksOf(events)) }))
+      .find((r) => r.id === "R11")!.evidence[k] as { value: string }).value;
+  const three = [dp("a", "E"), dp("b", "E"), dp("c", "E")];
+  assertEquals(value(three), "pass");
+  // without the beads events nothing is a pass
+  assertEquals(part(three, k), "unknown");
+  assertEquals(value([...three, dp("d", "E")]), "fail");
   // another epic has its own count
-  assertEquals(part([...three, dp("d", "DISPATCH", "F")], k), "pass");
+  assertEquals(value([...three, dp("d", "F")]), "pass");
   // remove one input: an action with no recorded epic -> unknown (a fail elsewhere still wins)
-  assertEquals(part([...three, dp("d", "DISPATCH", undefined)], k), "unknown");
-  assertEquals(part([...three, dp("d", "DISPATCH", "E"), dp("e", "PLAN", undefined)], k), "fail");
+  assertEquals(value([...three, dp("d", undefined)]), "unknown");
+  assertEquals(value([...three, dp("d", "E"), dp("e", undefined)]), "fail");
   // an action of a task with no epic (null) is counted nowhere; with nothing else: unknown
-  assertEquals(part([dp("a", "DISPATCH", null)], k), "unknown");
-  assertEquals(part([...three, dp("a2", "DISPATCH", null)], k), "pass");
-  assertEquals(part([], k), "unknown");
+  assertEquals(value([dp("a", null)]), "unknown");
+  assertEquals(value([...three, dp("a2", null)]), "pass");
+  assertEquals(value([]), "unknown");
   // an action that was superseded never ran
   const withSuperseded: LogEvent[] = [
     ...three,
-    dp("d", "DISPATCH", "E"),
+    dp("d", "E"),
     { type: "done", id: "d", done_at: at(3), result: "superseded" },
   ];
-  assertEquals(part(withSuperseded, k), "pass");
+  assertEquals(value(withSuperseded), "pass");
   // ... unless a successful exec is recorded under its id: the dispatch ran, its `next` just came
   // before the report (its task had already left the queue)
-  assertEquals(part([...withSuperseded, exec("dispatch t-9 --to w1", "d")], k), "fail");
+  assertEquals(value([...withSuperseded, exec("dispatch t.d --to w1", "d")]), "fail");
   // a failed exec under that id is not a run
-  assertEquals(part([...withSuperseded, exec("dispatch t-9 --to w1", "d", false)], k), "pass");
+  assertEquals(value([...withSuperseded, exec("dispatch t.d --to w1", "d", false)]), "pass");
 });
 
 /** The R11 (3) evidence with the evaluator's `--container-epic` names and `--since`. */
 const perEpicPart = (events: LogEvent[], over: Partial<ReportInput> = {}) =>
   computeReport(base({ events, ...over })).find((r) => r.id === "R11")!
-    .evidence["3_dispatchActionsPerEpic"] as Record<string, unknown>;
+    .evidence["3_supportActionsPerEpic"] as Record<string, unknown>;
 
 /** Four orchestrator DISPATCHes of children of `epic`, two days apart. */
 const fourOf = (epic: string) =>
@@ -1121,10 +1146,11 @@ Deno.test("R11(3): the limit is over the EPIC's whole life; --since does not win
 Deno.test("R11(3): a named container EPIC no worker held is left out and listed; an unnamed one fails", () => {
   const events = [
     ...fourOf("bin"),
-    iss("f", { kind: "DISPATCH", role: "orchestrator", input: { epic: "F" } }),
+    iss("f", { kind: "DISPATCH", role: "orchestrator", task: "F.1", input: { epic: "F" } }),
   ];
   assertEquals(perEpicPart(events).value, "fail");
-  const p = perEpicPart(events, { containerEpics: ["bin"] });
+  const beadsEvents = beadsOf(tasksOf(events));
+  const p = perEpicPart(events, { containerEpics: ["bin"], beadsEvents });
   assertEquals([p.value, p.perEpic, p.over], ["pass", { F: 1 }, []]);
   assertEquals(p.leftOutContainerEpics, [{
     epic: "bin",
@@ -1204,7 +1230,7 @@ Deno.test("R11(3): report --container-epic is repeatable, takes task ids and rea
     const r11 = (JSON.parse(out[0]) as ReturnType<typeof JSON.parse>).rows
       .find((r: { id: string }) => r.id === "R11");
     assertEquals(
-      r11.evidence["3_dispatchActionsPerEpic"].leftOutContainerEpics.map(
+      r11.evidence["3_supportActionsPerEpic"].leftOutContainerEpics.map(
         (e: { epic: string }) => e.epic,
       ),
       ["bin", "bin2"],
