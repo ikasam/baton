@@ -147,6 +147,29 @@ Deno.test("support: the first dispatch is one, with the creations before it fold
   assertEquals([r.value, r.epics.E.value, r.unattributed], ["unknown", "unknown", []]);
 });
 
+Deno.test("support: in the dispatch's own second the event order tells before from after", () => {
+  // beads times are whole seconds; L1 times are not
+  const late = "2030-01-01T00:10:00.900Z";
+  const events = first.map((e): LogEvent =>
+    e.type === "issued" && e.id === "a-E-10"
+      ? { ...e, issued_at: late }
+      : e.type === "exec"
+      ? { ...e, at: late }
+      : e
+  );
+  const r = count([
+    ...create("E", undefined, 1, "orchestrator"),
+    ...create("E.1", "E", 10, "orchestrator"),
+    state("E", 10, "w-1", "hooked"),
+    ...create("E.2", "E", 10, "orchestrator"),
+    state("E", 12, "w-1", "in_progress"),
+  ], events);
+  // E.1 was written before the hand-off and folds in; E.2 after it and counts (units are listed
+  // by time, and a whole-second create sorts before the dispatch of the same second)
+  assertEquals(kinds(r), ["creation", "dispatch"]);
+  assertEquals(r.epics.E.units.map((u) => u.task), ["E.2", "E"]);
+});
+
 Deno.test("support: creations before the EPIC was held count one each when nothing was dispatched", () => {
   const plan = issued("p", "PLAN", "E", "E", 30);
   const r = count(base, [plan]);

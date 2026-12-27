@@ -340,7 +340,11 @@ export function computeSupport(input: SupportInput) {
     units.push(unit);
     creations.set(c.task, { seq: c.seq, unit });
     const heldFrom = Math.min(...ids.flatMap((id) => since.get(id) ?? []));
-    if (at < second(heldFrom)) {
+    // beads times are whole seconds: inside the second of the first evidence, the event order tells
+    // whether the create came before the first write that shows a worker holding the EPIC
+    const heldSeq = beads.find((b) => ids.includes(b.task) && isWorker(b.assignee))?.seq;
+    const sameSecond = second(at) === second(heldFrom) && heldSeq !== undefined && link < heldSeq;
+    if (at < second(heldFrom) || sameSecond) {
       // before the EPIC was first held: part of its first dispatch (none: it counts itself)
       const lead = handovers.find((h) => find(h.unit).epic === epic);
       if (lead) absorb(lead.unit, unit);
