@@ -248,7 +248,7 @@ JUDGE > ASK > DISPATCH > WAIT**。
 
 ## report
 
-`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>]`
+`baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>] [--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>] [--container-epic <id> ...]`
 は R1-R16 を `{id, requirement, value, evidence}` で出す（JSON
 のあと短い表）。判定はしない。値と根拠を出し、評価者が決める。観測していない・渡されていないものは
 `unknown`（合格とは数えない）。R2・R3・R15 は利用者が書いた L3
@@ -292,7 +292,11 @@ unclassified の command は R10 (a) に数えず、名前と件数を `outsideA
 flag を渡さなくなる。`--gate-wait <gate-id>,<start>[,<end>]`（繰り返し可。評価者が名指す。既定値
 なし。`end` を省くと、そのゲートはまだ開いている）は、人のゲートを待っていた時間を R6 の stall
 から外し、gate id と外した時間を `excludedHumanGateWaits` に残す。usage の保留を待っていた時間は
-名指さず、そのまま数える。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
+名指さず、そのまま数える。R11 (3) は、EPIC あたりの dispatch/PLAN を EPIC の全期間で 3
+回以下とする（`--since` で窓を切らない）。`--container-epic <id>`（繰り返し可）は、task
+を入れるだけの容れ物の EPIC を名指しする。worker
+が一度も持っていない場合に限り、外して件数とともに一覧に出す（目標 sk-w6pc は worker に任せた EPIC
+が対象。spec の実装メモ）。不正な `--supplied` の値、読んでいない request タスク、ストアと L1 の
 `RECEIVE new_request` の不一致、部分的な telemetry は `unknown` になる。R12 は
 `<state-dir>/policy.json` が `{"orchestrator_midday_rollover":"prohibited"}` のときだけ `n/a`
 （ファイルがなければ `unknown`）。`--telemetry` はローカルの OpenTelemetry collector
@@ -483,7 +487,7 @@ open のタスクで、gate・request・`needs-reply` ラベル付き・blocker 
 を設定済み）の子、のいずれでもないもの。宛先は、実行中のタスクが無い idle の worker。なければ新しい
 `w-<n>` セッション（既定で同時に生きる worker は 2 つまで）で、モデルはラベル表（`model:opus` など、
 既定は `sonnet`）で決める。コンテキストの大きさは入力にしない。状態ディレクトリの
-`dispatch-policy.json`（`maxWorkers`、`epicLimit`、`defaultModel`、`modelByLabel`、`cwd`、`epicWindowHours`、`fiveHourLimit`、`scopeLabel`）で上書きできる。試験運用の範囲
+`dispatch-policy.json`（`maxWorkers`、`epicLimit`、`defaultModel`、`modelByLabel`、`cwd`、`epicWindowHours`、`fiveHourLimit`、`scopeLabel`、`containerEpics`）で上書きできる。試験運用の範囲
 `scopeLabel`（spec §6 の 3）を指定すると、baton はその label を持つ task だけを扱う。持たない task
 は範囲外（`out of scope (no label <x>)`）で、`next`・`baton dispatch`・tick・notify
 のどれでも配車の対象にならず、R14 の snapshot にも範囲内の task だけが載る。既定は未指定（すべての
@@ -505,9 +509,15 @@ L1 の `dispatch` exec を記録し、worker に通知する。create の後で 
 の結果を見る。プロンプトが届かなかった（`busy_timeout`・`dialog`・`gone`）ときは、失敗を表示して
 exit 1 で終わり、タスクは未割り当てのまま、セッションは `planned`
 として登録されたまま残る。次の判断は そのセッションへの `--create` 行をもう一度出し、セッションが
-idle になってから実行するとプロンプトを再送する。EPIC あたりの dispatch は、スライディング 24
-時間枠の中で 3 回まで（R11(3)、`epicLimit` と `epicWindowHours`）で、超えると `next` は
-`WAIT epic_dispatch_limit` を返し、数えている最古の dispatch が枠から外れる時刻を表示する。
+idle になってから実行するとプロンプトを再送する。EPIC の全期間で dispatch/PLAN が 3 回記録された
+EPIC には、それ以上 dispatch しない（R11(3)、`epicLimit`。PLAN は数えるが断らない）。超えると `next`
+は `WAIT epic_dispatch_limit` を返し、該当する EPIC
+を件数とともに名指しする。解除の時刻は表示しない（解除されることはなく、orchestrator
+が判断する）。`containerEpics`（id の配列。worker が持たない、task の容れ物）に載せた EPIC
+は、代わりに スライディングの時間枠（`epicWindowHours`、24 時間）で数え、`next` は数えている最古の
+dispatch が枠から外れる時刻を表示する。`next` は、載せた EPIC 自体を dispatch しない。載せていても
+worker が一度でも持った EPIC、載せた EPIC 自体の手作業の `baton dispatch`、`containerEpics` が正しい
+id の配列でない場合は、いずれも全期間の上限になる。
 
 worker は、git のユーザー名ではなく自分の session 名で beads に書く。`--create` は新しい tab
 の環境に `BEADS_ACTOR=<session>` を設定し（`resume` のために L6 に残る）、`WORK`

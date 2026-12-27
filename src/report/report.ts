@@ -6,6 +6,7 @@
 // R3, R6, R10, R13, R14, R15 are computed by src/report/metrics.ts; the rest is here.
 
 import type { AuditRecord } from "../audit/audit.ts";
+import { supersededWithoutRun, workerHeldEpics } from "../dispatch/held.ts";
 import type { IssuedEvent, LogEvent } from "../log/actions.ts";
 import { adopterSince } from "../log/adopt.ts";
 import type { RequestView } from "../request/store.ts";
@@ -191,6 +192,11 @@ export interface ReportInput {
    * stays counted. Undefined or empty = every stall counts in full.
    */
   gateWaits?: readonly GateWait[];
+  /**
+   * EPICs the evaluator names as mere bins for tasks: left out of R11 (3) unless a worker ever held
+   * them, and listed in its evidence. Undefined or empty = every EPIC counts.
+   */
+  containerEpics?: readonly string[];
 }
 
 /** The class rule: a figure whose inputs were not all observed is `unknown`, never computed. */
@@ -995,20 +1001,16 @@ function hadCanAction(e: IssuedEvent): boolean | undefined {
   return unobserved ? undefined : false;
 }
 
-/** The (2) and (3) parts of R11 (epic completion, task-creation actions per EPIC), from L1. */
-function r11EpicParts(events: LogEvent[]) {
+/**
+ * The (2) and (3) parts of R11 (epic completion, task-creation actions per EPIC), from L1. (3) is
+ * over each EPIC's whole life (`--since` never windows it). An EPIC is left out only when the
+ * evaluator names it in `containerEpics` and no worker ever held it (goal sk-w6pc is about an EPIC
+ * given to a worker).
+ */
+function r11EpicParts(events: LogEvent[], containerEpics: readonly string[]) {
   const issued = issuedOf(events);
   const byId = new Map(issued.map((e) => [e.id, e]));
-  // a superseded action never ran, unless a successful exec is recorded under its id (a dispatch
-  // that ran and whose `next` came before the report: its task had already left the queue)
-  const ran = new Set(
-    events.flatMap((e) => e.type === "exec" && e.ok && e.id ? [e.id] : []),
-  );
-  const superseded = new Set(
-    events.flatMap((e) =>
-      e.type === "done" && e.result === "superseded" && !ran.has(e.id) ? [e.id] : []
-    ),
-  );
+  const superseded = supersededWithoutRun(events);
   // (2) an EPIC is closed only by `baton epic close`, run under an issued CLOSE_EPIC action for it
   const closes = events.filter((e) =>
     e.type === "exec" && e.ok && /^epic close \S+$/.test(e.command)
@@ -1043,13 +1045,40 @@ function r11EpicParts(events: LogEvent[]) {
     else if (epic === null) noEpic++;
     else unrecorded.push(e.id);
   }
+  const held = workerHeldEpics(events);
+  const leftOut: { epic: string; count: number; reason: string }[] = [];
+  const namedButHeld: string[] = [];
+  for (const epic of new Set(containerEpics)) {
+    if (held.has(epic)) {
+      namedButHeld.push(epic);
+      continue;
+    }
+    leftOut.push({
+      epic,
+      count: perEpic[epic] ?? 0,
+      reason: "named with --container-epic and never held by a worker",
+    });
+    delete perEpic[epic];
+  }
   const over = Object.entries(perEpic).filter(([, n]) => n > 3).map(([k]) => k);
   const c3: Verdict = over.length > 0
     ? "fail"
     : unrecorded.length > 0 || Object.keys(perEpic).length === 0
     ? "unknown"
     : "pass";
-  return { c2, under: under.length, outside, byAgent, c3, perEpic, over, unrecorded, noEpic };
+  return {
+    c2,
+    under: under.length,
+    outside,
+    byAgent,
+    c3,
+    perEpic,
+    over,
+    unrecorded,
+    noEpic,
+    leftOut,
+    namedButHeld,
+  };
 }
 
 function r11(input: ReportInput, supplied: Supplied, totalTokens: number | undefined): ReportRow {
@@ -1074,7 +1103,7 @@ function r11(input: ReportInput, supplied: Supplied, totalTokens: number | undef
   const badReason = stops.filter((e) => !OWNER_STOP_OK.has(e.detail ?? ""));
   const c4: Verdict = badReason.length > 0 ? "fail" : "unknown";
   // (4) is only decidable for STOP: a WAIT names a wake source, not one of the closed reasons.
-  const ep = r11EpicParts(input.events);
+  const ep = r11EpicParts(input.events, input.containerEpics ?? []);
   const tasksSeen = new Set(issued.map((e) => e.task).filter((t) => !!t)).size;
   const tokPerTask = totalTokens !== undefined && tasksSeen > 0
     ? totalTokens / tasksSeen
@@ -1108,6 +1137,11 @@ function r11(input: ReportInput, supplied: Supplied, totalTokens: number | undef
         withoutEpicRecorded: ep.unrecorded,
         withNoEpic: ep.noEpic,
         limit: 3,
+        period: "each EPIC's whole life (--since does not apply)",
+        ...(ep.leftOut.length ? { leftOutContainerEpics: ep.leftOut } : {}),
+        ...(ep.namedButHeld.length
+          ? { namedContainerButCountedAsWorkerHeld: ep.namedButHeld }
+          : {}),
       },
       "4_stopReasonOutsideAllowed": { value: c4, outside: badReason.map((e) => e.id) },
       "5_tokensPerChildTask": {

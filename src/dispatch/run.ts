@@ -12,8 +12,8 @@ import { epicOf, ineligibleReason, isLiveRuntime, ownerMayTake, validId } from "
 import { type NotifyDeps, notifySession, workerDecision } from "./notify.ts";
 import {
   dispatchCommand,
+  epicBudget,
   epicDetail,
-  epicDispatchWindow,
   holdsOnlyBlocked,
   readDispatchTask,
   readPolicy,
@@ -184,10 +184,14 @@ async function runDispatchLocked(
     // the last slot since this line was printed); the lock above serializes the consumption.
     const epic = epicOf(info);
     if (epic !== undefined) {
-      const win = epicDispatchWindow(await deps.log.events(), deps.clock(), policy.epicWindowMs);
-      if ((win.counts[epic] ?? 0) >= policy.epicLimit) {
+      const budget = epicBudget(await deps.log.events(), deps.clock(), policy);
+      // dispatching a container EPIC itself (by hand) gives it to a worker: the lifetime limit
+      const container = a.task !== epic && budget.containers.includes(epic);
+      const n = (container ? budget.counts[epic] : budget.lifetime[epic]) ?? 0;
+      if (n >= policy.epicLimit) {
         return fail(
-          `dispatch: EPIC ${epic} already has ${win.counts[epic]} dispatches in the window ` +
+          `dispatch: EPIC ${epic} already has ${n} dispatches ` +
+            `${container ? "in the window" : "over its whole life"} ` +
             `(limit ${policy.epicLimit}); ${a.task} is not dispatched; nothing written`,
         );
       }

@@ -47,7 +47,10 @@ R/bin/baton day status --state-dir <使い捨てのディレクトリ>
    `release.ts status` と `<root>/bin/baton day status --state-dir <state dir>` で確かめる。
    試験運用の 2 つ目の release は tag `pilot-2`（commit `2f7505e`、ゲート bt-8lm）。
 2. 方針ファイル `<state dir>/dispatch-policy.json`:
-   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>","workspace":"baton","userActors":["<ユーザーの bd actor 名>"]}`。
+   `{"scopeLabel":"baton","maxWorkers":1,"cwd":"<worker が作業する baton の checkout>","workspace":"baton","userActors":["<ユーザーの bd actor 名>"],"containerEpics":["bt-2sh"]}`。
+   `containerEpics` は試験運用の容れ物の EPIC `bt-2sh`（task を入れるだけで、worker は持たない）を載せる。
+   載せないと、すべての EPIC が全期間で dispatch/PLAN 3 回までになる。全期間の上限を持つ build に切り替える
+   **前に**、実運用のファイルに追加する。そうしないと `bt-2sh` の下の配車が止まる。
    `maxWorkers: 1` が試験運用の worker 1 本。`scopeLabel` が無いと baton はすべての task を配車してしまう。
    `workspace` は新しい worker を作る Herdr workspace の label（司令塔は別の workspace で動くため、
    無いと worker は司令塔の隣に起動する）。その label の workspace がちょうど 1 つでなければ、
@@ -113,7 +116,8 @@ unclassified の根拠、L4 の orchestrator の pane）。下は運用で塞ぐ
 ## 受入と観測の開始
 
 評価者（codex-audit）には、state ディレクトリの L1〜L6 の記録（action log、session registry、spec §3.1 にある
-ほかの記録）と `baton report` の出力を渡し、受入を bt-rcq.9 のコメントとして書いてもらう。baton を作った
+ほかの記録）と `baton report --state-dir <state dir> --beads-dir <live db> --container-epic bt-2sh` の出力
+（`bt-2sh` は試験運用の容れ物の EPIC。worker が一度も持っていなければ、R11 (3) は外したものとして一覧に出す）を渡し、受入を bt-rcq.9 のコメントとして書いてもらう。baton を作った
 worker は書かない。評価者が記録を受け入れると言った時点のコメントの時刻が観測の開始で、bt-rcq.9 に 1 行
 （`observation start: <RFC3339>`）で記録して、bt-rcq.9 を閉じる。不足を指摘されたら task にして試験運用を
 続け、もう一度評価を頼む。

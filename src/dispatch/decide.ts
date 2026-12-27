@@ -129,6 +129,40 @@ const wait = (source: string): Action => ({
   accepts: ["none"],
 });
 
+/** An EPIC at its limit: why one eligible task is held back. */
+export interface EpicHold {
+  epic: string;
+  count: number;
+  /** True: counted over the whole life, so nothing on the clock will free it. */
+  lifetime: boolean;
+  /** A container EPIC only: when its count can drop. */
+  resetAt?: string;
+}
+
+/** The EPIC limit's verdict on one task: the hold, or undefined when the limit allows it. */
+function epicHold(view: DispatchView, t: DispatchTask): EpicHold | undefined {
+  const epic = epicOf(t);
+  if (epic === undefined) return undefined;
+  const container = (view.containerEpics ?? []).includes(epic);
+  const count = (container ? view.epicDispatches[epic] : view.epicLifetime?.[epic]) ??
+    view.epicDispatches[epic] ?? 0;
+  if (count < view.policy.epicLimit) return undefined;
+  const resetAt = container ? view.epicResetAt?.[epic] : undefined;
+  return { epic, count, lifetime: !container, ...(resetAt ? { resetAt } : {}) };
+}
+
+/** The EPICs at their limit that hold back an eligible task, one entry per EPIC, by id. */
+export function epicHolds(view: DispatchView): EpicHold[] {
+  const holds = new Map<string, EpicHold>();
+  for (const t of view.queue) {
+    if (ineligibleReason(t, view.policy.scopeLabel) !== undefined) continue;
+    const h = epicHold(view, t);
+    // one EPIC may hold under both rules (itself and a child): the lifetime one is reported
+    if (h && !holds.get(h.epic)?.lifetime) holds.set(h.epic, h);
+  }
+  return [...holds.values()].sort((a, b) => (a.epic < b.epic ? -1 : a.epic > b.epic ? 1 : 0));
+}
+
 /**
  * At most ONE DISPATCH: the first eligible task (by priority, then id) that is neither held back
  * by the EPIC limit nor throttled, to an idle worker with no active task, else to a new `w-<n>`
@@ -144,8 +178,7 @@ export function decideDispatch(view: DispatchView): Action | null {
   let held: string | undefined;
   let chosen: DispatchTask | undefined;
   for (const t of eligible) {
-    const epic = epicOf(t);
-    if (epic !== undefined && (view.epicDispatches[epic] ?? 0) >= view.policy.epicLimit) {
+    if (epicHold(view, t)) {
       held ??= WAIT_EPIC_LIMIT;
       continue;
     }

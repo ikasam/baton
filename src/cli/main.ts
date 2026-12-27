@@ -129,7 +129,7 @@ import {
   WAIT_DISPATCH_UNAVAILABLE,
   WAIT_EPIC_LIMIT,
 } from "../dispatch/types.ts";
-import { epicOf, ineligibleReason, ownerMayTake } from "../dispatch/decide.ts";
+import { epicHolds, epicOf, ineligibleReason, ownerMayTake, validId } from "../dispatch/decide.ts";
 import { isRedecidedKind, stillDecided } from "../tick/premise.ts";
 import { defaultRuntime } from "./runtime_default.ts";
 import { readWorkerContext } from "../day/worker_context.ts";
@@ -225,7 +225,7 @@ const USAGE = [
   "  baton task start|unblock <task-id> --session <name> [--beads-dir <dir>] [--state-dir <dir>]",
   "  baton tick --beads-dir <dir> [--state-dir <dir>] [--claude-dir <dir>]",
   "  baton audit [--state-dir <dir>] [--claude-dir <dir>] [--audit-from <RFC3339>]",
-  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...] [--gate-wait <gate-id>,<start>[,<end>] ...]",
+  "  baton report [--state-dir <dir>] [--beads-dir <dir>] [--telemetry <file>] [--supplied <file>] [--l3-events <file> | --user-actor <name> ...] [--since <RFC3339>] [--manual-session <id> ...] [--gate-wait <gate-id>,<start>[,<end>] ...] [--container-epic <id> ...]   (R11(3): leave out an EPIC that is only a bin for tasks, unless a worker ever held it)",
   "  baton next --as orchestrator --session <name> ...   (RECEIVE for an unreferenced human turn)",
   "  baton done <action-id> --result new_request --criteria <text> --due <RFC3339>   (RECEIVE new_request; --file <json> is an alternative)",
   "  baton done <action-id> --result answer:<gate> --answer <token>   (RECEIVE: the user's answer to a gate)",
@@ -304,6 +304,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         "audit-from": { type: "string" },
         "manual-session": { type: "string", multiple: true },
         "gate-wait": { type: "string", multiple: true },
+        "container-epic": { type: "string", multiple: true },
         "user-actor": { type: "string", multiple: true },
         to: { type: "string" },
         create: { type: "boolean" },
@@ -401,6 +402,7 @@ async function dispatch(argv: string[], baseCtx: CliContext): Promise<number> {
         since: values.since,
         manualSessions: values["manual-session"],
         gateWaits: values["gate-wait"],
+        containerEpics: values["container-epic"],
       });
     case "request": {
       const op = rest[0];
@@ -901,8 +903,12 @@ async function cmdReport(
     since?: string;
     manualSessions?: string[];
     gateWaits?: string[];
+    containerEpics?: string[];
   },
 ): Promise<number> {
+  if (opts.containerEpics?.some((e) => !validId(e))) {
+    throw new UsageError("report: --container-epic needs a task id");
+  }
   if (opts.since !== undefined && !isRfc3339(opts.since)) {
     throw new UsageError("report: --since needs an RFC 3339 date-time with an explicit zone");
   }
@@ -1023,6 +1029,7 @@ async function cmdReport(
     since: opts.since,
     manualSessions: opts.manualSessions,
     gateWaits,
+    containerEpics: opts.containerEpics,
   });
   ctx.out(JSON.stringify({ generated_at: ctx.clock().toISOString(), rows }));
   ctx.out("");
@@ -1245,6 +1252,8 @@ async function cmdNextHeld(
   let input: unknown;
   let refs: string[] | undefined;
   let usageNote: string | undefined;
+  /** An EPIC over its lifetime limit holds work back: the WAIT then promises no wake-up. */
+  let lifetimeHeld = false;
   const ruleLines: string[] = [];
   let issueId: string | undefined;
   if (role === "orchestrator") {
@@ -1270,12 +1279,22 @@ async function cmdNextHeld(
     // The usage reading is reported on every orchestrator `next`; `unknown` is never silent.
     if (d.view) {
       usageNote = describeUsage(d.view.usage);
-      // A held-back EPIC says when its count can change (the window slides on the clock).
+      // Each held-back EPIC is named with its count. Only a container EPIC has a time when the
+      // count can drop; a lifetime limit never resets, so it prints none.
       if (action.kind === "WAIT" && action.source === WAIT_EPIC_LIMIT) {
-        const reset = Object.values(d.view.epicResetAt ?? {}).sort()[0];
-        usageNote += `\nepic dispatch limit: ${d.view.policy.epicLimit} per ` +
-          `${d.view.policy.epicWindowMs / 3_600_000} h` +
-          (reset ? `; the oldest counted dispatch leaves the window at ${reset}` : "");
+        const limit = d.view.policy.epicLimit;
+        for (const h of epicHolds(d.view)) {
+          lifetimeHeld ||= h.lifetime;
+          usageNote += h.lifetime
+            ? `\nepic dispatch limit: EPIC ${h.epic} has ${h.count} dispatch/PLAN actions over ` +
+              `its whole life (limit ${limit}); this limit does not reset` +
+              (d.view.policy.containerEpics?.includes(h.epic)
+                ? " (listed in containerEpics, but a worker held it, so it is not a container)"
+                : "")
+            : `\nepic dispatch limit: container EPIC ${h.epic} has ${h.count} (limit ${limit} ` +
+              `per ${d.view.policy.epicWindowMs / 3_600_000} h)` +
+              (h.resetAt ? `; the oldest counted dispatch leaves the window at ${h.resetAt}` : "");
+        }
       }
     }
   } else {
@@ -1424,7 +1443,7 @@ async function cmdNextHeld(
     open: isTurnEnd(action) ? undefined : (await log.actions()).get(id),
   });
   const { type: _t, ...record } = rec;
-  await print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines));
+  await print(ctx, dirs, record, false, joinNotes(usageNote, ruleLines), lifetimeHeld);
   // bt-rcq.31: after the action is printed, never before: a slow task store must not hold back a
   // RECEIVE or a stop (the orchestrator's high-priority actions are chosen without the task store)
   if (role === "orchestrator") await advanceRequests(ctx, dirs, session, log);
@@ -2431,6 +2450,7 @@ async function print(
   rec: ActionRecord,
   reprint: boolean,
   note?: string,
+  lifetimeHeld = false,
 ): Promise<void> {
   const a = { ...rec, commands: rec.commands.map((c) => withDirs(c, dirs)) };
   const head = a.task ? `${a.kind} ${a.task}` : a.detail ? `${a.kind} ${a.detail}` : a.kind;
@@ -2678,6 +2698,13 @@ async function print(
             "not marked `no-pr`, so baton has no PR to check. If it has a PR, set the child's " +
             `external_ref to the PR URL; if it had none, run \`bd label add ${child} no-pr\`. ` +
             "Then run `baton next` again. Do not close the epic by hand.",
+        );
+        break;
+      }
+      if (lifetimeHeld) {
+        ctx.out(
+          `Dispatch is held back: ${a.detail}. Do not expect a wake-up for the EPICs over their ` +
+            "lifetime limit named above: judge what to do about them, then end your turn.",
         );
         break;
       }

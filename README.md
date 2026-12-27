@@ -242,7 +242,7 @@ for. No producer other than the tick's screen labeling exists in this build.
 ## Report
 
 `baton report --state-dir <dir> [--beads-dir <dir>] [--telemetry <file>] [--supplied <json>]
-[--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>]`
+[--l3-events <json> | --user-actor <name> ...] [--since <RFC 3339>] [--container-epic <id> ...]`
 prints R1-R16 as `{id, requirement, value, evidence}` (JSON, then a short table). It is not a judge:
 it prints values and evidence, the evaluator decides. Anything unobserved or not supplied is
 `unknown` (never a pass). R2, R3 and R15 need the user-authored L3 events themselves (`--l3-events`:
@@ -284,18 +284,22 @@ is unchanged, and R10 (b) is unchanged); after cutover the flag is no longer pas
 `--gate-wait <gate-id>,<start>[,<end>]` (repeatable, named by the evaluator, no default; no `end` =
 the gate is still open) takes a wait for a human gate out of the R6 stalls and lists it by gate id
 and time taken out under `excludedHumanGateWaits`; a wait for a usage hold is never named and stays
-counted. Invalid `--supplied` values, request tasks that were not read, a store that disagrees with
-the L1 `RECEIVE new_request` events, and partial telemetry all give `unknown`. R12 is `n/a` only
-while `<state-dir>/policy.json` says `{"orchestrator_midday_rollover":"prohibited"}` (absent file:
-`unknown`). `--telemetry` reads the file a local OpenTelemetry collector wrote (L7; example
-configuration in `src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads
-the `precedent` and `exec gate open` events: a gate opened while its lookup had a hit, or while an
-active rule for its key already existed, fails; a gate with no logged lookup, or an unreadable rule
-store, is `unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done
-with `rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report
-takes the rule list as `ReportInput.rules`; `baton report` reads `<state dir>/rules.json` and passes
-it (a missing file is an empty store). Only a rule file that cannot be read or is malformed makes R4
-with a gate (and R10(b) with a judgment) `unknown`.
+counted. R11 (3) allows at most 3 dispatch/PLAN actions per EPIC over the EPIC's whole life
+(`--since` does not window it). `--container-epic <id>` (repeatable) names an EPIC that is only a
+bin for tasks: it is left out, and listed with its count, only if no worker ever held it (goal
+sk-w6pc is about an EPIC given to a worker; spec, implementation notes). Invalid `--supplied`
+values, request tasks that were not read, a store that disagrees with the L1 `RECEIVE new_request`
+events, and partial telemetry all give `unknown`. R12 is `n/a` only while `<state-dir>/policy.json`
+says `{"orchestrator_midday_rollover":"prohibited"}` (absent file: `unknown`). `--telemetry` reads
+the file a local OpenTelemetry collector wrote (L7; example configuration in
+`src/telemetry/otelcol.example.yaml`; no collector is started by baton). R4 reads the `precedent`
+and `exec gate open` events: a gate opened while its lookup had a hit, or while an active rule for
+its key already existed, fails; a gate with no logged lookup, or an unreadable rule store, is
+`unknown`. R5 reads `gate_closed` and the answer references: each needs a RULE_REVIEW done with
+`rule` or `no_rule` (a review not yet done is `unknown`, a skipped one is `fail`). The report takes
+the rule list as `ReportInput.rules`; `baton report` reads `<state dir>/rules.json` and passes it (a
+missing file is an empty store). Only a rule file that cannot be read or is malformed makes R4 with
+a gate (and R10(b) with a judgment) `unknown`.
 
 ## Day end and away (child 7, PR A)
 
@@ -472,12 +476,12 @@ cleared, `wake_to` set). The target is an idle worker with no active task, else 
 session (up to 2 live workers by default) with a model from a label table (`model:opus` and so on,
 default `sonnet`). Context size is never an input. Optional overrides are read from
 `dispatch-policy.json` in the state dir (`maxWorkers`, `epicLimit`, `defaultModel`, `modelByLabel`,
-`cwd`, `epicWindowHours`, `fiveHourLimit`, `scopeLabel`). The pilot scope `scopeLabel` (spec §6
-step 3) limits baton to the tasks that carry that label: any other task is out of range
-(`out of scope (no label <x>)`) for `next`, `baton dispatch`, tick and notify alike, and the R14
-snapshot lists only the tasks in range. It is unset by default (every task is in range); a value
-that is not a plain label (letters, digits, `.`, `_`, `:`, `-`, at most 64), or a policy file that
-exists but cannot be read or parsed, puts every task out of range rather than none.
+`cwd`, `epicWindowHours`, `fiveHourLimit`, `scopeLabel`, `containerEpics`). The pilot scope
+`scopeLabel` (spec §6 step 3) limits baton to the tasks that carry that label: any other task is out
+of range (`out of scope (no label <x>)`) for `next`, `baton dispatch`, tick and notify alike, and
+the R14 snapshot lists only the tasks in range. It is unset by default (every task is in range); a
+value that is not a plain label (letters, digits, `.`, `_`, `:`, `-`, at most 64), or a policy file
+that exists but cannot be read or parsed, puts every task out of range rather than none.
 
 The printed line is `baton dispatch <task> --to <session> [--create --model <m> --cwd <dir>]`. It
 checks that the task is still in the queue (otherwise exit 1, nothing written), then creates the
@@ -492,9 +496,14 @@ worker learns its session name and dirs only from the bootstrap prompt, so the c
 honoured: if that prompt is not delivered (`busy_timeout`, `dialog`, `gone`) the command prints the
 failure, exits 1, leaves the task unassigned and keeps the session registered as `planned`; the next
 decision prints the `--create` line for it again, which re-delivers the prompt once the session is
-idle. At most 3 dispatches per EPIC within a sliding 24 h window are issued (R11(3), `epicLimit` and
-`epicWindowHours`); past that, `next` returns `WAIT epic_dispatch_limit` and prints when the oldest
-counted dispatch leaves the window.
+idle. An EPIC takes no further dispatch once 3 dispatch/PLAN actions are recorded for it over its
+whole life (R11(3), `epicLimit`; a PLAN counts but is never refused); past that, `next` returns
+`WAIT epic_dispatch_limit`, names each such EPIC with its count, and prints no reset time: nothing
+frees it, the orchestrator judges it. An EPIC listed in `containerEpics` (an array of ids: a bin for
+tasks that no worker holds) is limited within a sliding window instead (`epicWindowHours`, 24 h),
+and `next` then prints when the oldest counted dispatch leaves the window. `next` never dispatches a
+listed EPIC itself. A listed EPIC that a worker ever held, a `baton dispatch` of a listed EPIC
+itself by hand, and a `containerEpics` that is not an array of valid ids all get the lifetime limit.
 
 A worker writes to beads under its session name, not the git user's: `--create` sets
 `BEADS_ACTOR=<session>` in the new tab's env (kept in L6 for `resume`), and every `WORK` print tells
